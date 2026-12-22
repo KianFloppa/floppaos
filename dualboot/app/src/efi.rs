@@ -117,6 +117,18 @@ pub fn remove_entries(name: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn is_uefi() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{FirmwareTypeUefi, GetFirmwareType};
+        let mut kind = 0;
+        // SAFETY: writes one value to a local variable.
+        return unsafe { GetFirmwareType(&mut kind) } != 0 && kind == FirmwareTypeUefi;
+    }
+    #[cfg(not(windows))]
+    false
+}
+
 #[cfg(windows)]
 mod nvram {
     use anyhow::{bail, Result};

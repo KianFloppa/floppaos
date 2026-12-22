@@ -62,6 +62,7 @@ pub fn powershell(script: &str) -> Result<String> {
     let mut cmd = Command::new("powershell.exe");
     cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"])
         .arg(base64::engine::general_purpose::STANDARD.encode(utf16));
+    cmd.env_remove("PSModulePath"); // PowerShell 7's value hides Windows PowerShell's own commands
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -93,9 +94,8 @@ pub fn probe(disk: Option<u32>) -> Result<Pc> {
         Some(n) => format!("$_.Number -eq {n}"),
         None => "$_.BusType -notin 'USB','File Backed Virtual','SD','MMC','iSCSI'".into(),
     };
-    ask(&format!(
+    let mut pc: Pc = ask(&format!(
         r#"
-$fw=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name PEFirmwareType -EA SilentlyContinue).PEFirmwareType
 $sb=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name UEFISecureBootEnabled -EA SilentlyContinue).UEFISecureBootEnabled
 $esp=Get-Partition | Where-Object {{ $_.IsSystem -and $_.GptType -eq '{{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}}' }} | Select-Object -First 1
 $espFree=0; if($esp){{ try{{ $espFree=[uint64](Get-Volume -Partition $esp).SizeRemaining }}catch{{}} }}
@@ -112,9 +112,11 @@ foreach($d in (Get-Disk | Where-Object {{ $_.PartitionStyle -eq 'GPT' -and -not 
  }}
 }}
 $bat=@(Get-CimInstance Win32_Battery -EA SilentlyContinue | Where-Object {{ $_.BatteryStatus -eq 1 }}).Count -gt 0
-@{{ uefi=($fw -eq 2); secureBoot=($sb -eq 1); ram=[uint64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object {{ [string]$_.Name }}); onBattery=$bat; esp=[string]$esp.Guid; espFree=$espFree; drives=@($drives) }} | ConvertTo-Json -Depth 4 -Compress
+@{{ secureBoot=($sb -eq 1); ram=[uint64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object {{ [string]$_.Name }}); onBattery=$bat; esp=[string]$esp.Guid; espFree=$espFree; drives=@($drives) }} | ConvertTo-Json -Depth 4 -Compress
 "#
-    ))
+    ))?;
+    pc.uefi = crate::efi::is_uefi();
+    Ok(pc)
 }
 
 fn by_id(disk: u32, guid: &str) -> Result<String> {

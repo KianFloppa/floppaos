@@ -114,6 +114,7 @@ pub fn overlay() -> Result<Vec<u8>> {
     c.file("hooks/archiso_pxe_common", 0o755, include_str!("../../overlay/live-hook.sh"));
     c.file("floppa-dualboot/etc/calamares/settings.conf", 0o644, &settings()?);
     c.file("floppa-dualboot/etc/calamares/modules/bootloader.conf", 0o644, &bootloader()?);
+    c.file("floppa-dualboot/usr/lib/calamares/modules/bootloader/module.desc", 0o644, include_str!("../../overlay/bootloader-module.desc"));
     c.file("floppa-dualboot/etc/calamares/branding/floppaos/before-you-start.qml", 0o644,
         include_str!("../../overlay/before-you-start.qml"));
     c.file("floppa-dualboot/etc/xdg/autostart/floppaos-dualboot.desktop", 0o644, include_str!("../../overlay/autostart.desktop"));

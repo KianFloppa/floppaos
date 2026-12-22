@@ -1,0 +1,8 @@
+# FloppaOS Dual Boot: Calamares' own "bootloader" job, without its "requiredModules: partition".
+# floppadualboot sets the values it needs instead (firmwareType, efiSystemPartition, partitions).
+# SPDX-License-Identifier: GPL-3.0-or-later
+---
+type:       "job"
+name:       "bootloader"
+interface:  "python"
+script:     "main.py"
