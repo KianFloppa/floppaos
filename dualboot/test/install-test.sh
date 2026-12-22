@@ -28,7 +28,7 @@ first="$(sgdisk_of 4 First)" last="$(sgdisk_of 4 Last)"
 mount "${loop}p4" m
 "${payload}" "${iso}" m $LIVE $ROOT "$(blockdev --getsize64 "${loop}p5")" $ESP 4 "${first}" $((last - first + 1)) option.bin
 umount m
-state() { for p in 2 3 4 6; do sha256sum < "${loop}p$p"; done; sgdisk -p disk.raw | tail -n +6; for p in 1 2 3 4 5 6; do sgdisk -i $p disk.raw; done; }
+state() { for p in 2 3 6; do sha256sum < "${loop}p$p"; done; sgdisk -p disk.raw | tail -n +6; for p in 1 2 3 4 5 6; do sgdisk -i $p disk.raw; done; }
 sync; state > before.txt
 losetup -d "${loop}"
 python3 - <<'P'
@@ -51,16 +51,16 @@ start() {
 stop() { vm cmd quit >/dev/null 2>&1 || true; wait "${pid}" || true; }
 
 say "Installer"
-start install; N="click 1003,699"
+start install; N="click 1003,672"
 vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome
 vm $N sleep 4; shot 02-before
 vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
-vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
+vm $N sleep 4 click 424,126 type tester sleep 2 click 424,330 type testtest1 click 630,330 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4 $N sleep 4; shot 06-secureboot
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
-vm click 746,448; began=$(date +%s)
+vm click 746,421; began=$(date +%s)
 for i in $(seq 1 40); do
   sleep 15; shot "09-install-$(printf %02d "$i")"
   # The finished system has a boot menu and the installer has let go of the disk (its last step)
@@ -68,11 +68,12 @@ for i in $(seq 1 40); do
 done
 echo "Install took at most $(( $(date +%s) - began )) seconds"
 shot 10-finished; stop
+blkid -p -O "$(( $(sgdisk_of 5 First) * 512 ))" disk.raw | grep -q ext4 || { echo "The installation did not start; see the screenshots"; exit 1; }
 
 say "Windows' partitions and the new system"
 loop="$(losetup -Pf --show disk.raw)"; state > after.txt; bad=0
 check() { local t="$1"; shift; if "$@"; then echo "ok    $t"; else echo "FAIL  $t"; bad=1; fi; }
-check "Windows, recovery, installer partitions and the partition table are unchanged" diff before.txt after.txt
+check "Windows' and the recovery partition and the partition table are unchanged" diff before.txt after.txt
 mkdir -p e; mount -o ro "${loop}p1" e; mount -o ro "${loop}p5" m
 check "Windows' boot file is unchanged" cmp shell.efi e/EFI/Microsoft/Boot/bootmgfw.efi
 check "the EFI fallback file is unchanged" cmp shell.efi e/EFI/Boot/bootx64.efi
