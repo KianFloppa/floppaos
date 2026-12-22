@@ -312,3 +312,7 @@ pre code { font-size: inherit; }
   html { scroll-behavior: auto; }
   .taskbar a::after { transition: none; }
 }
+/* kf-noselect (2026-12-22, kianfloppa-site docs/NO_SELECT.md): pictures, buttons, menus and logos don't turn blue when you
+   select text or double-click. Normal text stays selectable, typing in fields always works. */
+img,picture,video,canvas,svg,button,summary,select,[role=button],[role=tab],input[type=button],input[type=submit],input[type=reset],a[class*="btn" i],a[class*="button" i],.chip,.tab,header:not(.hero),nav,a.start{-webkit-user-select:none;user-select:none}
+input:not([type=button]):not([type=submit]):not([type=reset]),textarea,[contenteditable]:not([contenteditable=false]){-webkit-user-select:text;user-select:text}
