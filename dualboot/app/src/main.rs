@@ -269,7 +269,7 @@ impl App {
         let drive = self.pc.drives[self.pick].clone();
         card(ui, |ui| {
             ui.label(RichText::new("This will happen").size(18.0));
-            ui.label(format!("1.  FloppaOS {} is downloaded (2.4 GB) and checked.", download::OS_VERSION));
+            ui.label(format!("1.  FloppaOS {} is downloaded ({:.1} GB) and checked.", download::OS_VERSION, download::SIZE as f64 / 1e9));
             ui.label(format!("2.  Drive {}: becomes {} GB smaller. The files on it stay.", drive.letter, self.gb + 4));
             ui.label("3.  The free space becomes FloppaOS's own partition.");
             ui.label("4.  You restart, and the FloppaOS installer opens once.");

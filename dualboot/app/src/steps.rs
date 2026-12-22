@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Holds the files of the 2.4 GB image.
+/// Holds the files of the image (2.3 GB).
 pub const LIVE: u64 = 3584 * MIB;
 pub const MIN_ROOT: u64 = 40 * GIB;
 /// Windows keeps at least this much free space on the drive.

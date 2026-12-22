@@ -1,0 +1,31 @@
+# What FloppaOS leaves out
+
+FloppaOS is built from Arch Linux's live image, which is also a rescue stick for technicians. Since 0.1.3-preview the parts a
+gaming desktop does not need are left out: **96 packages (299 MB)** and about 35,000 documentation files (200 MB).
+
+Everything here can be installed again: `sudo pacman -S <package>`. The list is made in `iso/build.sh` (`DROP`).
+
+| Group | Size | What it was for | What you notice |
+|---|---|---|---|
+| **Disk rescue and rare file systems**: `testdisk`, `ddrescue`, `partimage`, `partclone`, `fsarchiver`, `gpart`, `bcachefs-tools`, `jfsutils`, `nilfs-utils`, `sdparm`, `sg3_utils`, `udftools` | 20 MB | Repairing or cloning broken disks from a USB stick. | Nothing. ext4, btrfs, xfs, NTFS, FAT and exFAT still work. JFS, NILFS2 and bcachefs disks cannot be formatted or repaired without them. |
+| **Network analysis and server tools**: `nmap`, `tcpdump`, `bind`, `ldns`, `ndisc6`, `darkhttpd`, `nfs-utils`, `open-iscsi` | 40 MB | Examining networks, small servers, network disks for servers. | Nothing on a home PC. NFS shares (some NAS boxes) need `nfs-utils`; Windows shares (SMB) still work. The commands `dig` and `nmap` are gone. |
+| **VPN and dial-up programs for the terminal**: `openvpn`, `openconnect`, `vpnc`, `pptpclient`, `xl2tpd`, `wvdial` | 7 MB | Old or company VPNs, modems. | WireGuard still works in the network settings. An OpenVPN or company VPN needs its package (it also needed an extra one before). |
+| **Terminal programs**: `vim`, `irssi`, `lynx`, `lftp`, `mc`, `screen`, `tmux` | 24 MB | Text editor, chat, web browser, FTP, file manager, all without windows. | Kate (editor), Firefox and Dolphin (files) do these jobs. `nano` stays for the terminal. |
+| **Security tools for experts**: `sequoia-sq`, `openpgp-card-tools`, `tpm2-tools` | 30 MB | Encryption keys and chips on the command line. | Nothing. Updates and Secure Boot do not use them. |
+| **NVIDIA firmware**: `linux-firmware-nvidia`, `linux-firmware` | 104 MB | Firmware for NVIDIA graphics cards (`linux-firmware` itself is only a list of the other firmware packages, which all stay). | Nothing on AMD. FloppaOS does not support NVIDIA yet; the firmware comes back with that support. |
+| **Helper packages** only the programs above used | 54 MB | `ccid`, `ding-libs`, `dnssec-anchors`, `flex`, `gssproxy`, `jemalloc`, `libmaxminddb`, `libotr`, `libuv`, `m4`, `nfsidmap`, `oath-toolkit`, `open-isns`, `pkcs11-helper`, `rpcbind`, `stoken`, `vim-runtime`, `wvstreams` | Nothing. |
+| **VLC parts** | 19 MB | `a52dec`, `faad2`, `freeglut`, `jasper`, `libebml`, `libmatroska`, `libmng`, `libshout`, `libvlc`, `lua54`, `phonon-qt6`, `phonon-qt6-vlc`, `python-six`, `twolame`, `vlc-plugin-a52dec`, `vlc-plugin-alsa`, `vlc-plugin-archive`, `vlc-plugin-dav1d`, `vlc-plugin-dbus`, `vlc-plugin-dbus-screensaver`, `vlc-plugin-faad2`, `vlc-plugin-flac`, `vlc-plugin-gnutls`, `vlc-plugin-inflate`, `vlc-plugin-journal`, `vlc-plugin-jpeg`, `vlc-plugin-matroska`, `vlc-plugin-mpg123`, `vlc-plugin-ogg`, `vlc-plugin-opus`, `vlc-plugin-png`, `vlc-plugin-shout`, `vlc-plugin-speex`, `vlc-plugin-tag`, `vlc-plugin-theora`, `vlc-plugin-twolame`, `vlc-plugin-vorbis`, `vlc-plugin-vpx`, `vlc-plugin-xml`, `vlc-plugins-base` | Not removed by FloppaOS: Arch's packages stopped needing them. Haruna (the video player) does not use VLC. |
+
+## Documentation files
+
+`/usr/share/doc`, `/usr/share/gtk-doc` and the manual sections 2, 3 and 3p (for programmers) are not unpacked, now and in
+later updates (`NoExtract` in `/etc/pacman.conf`). Manuals of commands (`man pacman`) and all licences stay. KDE programs'
+offline handbooks are part of this; their Help menu can still open the online handbook. To get them back, delete the
+`NoExtract` line and reinstall the package.
+
+## What stays on purpose
+
+- Screen reader and braille support, all languages, all fonts.
+- Firmware for AMD, Intel, Realtek, Atheros, MediaTek, Broadcom and Marvell: without it Wi-Fi or Bluetooth fails on some PCs.
+- Drivers for running in VirtualBox, VMware, Hyper-V and QEMU.
+- All games, desktop and Secure Boot parts, and all 32-bit libraries.

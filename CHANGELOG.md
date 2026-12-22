@@ -7,12 +7,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.1.3-preview (2026-12-22)
 
+`floppaos-0.1.3-preview-x86_64.iso`, SHA-256 `2e85ae0b4d8a23567a7ddbf5a9234ed526f4297d99366e9c05dc0e7862f0742e`. Install-tested next to a stand-in Windows in QEMU: installs, both systems start.
+
 - Installing is much faster: the installer unpacks the system with every processor core (`floppaunpack`).
 - Smaller: rescue and network-analysis tools (nmap, vim, irssi, old VPN tools ...), NVIDIA firmware (only AMD graphics
-  cards are supported so far), manuals for programmers and package documentation are no longer included.
+  cards are supported so far), manuals for programmers and package documentation are no longer included. Full list: `docs/removed-packages.md`.
 
-- **FloppaOS Dual Boot 0.1.0** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
-  using the released 0.1.2-preview image. Its installer has no disk page and can only use the partition the app made.
+- **FloppaOS Dual Boot 0.1.1** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
+  using this image. Its installer has no disk page and can only use the partition the app made.
 
 ## 0.1.2-preview (2026-11-22)
 

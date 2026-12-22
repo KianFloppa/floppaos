@@ -9,10 +9,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // A new FloppaOS release: change these four and run the tests in ../README.md again.
-pub const OS_VERSION: &str = "0.1.2-preview";
-pub const SHA256: &str = "cc8b7a65049658287ee78ceb5222e3b1b99740542ab3c9b758edc05b48f76a30";
-pub const SIZE: u64 = 2_527_887_360;
-pub const URL: &str = "https://floppaos.pages.dev/download/floppaos-0.1.2-preview-x86_64.iso";
+pub const OS_VERSION: &str = "0.1.3-preview";
+pub const SHA256: &str = "2e85ae0b4d8a23567a7ddbf5a9234ed526f4297d99366e9c05dc0e7862f0742e";
+pub const SIZE: u64 = 2277310464;
+pub const URL: &str = "https://floppaos.pages.dev/download/floppaos-0.1.3-preview-x86_64.iso";
 
 pub fn file_name() -> &'static str {
     URL.rsplit('/').next().unwrap_or("floppaos.iso")
