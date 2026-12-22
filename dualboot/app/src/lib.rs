@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! FloppaOS Dual Boot: everything except the window (src/main.rs). See ../README.md.
+pub mod disk;
+pub mod download;
+pub mod efi;
+pub mod iso;
+pub mod payload;
+pub mod steps;
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const MIB: u64 = 1024 * 1024;
+pub const GIB: u64 = 1024 * MIB;

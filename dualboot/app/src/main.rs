@@ -1,0 +1,452 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![windows_subsystem = "windows"]
+//! The window. All work happens in a second thread; this side only shows it.
+use dualboot::disk::{self, Drive, Pc};
+use dualboot::steps::{self, State};
+use dualboot::{download, efi, GIB, VERSION};
+use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::Duration;
+
+const ORANGE: Color32 = Color32::from_rgb(240, 138, 36);
+const PANEL: Color32 = Color32::from_rgb(18, 18, 18);
+const LINE: Color32 = Color32::from_rgb(48, 48, 48);
+const TEXT: Color32 = Color32::from_rgb(235, 235, 235);
+const DIM: Color32 = Color32::from_rgb(165, 165, 165);
+const RED: Color32 = Color32::from_rgb(240, 90, 80);
+const GREEN: Color32 = Color32::from_rgb(110, 200, 120);
+
+enum Msg {
+    Checked(Result<Pc, String>, Result<Option<State>, String>, bool),
+    Say(String, f32),
+    Prepared(Result<State, String>),
+    Finished(Result<&'static str, String>),
+}
+
+enum Page {
+    Checking,
+    Setup,
+    Confirm,
+    Working,
+    Manage,
+    ConfirmRemove,
+    Done(&'static str),
+    Failed(String),
+}
+
+struct App {
+    page: Page,
+    pc: Pc,
+    state: Option<State>,
+    installed: bool,
+    pick: usize,
+    gb: u64,
+    paused: Vec<String>,
+    backup: bool,
+    typed: String,
+    action: String,
+    progress: f32,
+    notice: Option<String>,
+    tx: Sender<Msg>,
+    rx: Receiver<Msg>,
+    demo: bool,
+}
+
+fn text<T>(r: anyhow::Result<T>) -> Result<T, String> {
+    r.map_err(|e| format!("{e:#}"))
+}
+
+fn button(ui: &mut Ui, label: &str, main: bool, on: bool) -> bool {
+    let (fill, color) = if main { (ORANGE, Color32::BLACK) } else { (Color32::from_rgb(34, 34, 34), TEXT) };
+    let b = egui::Button::new(RichText::new(label).size(16.0).color(color)).fill(fill).min_size(vec2(150.0, 40.0));
+    // Its own row: in a left-aligned column egui would also push the text to the left
+    ui.allocate_ui_with_layout(vec2(0.0, 40.0), Layout::left_to_right(Align::Center), |ui| ui.add_enabled(on, b).clicked()).inner
+}
+
+fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let r = egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(8).inner_margin(16)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        });
+    ui.add_space(10.0);
+    r.inner
+}
+
+impl App {
+    fn new(cc: &eframe::CreationContext, demo: Option<String>) -> App {
+        let mut v = egui::Visuals::dark();
+        v.panel_fill = Color32::BLACK;
+        v.override_text_color = Some(TEXT);
+        v.selection.bg_fill = ORANGE;
+        v.selection.stroke = Stroke::new(1.0_f32, Color32::BLACK);
+        v.widgets.inactive.bg_fill = Color32::from_rgb(45, 45, 45);
+        v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(110, 110, 110));
+        v.extreme_bg_color = Color32::from_rgb(40, 40, 40);
+        for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.noninteractive] {
+            w.corner_radius = CornerRadius::same(6);
+        }
+        cc.egui_ctx.set_visuals(v);
+        cc.egui_ctx.style_mut(|s| {
+            for (kind, size) in [(egui::TextStyle::Body, 15.0), (egui::TextStyle::Button, 15.0)] {
+                s.text_styles.insert(kind, FontId::proportional(size));
+            }
+            s.spacing.item_spacing = vec2(10.0, 8.0);
+            s.spacing.slider_width = 420.0;
+        });
+        let (tx, rx) = channel();
+        let mut app = App {
+            page: Page::Checking, pc: Pc::default(), state: None, installed: false, pick: 0, gb: 100, paused: vec![],
+            backup: false, typed: String::new(), action: String::new(), progress: 0.0, notice: None, tx, rx,
+            demo: demo.is_some(),
+        };
+        match demo {
+            Some(page) => app.fill_demo(&page),
+            None => app.check(&cc.egui_ctx),
+        }
+        app
+    }
+
+    /// Made-up PC for screenshots (--demo <page>); nothing can be started from it.
+    fn fill_demo(&mut self, page: &str) {
+        let drive = |letter: &str, name: &str, size: u64, free: u64| Drive {
+            letter: letter.into(), name: name.into(), size: size * GIB, free: free * GIB, min: (size - free + 30) * GIB,
+            healthy: true, ..Default::default()
+        };
+        self.pc = Pc {
+            uefi: true, secure_boot: page == "secureboot", ram: 32 * GIB, gpus: vec!["AMD Radeon RX".into()], esp: "x".into(), esp_free: GIB,
+            drives: vec![drive("C", "Example SSD", 930, 410), drive("D", "Example HDD", 1860, 900)], ..Default::default()
+        };
+        self.page = match page {
+            "confirm" => Page::Confirm,
+            "working" => {
+                (self.action, self.progress) = ("Copying the FloppaOS installer".into(), 0.62);
+                Page::Working
+            }
+            "manage" | "installed" => {
+                self.installed = page == "installed";
+                self.state = Some(State { ready: true, letter: "C".into(), live: Some(Default::default()), ..Default::default() });
+                Page::Manage
+            }
+            "remove" => Page::ConfirmRemove,
+            _ => Page::Setup,
+        };
+    }
+
+    fn work(&mut self, ctx: &egui::Context, job: impl FnOnce(&Sender<Msg>) -> Msg + Send + 'static) {
+        if self.demo {
+            return;
+        }
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let msg = job(&tx);
+            let _ = tx.send(msg);
+            ctx.request_repaint();
+        });
+    }
+
+    fn check(&mut self, ctx: &egui::Context) {
+        self.page = Page::Checking;
+        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), efi::has_entry("FloppaOS")));
+    }
+
+    fn receive(&mut self) {
+        while let Ok(msg) = self.rx.try_recv() {
+            match msg {
+                Msg::Checked(Err(e), _, _) | Msg::Checked(_, Err(e), _) | Msg::Prepared(Err(e)) | Msg::Finished(Err(e)) => {
+                    self.page = Page::Failed(e)
+                }
+                Msg::Checked(Ok(pc), Ok(state), installed) => {
+                    self.pick = pc.drives.iter().position(|d| steps::max_root(d) > 0).unwrap_or(0);
+                    self.pc = pc;
+                    self.installed = installed;
+                    self.page = if state.is_some() { Page::Manage } else { Page::Setup };
+                    self.state = state;
+                }
+                Msg::Say(action, progress) => (self.action, self.progress) = (action, progress),
+                Msg::Prepared(Ok(s)) => {
+                    self.state = Some(s);
+                    self.page = Page::Manage;
+                }
+                Msg::Finished(Ok(done)) => {
+                    self.state = None;
+                    self.page = Page::Done(done);
+                }
+            }
+        }
+    }
+
+    fn restart(&mut self, into_settings: bool) {
+        if self.demo {
+            return;
+        }
+        let r = if into_settings {
+            disk::restart(true)
+        } else {
+            self.state.as_ref().map_or(Ok(()), steps::start_installer)
+        };
+        self.notice = r.err().map(|e| format!("{e:#}"));
+    }
+
+    fn setup(&mut self, ui: &mut Ui) {
+        ui.label("Installs FloppaOS next to Windows. No USB stick needed. Windows and your files stay.");
+        ui.add_space(6.0);
+        let blockers = steps::blockers(&self.pc);
+        if !blockers.is_empty() {
+            card(ui, |ui| {
+                ui.label(RichText::new("This PC is not ready yet").size(18.0).color(RED));
+                for b in blockers {
+                    ui.label(b);
+                }
+            });
+            if button(ui, "Check again", false, true) {
+                self.check(&ui.ctx().clone());
+            }
+            return;
+        }
+
+        card(ui, |ui| {
+            ui.label(RichText::new("Drive").size(18.0));
+            for (i, d) in self.pc.drives.iter().enumerate() {
+                let room = steps::max_root(d);
+                let note = if room > 0 { format!("{} GB free", d.free / GIB) } else { "not enough room".into() };
+                ui.add_enabled_ui(room > 0, |ui| ui.radio_value(&mut self.pick, i, format!("{}:  {}  ({note})", d.letter, d.name)));
+            }
+        });
+        let drive = self.pc.drives[self.pick].clone();
+        let max = steps::max_root(&drive) / GIB;
+        self.gb = self.gb.clamp(steps::MIN_ROOT / GIB, max);
+        card(ui, |ui| {
+            ui.label(RichText::new("Space for FloppaOS and its games").size(18.0));
+            ui.add(egui::Slider::new(&mut self.gb, steps::MIN_ROOT / GIB..=max).suffix(" GB"));
+            ui.label(RichText::new(format!("Drive {}: keeps about {} GB free. Games are big, so 100 GB or more is a good choice.",
+                drive.letter, (drive.free / GIB).saturating_sub(self.gb + 4))).color(DIM));
+        });
+
+        let mut ready = true;
+        if self.pc.secure_boot {
+            card(ui, |ui| {
+                ui.label(RichText::new("Secure Boot is on").size(18.0).color(ORANGE));
+                ui.label("The FloppaOS installer cannot start with it. You can prepare everything now, but switch it off before the last restart. \
+                          Afterwards you can turn it back on: tick \"Secure Boot\" in the installer. Some games need it in Windows.");
+                if button(ui, "Restart into PC settings", false, true) {
+                    self.restart(true);
+                }
+            });
+        }
+        if self.pc.drives.iter().any(|d| d.letter == "C" && d.locked) || drive.locked {
+            ready = false;
+            card(ui, |ui| {
+                ui.label(RichText::new("BitLocker is on").size(18.0).color(ORANGE));
+                ui.label("Windows encrypts this PC. Save your recovery key first (account.microsoft.com/devices/recoverykey). \
+                          Then pause BitLocker. While it is paused, anyone who has the PC can read the drive.");
+                ui.label(RichText::new("After it is on again, Windows may ask for the recovery key when you start it from the FloppaOS menu.").color(DIM));
+                if button(ui, "I saved my key, pause it", false, true) && !self.demo {
+                    let mut r = Ok(());
+                    for d in self.pc.drives.iter_mut().filter(|d| d.locked && (d.letter == "C" || d.letter == drive.letter)) {
+                        r = r.and_then(|()| disk::pause_bitlocker(&d.letter));
+                        if r.is_ok() {
+                            d.locked = false;
+                            self.paused.push(d.letter.clone());
+                        }
+                    }
+                    self.notice = r.err().map(|e| format!("{e:#}"));
+                }
+            });
+        }
+        if !self.pc.gpus.iter().any(|g| g.contains("AMD") || g.contains("Radeon")) {
+            card(ui, |ui| {
+                ui.label(RichText::new("No AMD graphics card found").size(18.0).color(ORANGE));
+                ui.label("FloppaOS currently only supports AMD graphics cards (Radeon).");
+            });
+        }
+        if button(ui, "Next", true, ready) {
+            self.page = Page::Confirm;
+        }
+    }
+
+    fn confirm(&mut self, ui: &mut Ui) {
+        let drive = self.pc.drives[self.pick].clone();
+        card(ui, |ui| {
+            ui.label(RichText::new("This will happen").size(18.0));
+            ui.label(format!("1.  FloppaOS {} is downloaded (2.4 GB) and checked.", download::OS_VERSION));
+            ui.label(format!("2.  Drive {}: becomes {} GB smaller. The files on it stay.", drive.letter, self.gb + 4));
+            ui.label("3.  The free space becomes FloppaOS's own partition.");
+            ui.label("4.  You restart, and the FloppaOS installer opens once.");
+        });
+        card(ui, |ui| {
+            ui.label(RichText::new("Before you start").size(18.0));
+            ui.label("Changing partitions always carries a small risk, for example if the power goes out. FloppaOS is a free hobby \
+                      project without warranty, and this is new and not yet tested on many PCs.");
+            ui.checkbox(&mut self.backup, "I have a backup of my important files");
+        });
+        ui.horizontal(|ui| {
+            if button(ui, "Back", false, true) {
+                self.page = Page::Setup;
+            }
+            if button(ui, "Prepare FloppaOS", true, self.backup) && !self.demo {
+                (self.action, self.progress) = ("Starting".into(), 0.0);
+                self.page = Page::Working;
+                let (esp, root, paused) = (self.pc.esp.clone(), self.gb * GIB, self.paused.clone());
+                self.work(&ui.ctx().clone(), move |tx| {
+                    let say = |a: &str, p: f32| drop(tx.send(Msg::Say(a.into(), p)));
+                    Msg::Prepared(text(steps::prepare(&steps::folder(), &drive, &esp, root, paused, None, true, &say)))
+                });
+            }
+        });
+    }
+
+    fn manage(&mut self, ui: &mut Ui) {
+        let Some(state) = self.state.clone() else { return };
+        if self.installed {
+            card(ui, |ui| {
+                ui.label(RichText::new("FloppaOS is installed").size(18.0).color(GREEN));
+                ui.label("The menu at every start lets you choose FloppaOS or Windows.");
+            });
+            if state.live.is_some() {
+                card(ui, |ui| {
+                    ui.label(RichText::new("Installer files").size(18.0));
+                    ui.label("Not needed any more once FloppaOS has started from the menu. Deleting them gives 3.5 GB back to Windows.");
+                    if button(ui, "Delete installer files", true, true) && !self.demo {
+                        self.finish_job(ui, "The installer files are gone and the space belongs to Windows again.", |s, _| {
+                            steps::clean_up(&steps::folder(), s, true)
+                        });
+                    }
+                });
+            }
+        } else if state.ready {
+            card(ui, |ui| {
+                ui.label(RichText::new("Ready to install").size(18.0).color(GREEN));
+                ui.label("Save your work, then restart. The FloppaOS installer opens by itself: choose your language, name and password. \
+                          It can only use the new partition.");
+                ui.label("If anything goes wrong, restart the PC and Windows starts as usual.");
+                if self.pc.secure_boot {
+                    ui.label(RichText::new("Secure Boot is still on. Switch it off in the PC settings first, then open this app again.").color(ORANGE));
+                    if button(ui, "Restart into PC settings", true, true) {
+                        self.restart(true);
+                    }
+                } else if button(ui, "Restart and install", true, true) {
+                    self.restart(false);
+                }
+            });
+        } else {
+            card(ui, |ui| {
+                ui.label(RichText::new("The setup was not finished").size(18.0).color(ORANGE));
+                ui.label("Undo it to give the space back to Windows, then try again.");
+            });
+        }
+        card(ui, |ui| {
+            ui.label(RichText::new(if self.installed { "Remove FloppaOS" } else { "Undo" }).size(18.0));
+            ui.label("Deletes the FloppaOS partition with everything on it and gives the space back to Windows.");
+            if button(ui, if self.installed { "Remove FloppaOS" } else { "Undo everything" }, false, true) {
+                self.typed.clear();
+                self.page = Page::ConfirmRemove;
+            }
+        });
+    }
+
+    fn finish_job(&mut self, ui: &Ui, done: &'static str,
+                  job: impl FnOnce(&mut State, &dyn Fn(&str, f32)) -> anyhow::Result<()> + Send + 'static) {
+        let Some(mut state) = self.state.clone() else { return };
+        (self.action, self.progress) = ("Working".into(), 0.1);
+        self.page = Page::Working;
+        self.work(&ui.ctx().clone(), move |tx| {
+            let say = |a: &str, p: f32| drop(tx.send(Msg::Say(a.into(), p)));
+            Msg::Finished(text(job(&mut state, &say)).map(|()| done))
+        });
+    }
+
+    fn confirm_remove(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            ui.label(RichText::new("Delete FloppaOS for good?").size(18.0).color(RED));
+            ui.label("Everything saved in FloppaOS is deleted: games, saves and files. This cannot be undone. Windows and its files stay.");
+            ui.label("Type DELETE to continue:");
+            ui.add(egui::TextEdit::singleline(&mut self.typed).desired_width(180.0));
+        });
+        ui.horizontal(|ui| {
+            if button(ui, "Back", false, true) {
+                self.page = Page::Manage;
+            }
+            if button(ui, "Delete FloppaOS", true, self.typed == "DELETE") && !self.demo {
+                self.finish_job(ui, "FloppaOS is removed and the space belongs to Windows again.", |s, say| {
+                    steps::remove(&steps::folder(), s, true, say)
+                });
+            }
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.receive();
+        let busy = matches!(self.page, Page::Working | Page::Checking) && !self.demo;
+        if busy {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        if matches!(self.page, Page::Working) && !self.demo && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose); // never stop in the middle of a disk change
+        }
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(Color32::BLACK).inner_margin(24)).show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("FloppaOS").size(28.0).color(ORANGE).strong());
+                ui.label(RichText::new("Dual Boot").size(28.0));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(format!("v{VERSION}")).color(DIM)));
+            });
+            ui.add_space(8.0);
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                if let Some(n) = &self.notice {
+                    ui.label(RichText::new(n).color(RED));
+                }
+                match &self.page {
+                    Page::Checking => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label("Checking this PC. This can take a minute.");
+                        });
+                    }
+                    Page::Setup => self.setup(ui),
+                    Page::Confirm => self.confirm(ui),
+                    Page::Working => card(ui, |ui| {
+                        ui.label(RichText::new(&self.action).size(18.0));
+                        ui.add(egui::ProgressBar::new(self.progress).show_percentage().fill(ORANGE));
+                        ui.label(RichText::new("Keep the PC on. The window can be closed when this is done.").color(DIM));
+                    }),
+                    Page::Manage => self.manage(ui),
+                    Page::ConfirmRemove => self.confirm_remove(ui),
+                    Page::Done(t) => {
+                        let t = *t;
+                        card(ui, |ui| {
+                            ui.label(RichText::new("Done").size(18.0).color(GREEN));
+                            ui.label(t);
+                        });
+                        if button(ui, "OK", true, true) {
+                            self.check(ctx);
+                        }
+                    }
+                    Page::Failed(e) => {
+                        let e = e.clone();
+                        card(ui, |ui| {
+                            ui.label(RichText::new("That did not work").size(18.0).color(RED));
+                            ui.label(e);
+                            ui.label("Windows still starts as usual. Go back to see what can be undone.");
+                        });
+                        if button(ui, "Back", true, true) {
+                            self.check(ctx);
+                        }
+                    }
+                }
+            });
+        });
+    }
+}
+
+fn main() -> eframe::Result {
+    let args: Vec<String> = std::env::args().collect();
+    let demo = args.iter().position(|a| a == "--demo").map(|i| args.get(i + 1).cloned().unwrap_or_default());
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../site/favicon.png")).unwrap_or_default();
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([760.0, 680.0]).with_min_inner_size([640.0, 480.0]).with_icon(icon),
+        ..Default::default()
+    };
+    eframe::run_native("FloppaOS Dual Boot", options, Box::new(|cc| Ok(Box::new(App::new(cc, demo)))))
+}

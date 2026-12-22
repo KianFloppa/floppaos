@@ -1,0 +1,8 @@
+# FloppaOS Dual Boot: Calamares job that takes the place of the disk page (dualboot/README.md).
+# SPDX-License-Identifier: GPL-3.0-or-later
+---
+type:       "job"
+name:       "floppadualboot"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

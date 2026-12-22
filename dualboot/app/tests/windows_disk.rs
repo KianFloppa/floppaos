@@ -1,0 +1,64 @@
+//! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
+//! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
+#![cfg(windows)]
+use dualboot::{disk, efi, steps, GIB, MIB};
+use std::path::Path;
+
+fn hash(file: &str) -> String {
+    disk::powershell(&format!("(Get-FileHash '{file}').Hash")).unwrap()
+}
+
+#[test]
+#[ignore]
+fn whole_way_and_back() {
+    let n: u32 = std::env::var("FLOPPA_TEST_DISK").expect("FLOPPA_TEST_DISK").parse().unwrap();
+    let pc = disk::probe(Some(n)).unwrap();
+    println!("{pc:#?}");
+    assert_eq!(pc.drives.len(), 1);
+    let d = pc.drives[0].clone();
+    assert!(d.healthy && !d.locked && steps::max_root(&d) > 0);
+    // The normal search must never offer a virtual or USB disk
+    assert!(disk::probe(None).unwrap().drives.iter().all(|x| x.disk != n));
+
+    let data = format!("{}:\\data.bin", d.letter);
+    let before = hash(&data);
+    let dir = std::env::temp_dir().join("floppa-dualboot-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    let nvram = pc.uefi;
+    println!("UEFI start menu test: {nvram}");
+    let esp = if pc.esp.is_empty() { "{99999999-8888-4777-8666-555555555555}".to_string() } else { pc.esp.clone() };
+    let say = |a: &str, p: f32| {
+        if p == 0.0 || p >= 1.0 {
+            println!("{a} {p}")
+        }
+    };
+    let mut s = steps::prepare(&dir, &d, &esp, 41 * GIB, vec![], None, nvram, &say).unwrap();
+    println!("{s:#?}");
+    assert!(s.ready);
+    let (live, root) = (s.live.clone().unwrap(), s.root.clone().unwrap());
+    let entry = std::fs::read_to_string(Path::new(&live.path).join("loader/entries/floppaos.conf")).unwrap();
+    println!("{entry}");
+    assert!(entry.contains(&format!("floppaos.size={}", root.size)));
+    assert_eq!(hash(&data), before);
+    assert_eq!(efi::has_entry(efi::ENTRY_NAME), nvram);
+    if nvram {
+        efi::boot_next(s.entry.unwrap()).unwrap();
+        efi::cancel_boot_next(s.entry.unwrap()).unwrap();
+    }
+    // Twice is refused
+    assert!(steps::prepare(&dir, &d, &esp, 41 * GIB, vec![], None, nvram, &say).is_err());
+    // A partition that is not exactly ours is not deleted
+    let wrong = disk::Part { size: root.size + MIB, ..root.clone() };
+    assert!(disk::delete(n, &wrong).is_err());
+
+    steps::clean_up(&dir, &mut s, nvram).unwrap();
+    let size = disk::size_of(n, &d.guid).unwrap();
+    assert!(size > d.size - root.size - 4 * MIB && size <= d.size - root.size, "{size}");
+    assert!(!efi::has_entry(efi::ENTRY_NAME));
+
+    let mut s = steps::load(&dir).unwrap().unwrap();
+    steps::remove(&dir, &mut s, nvram, &say).unwrap();
+    assert_eq!(disk::size_of(n, &d.guid).unwrap(), d.size);
+    assert_eq!(hash(&data), before);
+    assert!(steps::load(&dir).unwrap().is_none());
+}

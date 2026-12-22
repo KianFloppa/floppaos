@@ -1,0 +1,8 @@
+# FloppaOS Dual Boot: Calamares job that keeps the clock right in Windows (dualboot/README.md).
+# SPDX-License-Identifier: GPL-3.0-or-later
+---
+type:       "job"
+name:       "floppalocalclock"
+interface:  "python"
+script:     "main.py"
+noconfig:   true

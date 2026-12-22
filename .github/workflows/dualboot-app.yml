@@ -1,0 +1,70 @@
+# FloppaOS Dual Boot (dualboot/): builds the Windows app and tests it on a real Windows with a virtual disk:
+# download, shrink, partition, copy, clean up and remove. The .exe is the run's artifact.
+name: dualboot-app
+
+on:
+  push:
+    paths:
+      - 'dualboot/**'
+      - 'installer/calamares/settings.conf'
+      - 'installer/calamares/modules/bootloader.conf'
+      - '.github/workflows/dualboot-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dualboot-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: dualboot/app
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            dualboot/app/target
+          key: dualboot-${{ hashFiles('dualboot/app/Cargo.lock') }}
+      - name: Build
+        run: cargo build --release --locked
+      - name: Checksum
+        shell: pwsh
+        run: |
+          mkdir out | Out-Null
+          Copy-Item target/release/FloppaOS-Dual-Boot.exe out/
+          (Get-FileHash out/FloppaOS-Dual-Boot.exe).Hash.ToLower() + '  FloppaOS-Dual-Boot.exe' | Tee-Object out/FloppaOS-Dual-Boot.exe.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FloppaOS-Dual-Boot
+          path: dualboot/app/out/
+      - name: Test disk
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\test.vhdx"
+          "create vdisk file=`"$f`" maximum=153600 type=expandable`nselect vdisk file=`"$f`"`nattach vdisk" | Set-Content dp.txt
+          diskpart /s dp.txt
+          Start-Sleep 3
+          $d = Get-Disk | Where-Object Location -eq $f
+          Initialize-Disk -Number $d.Number -PartitionStyle GPT
+          $p = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter T
+          Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel Test | Out-Null
+          $b = New-Object byte[] 50000000; (New-Object Random 1).NextBytes($b); [IO.File]::WriteAllBytes('T:\data.bin', $b)
+          "FLOPPA_TEST_DISK=$($d.Number)" >> $env:GITHUB_ENV
+      - name: Test
+        env:
+          FLOPPA_NO_MANIFEST: '1'
+        run: cargo test --locked -- --include-ignored --nocapture
+      - name: Disk after the test
+        if: always()
+        shell: pwsh
+        run: Get-Partition -DiskNumber $env:FLOPPA_TEST_DISK | Format-Table -AutoSize

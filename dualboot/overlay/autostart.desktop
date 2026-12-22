@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Install FloppaOS
+Exec=floppaos-install
+X-KDE-autostart-phase=2
