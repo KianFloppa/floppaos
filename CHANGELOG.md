@@ -5,6 +5,11 @@ FloppaOS has one version number for the Setup Pack (`install.sh`) and the ISO, i
 ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of ISO builds is in
 `iso/README.md`.
 
+## Unreleased
+
+- **FloppaOS Dual Boot 0.1.0** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
+  using the released 0.1.2-preview image. Its installer has no disk page and can only use the partition the app made.
+
 ## 0.1.2-preview (2026-11-22)
 
 `floppaos-0.1.2-preview-x86_64.iso`, SHA-256 `cc8b7a65049658287ee78ceb5222e3b1b99740542ab3c9b758edc05b48f76a30`. Checked in QEMU: live system, installer welcome and "Before you start" pages.

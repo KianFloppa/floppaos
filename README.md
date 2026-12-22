@@ -56,6 +56,7 @@ GitHub Actions do the same: [`packages`](.github/workflows/packages.yml) on ever
 | `pc-check/` | FloppaOS PC check: read-only hardware report for trying FloppaOS on a real PC |
 | `installer/` | Calamares settings, branding and FloppaOS's install steps |
 | `secureboot/` | Starting FloppaOS with Secure Boot on (shim, signed GRUB and kernels) |
+| `dualboot/` | FloppaOS Dual Boot: Windows app that installs FloppaOS next to Windows without a USB stick |
 | `iso/` | The live image (Arch Linux's `releng` profile plus FloppaOS) |
 | `packages/` | Package recipes (`PKGBUILD`) |
 | `keyring/` | The public key that signs FloppaOS's packages, and how updates are signed and published |

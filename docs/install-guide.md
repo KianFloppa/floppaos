@@ -59,6 +59,17 @@ Update later: `cd floppaos && git pull && ./install.sh`. Undo: `./uninstall.sh` 
    seconds, choose **Enroll MOK**, **Continue**, **Yes**, type the code at "Password:", choose **Reboot**. Then
    switch Secure Boot back on in the PC's settings. Missed it? After login FloppaOS offers a new code.
 
+## Way 3: next to Windows, without a USB stick
+
+**FloppaOS Dual Boot** ([dualboot/README.md](../dualboot/README.md)) is a Windows app that does the preparation: it
+downloads FloppaOS, makes room on the drive and starts the installer at the next restart. New, not yet tested on many PCs.
+
+1. Back up your important files. Open `FloppaOS-Dual-Boot.exe` and allow admin rights.
+2. Pick the drive and how much space FloppaOS gets, then **Prepare FloppaOS**.
+3. Secure Boot on? Use **Restart into PC settings**, switch it off, start Windows and open the app again.
+4. **Restart and install.** Choose language, keyboard, name and password. There is no disk page.
+5. Later, in Windows, open the app again: **Delete installer files** gives 3.5 GB back, **Remove FloppaOS** undoes it all.
+
 ## If something goes wrong
 
 - **Do not start games in the VirtualBox VM.** Starting a game crashed VirtualBox itself (2026-11-21); a VM
