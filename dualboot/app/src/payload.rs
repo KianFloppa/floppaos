@@ -127,6 +127,7 @@ pub fn overlay() -> Result<Vec<u8>> {
     c.file("floppa-dualboot/etc/calamares/branding/floppaos/show.qml", 0o644, &slideshow()?);
     c.file("floppa-dualboot/etc/xdg/autostart/floppaos-dualboot.desktop", 0o644, include_str!("../../overlay/autostart.desktop"));
     for (name, desc, main) in [
+        ("floppaunpack", include_str!("../../../installer/calamares-modules/floppaunpack/module.desc"), include_str!("../../../installer/calamares-modules/floppaunpack/main.py")),
         ("floppadualboot", include_str!("../../overlay/floppadualboot/module.desc"), include_str!("../../overlay/floppadualboot/main.py")),
         ("floppalocalclock", include_str!("../../overlay/floppalocalclock/module.desc"), include_str!("../../overlay/floppalocalclock/main.py")),
     ] {

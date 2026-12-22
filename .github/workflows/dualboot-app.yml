@@ -7,6 +7,7 @@ on:
     paths:
       - 'dualboot/**'
       - 'installer/calamares/settings.conf'
+      - 'installer/calamares-modules/floppaunpack/**'
       - 'installer/calamares/modules/bootloader.conf'
       - 'installer/calamares/branding/floppaos/show.qml'
       - '.github/workflows/dualboot-app.yml'
@@ -69,3 +70,32 @@ jobs:
         if: always()
         shell: pwsh
         run: Get-Partition -DiskNumber $env:FLOPPA_TEST_DISK | Format-Table -AutoSize
+
+  # The whole installation next to a stand-in Windows, in a virtual PC with hardware acceleration (dualboot/test/)
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 ovmf gdisk dosfstools ntfs-3g libarchive-tools imagemagick libcap2-bin >/dev/null
+          sudo pip install --break-system-packages virt-firmware
+      - name: Build the helper
+        working-directory: dualboot/app
+        run: cargo build --example payload --locked
+      - name: FloppaOS image
+        run: |
+          curl -fsSL --retry 3 -o /tmp/floppaos.iso "$(sed -n 's/^pub const URL: &str = "\(.*\)";/\1/p' dualboot/app/src/download.rs)"
+          echo "$(sed -n 's/^pub const SHA256: &str = "\(.*\)";/\1/p' dualboot/app/src/download.rs)  /tmp/floppaos.iso" | sha256sum -c
+      - name: Install and start both systems
+        run: sudo bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/test
+      - name: Collect
+        if: always()
+        run: sudo mkdir -p /tmp/shots && sudo cp -r /mnt/test/shots /mnt/test/*.log /mnt/test/*.txt /tmp/shots/ || true; sudo chmod -R a+rX /tmp/shots
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: install-test
+          path: /tmp/shots/

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Installs FloppaOS next to a stand-in Windows in a virtual PC, the way the Windows app starts it: installer
+# partition on the PC's own disk, UEFI entry used once through BootNext. Clicks through the installer, then checks
+# that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
+# Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+iso="$(realpath "$1")" payload="$(realpath "$2")" here="$(cd "$(dirname "$0")" && pwd)"
+mkdir -p "$3/shots"; cd "$3"
+LIVE=11111111-2222-4333-8444-555555555555 ROOT=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee ESP=99999999-8888-4777-8666-555555555555
+vm() { python3 "${here}/vm.py" "$@"; }
+shot() { vm shot "shots/$1.png"; }
+say() { echo "== $*"; }
+
+say "Disk: EFI, reserved, Windows, installer, FloppaOS, recovery"
+truncate -s 60G disk.raw
+sgdisk -n1:1MiB:+100MiB -t1:ef00 -u1:$ESP -n2:0:+16MiB -t2:0c01 -n3:0:+8GiB -t3:0700 -n4:0:+3584MiB -t4:0700 -u4:$LIVE \
+  -n5:0:+30GiB -t5:8300 -u5:$ROOT -n6:0:+750MiB -t6:2700 disk.raw >/dev/null
+loop="$(losetup -Pf --show disk.raw)"
+mkfs.fat -F32 -n SYSTEM "${loop}p1" >/dev/null; mkntfs -Q -L Windows "${loop}p3" >/dev/null
+mkfs.fat -F32 -n FLOPPASETUP "${loop}p4" >/dev/null; mkntfs -Q -L Recovery "${loop}p6" >/dev/null
+mkdir -p m; mount "${loop}p1" m; mkdir -p m/EFI/Microsoft/Boot m/EFI/Boot
+bsdtar -xOf "${iso}" shellx64.efi > shell.efi
+cp shell.efi m/EFI/Microsoft/Boot/bootmgfw.efi; cp shell.efi m/EFI/Boot/bootx64.efi; echo x > m/EFI/Microsoft/Boot/BCD; umount m
+head -c 200M /dev/urandom > data.bin; ntfscp "${loop}p3" data.bin data.bin >/dev/null
+sgdisk_of() { sgdisk -i "$1" disk.raw | awk "/$2 sector/{print \$3}"; }
+first="$(sgdisk_of 4 First)" last="$(sgdisk_of 4 Last)"
+mount "${loop}p4" m
+"${payload}" "${iso}" m $LIVE $ROOT "$(blockdev --getsize64 "${loop}p5")" $ESP 4 "${first}" $((last - first + 1)) option.bin
+umount m
+state() { for p in 2 3 4 6; do sha256sum < "${loop}p$p"; done; sgdisk -p disk.raw | tail -n +6; for p in 1 2 3 4 5 6; do sgdisk -i $p disk.raw; done; }
+sync; state > before.txt
+losetup -d "${loop}"
+python3 - <<'P'
+import json
+g = "8be4df61-93ca-11d2-aa0d-00e098032b8c"
+option = open("option.bin", "rb").read().hex()
+json.dump({"version": 2, "variables": [{"name": "Boot0009", "guid": g, "attr": 7, "data": option},
+                                       {"name": "BootNext", "guid": g, "attr": 7, "data": "0900"}]}, open("vars.json", "w"))
+P
+virt-fw-vars -i /usr/share/OVMF/OVMF_VARS_4M.fd --set-json vars.json -o vars.fd >/dev/null
+
+start() {
+  qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 8192 \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+    -drive file=disk.raw,format=raw,if=none,id=d,cache=unsafe,discard=unmap -device nvme,drive=d,serial=floppa \
+    -vga std -device qemu-xhci -device usb-tablet -display none -serial "file:serial-$1.log" \
+    -qmp unix:qmp.sock,server,nowait -nic none & pid=$!
+  sleep 3
+}
+stop() { vm cmd quit >/dev/null 2>&1 || true; wait "${pid}" || true; }
+
+say "Installer"
+start install; N="click 1003,699"
+vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome
+vm $N sleep 4; shot 02-before
+vm $N sleep 6; shot 03-location
+vm $N sleep 4; shot 04-keyboard
+vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
+vm $N sleep 4 $N sleep 4; shot 06-secureboot
+vm $N sleep 4; shot 07-summary
+vm $N sleep 3; shot 08-confirm
+vm click 746,448; began=$(date +%s)
+for i in $(seq 1 40); do
+  sleep 15; shot "09-install-$(printf %02d "$i")"
+  # The finished system has a boot menu and the installer has let go of the disk (its last step)
+  a="$(stat -c %Y disk.raw)"; sleep 12; [ "$a" = "$(stat -c %Y disk.raw)" ] && [ "$i" -ge 4 ] && break
+done
+echo "Install took at most $(( $(date +%s) - began )) seconds"
+shot 10-finished; stop
+
+say "Windows' partitions and the new system"
+loop="$(losetup -Pf --show disk.raw)"; state > after.txt; bad=0
+check() { local t="$1"; shift; if "$@"; then echo "ok    $t"; else echo "FAIL  $t"; bad=1; fi; }
+check "Windows, recovery, installer partitions and the partition table are unchanged" diff before.txt after.txt
+mkdir -p e; mount -o ro "${loop}p1" e; mount -o ro "${loop}p5" m
+check "Windows' boot file is unchanged" cmp shell.efi e/EFI/Microsoft/Boot/bootmgfw.efi
+check "the EFI fallback file is unchanged" cmp shell.efi e/EFI/Boot/bootx64.efi
+check "FloppaOS's boot file is there" test -s e/EFI/FloppaOS/grubx64.efi
+check "the clock is kept like Windows wants it" grep -qx LOCAL m/etc/adjtime
+check "fstab has both partitions" bash -c "grep -q ' / *ext4' m/etc/fstab && grep -q '/boot/efi' m/etc/fstab"
+check "the boot menu lists Windows" grep -q "Windows Boot Manager" m/boot/grub/grub.cfg
+check "nothing from the dual-boot live system was copied" test ! -e m/etc/xdg/autostart/floppaos-dualboot.desktop
+check "the user exists, the live user does not" bash -c "grep -q ^tester: m/etc/passwd && ! grep -q ^floppa: m/etc/passwd"
+check "file capabilities were kept" bash -c "getcap m/usr/bin/newuidmap | grep -q setuid"
+cat m/etc/fstab; du -shx m; cp m/var/log/floppaos-install.log . 2>/dev/null || true
+umount e m; losetup -d "${loop}"
+
+say "First starts"
+start floppaos; vm sleep 9; shot 11-menu; vm sleep 60; shot 12-login
+vm type testtest1 key ret sleep 40; shot 13-desktop; stop
+start windows; vm sleep 8 key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
+exit "${bad}"

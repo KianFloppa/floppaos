@@ -5,13 +5,13 @@
 # the copied live system into a normal installed system. Live ISO only: the installer removes this package and Calamares from what it installs.
 # Sources: installer/ (see installer/README.md).
 pkgname=floppaos-installer
-pkgver=0.15
+pkgver=0.16
 pkgrel=1
 pkgdesc="FloppaOS installer: Calamares settings, branding and helpers (live ISO only)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('calamares' 'ckbcomp' 'floppaos-common' 'sudo' 'kconfig' 'kdialog' 'systemd' 'dbus' 'rsync'
+depends=('calamares' 'ckbcomp' 'floppaos-common' 'sudo' 'kconfig' 'kdialog' 'systemd' 'dbus' 'squashfs-tools'
          'grub' 'efibootmgr' 'os-prober' 'dosfstools' 'mtools' 'e2fsprogs' 'btrfs-progs' 'xfsprogs'
          'ntfs-3g' 'cryptsetup' 'lvm2')
 
@@ -26,6 +26,8 @@ package() {
   install -Dm755 "${root}/installer/grub-quiet.sh" "${pkgdir}/usr/lib/floppaos-installer/grub-quiet"
   # FloppaOS's own Calamares steps (settings.conf: modules-search)
   local m="${pkgdir}/usr/lib/floppaos-installer/calamares-modules"
+  install -Dm644 "${root}/installer/calamares-modules/floppaunpack/module.desc" "${m}/floppaunpack/module.desc"
+  install -Dm644 "${root}/installer/calamares-modules/floppaunpack/main.py" "${m}/floppaunpack/main.py"
   install -Dm644 "${root}/installer/calamares-modules/floppasetup/module.desc" "${m}/floppasetup/module.desc"
   install -Dm644 "${root}/installer/calamares-modules/floppasetup/main.py" "${m}/floppasetup/main.py"
   install -Dm644 "${root}/installer/calamares-modules/floppasecureboot/module.desc" "${m}/floppasecureboot/module.desc"

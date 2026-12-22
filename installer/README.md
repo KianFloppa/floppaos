@@ -35,10 +35,10 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
    kernel signed with it, Fedora's Microsoft-signed shim in front of GRUB (see `secureboot/README.md`). The code
    goes in a root-only file that is deleted right after, and never into the install log. If the setup fails, the
    installation still finishes and FloppaOS starts with Secure Boot off.
-2. **Copy the live system** (`modules/unpackfs.conf`): Arch's live boot keeps the read-only system image
-   mounted at `/run/archiso/airootfs`, also when it copied itself into RAM and unmounted the USB stick.
-   The installer copies that image with rsync, so it needs no internet and installs exactly what was
-   tested live, without anything that changed during the live session.
+2. **Unpack the system** (`calamares-modules/floppaunpack`): the read-only system image is unpacked onto the disk with
+   `unsquashfs`, which uses every processor core. It needs no internet and installs exactly what was tested live,
+   without anything that changed during the live session. Until 0.1.2-preview Calamares' `unpackfs` copied the
+   270,000 files one by one with rsync, which was by far the slowest part of an installation.
 3. **Turn the copy into an installed system** (`target-cleanup.sh`, step "Preparing FloppaOS for its first
    start"). The live image is made for a USB stick, so it carries things an installed PC must not have:
 

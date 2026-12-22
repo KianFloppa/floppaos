@@ -1,0 +1,9 @@
+# FloppaOS: Calamares job that unpacks the system image onto the disk with all processor cores.
+# Installed as /usr/lib/floppaos-installer/calamares-modules/floppaunpack/ (settings.conf, modules-search).
+# SPDX-License-Identifier: GPL-3.0-or-later
+---
+type:       "job"
+name:       "floppaunpack"
+interface:  "python"
+script:     "main.py"
+noconfig:   true
