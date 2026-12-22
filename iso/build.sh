@@ -20,12 +20,25 @@ cp -r /usr/share/archiso/configs/releng "${PROFILE}"
 # Arch's tools for cloud images, its text installer, disk cloning and a second boot manager are not needed:
 # FloppaOS has its own installer (installer/). Removing them also keeps them off installed systems.
 sed -i -E '/^(cloud-init|archinstall|clonezilla|refind)$/d' "${PROFILE}/packages.x86_64"
+# Rescue, network-analysis and server tools of Arch's stick that a gaming desktop does not need. What stays on purpose:
+# the screen reader and braille support, virtual machine helpers, mobile internet, and nbd and
+# mkinitcpio-nfs-utils (Arch's live start-up image is built with them).
+DROP="bcachefs-tools bind darkhttpd ddrescue fsarchiver gpart irssi jfsutils ldns lftp lynx mc ndisc6 nfs-utils nilfs-utils nmap open-iscsi openconnect openpgp-card-tools openvpn partclone partimage ppp pptpclient rp-pppoe screen sdparm sequoia-sq sg3_utils tcpdump testdisk tmux tpm2-tools udftools vim vpnc wvdial xl2tpd"
+sed -i -E "/^(${DROP// /|})$/d" "${PROFILE}/packages.x86_64"
+# Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS supports
+# only AMD graphics cards so far. Put it back when NVIDIA support comes.
+sed -i '/^linux-firmware$/d' "${PROFILE}/packages.x86_64"
+printf 'linux-firmware-%s\n' amd amdgpu atheros broadcom cirrus intel mediatek other radeon realtek ti whence >> "${PROFILE}/packages.x86_64"
 grep -v '^\s*#' "${ROOT}/iso/packages.extra" | sed '/^\s*$/d' >> "${PROFILE}/packages.x86_64"
 sort -u -o "${PROFILE}/packages.x86_64" "${PROFILE}/packages.x86_64"
 
 # Our packages as a local repository (only for building; the finished ISO uses Arch's servers).
 # multilib is needed for the 32-bit graphics drivers games use.
 sed -i 's/^#\[multilib\]/[multilib]/; /^\[multilib\]/{n;s/^#Include/Include/}' "${PROFILE}/pacman.conf"
+# No manuals for programmers and no package documentation: 30,000 small files that slow down every installation.
+# Also applies to updates on installed systems. Licences (/usr/share/licenses) and "man <command>" stay.
+sed -i '/^\[options\]/a NoExtract = usr/share/doc/* usr/share/gtk-doc/* usr/share/man/man2/* usr/share/man/man3/* usr/share/man/man3p/* !usr/share/doc/floppaos*' "${PROFILE}/pacman.conf"
+grep -q '^NoExtract = usr/share/doc' "${PROFILE}/pacman.conf" || { echo "NoExtract did not reach pacman.conf"; exit 1; }
 # The same pacman.conf (multilib on, without the build-only [floppaos] repository below) goes into the image.
 # Otherwise the 32-bit packages games need would get no updates. mkarchiso keeps a pacman.conf from
 # airootfs and sets the package's default one aside as .pacnew (the way Arch's own ISO ships /etc/passwd).

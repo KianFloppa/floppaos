@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Installing is much faster: the installer unpacks the system with every processor core (`floppaunpack`).
+- Smaller: rescue and network-analysis tools (nmap, vim, irssi, old VPN tools ...), NVIDIA firmware (only AMD graphics
+  cards are supported so far), manuals for programmers and package documentation are no longer included.
+
 - **FloppaOS Dual Boot 0.1.0** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
   using the released 0.1.2-preview image. Its installer has no disk page and can only use the partition the app made.
 
