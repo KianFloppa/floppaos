@@ -5,7 +5,7 @@ FloppaOS has one version number for the Setup Pack (`install.sh`) and the ISO, i
 ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of ISO builds is in
 `iso/README.md`.
 
-## Unreleased
+## 0.1.3-preview (2026-12-22)
 
 - Installing is much faster: the installer unpacks the system with every processor core (`floppaunpack`).
 - Smaller: rescue and network-analysis tools (nmap, vim, irssi, old VPN tools ...), NVIDIA firmware (only AMD graphics
