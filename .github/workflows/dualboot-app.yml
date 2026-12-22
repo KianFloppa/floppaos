@@ -8,6 +8,7 @@ on:
       - 'dualboot/**'
       - 'installer/calamares/settings.conf'
       - 'installer/calamares/modules/bootloader.conf'
+      - 'installer/calamares/branding/floppaos/show.qml'
       - '.github/workflows/dualboot-app.yml'
   workflow_dispatch:
 

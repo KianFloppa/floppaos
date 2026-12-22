@@ -65,6 +65,13 @@ fn bootloader() -> Result<String> {
     Ok(text.replace("installEFIFallback: true", "installEFIFallback: false"))
 }
 
+fn slideshow() -> Result<String> {
+    let text = include_str!("../../../installer/calamares/branding/floppaos/show.qml");
+    let old = "restart and remove the USB stick";
+    ensure!(text.contains(old), "the installer's slideshow has changed");
+    Ok(text.replace(old, "restart and pick FloppaOS in the menu"))
+}
+
 /// Minimal "newc" cpio archive, the format Linux start-up images use.
 #[derive(Default)]
 struct Cpio {
@@ -117,6 +124,7 @@ pub fn overlay() -> Result<Vec<u8>> {
     c.file("floppa-dualboot/usr/lib/calamares/modules/bootloader/module.desc", 0o644, include_str!("../../overlay/bootloader-module.desc"));
     c.file("floppa-dualboot/etc/calamares/branding/floppaos/before-you-start.qml", 0o644,
         include_str!("../../overlay/before-you-start.qml"));
+    c.file("floppa-dualboot/etc/calamares/branding/floppaos/show.qml", 0o644, &slideshow()?);
     c.file("floppa-dualboot/etc/xdg/autostart/floppaos-dualboot.desktop", 0o644, include_str!("../../overlay/autostart.desktop"));
     for (name, desc, main) in [
         ("floppadualboot", include_str!("../../overlay/floppadualboot/module.desc"), include_str!("../../overlay/floppadualboot/main.py")),
