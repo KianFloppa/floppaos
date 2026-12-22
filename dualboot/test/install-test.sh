@@ -52,16 +52,16 @@ start() {
 stop() { vm cmd quit >/dev/null 2>&1 || true; wait "${pid}" || true; }
 
 say "Installer"
-start install; N="click 1003,672"
-vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome
+start install; N="click 1003,699"
+vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome; vm window find
 vm $N sleep 4; shot 02-before
 vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
-vm $N sleep 4 click 424,126 type tester sleep 2 click 424,330 type testtest1 click 630,330 type testtest1 sleep 2; shot 05-user
+vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4 $N sleep 4; shot 06-secureboot
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
-vm click 746,421; began=$(date +%s)
+vm click 746,448; began=$(date +%s)
 for i in $(seq 1 40); do
   sleep 15; shot "09-install-$(printf %02d "$i")"
   # The finished system has a boot menu and the installer has let go of the disk (its last step)

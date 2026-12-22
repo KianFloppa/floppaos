@@ -1,5 +1,6 @@
 # Test helper: controls the test PC in QEMU (keys, clicks, screenshots). SPDX-License-Identifier: GPL-3.0-or-later
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -24,10 +25,17 @@ while i<len(sys.argv):
     elif a=='type':
         for ch in v: key(M.get(ch) or ('shift-'+ch.lower() if ch.isupper() else ch))
     elif a=='click':
-        x,y=map(int,v.split(','));w,h=1280,800
+        x,y=map(int,v.split(','));y+=int(open('offset').read()) if os.path.exists('offset') else 0;w,h=1280,800
         c('input-send-event',events=[{"type":"abs","data":{"axis":"x","value":x*32767//w}},{"type":"abs","data":{"axis":"y","value":y*32767//h}}]);time.sleep(.5)
         for d in(True,False):c('input-send-event',events=[{"type":"btn","data":{"down":d,"button":"left"}}]);time.sleep(.2)
     elif a=='sleep':time.sleep(float(v))
     elif a=='shot':
         c('screendump',filename='s.ppm');time.sleep(1);subprocess.run(['convert','s.ppm',''+v])
+    elif a=='window':  # moves later clicks: the installer opens before or after the taskbar, so higher or lower
+        c('screendump',filename='s.ppm');time.sleep(1)
+        with open('s.ppm','rb') as g:
+            g.readline();w=int(g.readline().split()[0]);g.readline();px=g.read()
+        rows=[y for y in range(100,400) if (lambda r:r[0]>200 and 90<r[1]<170 and r[2]<80)(px[(y*w+135)*3:(y*w+135)*3+3])]
+        if not rows:sys.exit('the installer window was not found')
+        open('offset','w').write(str(rows[0]-182));print('installer window offset',rows[0]-182)
     elif a=='cmd':print(c(v))
