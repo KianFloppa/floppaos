@@ -41,11 +41,12 @@ P
 virt-fw-vars -i /usr/share/OVMF/OVMF_VARS_4M.fd --set-json vars.json -o vars.fd >/dev/null
 
 start() {
+  export TZ=Europe/Berlin  # Windows PCs keep local time in the clock
   qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 8192 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
     -drive file=disk.raw,format=raw,if=none,id=d,cache=unsafe,discard=unmap -device nvme,drive=d,serial=floppa \
     -vga std -device qemu-xhci -device usb-tablet -display none -serial "file:serial-$1.log" \
-    -qmp unix:qmp.sock,server,nowait -nic none & pid=$!
+    -qmp unix:qmp.sock,server,nowait -nic none -rtc base=localtime & pid=$!
   sleep 3
 }
 stop() { vm cmd quit >/dev/null 2>&1 || true; wait "${pid}" || true; }
@@ -88,7 +89,9 @@ cat m/etc/fstab; du -shx m; cp m/var/log/floppaos-install.log . 2>/dev/null || t
 umount e m; losetup -d "${loop}"
 
 say "First starts"
-start floppaos; vm sleep 9; shot 11-menu; vm sleep 60; shot 12-login
+# "up" stays on the first entry (FloppaOS) and stops the menu's countdown
+menu() { vm sleep 3 key up key up key up key up key up key up key up key up key up key up key up key up sleep 1; }
+start floppaos; menu; shot 11-menu; vm key ret sleep 60; shot 12-login
 vm type testtest1 key ret sleep 40; shot 13-desktop; stop
-start windows; vm sleep 8 key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
+start windows; menu; vm key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
 exit "${bad}"
