@@ -52,5 +52,6 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 ## Build and test
 
 `cargo build --release` in `app/`. GitHub Actions (`dualboot-app`) builds the .exe and runs the whole way and back on a
-real Windows with a virtual disk. For a new FloppaOS release: update `download.rs`, and check that
+real Windows, with a virtual disk and with the drive that Windows itself runs from. To publish a version: run the
+workflow by hand with `publish`, then put the new name and checksum on the website (`site/index.html`). For a new FloppaOS release: update `download.rs`, and check that
 `overlay/live-hook.sh` still replaces a hook that the ISO runs late (`archiso_pxe_common`).

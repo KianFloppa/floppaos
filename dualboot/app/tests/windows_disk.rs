@@ -17,12 +17,37 @@ fn virtual_disk() {
     whole_way_and_back(n, "T");
 }
 
-/// The drive Windows is running from right now. Only on a throw-away PC (GitHub's).
+/// The same disk steps on the drive Windows is running from right now. Only on a throw-away PC (GitHub's). Its drive
+/// is nearly full, so the partitions are smaller than the app ever makes them.
 #[test]
 #[ignore]
 fn windows_own_drive() {
     let n: u32 = std::env::var("FLOPPA_TEST_C").expect("FLOPPA_TEST_C").parse().unwrap();
-    whole_way_and_back(n, "C");
+    // The app itself refuses this drive: too full
+    let d = disk::probe(None).unwrap().drives.into_iter().find(|d| d.letter == "C").expect("drive C is offered");
+    assert_eq!(d.disk, n);
+    println!("{d:#?}");
+    assert!(steps::max_root(&d) == 0 && steps::plan(&d, steps::MIN_ROOT).is_err());
+
+    let before = hash("C:\\data.bin");
+    let end = (d.offset + d.size) / MIB * MIB;
+    let (root_at, live_at) = (end - 2 * GIB, end - 3 * GIB);
+    let small = (live_at - d.offset) / MIB * MIB;
+    assert!(small >= d.min, "not even 3 GB can be freed");
+    disk::resize(n, &d.guid, d.size, small).unwrap();
+    let live = disk::create(n, live_at, GIB, disk::BASIC_TYPE).unwrap();
+    let root = disk::create(n, root_at, 2 * GIB, disk::LINUX_TYPE).unwrap();
+    let path = disk::format_live(n, &live).unwrap();
+    std::fs::write(Path::new(&path).join("test.txt"), "ok").unwrap();
+    assert_eq!(disk::size_of(n, &d.guid).unwrap(), small);
+    assert_eq!(hash("C:\\data.bin"), before);
+    no_errors("C");
+    disk::delete(n, &root).unwrap();
+    disk::delete(n, &live).unwrap();
+    disk::grow(n, &d.guid, d.size).unwrap();
+    assert_eq!(disk::size_of(n, &d.guid).unwrap(), d.size);
+    assert_eq!(hash("C:\\data.bin"), before);
+    no_errors("C");
 }
 
 fn no_errors(letter: &str) {
