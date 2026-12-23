@@ -159,7 +159,7 @@ impl App {
 
     fn check(&mut self, ctx: &egui::Context) {
         self.page = Page::Checking;
-        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed()));
+        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed());
     }
 
     fn receive(&mut self) {
