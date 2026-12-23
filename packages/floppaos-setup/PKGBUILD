@@ -1,13 +1,13 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=1.2
+pkgver=1.3
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('python' 'kdialog' 'floppaos-common' 'floppaos-shot' 'floppaos-notepad' 'kconfig' 'glib2')
+depends=('python' 'kdialog' 'floppaos-common' 'floppaos-shot' 'floppaos-notepad' 'floppa-browser' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'polkit' 'polkit-kde-agent')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
@@ -24,6 +24,9 @@ package() {
   # "Update FloppaOS": there is no update app otherwise, and searching for "update" found nothing.
   install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
   install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"
+  install -Dm755 "${startdir}/update-system" "${pkgdir}/usr/lib/floppaos/update-system"
+  install -Dm644 "${startdir}/org.floppaos.update.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.update.policy"
+  install -Dm644 "${startdir}/floppaos-update-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-update.desktop"
   install -Dm755 "${startdir}/floppaos-user-defaults" "${pkgdir}/usr/bin/floppaos-user-defaults"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
   # FloppaOS PC check: read-only hardware report (pc-check/), also on the live desktop of the ISO.

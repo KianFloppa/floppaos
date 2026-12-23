@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Update FloppaOS
-Comment=Install the newest system, driver and FloppaOS updates
-Exec=konsole -e floppaos-update
+Comment=Your FloppaOS version, and the newest system, driver and FloppaOS updates
+Exec=floppaos-update
 Icon=system-software-update
 Terminal=false
 Categories=System;Settings;

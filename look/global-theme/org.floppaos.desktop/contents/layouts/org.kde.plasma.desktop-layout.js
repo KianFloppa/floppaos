@@ -28,7 +28,7 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("iconSpacing", 1);
 var pinned = [
     "applications:org.kde.dolphin.desktop",
-    "applications:firefox.desktop",
+    "applications:floppa-browser.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:systemsettings.desktop"
 ];

@@ -36,7 +36,8 @@ lib32-mesa
 lib32-vulkan-radeon
 gamemode
 # Apps
-firefox
+# the default browser (2026-12-23)
+floppa-browser
 # Tools Floppa Setup and the look need
 python
 git

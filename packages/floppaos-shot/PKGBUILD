@@ -2,7 +2,7 @@
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-shot
 pkgver=1.1.9
-pkgrel=1
+pkgrel=2
 pkgdesc="Floppa Shot: screenshots (Print Screen, Win+Shift+S)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-shot"
@@ -10,10 +10,10 @@ license=('MIT')
 depends=('spectacle' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
 options=('!strip' '!debug')
 install=floppaos-shot.install
-_commit=f85873344d864600154920aed4d9004a6618682e
+_commit=eb09ffec1f21e3741459efa00290fcc633e7bca4
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-shot/${_commit}"
 source=("floppa-shot::${_raw}/site/floppa-shot-linux-x86_64" "floppa-shot.png::${_raw}/assets/icon256.png")
-sha256sums=('90f253388410495a9e79c7d18e5e03667f3c6e0f8029bdf53831e25582369dfb'
+sha256sums=('3d0afade5bb713a8981a99a1636e414f37cdd8ab3637ec233050fc99ad887147'
             'e8bd9669affee212f43b46b52c469ee0f94c8644258847cd3e74cf1952059840')
 
 package() {

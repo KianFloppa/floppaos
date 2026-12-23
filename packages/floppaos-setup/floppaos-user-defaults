@@ -1,7 +1,7 @@
 #!/bin/bash
 # Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
 # FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
-done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-1"
+done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0
 TAB=$'\t'
@@ -14,4 +14,6 @@ for a in _launch RectangularRegionScreenShot; do
   kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key "$a" none
 done
 kwriteconfig6 --file kglobalshortcutsrc --group services --group floppa-shot-capture.desktop --key _launch "Print${TAB}Meta+Shift+S"
+# Floppa Browser opens links (replaces an earlier choice once; change it in System Settings any time)
+xdg-settings set default-web-browser floppa-browser.desktop >/dev/null 2>&1
 mkdir -p "$(dirname "$done_file")" && : > "$done_file"

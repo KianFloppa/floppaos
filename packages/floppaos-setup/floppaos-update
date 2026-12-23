@@ -1,20 +1,214 @@
-#!/bin/sh
+#!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# "Update FloppaOS" in the start menu: updates the whole system (Arch Linux and FloppaOS's own packages).
-version() { cat /usr/share/floppaos/version 2>/dev/null || echo "?"; }
-before="$(version)"
-echo "You have FloppaOS ${before}."
-echo "Updating FloppaOS. Type your password when asked (nothing shows while you type)."
-echo
-if sudo pacman -Syu; then
-  echo
-  echo "FloppaOS ${before} -> $(version). FloppaOS packages on this PC:"
-  pacman -Qs floppaos | grep '^local/' | sed 's|^local/|  |'
-  echo
-  echo "Finished. Restart the PC if a new kernel or graphics driver was installed."
-else
-  echo
-  echo "The update did not finish. Check the internet connection and try again."
-fi
-printf 'Press Enter to close. '
-read -r _
+"""FloppaOS Update: the window behind "Update FloppaOS" (start menu and System Settings).
+
+Shows the installed FloppaOS version, looks for updates (checkupdates, no password) and installs them with
+pacman -Syu through pkexec, so the desktop asks for the password in its own dialog. No terminal."""
+import os
+import re
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QFontDatabase, QIcon
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
+                             QVBoxLayout, QWidget)
+
+VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
+LOG = Path(os.environ.get("FLOPPAOS_UPDATE_LOG", "/run/floppaos-update.log"))
+HELPER = os.environ.get("FLOPPAOS_UPDATE_HELPER", "/usr/lib/floppaos/update-system")
+
+
+def version():
+    try:
+        return VERSION_FILE.read_text().strip()
+    except OSError:
+        return "unknown"
+
+
+def progress(log):
+    """(percent, what is happening) from pacman's output."""
+    total = re.search(r"^Packages \((\d+)\)", log, re.M)
+    if not total:
+        return 0, "Getting the list of updates"
+    n = int(total.group(1))
+    done = re.findall(r"^(?:upgrading|installing|reinstalling|downgrading) (\S+?)\.\.\.", log, re.M)
+    if done:
+        return min(95, 40 + 55 * len(done) // n), f"Installing {min(len(done), n)} of {n}: {done[-1]}"
+    got = len(re.findall(r"^ (\S+) downloading\.\.\.", log, re.M))
+    return min(40, 40 * got // n), f"Downloading {min(got, n)} of {n}"
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.installing = False
+        self.setWindowTitle("Update FloppaOS")
+        self.setWindowIcon(QIcon.fromTheme("system-software-update"))
+        self.resize(560, 420)
+
+        icon = QLabel()
+        icon.setPixmap(QIcon.fromTheme("floppaos").pixmap(64, 64))
+        name = QLabel("FloppaOS")
+        f = name.font()
+        f.setPointSize(f.pointSize() + 10)
+        f.setBold(True)
+        name.setFont(f)
+        self.ver = QLabel()
+        titles = QVBoxLayout()
+        titles.addWidget(name)
+        titles.addWidget(self.ver)
+        head = QHBoxLayout()
+        head.addWidget(icon)
+        head.addSpacing(12)
+        head.addLayout(titles, 1)
+
+        self.status = QLabel()
+        f = self.status.font()
+        f.setPointSize(f.pointSize() + 3)
+        self.status.setFont(f)
+        self.status.setWordWrap(True)
+        self.detail = QLabel()
+        self.detail.setWordWrap(True)
+        self.bar = QProgressBar()
+        self.log = QPlainTextEdit(readOnly=True)
+        self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+
+        self.more = QPushButton("Show details", checkable=True)
+        self.more.toggled.connect(self.show_details)
+        self.check = QPushButton("Check for updates")
+        self.check.clicked.connect(self.check_updates)
+        self.go = QPushButton("Update now")
+        self.go.setDefault(True)
+        self.go.clicked.connect(self.install)
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.more)
+        buttons.addStretch()
+        buttons.addWidget(self.check)
+        buttons.addWidget(self.go)
+
+        box = QVBoxLayout(self)
+        box.setContentsMargins(24, 24, 24, 20)
+        box.setSpacing(10)
+        box.addLayout(head)
+        box.addSpacing(10)
+        box.addWidget(self.status)
+        box.addWidget(self.detail)
+        box.addWidget(self.bar)
+        box.addWidget(self.log, 1)
+        self.spacer = QWidget()
+        box.addWidget(self.spacer, 1)
+        box.addLayout(buttons)
+        self.log.hide()
+        self.bar.hide()
+
+        self.timer = QTimer(self, interval=300, timeout=self.follow)
+        self.refresh_version()
+        QTimer.singleShot(0, self.check_updates)
+
+    def refresh_version(self):
+        self.ver.setText("Version " + version())
+
+    def show_details(self, on):
+        self.log.setVisible(on)
+        self.spacer.setVisible(not on)
+        self.more.setText("Hide details" if on else "Show details")
+
+    def state(self, status, detail="", update=False, busy=False):
+        self.status.setText(status)
+        self.detail.setText(detail)
+        self.go.setVisible(update)
+        self.check.setEnabled(not busy)
+
+    def run(self, program, args, done):
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        p.finished.connect(lambda code, _: done(code, bytes(p.readAll()).decode(errors="replace")))
+        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and done(127, f"{program} is missing"))
+        p.start(program, args)
+
+    def check_updates(self):
+        self.state("Looking for updates...", busy=True)
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.run("checkupdates", ["--nocolor"], self.checked)
+
+    def checked(self, code, out):
+        self.bar.hide()
+        self.log.setPlainText(out)
+        names = [l.split()[0] for l in out.splitlines() if " -> " in l]
+        if code == 2:
+            self.state("Your system is up to date.")
+        elif code == 0 and names:
+            shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
+            self.state(f"{len(names)} update{'s' if len(names) != 1 else ''} available", shown, update=True)
+        else:
+            self.state("Could not look for updates.", "Check the internet connection and try again.")
+
+    def install(self):
+        self.installing = True
+        self.state("Updating FloppaOS", "Type your password in the window that opens.", busy=True)
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.before = version()
+        try:
+            self.old_log = LOG.stat().st_mtime_ns
+        except OSError:
+            self.old_log = None
+        self.timer.start()
+        self.run("pkexec", [HELPER], self.installed)
+
+    def new_log(self):
+        try:
+            if LOG.stat().st_mtime_ns == self.old_log:
+                return ""
+            return LOG.read_text(errors="replace")
+        except OSError:
+            return ""
+
+    def follow(self):
+        text = self.new_log()
+        if not text:
+            return
+        percent, what = progress(text)
+        self.bar.setRange(0, 100 if percent else 0)
+        self.bar.setValue(percent)
+        self.detail.setText(what + ". Do not turn off the PC.")
+        if text != self.log.toPlainText():
+            self.log.setPlainText(text)
+            self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+
+    def installed(self, code, out):
+        self.follow()
+        self.timer.stop()
+        self.installing = False
+        self.bar.hide()
+        self.refresh_version()
+        if code == 0:
+            now = version()
+            self.state("Your system is up to date.",
+                       (f"FloppaOS {self.before} is now {now}. " if now != self.before else "")
+                       + "Restart the PC to finish.")
+        elif code in (126, 127) and not self.new_log():
+            self.state("Nothing was changed.", out.strip() or "The password was not accepted.", update=True)
+        else:
+            self.state("The update did not finish.", "Show details says why.", update=True)
+            self.log.appendPlainText(out)
+
+    def closeEvent(self, event):
+        if self.installing:   # closing in the middle of an update helps nobody
+            event.ignore()
+            self.showMinimized()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("floppaos-update")
+    app.setDesktopFileName("floppaos-update")
+    w = Window()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

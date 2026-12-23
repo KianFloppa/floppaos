@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Floppa Browser** is the default browser (`floppa-browser` 1.0.2) and takes Firefox's place in the image.
+- **Screenshots:** the capture screen goes properly full screen; it was squashed.
+- **Update FloppaOS** is a window instead of a terminal (`floppaos-setup` 1.3): your version, whether updates are
+  there, one button with a progress bar. Also listed in System Settings.
 - **Floppa Launcher in the taskbar** has its own icon from the start, not a game controller (`floppaos-setup` 1.2). On
   an installed PC the launcher repairs it by itself from version 3.12.2 on. Its tray menu is the black one from Windows.
 - **Floppa Shot** is the screenshot app (`floppaos-shot`): in the app list, on Print Screen and Win+Shift+S.

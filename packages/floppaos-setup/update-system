@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run as root by "Update FloppaOS" (pkexec). The output goes to a log file the window reads, not to a pipe, so
+# pacman carries on even if the window goes away.
+umask 022
+LC_ALL=C exec pacman -Syu --noconfirm --noprogressbar --color never >/run/floppaos-update.log 2>&1

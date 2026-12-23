@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Update FloppaOS
+Comment=Version and system updates
+Exec=floppaos-update
+Icon=system-software-update
+Terminal=false
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=1
