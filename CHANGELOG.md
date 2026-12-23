@@ -13,7 +13,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Smaller: rescue and network-analysis tools (nmap, vim, irssi, old VPN tools ...), NVIDIA firmware (only AMD graphics
   cards are supported so far), manuals for programmers and package documentation are no longer included. Full list: `docs/removed-packages.md`.
 
-- **FloppaOS Dual Boot 0.1.1** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
+- **FloppaOS Dual Boot 0.1.2** (`dualboot/`): a Windows app that installs FloppaOS next to Windows without a USB stick,
   using this image. Its installer has no disk page and can only use the partition the app made.
 
 ## 0.1.2-preview (2026-11-22)

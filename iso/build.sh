@@ -35,7 +35,7 @@ sort -u -o "${PROFILE}/packages.x86_64" "${PROFILE}/packages.x86_64"
 # Our packages as a local repository (only for building; the finished ISO uses Arch's servers).
 # multilib is needed for the 32-bit graphics drivers games use.
 sed -i 's/^#\[multilib\]/[multilib]/; /^\[multilib\]/{n;s/^#Include/Include/}' "${PROFILE}/pacman.conf"
-# No manuals for programmers and no package documentation: 30,000 small files that slow down every installation.
+# No manuals for programmers and no package documentation: 27,000 small files that slow down every installation.
 # Also applies to updates on installed systems. Licences (/usr/share/licenses) and "man <command>" stay.
 sed -i '/^\[options\]/a NoExtract = usr/share/doc/* usr/share/gtk-doc/* usr/share/man/man2/* usr/share/man/man3/* usr/share/man/man3p/* !usr/share/doc/floppaos*' "${PROFILE}/pacman.conf"
 grep -q '^NoExtract = usr/share/doc' "${PROFILE}/pacman.conf" || { echo "NoExtract did not reach pacman.conf"; exit 1; }

@@ -3,7 +3,7 @@
 """FloppaOS installer step "floppaunpack": put the system on the disk, fast.
 
 Calamares' own unpackfs step copies the mounted image file by file with rsync, on one processor core. The image
-has about 270,000 files, so that is the slowest part of an installation. unsquashfs unpacks the same read-only
+has almost 200,000 files, so that is the slowest part of an installation. unsquashfs unpacks the same read-only
 image directly with every core (all of it in 8 seconds on two cores, 2026-12-22). The result is the same: the untouched
 image, with owners, permissions and capabilities.
 """

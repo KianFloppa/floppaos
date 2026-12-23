@@ -23,7 +23,7 @@
 <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/bricolage.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=5">
+<link rel="stylesheet" href="/assets/site.css?v=6">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://floppaos.pages.dev/#website","url":"https://floppaos.pages.dev/","name":"FloppaOS","inLanguage":"en","publisher":{"@id":"https://kianfloppa.pages.dev/#kian"}},{"@context":"https://schema.org","@type":"Person","@id":"https://kianfloppa.pages.dev/#kian","name":"KianFloppa","url":"https://kianfloppa.pages.dev/home/"},{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FloppaOS","url":"https://floppaos.pages.dev/","description":"A free, open-source gaming Linux based on Arch Linux, with a Windows 11-style desktop on pure black.","applicationCategory":"Operating system","operatingSystem":"Linux","isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","image":"https://floppaos.pages.dev/assets/start-menu.jpg","author":{"@id":"https://kianfloppa.pages.dev/#kian"}}]</script>
 </head>
 <body id="top">
@@ -36,9 +36,11 @@
     <p class="lede">A free gaming Linux with the desktop you know from Windows&nbsp;11: a start button, a start menu with search, a taskbar and the same keyboard shortcuts. Everything is pure black, made for OLED screens.</p>
     <p class="status"><span class="dot" aria-hidden="true"></span>Version 0.1.3 preview. <strong>Currently only for AMD graphics cards.</strong></p>
     <p class="actions">
-      <a class="button primary" href="#download">Download the preview</a>
+      <a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.2.exe" download>Install from Windows, no USB stick</a>
+      <a class="button" href="#iso">Download the ISO</a>
       <a class="button" href="#try">Try the Setup Pack</a>
     </p>
+    <p class="hint">FloppaOS Dual Boot is a small Windows app that puts FloppaOS next to Windows. Back up your files first. <a href="#download">How it works</a></p>
   </header>
 
   <figure class="screen">
@@ -67,7 +69,7 @@
       </div>
       <div>
         <dt>Next to Windows</dt>
-        <dd>The installer can put FloppaOS next to Windows. Tick Secure Boot in the installer and FloppaOS starts with Secure Boot on, so Windows games that need it keep working.</dd>
+        <dd>FloppaOS installs next to Windows, right from Windows and without a USB stick. Tick Secure Boot in the installer and FloppaOS starts with Secure Boot on, so Windows games that need it keep working.</dd>
       </div>
       <div>
         <dt>Free and open source</dt>
@@ -86,13 +88,31 @@ cd floppaos
   </section>
 
   <section id="download" aria-labelledby="download-h">
-    <h2 id="download-h">Download the FloppaOS ISO</h2>
+    <h2 id="download-h">Install FloppaOS next to Windows, without a USB stick</h2>
     <div class="warning" role="note">
-      <p><strong>No warranty.</strong> FloppaOS is a free hobby project made by one person. Installing it is at your own risk. Back up your files first, especially if you install FloppaOS next to Windows.</p>
+      <p><strong>No warranty.</strong> FloppaOS is a free hobby project. Installing it is at your own risk. Back up your files first, especially if you install FloppaOS next to Windows.</p>
       <p><strong>AMD graphics cards only, for now.</strong> NVIDIA and Intel graphics are not supported yet.</p>
     </div>
+    <p>FloppaOS Dual Boot runs in Windows. It downloads FloppaOS, makes room on your drive and starts the installer. That installer has no "erase disk" button and only uses the new partition. The app can also remove FloppaOS again.</p>
+    <p class="actions"><a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.2.exe" download>Download FloppaOS Dual Boot for Windows</a></p>
+    <ol class="steps">
+      <li>Back up your important files and open the app. Windows warns about it because it is not signed yet.</li>
+      <li>Choose the drive and the size, then click "Prepare FloppaOS".</li>
+      <li>If Secure Boot is on, the app helps you to switch it off.</li>
+      <li>Click "Restart and install". From then on, a menu at every start lets you choose FloppaOS or Windows.</li>
+    </ol>
+    <p>The app is new. It passed its tests on Windows and in a virtual PC, but has not been used on a real PC yet. Its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">b0f96801a8e6afe68b380ac8a203bf940dd20ae66cc36d5757ec09ab9b4eae4d</code></p>
+    <dl class="needs">
+      <div><dt>Windows</dt><dd>10 or 11, started with UEFI</dd></div>
+      <div><dt>Disk</dt><dd>About 65 GB free</dd></div>
+      <div><dt>Graphics</dt><dd>AMD Radeon only, for now</dd></div>
+    </dl>
+  </section>
+
+  <section id="iso" aria-labelledby="iso-h">
+    <h2 id="iso-h">Or download the ISO for a USB stick</h2>
     <p>Version 0.1.3 preview, December 2026. It has been tested in virtual machines, not yet on many real PCs. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.1.3-preview">release notes</a>.</p>
-    <p class="actions"><a class="button primary" href="/download/floppaos-0.1.3-preview-x86_64.iso" download>Download the ISO (2.3 GB)</a></p>
+    <p class="actions"><a class="button" href="/download/floppaos-0.1.3-preview-x86_64.iso" download>Download the ISO (2.3 GB)</a></p>
     <p>Check the download: its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">2e85ae0b4d8a23567a7ddbf5a9234ed526f4297d99366e9c05dc0e7862f0742e</code><br>On Windows type <code>Get-FileHash floppaos-0.1.3-preview-x86_64.iso</code> in PowerShell, on Linux <code>sha256sum floppaos-0.1.3-preview-x86_64.iso</code>.</p>
     <p>To install, write it to a USB stick, for example with Rufus in DD Image mode, switch Secure Boot off for the stick, start the PC from it and double-click "Install FloppaOS". The <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/install-guide.md">install guide</a> has every step, also for a virtual machine.</p>
     <dl class="needs">
@@ -110,7 +130,7 @@ cd floppaos
       <li>FloppaOS and the Setup Pack come with no warranty. Use them at your own risk and back up your files first.</li>
       <li>Some online games with kernel anti-cheat only run on Windows. Keep Windows and install FloppaOS next to it.</li>
       <li>The USB stick starts with Secure Boot switched off. The installed FloppaOS can run with it on.</li>
-      <li>FloppaOS is made by one person and has been tested in virtual machines so far. The full 0.1.0, without "preview", comes after tests on real PCs.</li>
+      <li>FloppaOS has been tested in virtual machines so far. The full 0.1.0, without "preview", comes after tests on real PCs.</li>
     </ul>
   </section>
 

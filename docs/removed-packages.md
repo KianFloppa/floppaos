@@ -1,7 +1,7 @@
 # What FloppaOS leaves out
 
 FloppaOS is built from Arch Linux's live image, which is also a rescue stick for technicians. Since 0.1.3-preview the parts a
-gaming desktop does not need are left out: **96 packages (299 MB)** and about 35,000 documentation files (200 MB).
+gaming desktop does not need are left out: **96 packages (299 MB)** and about 27,000 documentation files (200 MB).
 
 Everything here can be installed again: `sudo pacman -S <package>`. The list is made in `iso/build.sh` (`DROP`).
 

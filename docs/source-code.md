@@ -38,7 +38,7 @@ the contact in the [legal imprint](https://mein.online-impressum.de/kianfloppa/)
 
 ## No warranty
 
-FloppaOS is a free hobby project made by one person. It comes with no warranty: installing it is at your own
+FloppaOS is a free hobby project. It comes with no warranty: installing it is at your own
 risk. Back up your files first, especially if you install FloppaOS next to Windows. Each program keeps its own
 licence; FloppaOS's own files are under the GPL-3.0-or-later ([LICENSE](../LICENSE)), whose sections 15 and 16
 say the same. The name FloppaOS, the caracal logo and the artwork are not under the GPL

@@ -139,6 +139,8 @@ h1 {
 .button.primary { border-color: var(--amber); background: var(--amber); color: var(--black); }
 .button.primary:hover { border-color: #ffc46b; background: #ffc46b; }
 
+.hint { max-width: 36rem; margin: 1.1rem 0 0; color: var(--ash); font-size: 1rem; }
+
 /* The screenshot: black on black, so only a thin edge shows where the screen ends. */
 
 .screen { margin: 0 0 clamp(4rem, 10vh, 7rem); }
@@ -316,3 +318,6 @@ pre code { font-size: inherit; }
    select text or double-click. Normal text stays selectable, typing in fields always works. */
 img,picture,video,canvas,svg,button,summary,select,[role=button],[role=tab],input[type=button],input[type=submit],input[type=reset],a[class*="btn" i],a[class*="button" i],.chip,.tab,header:not(.hero),nav,a.start{-webkit-user-select:none;user-select:none}
 input:not([type=button]):not([type=submit]):not([type=reset]),textarea,[contenteditable]:not([contenteditable=false]){-webkit-user-select:text;user-select:text}
+
+.steps { max-width: var(--measure); margin: 1.5rem 0; padding-left: 1.4rem; }
+.steps li { margin-bottom: .5rem; padding-left: .25rem; }

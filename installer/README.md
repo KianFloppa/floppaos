@@ -38,7 +38,7 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
 2. **Unpack the system** (`calamares-modules/floppaunpack`): the read-only system image is unpacked onto the disk with
    `unsquashfs`, which uses every processor core. It needs no internet and installs exactly what was tested live,
    without anything that changed during the live session. Until 0.1.2-preview Calamares' `unpackfs` copied the
-   270,000 files one by one with rsync, which was by far the slowest part of an installation.
+   almost 200,000 files one by one with rsync, which was by far the slowest part of an installation.
 3. **Turn the copy into an installed system** (`target-cleanup.sh`, step "Preparing FloppaOS for its first
    start"). The live image is made for a USB stick, so it carries things an installed PC must not have:
 

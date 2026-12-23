@@ -5,7 +5,7 @@ Two ways to get FloppaOS. The ISO is a preview (0.1.3-preview), tested in virtua
 
 > **FloppaOS currently only supports AMD graphics cards (Radeon). NVIDIA and Intel come later.**
 >
-> **No warranty.** FloppaOS is a free hobby project made by one person. Installing it, or the Setup Pack, is at
+> **No warranty.** FloppaOS is a free hobby project. Installing it, or the Setup Pack, is at
 > your own risk. Back up your files first, especially if you install FloppaOS next to Windows.
 
 | | Way 1: Setup Pack | Way 2: FloppaOS ISO |
@@ -62,9 +62,9 @@ Update later: `cd floppaos && git pull && ./install.sh`. Undo: `./uninstall.sh` 
 ## Way 3: next to Windows, without a USB stick
 
 **FloppaOS Dual Boot** ([dualboot/README.md](../dualboot/README.md)) is a Windows app that does the preparation: it
-downloads FloppaOS, makes room on the drive and starts the installer at the next restart. New, not yet tested on many PCs.
+downloads FloppaOS, makes room on the drive and starts the installer at the next restart. New, not yet used on a real PC.
 
-1. Back up your important files. Open `FloppaOS-Dual-Boot.exe` and allow admin rights.
+1. Back up your important files. Open FloppaOS Dual Boot ([download](https://floppaos.pages.dev/#download)) and allow admin rights.
 2. Pick the drive and how much space FloppaOS gets, then **Prepare FloppaOS**.
 3. Secure Boot on? Use **Restart into PC settings**, switch it off, start Windows and open the app again.
 4. **Restart and install.** Choose language, keyboard, name and password. There is no disk page.
