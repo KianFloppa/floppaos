@@ -30,7 +30,8 @@ function fileHeaders(name, object) {
   object.writeHttpMetadata(h);
   const type = name.endsWith(".iso") ? "application/x-iso9660-image" : name.endsWith(".exe") ? "application/vnd.microsoft.portable-executable" : "text/plain; charset=utf-8";
   h.set("Content-Type", type);
-  h.set("Content-Disposition", `attachment; filename="${name}"`);
+  // The app updates itself, so its saved file has no version in the name
+  h.set("Content-Disposition", `attachment; filename="${name.replace(/^(FloppaOS-Dual-Boot)-[0-9.]+(\.exe)$/, "$1$2")}"`);
   h.set("Accept-Ranges", "bytes");
   h.set("ETag", object.httpEtag);
   h.set("Last-Modified", object.uploaded.toUTCString());
