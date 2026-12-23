@@ -166,6 +166,7 @@ impl App {
         }
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
+            let _awake = dualboot::awake::Awake::new();
             let msg = job(&tx);
             let _ = tx.send(msg);
             ctx.request_repaint();

@@ -171,6 +171,9 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, pause: Vec<String>, 
         None => download::get(dir, say)?,
     };
 
+    say("Checking the drive for errors. This can take a few minutes", 0.0);
+    disk::check_filesystem(&d.letter)?;
+
     say("Making room next to Windows", 0.0);
     let mut s = State {
         disk: d.disk, letter: d.letter.clone(), win_guid: d.guid.clone(), win_size_before: d.size,

@@ -6,7 +6,8 @@ A Windows app that installs FloppaOS next to Windows **without a USB stick**. It
 
 1. **Checks the PC:** UEFI, memory, power, free space, Secure Boot, BitLocker, graphics card. USB drives are never offered.
 2. **Downloads** the released FloppaOS image and checks its SHA-256. Nothing on the disk changes before that.
-3. **Makes room:** Windows shrinks its own drive (files stay). In the freed space, and only there, it makes
+3. **Makes room:** first Windows checks the drive for errors (read only; with errors the app stops). The PC is kept
+   awake while the app works. Then Windows shrinks its own drive (files stay). In the freed space, and only there, it makes
    `[Windows drive] [installer, 3.5 GB, FAT32] [FloppaOS]`. Is the page file or hibernation file in the way, one button turns
    both off and restarts; when FloppaOS is prepared, the app puts back exactly what was set before.
    Is the Windows change journal (`$UsnJrnl`) in the way, one button deletes it (no restart; Windows makes a new one).

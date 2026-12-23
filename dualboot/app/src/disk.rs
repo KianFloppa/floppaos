@@ -128,6 +128,15 @@ $bat=@(Get-CimInstance Win32_Battery -EA SilentlyContinue | Where-Object {{ $_.B
     Ok(pc)
 }
 
+/// Windows reads through the file system without changing it. A damaged one must not be made smaller.
+pub fn check_filesystem(letter: &str) -> Result<()> {
+    ensure!(letter.len() == 1 && letter.chars().all(|c| c.is_ascii_alphabetic()), "bad drive letter");
+    let found = powershell(&format!("[string](Repair-Volume -DriveLetter {letter} -Scan)"))
+        .with_context(|| format!("Drive {letter}: could not be checked for errors. Nothing was changed"))?;
+    ensure!(found == "NoErrorsFound", "Windows found errors on drive {letter}: ({found}). Nothing was changed. Open Terminal (Admin), type chkdsk {letter}: /f, restart the PC and try again.");
+    Ok(())
+}
+
 fn by_id(disk: u32, guid: &str) -> Result<String> {
     Ok(format!(
         "$p=@(Get-Partition -DiskNumber {disk} | Where-Object {{ $_.Guid -eq '{}' }}); if($p.Count -ne 1){{ throw 'The partition was not found on the disk.' }}; $p=$p[0]\n",
