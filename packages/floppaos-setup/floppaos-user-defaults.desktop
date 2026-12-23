@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=FloppaOS user defaults
+Exec=floppaos-user-defaults
+NoDisplay=true
+OnlyShowIn=KDE;

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
+# FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
+done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-1"
+[ -e "$done_file" ] && exit 0
+[ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0
+TAB=$'\t'
+kwriteconfig6 --file kdeglobals --group KDE --key DefaultDarkLookAndFeel org.floppaos.desktop
+for a in _launch RectangularRegionScreenShot; do
+  # free the keys in the running shortcut service, and keep them free in the file
+  gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+    --method org.kde.KGlobalAccel.setForeignShortcutKeys "['org.kde.spectacle.desktop', '$a', 'Spectacle', '$a']" \
+    "[([0,0,0,0],)]" >/dev/null 2>&1
+  kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.spectacle.desktop --key "$a" none
+done
+kwriteconfig6 --file kglobalshortcutsrc --group services --group floppa-shot-capture.desktop --key _launch "Print${TAB}Meta+Shift+S"
+mkdir -p "$(dirname "$done_file")" && : > "$done_file"

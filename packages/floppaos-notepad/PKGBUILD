@@ -1,0 +1,25 @@
+# FloppaOS: Floppad (Floppa Notepad) as a system package. The released Linux build of github.com/KianFloppa/floppa-notepad,
+# pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
+pkgname=floppaos-notepad
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="Floppad (Floppa Notepad): the FloppaOS text editor"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppa-notepad"
+license=('MIT')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
+backup=('etc/xdg/mimeapps.list')
+options=('!strip' '!debug')
+_commit=c92110fe20040781a6164586573d4daa8cb3ac7f
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-notepad/${_commit}"
+source=("floppa-notepad::${_raw}/site/floppa-notepad-linux-x86_64" "floppa-notepad.png::${_raw}/assets/icon256.png")
+sha256sums=('a2adcd53b09b69382b6ec33ce8a7912b66249a6d764cc22fbc01cdbfb7d6f2ab'
+            'b91ae2f620739b64ac66b5847f89fc873c5a90699a5a4cf3d73413d3e91dd691')
+
+package() {
+  install -Dm755 "${srcdir}/floppa-notepad" "${pkgdir}/usr/bin/floppa-notepad"
+  install -Dm644 "${srcdir}/floppa-notepad.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-notepad.png"
+  install -Dm644 "${startdir}/floppa-notepad.desktop" "${pkgdir}/usr/share/applications/floppa-notepad.desktop"
+  # Text files open in Floppad (a user's own choice in ~/.config/mimeapps.list still wins).
+  install -Dm644 "${startdir}/mimeapps.list" "${pkgdir}/etc/xdg/mimeapps.list"
+}

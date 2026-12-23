@@ -1,6 +1,6 @@
 # FloppaOS: files shared by the other FloppaOS packages (for now: the FloppaOS mark as an icon).
 pkgname=floppaos-common
-pkgver=0.3
+pkgver=0.4
 pkgrel=1
 pkgdesc="FloppaOS: shared files (the FloppaOS icon)"
 arch=('any')
@@ -12,5 +12,6 @@ install=floppaos-common.install
 package() {
   local root="${startdir}/../.."
   install -Dm644 "${root}/look/assets/floppaos-start.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos.svg"
+  install -Dm644 "${startdir}/50-floppaos-audio.conf" "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/50-floppaos-audio.conf"
   install -Dm644 "${root}/VERSION" "${pkgdir}/usr/share/floppaos/version"
 }

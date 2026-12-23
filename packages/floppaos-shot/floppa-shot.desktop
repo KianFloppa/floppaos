@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Shot
+GenericName=Screenshot tool
+Comment=Take a screenshot, mark it up, copy the text
+Exec=floppa-shot
+Icon=floppa-shot
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=screenshot;snip;snipping;capture;print;
+StartupWMClass=floppa-shot

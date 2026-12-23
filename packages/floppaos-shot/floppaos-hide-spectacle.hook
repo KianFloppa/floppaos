@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = spectacle
+
+[Action]
+Description = Keeping Spectacle out of the app list (Floppa Shot is the screenshot app)
+When = PostTransaction
+Exec = /usr/bin/floppaos-hide-spectacle

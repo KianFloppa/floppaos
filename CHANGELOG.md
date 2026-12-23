@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Floppa Shot** is the screenshot app (`floppaos-shot`): in the app list, on Print Screen and Win+Shift+S.
+  Spectacle leaves the app list; it stays installed because Floppa Shot still reads the screen through it.
+- **Floppad** (Floppa Notepad) is the text editor (`floppaos-notepad`) and opens text files; Kate is no longer in
+  the image (on installed PCs it stays).
+- **Sound:** a headset is picked over a microphone's headphone jack, a real microphone over a webcam's.
+- **Dark mode** switch uses the FloppaOS theme, not Breeze Dark.
 - **Floppa Setup** is one question about the Floppa Launcher (no more list of checks), comes once, and no longer
   opens in the live system (`floppaos-setup` 1.0).
 - **Steam** is preinstalled from the next FloppaOS image on. On an installed PC: `sudo pacman -S steam`.

@@ -1,0 +1,3 @@
+post_install() { /usr/bin/floppaos-hide-spectacle; }
+post_upgrade() { /usr/bin/floppaos-hide-spectacle; }
+post_remove() { rm -f /usr/local/share/applications/org.kde.spectacle.desktop; }

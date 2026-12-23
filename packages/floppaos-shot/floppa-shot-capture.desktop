@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Shot capture
+Exec=floppa-shot --capture
+Icon=floppa-shot
+Terminal=false
+NoDisplay=true
+X-KDE-Shortcuts=Print,Meta+Shift+S

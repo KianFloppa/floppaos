@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Floppad
+GenericName=Text Editor (Floppa Notepad)
+Comment=Fast, lightweight notepad. No AI, no account, no bloat.
+Exec=floppa-notepad %F
+Icon=floppa-notepad
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/x-log;text/markdown;application/json;text/csv;application/xml;text/x-ini;
+StartupWMClass=floppa-notepad
+Keywords=text;editor;notepad;floppa;floppad;

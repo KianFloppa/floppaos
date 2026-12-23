@@ -48,6 +48,9 @@ floppaos-common
 floppaos-theme-parts
 floppaos-look
 floppaos-setup
+# our own screenshot app and text editor (2026-12-23)
+floppaos-shot
+floppaos-notepad
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
 floppaos-no-online-accounts
@@ -83,7 +86,6 @@ ark
 unzip
 gwenview
 okular
-kate
 kcalc
 haruna
 kinfocenter

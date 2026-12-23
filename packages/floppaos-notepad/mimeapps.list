@@ -1,0 +1,8 @@
+[Default Applications]
+text/plain=floppa-notepad.desktop
+text/x-log=floppa-notepad.desktop
+text/markdown=floppa-notepad.desktop
+application/json=floppa-notepad.desktop
+text/csv=floppa-notepad.desktop
+application/xml=floppa-notepad.desktop
+text/x-ini=floppa-notepad.desktop
