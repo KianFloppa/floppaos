@@ -253,6 +253,11 @@ PlasmoidItem {
 
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
+            text: "Task Manager"
+            icon.name: "utilities-system-monitor"
+            onTriggered: executable.connectSource("plasma-systemmonitor #" + Date.now())
+        },
+        PlasmaCore.Action {
             text: i18n("Edit Applications…")
             icon.name: "kmenuedit"
             visible: Plasmoid.immutability !== PlasmaCore.Types.SystemImmutable

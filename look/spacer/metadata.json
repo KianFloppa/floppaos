@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "FloppaOS" }],
+    "Category": "Windows and Tasks",
+    "Description": "The empty part of the taskbar, with Task Manager in its right-click menu",
+    "Icon": "floppaos",
+    "Id": "org.floppaos.spacer",
+    "License": "GPL-3.0+",
+    "Name": "FloppaOS taskbar space",
+    "Version": "1.0"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

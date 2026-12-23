@@ -1,6 +1,20 @@
 #!/bin/bash
 # Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
 # FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
+# Taskbars that already exist: swap KDE's spacer for FloppaOS's (Task Manager on right-click), once.
+taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-1"
+if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spacer ]; then
+  script='panels().forEach(function (p) { p.widgets("org.kde.plasma.panelspacer").forEach(function (old) {
+    var i = old.index; var w = p.addWidget("org.floppaos.spacer"); if (w) { old.remove(); w.index = i; } }); });
+    print("floppaos-ok")'
+  for _ in 1 2 3 4 5 6; do   # at login the desktop may still be starting
+    out="$(gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+      --method org.kde.PlasmaShell.evaluateScript "$script" 2>/dev/null)"
+    if [[ $out == *floppaos-ok* ]]; then mkdir -p "$(dirname "$taskbar_done")" && : > "$taskbar_done"; break; fi
+    sleep 5
+  done
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0

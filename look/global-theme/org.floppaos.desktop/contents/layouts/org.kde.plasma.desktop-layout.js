@@ -39,7 +39,12 @@ try {
 } catch (e) {}
 tasks.writeConfig("launchers", pinned);
 
-p.addWidget("org.kde.plasma.panelspacer");
+// The empty space: FloppaOS's own (right-click has Task Manager), KDE's spacer if it is missing.
+var spacer = "org.kde.plasma.panelspacer";
+try {
+    if (knownWidgetTypes.indexOf("org.floppaos.spacer") >= 0) { spacer = "org.floppaos.spacer"; }
+} catch (e) {}
+p.addWidget(spacer);
 p.addWidget("org.kde.plasma.systemtray");
 
 var clock = p.addWidget("org.kde.plasma.digitalclock");

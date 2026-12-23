@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Task Manager** when you right-click the empty part of the taskbar, or the start button (`floppaos-look` 0.15).
 - **Floppa Browser** is the default browser (`floppa-browser` 1.0.2) and takes Firefox's place in the image.
 - **Screenshots:** the capture screen goes properly full screen; it was squashed.
 - **Update FloppaOS** is a window instead of a terminal (`floppaos-setup` 1.3): your version, whether updates are
