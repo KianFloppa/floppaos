@@ -36,3 +36,9 @@ if [ ! -e /var/lib/floppaos/removed-apps-2 ] && pacman -Qq floppaos-task-manager
     : >/var/lib/floppaos/removed-apps-2
   fi
 fi
+# Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
+if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
+  if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then
+    : >/var/lib/floppaos/removed-kwallet-pam
+  fi
+fi

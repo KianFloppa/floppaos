@@ -50,6 +50,17 @@ for o in json.load(sys.stdin).get("outputs", []):
   fi
 fi
 
+# The FloppaOS logo on black while the desktop loads, and faster window and menu animations, once.
+speed_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/splash-animations-1"
+if [ ! -e "$speed_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  if [ -e /usr/share/plasma/look-and-feel/org.floppaos.desktop/contents/splash/Splash.qml ]; then
+    kwriteconfig6 --file ksplashrc --group KSplash --key Engine KSplashQML
+    kwriteconfig6 --file ksplashrc --group KSplash --key Theme org.floppaos.desktop
+  fi
+  kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0.5
+  mkdir -p "$(dirname "$speed_done")" && : > "$speed_done"
+fi
+
 # Ctrl+Shift+Esc opens Floppa Task Manager, once.
 tm_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskmanager-1"
 if [ ! -e "$tm_done" ] && [ -f /usr/share/applications/floppa-task-manager.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then

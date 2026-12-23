@@ -43,12 +43,12 @@ kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "NoSid
 kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
 kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
 
-# Pure black lock screen and no splash screen at login (OLED). The login screen itself is a system
+# Pure black lock screen, and the FloppaOS logo on black at login (OLED). The login screen itself is a system
 # setting; the floppaos-defaults package makes it black.
 kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin "org.kde.color"
 kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.color --group General --key Color "0,0,0"
-kwriteconfig6 --file ksplashrc --group KSplash --key Engine "none"
-kwriteconfig6 --file ksplashrc --group KSplash --key Theme "None"
+kwriteconfig6 --file ksplashrc --group KSplash --key Engine "KSplashQML"
+kwriteconfig6 --file ksplashrc --group KSplash --key Theme "org.floppaos.desktop"
 
 [ -x /usr/lib/plasma-changeicons ] && /usr/lib/plasma-changeicons Fluent-dark >/dev/null 2>&1 || true
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true

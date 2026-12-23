@@ -5,8 +5,6 @@ plasma-workspace
 kwin
 # Login screen: KDE's Plasma Login Manager (decision 19), with its own System Settings page
 plasma-login-manager
-# Opens the KDE wallet with the login password (Wi-Fi passwords etc.), as in Plasma's own package set
-kwallet-pam
 plasma-nm
 plasma-pa
 kscreen

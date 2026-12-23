@@ -2,7 +2,7 @@
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
 pkgver=0.11
-pkgrel=2
+pkgrel=3
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
@@ -58,7 +58,7 @@ cursorTheme=WinSur-dark-cursors
 [Libinput][Defaults][Pointer]
 PointerAccelerationProfile=1
 CFG
-  # Black lock screen and no splash screen (OLED); floppaos-look sets the same for existing users.
+  # Black lock screen, and the FloppaOS logo on black at login (OLED); floppaos-look sets the same for existing users.
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kscreenlockerrc" <<'CFG'
 [Greeter]
 WallpaperPlugin=org.kde.color
@@ -68,8 +68,8 @@ Color=0,0,0
 CFG
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/ksplashrc" <<'CFG'
 [KSplash]
-Engine=none
-Theme=None
+Engine=KSplashQML
+Theme=org.floppaos.desktop
 CFG
   # Login screen (SDDM): KDE's Breeze login theme on a pure black background with the FloppaOS cursor.
   # The file name sorts before kde_settings.conf, so a theme picked later in System Settings still wins.
