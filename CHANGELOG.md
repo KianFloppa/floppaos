@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Fixed: Update FloppaOS said "Could not look for updates" on every PC (`fakeroot` was missing); it now shows the real reason when something fails (`floppaos-setup` 1.6).
 - **Floppa Media** opens pictures, videos and music (`floppaos-media`); Gwenview and Haruna are removed.
 - **KDE Wallet is off**: no more wallet window when the browser starts (`floppaos-defaults` 0.11).
 - **Task Manager** when you right-click the empty part of the taskbar, or the start button (`floppaos-look` 0.15).

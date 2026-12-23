@@ -143,7 +143,8 @@ class Window(QWidget):
             shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
             self.state(f"{len(names)} update{'s' if len(names) != 1 else ''} available", shown, update=True)
         else:
-            self.state("Could not look for updates.", "Check the internet connection and try again.")
+            why = (out.strip().splitlines() or ["No reason was given."])[-1]
+            self.state("Could not look for updates.", why)
 
     def install(self):
         self.installing = True
