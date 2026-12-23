@@ -23,6 +23,14 @@ if [ ! -e "$wallet_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
   mkdir -p "$(dirname "$wallet_done")" && : > "$wallet_done"
 fi
 
+# Floppa Media opens pictures, videos and music (replaces an earlier choice once).
+media_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/media-1"
+media=/usr/share/applications/floppa-media.desktop
+if [ ! -e "$media_done" ] && [ -f "$media" ]; then
+  IFS=';' read -ra types <<<"$(sed -n 's/^MimeType=//p' "$media")"
+  xdg-mime default floppa-media.desktop "${types[@]}" >/dev/null 2>&1 && mkdir -p "$(dirname "$media_done")" && : > "$media_done"
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0

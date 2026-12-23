@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Media
+GenericName=Media Viewer
+Comment=Pictures, videos and music. No AI, no account, no bloat.
+Exec=floppa-media %f
+Icon=floppa-media
+Terminal=false
+Categories=AudioVideo;Graphics;Viewer;Player;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/x-icon;image/tiff;image/x-tga;image/avif;image/heic;image/jxl;video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/x-ms-wmv;video/mpeg;video/mp2t;video/3gpp;video/ogg;video/x-flv;audio/mpeg;audio/flac;audio/x-wav;audio/ogg;audio/opus;audio/mp4;audio/aac;audio/x-ms-wma;audio/x-aiff;audio/x-matroska;
+StartupWMClass=floppa-media
+Keywords=image;photo;video;music;player;viewer;

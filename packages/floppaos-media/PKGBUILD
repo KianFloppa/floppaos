@@ -1,0 +1,22 @@
+# FloppaOS: Floppa Media as a system package. The released Linux build of github.com/KianFloppa/floppa-media,
+# pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
+pkgname=floppaos-media
+pkgver=1.0.2
+pkgrel=1
+pkgdesc="Floppa Media: the FloppaOS picture viewer and video/music player"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppa-media"
+license=('MIT')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils' 'mpv' 'curl')
+options=('!strip' '!debug')
+_commit=d428c58c85af677def77d3c82b55f6cbac708feb
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-media/${_commit}"
+source=("floppa-media::${_raw}/site/floppa-media-linux-x86_64" "floppa-media.png::${_raw}/assets/icon256.png")
+sha256sums=('d3b8d35c494dc1082ce8bc65e3b800ffb0b24c011d3c6c99ae974869274c8dc8'
+            '154e7bdb897d1483b9461a0b2610e16563cdb507b65a0b7dbe3019a06baa858a')
+
+package() {
+  install -Dm755 "${srcdir}/floppa-media" "${pkgdir}/usr/bin/floppa-media"
+  install -Dm644 "${srcdir}/floppa-media.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-media.png"
+  install -Dm644 "${startdir}/floppa-media.desktop" "${pkgdir}/usr/share/applications/floppa-media.desktop"
+}

@@ -46,7 +46,7 @@
     </entry>
 
     <entry name="favoriteApps" type="StringList">
-      <default>preferred://browser,org.kde.dolphin.desktop,systemsettings.desktop,org.kde.konsole.desktop,floppa-notepad.desktop,org.kde.kcalc.desktop,org.kde.gwenview.desktop,org.kde.haruna.desktop,org.kde.okular.desktop,floppa-shot.desktop,org.kde.plasma-systemmonitor.desktop,org.kde.ark.desktop</default>
+      <default>preferred://browser,org.kde.dolphin.desktop,systemsettings.desktop,org.kde.konsole.desktop,floppa-notepad.desktop,org.kde.kcalc.desktop,floppa-media.desktop,org.kde.okular.desktop,floppa-shot.desktop,org.kde.plasma-systemmonitor.desktop,org.kde.ark.desktop</default>
     </entry>
     <entry name="favoriteSystemActions" type="StringList">
          <label>List of system action favorites.</label>

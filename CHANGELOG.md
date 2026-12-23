@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Floppa Media** opens pictures, videos and music (`floppaos-media`); Gwenview and Haruna are removed.
 - **KDE Wallet is off**: no more wallet window when the browser starts (`floppaos-defaults` 0.11).
 - **Task Manager** when you right-click the empty part of the taskbar, or the start button (`floppaos-look` 0.15).
 - **Floppa Browser** is the default browser (`floppa-browser` 1.0.2) and takes Firefox's place in the image.

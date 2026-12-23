@@ -52,6 +52,8 @@ floppaos-setup
 # our own screenshot app and text editor (2026-12-23)
 floppaos-shot
 floppaos-notepad
+# our own picture viewer and video/music player (2026-12-23)
+floppaos-media
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
 floppaos-no-online-accounts
@@ -85,10 +87,8 @@ spectacle
 ark
 7zip
 unzip
-gwenview
 okular
 kcalc
-haruna
 kinfocenter
 kdegraphics-thumbnailers
 ffmpegthumbs

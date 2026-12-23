@@ -3,4 +3,15 @@
 # Run as root by "Update FloppaOS" (pkexec). The output goes to a log file the window reads, not to a pipe, so
 # pacman carries on even if the window goes away.
 umask 022
-LC_ALL=C exec pacman -Syu --noconfirm --noprogressbar --color never >/run/floppaos-update.log 2>&1
+exec >/run/floppaos-update.log 2>&1
+export LC_ALL=C
+pacman -Syu --noconfirm --noprogressbar --color never || exit
+# Once, after Floppa Media arrived: remove the picture viewer and video player it replaces.
+done_file=/var/lib/floppaos/removed-apps-1
+if [ ! -e "$done_file" ] && pacman -Qq floppaos-media >/dev/null 2>&1; then
+  old=$(pacman -Qq gwenview haruna 2>/dev/null)
+  # shellcheck disable=SC2086
+  { [ -z "$old" ] || pacman -Rns --noconfirm --noprogressbar --color never $old; } &&
+    mkdir -p /var/lib/floppaos && : >"$done_file"
+fi
+exit 0
