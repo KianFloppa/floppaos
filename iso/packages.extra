@@ -41,6 +41,8 @@ firefox
 python
 git
 sudo
+# notify-send, which many scripts and programs use for notifications
+libnotify
 # FloppaOS
 floppaos-common
 floppaos-theme-parts
