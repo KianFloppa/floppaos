@@ -12,6 +12,11 @@ on:
       - 'installer/calamares/branding/floppaos/show.qml'
       - '.github/workflows/dualboot-app.yml'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Put this version on floppaos.pages.dev/download/ when all tests pass'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,14 +67,17 @@ jobs:
           Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel Test | Out-Null
           $b = New-Object byte[] 50000000; (New-Object Random 1).NextBytes($b); [IO.File]::WriteAllBytes('T:\data.bin', $b)
           "FLOPPA_TEST_DISK=$($d.Number)" >> $env:GITHUB_ENV
+          [IO.File]::WriteAllBytes('C:\data.bin', $b)
+          "FLOPPA_TEST_C=$((Get-Partition -DriveLetter C).DiskNumber)" >> $env:GITHUB_ENV
+          Get-Disk | Format-Table -AutoSize; Get-Volume | Format-Table -AutoSize; Get-Partition | Format-Table -AutoSize
       - name: Test
         env:
           FLOPPA_NO_MANIFEST: '1'
-        run: cargo test --locked -- --include-ignored --nocapture
+        run: cargo test --locked -- --include-ignored --nocapture --test-threads=1
       - name: Disk after the test
         if: always()
         shell: pwsh
-        run: Get-Partition -DiskNumber $env:FLOPPA_TEST_DISK | Format-Table -AutoSize
+        run: Get-Partition | Format-Table -AutoSize
 
   # The whole installation next to a stand-in Windows, in a virtual PC with hardware acceleration (dualboot/test/)
   install:
@@ -99,3 +107,33 @@ jobs:
         with:
           name: install-test
           path: /tmp/shots/
+
+  # Only by hand: the tested .exe goes to the public folder release/ of the R2 bucket (functions/download/)
+  publish:
+    if: inputs.publish
+    needs: [windows, install]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          name: FloppaOS-Dual-Boot
+          path: out
+      - name: Upload
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone >/dev/null
+          name="FloppaOS-Dual-Boot-$(sed -n 's/^version = "\(.*\)"/\1/p' dualboot/app/Cargo.toml | head -1).exe"
+          sum="$(sha256sum out/FloppaOS-Dual-Boot.exe | cut -d' ' -f1)"
+          echo "${sum}  ${name}" | tee "out/${name}.sha256"
+          rclone copyto out/FloppaOS-Dual-Boot.exe "r2:${BUCKET}/release/${name}"
+          rclone copyto "out/${name}.sha256" "r2:${BUCKET}/release/${name}.sha256"

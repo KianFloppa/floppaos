@@ -2,12 +2,12 @@
 //
 // Serves released images from the Cloudflare R2 bucket floppaos-iso (Pages binding RELEASES), and only from its
 // folder release/, where iso.yml puts release builds. Test builds in iso/ stay private. Only file names of the
-// form floppaos-<version>-x86_64.iso and their .sha256 are served; everything else is a 404. Supports HEAD and
+// form floppaos-<version>-x86_64.iso or FloppaOS-Dual-Boot-<version>.exe and their .sha256 are served; everything else is a 404. Supports HEAD and
 // byte ranges, so download managers and browsers can resume a download.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-const NAME = /^floppaos-[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?-x86_64\.iso(\.sha256)?$/;
+const NAME = /^(floppaos-[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?-x86_64\.iso|FloppaOS-Dual-Boot-[0-9]+\.[0-9]+\.[0-9]+\.exe)(\.sha256)?$/;
 
 // _headers does not apply to Functions, so the security headers are set here.
 const SECURITY = {
@@ -28,8 +28,8 @@ function plain(status, text, extra = {}) {
 function fileHeaders(name, object) {
   const h = new Headers(SECURITY);
   object.writeHttpMetadata(h);
-  const iso = name.endsWith(".iso");
-  h.set("Content-Type", iso ? "application/x-iso9660-image" : "text/plain; charset=utf-8");
+  const type = name.endsWith(".iso") ? "application/x-iso9660-image" : name.endsWith(".exe") ? "application/vnd.microsoft.portable-executable" : "text/plain; charset=utf-8";
+  h.set("Content-Type", type);
   h.set("Content-Disposition", `attachment; filename="${name}"`);
   h.set("Accept-Ranges", "bytes");
   h.set("ETag", object.httpEtag);

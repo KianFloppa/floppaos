@@ -46,6 +46,9 @@ fn down(n: u64) -> u64 {
 
 /// The biggest FloppaOS partition this drive has room for (0: too small).
 pub fn max_root(d: &Drive) -> u64 {
+    if !d.healthy {
+        return 0; // never resize a drive with file system errors
+    }
     let can_shrink = d.size.saturating_sub(d.min);
     let spare = d.free.saturating_sub(KEEP_FREE);
     let max = can_shrink.min(spare).saturating_sub(LIVE + 4 * MIB) / GIB * GIB;
@@ -80,7 +83,7 @@ pub fn blockers(pc: &Pc) -> Vec<&'static str> {
         b.push("The small EFI partition is full, so there is no room for the start menu.");
     }
     if pc.drives.iter().all(|d| max_root(d) == 0) {
-        b.push("No drive has enough free space. FloppaOS needs about 44 GB, and 20 GB stay free for Windows.");
+        b.push("No drive is healthy and has enough free space. FloppaOS needs about 44 GB, and 20 GB stay free for Windows.");
     }
     b
 }
@@ -116,11 +119,11 @@ fn forget(dir: &Path) -> Result<()> {
 
 /// Makes the partitions and fills the installer partition. `iso`: use this image instead of downloading (tests).
 #[allow(clippy::too_many_arguments)]
-pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, paused: Vec<String>, iso: Option<&Path>, nvram: bool,
+pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, pause: Vec<String>, iso: Option<&Path>, nvram: bool,
                say: &dyn Fn(&str, f32)) -> Result<State> {
     ensure!(load(dir)?.is_none(), "FloppaOS is already prepared on this PC");
     let plan = plan(d, root)?;
-    ensure!(!d.locked, "BitLocker is still on for drive {}:", d.letter);
+    ensure!(!d.locked || pause.contains(&d.letter), "BitLocker is still on for drive {}:", d.letter);
     // Download first: nothing on the disk changes until the image is here and checked.
     let iso = match iso {
         Some(p) => p.to_path_buf(),
@@ -130,9 +133,13 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, paused: Vec<String>,
     say("Making room next to Windows", 0.0);
     let mut s = State {
         disk: d.disk, letter: d.letter.clone(), win_guid: d.guid.clone(), win_size_before: d.size,
-        sector: d.sector, esp: esp.into(), bitlocker_paused: paused, ..Default::default()
+        sector: d.sector, esp: esp.into(), bitlocker_paused: pause.clone(), ..Default::default()
     };
     save(dir, &s)?;
+    // Only now, with the state saved: "Undo" always switches it on again
+    for letter in &pause {
+        disk::pause_bitlocker(letter).context("BitLocker could not be paused")?;
+    }
     disk::resize(d.disk, &d.guid, d.size, plan.win_size).context("Windows could not make the drive smaller")?;
 
     say("Making the FloppaOS partition", 0.3);
@@ -164,6 +171,13 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, paused: Vec<String>,
     save(dir, &s)?;
     let _ = fs::remove_file(dir.join(download::file_name())); // 2.5 GB back; only our own download
     Ok(s)
+}
+
+/// Is FloppaOS installed? Its start entry can vanish (BIOS update), so its start file counts too: without this the
+/// app would offer to install again, over an existing FloppaOS.
+pub fn installed(esp: &str) -> bool {
+    efi::has_entry("FloppaOS")
+        || disk::esp_path(esp).is_ok_and(|p| Path::new(&p).join(r"EFI\FloppaOS\grubx64.efi").is_file())
 }
 
 /// Starts the installer at the next start, once.
@@ -261,5 +275,8 @@ mod tests {
     fn too_small() {
         assert_eq!(max_root(&drive(500 * GIB, 480 * GIB, 300 * GIB)), 0); // cannot shrink
         assert_eq!(max_root(&drive(500 * GIB, 100 * GIB, 50 * GIB)), 0); // too full
+        let ill = Drive { healthy: false, ..drive(931 * GIB, 300 * GIB, 600 * GIB) };
+        assert_eq!(max_root(&ill), 0);
+        assert!(plan(&ill, MIN_ROOT).is_err());
     }
 }

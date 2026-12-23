@@ -20,6 +20,8 @@ pub struct Pc {
     pub on_battery: bool,
     pub esp: String,
     pub esp_free: u64,
+    /// Windows did not say whether BitLocker is on
+    pub bitlocker_unknown: bool,
     pub drives: Vec<Drive>,
 }
 
@@ -92,15 +94,15 @@ fn safe(guid: &str) -> Result<String> {
 pub fn probe(disk: Option<u32>) -> Result<Pc> {
     let filter = match disk {
         Some(n) => format!("$_.Number -eq {n}"),
-        None => "$_.BusType -notin 'USB','File Backed Virtual','SD','MMC','iSCSI'".into(),
+        None => "$_.BusType -notin 'USB','Spaces','File Backed Virtual','SD','MMC','iSCSI'".into(),
     };
     let mut pc: Pc = ask(&format!(
         r#"
 $sb=(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name UEFISecureBootEnabled -EA SilentlyContinue).UEFISecureBootEnabled
 $esp=Get-Partition | Where-Object {{ $_.IsSystem -and $_.GptType -eq '{{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}}' }} | Select-Object -First 1
 $espFree=0; if($esp){{ try{{ $espFree=[uint64](Get-Volume -Partition $esp).SizeRemaining }}catch{{}} }}
-$enc=@{{}}
-try{{ Get-CimInstance -Namespace root\cimv2\Security\MicrosoftVolumeEncryption -ClassName Win32_EncryptableVolume | ForEach-Object {{ if($_.DriveLetter){{ $enc[$_.DriveLetter.Substring(0,1)]=$_.ProtectionStatus }} }} }}catch{{}}
+$enc=@{{}}; $unk=$false
+try{{ Get-CimInstance -Namespace root\cimv2\Security\MicrosoftVolumeEncryption -ClassName Win32_EncryptableVolume | ForEach-Object {{ if($_.DriveLetter){{ $enc[$_.DriveLetter.Substring(0,1)]=$_.ProtectionStatus }} }} }}catch{{ $unk=Test-Path "$env:windir\System32\manage-bde.exe" }}
 $drives=@()
 foreach($d in (Get-Disk | Where-Object {{ $_.PartitionStyle -eq 'GPT' -and -not $_.IsOffline -and -not $_.IsReadOnly -and ({filter}) }})){{
  foreach($p in (Get-Partition -DiskNumber $d.Number | Where-Object {{ [int][char]$_.DriveLetter -gt 64 -and $_.GptType -eq '{BASIC_TYPE}' }})){{
@@ -112,7 +114,7 @@ foreach($d in (Get-Disk | Where-Object {{ $_.PartitionStyle -eq 'GPT' -and -not 
  }}
 }}
 $bat=@(Get-CimInstance Win32_Battery -EA SilentlyContinue | Where-Object {{ $_.BatteryStatus -eq 1 }}).Count -gt 0
-@{{ secureBoot=($sb -eq 1); ram=[uint64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object {{ [string]$_.Name }}); onBattery=$bat; esp=[string]$esp.Guid; espFree=$espFree; drives=@($drives) }} | ConvertTo-Json -Depth 4 -Compress
+@{{ secureBoot=($sb -eq 1); ram=[uint64](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory; gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object {{ [string]$_.Name }}); onBattery=$bat; esp=[string]$esp.Guid; espFree=$espFree; bitlockerUnknown=$unk; drives=@($drives) }} | ConvertTo-Json -Depth 4 -Compress
 "#
     ))?;
     pc.uefi = crate::efi::is_uefi();

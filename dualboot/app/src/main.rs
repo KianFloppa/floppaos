@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, efi, GIB, VERSION};
+use dualboot::{download, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -21,6 +21,18 @@ enum Msg {
     Say(String, f32),
     Prepared(Result<State, String>),
     Finished(Result<&'static str, String>),
+}
+
+impl Msg {
+    fn installed(self) -> Msg {
+        match self {
+            Msg::Checked(Ok(pc), state, _) => {
+                let there = steps::installed(&pc.esp);
+                Msg::Checked(Ok(pc), state, there)
+            }
+            other => other,
+        }
+    }
 }
 
 enum Page {
@@ -147,7 +159,7 @@ impl App {
 
     fn check(&mut self, ctx: &egui::Context) {
         self.page = Page::Checking;
-        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), efi::has_entry("FloppaOS")));
+        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed()));
     }
 
     fn receive(&mut self) {
@@ -209,7 +221,7 @@ impl App {
             ui.label(RichText::new("Drive").size(18.0));
             for (i, d) in self.pc.drives.iter().enumerate() {
                 let room = steps::max_root(d);
-                let note = if room > 0 { format!("{} GB free", d.free / GIB) } else { "not enough room".into() };
+                let note = if room > 0 { format!("{} GB free", d.free / GIB) } else if d.healthy { "not enough room".into() } else { "has errors, check the drive in Windows first".into() };
                 ui.add_enabled_ui(room > 0, |ui| ui.radio_value(&mut self.pick, i, format!("{}:  {}  ({note})", d.letter, d.name)));
             }
         });
@@ -229,9 +241,7 @@ impl App {
                 ui.label(RichText::new("Secure Boot is on").size(18.0).color(ORANGE));
                 ui.label("The FloppaOS installer cannot start with it. You can prepare everything now, but switch it off before the last restart. \
                           Afterwards you can turn it back on: tick \"Secure Boot\" in the installer. Some games need it in Windows.");
-                if button(ui, "Restart into PC settings", false, true) {
-                    self.restart(true);
-                }
+                ui.label(RichText::new("The app offers to open the PC settings once everything is prepared.").color(DIM));
             });
         }
         if self.pc.drives.iter().any(|d| d.letter == "C" && d.locked) || drive.locked {
@@ -242,16 +252,18 @@ impl App {
                           Then pause BitLocker. While it is paused, anyone who has the PC can read the drive.");
                 ui.label(RichText::new("After it is on again, Windows may ask for the recovery key when you start it from the FloppaOS menu.").color(DIM));
                 if button(ui, "I saved my key, pause it", false, true) && !self.demo {
-                    let mut r = Ok(());
+                    // Only noted here. It is paused together with the first disk change, so closing the app now changes nothing.
                     for d in self.pc.drives.iter_mut().filter(|d| d.locked && (d.letter == "C" || d.letter == drive.letter)) {
-                        r = r.and_then(|()| disk::pause_bitlocker(&d.letter));
-                        if r.is_ok() {
-                            d.locked = false;
-                            self.paused.push(d.letter.clone());
-                        }
+                        d.locked = false;
+                        self.paused.push(d.letter.clone());
                     }
-                    self.notice = r.err().map(|e| format!("{e:#}"));
                 }
+            });
+        }
+        if self.pc.bitlocker_unknown {
+            card(ui, |ui| {
+                ui.label(RichText::new("BitLocker could not be checked").size(18.0).color(ORANGE));
+                ui.label("If Windows encrypts this PC, save your recovery key first (account.microsoft.com/devices/recoverykey).");
             });
         }
         if !self.pc.gpus.iter().any(|g| g.contains("AMD") || g.contains("Radeon")) {

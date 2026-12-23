@@ -10,15 +10,32 @@ fn hash(file: &str) -> String {
 
 #[test]
 #[ignore]
-fn whole_way_and_back() {
+fn virtual_disk() {
     let n: u32 = std::env::var("FLOPPA_TEST_DISK").expect("FLOPPA_TEST_DISK").parse().unwrap();
-    let pc = disk::probe(Some(n)).unwrap();
-    println!("{pc:#?}");
-    assert_eq!(pc.drives.len(), 1);
-    let d = pc.drives[0].clone();
-    assert!(d.healthy && !d.locked && steps::max_root(&d) > 0);
     // The normal search must never offer a virtual or USB disk
     assert!(disk::probe(None).unwrap().drives.iter().all(|x| x.disk != n));
+    whole_way_and_back(n, "T");
+}
+
+/// The drive Windows is running from right now. Only on a throw-away PC (GitHub's).
+#[test]
+#[ignore]
+fn windows_own_drive() {
+    let n: u32 = std::env::var("FLOPPA_TEST_C").expect("FLOPPA_TEST_C").parse().unwrap();
+    whole_way_and_back(n, "C");
+}
+
+fn no_errors(letter: &str) {
+    let r = disk::powershell(&format!("[string](Repair-Volume -DriveLetter {letter} -Scan)")).unwrap();
+    println!("drive check {letter}: {r}");
+    assert_eq!(r, "NoErrorsFound");
+}
+
+fn whole_way_and_back(n: u32, letter: &str) {
+    let pc = disk::probe(Some(n)).unwrap();
+    println!("{pc:#?}");
+    let d = pc.drives.iter().find(|d| d.letter == letter).expect("the test drive").clone();
+    assert!(d.healthy && !d.locked && steps::max_root(&d) > 0);
 
     let data = format!("{}:\\data.bin", d.letter);
     let before = hash(&data);
@@ -40,6 +57,7 @@ fn whole_way_and_back() {
     println!("{entry}");
     assert!(entry.contains(&format!("floppaos.size={}", root.size)));
     assert_eq!(hash(&data), before);
+    no_errors(letter);
     assert_eq!(efi::has_entry(efi::ENTRY_NAME), nvram);
     if nvram {
         efi::boot_next(s.entry.unwrap()).unwrap();
@@ -60,5 +78,6 @@ fn whole_way_and_back() {
     steps::remove(&dir, &mut s, nvram, &say).unwrap();
     assert_eq!(disk::size_of(n, &d.guid).unwrap(), d.size);
     assert_eq!(hash(&data), before);
+    no_errors(letter);
     assert!(steps::load(&dir).unwrap().is_none());
 }
