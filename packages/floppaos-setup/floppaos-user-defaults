@@ -31,6 +31,25 @@ if [ ! -e "$media_done" ] && [ -f "$media" ]; then
   xdg-mime default floppa-media.desktop "${types[@]}" >/dev/null 2>&1 && mkdir -p "$(dirname "$media_done")" && : > "$media_done"
 fi
 
+# 2560x1440 screens start at 125 %: text, buttons and the cursor are too small at 100 %. Once; System Settings,
+# Display changes it afterwards.
+scale_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/scale-1"
+if [ ! -e "$scale_done" ] && [ -x /usr/bin/kscreen-doctor ]; then
+  if outputs=$(kscreen-doctor -j 2>/dev/null); then
+    for o in $(printf '%s' "$outputs" | python3 -c '
+import json, sys
+for o in json.load(sys.stdin).get("outputs", []):
+    modes = {m.get("id"): m.get("size", {}) for m in o.get("modes", [])}
+    size = modes.get(o.get("currentModeId"), {})
+    if o.get("enabled") and size.get("height") == 1440 and size.get("width") == 2560 and o.get("scale") == 1:
+        print(o.get("name"))
+'); do
+      kscreen-doctor "output.$o.scale.1.25" >/dev/null 2>&1
+    done
+    mkdir -p "$(dirname "$scale_done")" && : > "$scale_done"
+  fi
+fi
+
 # Ctrl+Shift+Esc opens Floppa Task Manager, once.
 tm_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskmanager-1"
 if [ ! -e "$tm_done" ] && [ -f /usr/share/applications/floppa-task-manager.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then

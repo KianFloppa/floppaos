@@ -1,7 +1,7 @@
 # FloppaOS: files shared by the other FloppaOS packages (for now: the FloppaOS mark as an icon).
 pkgname=floppaos-common
 pkgver=0.4
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS: shared files (the FloppaOS icon)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"

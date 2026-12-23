@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Headset volume controls work (PipeWire sets the volume itself on USB headsets).
+- Mouse acceleration is off by default; 1440p screens start at 125 % scaling.
 - **Floppa Shot** has a tray icon with the same menu as on Windows, there from sign-in on (`floppaos-shot` 1.2.0).
 - **Floppa Task Manager** is the task manager (right-click the taskbar, Ctrl+Shift+Esc); KDE's System Monitor is removed.
 - **Apps**: a window in the start menu and System Settings to install (Steam, Discord and our apps in one click), see

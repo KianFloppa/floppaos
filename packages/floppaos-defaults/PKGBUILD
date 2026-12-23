@@ -2,7 +2,7 @@
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
 pkgver=0.11
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
@@ -53,6 +53,10 @@ CFG
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kcminputrc" <<'CFG'
 [Mouse]
 cursorTheme=WinSur-dark-cursors
+
+# Mouse acceleration off unless the user turns it on (System Settings, Mouse). 1 = flat profile.
+[Libinput][Defaults][Pointer]
+PointerAccelerationProfile=1
 CFG
   # Black lock screen and no splash screen (OLED); floppaos-look sets the same for existing users.
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kscreenlockerrc" <<'CFG'
