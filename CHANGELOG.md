@@ -7,6 +7,9 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Floppa Setup** is one question about the Floppa Launcher (no more list of checks), comes once, and no longer
+  opens in the live system (`floppaos-setup` 1.0).
+- **Steam** is preinstalled from the next FloppaOS image on. On an installed PC: `sudo pacman -S steam`.
 - The installed system records its FloppaOS version (`floppaos-common` 0.3): shown in About This System and by
   Update FloppaOS.
 - **Update FloppaOS** in the start menu (`floppaos-setup` 0.9): searching for "update" finds it, and it updates the

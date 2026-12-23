@@ -8,12 +8,13 @@ How the pieces fit together:
   * FloppaNet is the overlay built into every Floppa game (F2 in a game). It is not installed
     separately: a game that is up to date has the current FloppaNet.
 Floppa Setup only installs the launcher (and pins it). Which games to install is up to the user, in the
-launcher; the checklist shows them as information, never as something to do (Kian, 2026-11-22).
+launcher (Kian, 2026-11-22). Its window is one question about the launcher and nothing else (2026-12-23); the
+full checklist is only for the terminal (--check).
 
 On a PC installed from the FloppaOS ISO, the installer's "Floppa games" page has tick boxes for the
 launcher, the taskbar pin and Wine (/etc/floppaos/setup-choices.conf). At the first login of the user the
 installer created, Floppa Setup does what was ticked without asking again (once; offline it tries again at
-the next login). Everyone else gets the checklist below.
+the next login). Everyone else is asked once. In the live system nothing opens by itself.
 
 Only the Python standard library is used. Dialogs use kdialog (part of KDE). Without it, a notification
 says how to get it (start menu, login) or everything is printed in the terminal; --check always prints.
@@ -34,7 +35,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "0.7"
+VERSION = "1.0"
 SITE = "https://floppamining.com"
 HOME = Path.home()
 _xdg = os.environ.get("XDG_DATA_HOME", "")
@@ -49,6 +50,8 @@ INSTALLER_CHOICES = Path("/etc/floppaos/setup-choices.conf")
 _xdg_state = os.environ.get("XDG_STATE_HOME", "")
 STATE = Path(_xdg_state) if _xdg_state.startswith("/") else HOME / ".local/state"
 CHOICES_DONE = STATE / "floppa-setup" / "installer-choices-done"
+ASKED = STATE / "floppa-setup" / "asked"   # the question at login comes once
+LIVE_SYSTEM = Path("/run/archiso")
 # Optional: Wine runs Windows games (over 1 GB with its 32-bit parts, so never ticked by default).
 # The 32-bit packages need the multilib repository, which FloppaOS turns on.
 WINE_PACKAGES = ["wine", "wine-mono", "wine-gecko", "winetricks"]
@@ -350,20 +353,48 @@ def notify(text):
 
 def show(gui, text):
     if gui:
-        kdialog("--msgbox", text)
+        kdialog("--icon", "floppaos", "--msgbox", text)
     else:
         print(text)
 
 
-def report(gui, keys, notes, intro=""):
-    """The message after Floppa Setup has done something: what happened, then a fresh check."""
-    head = (intro + "\n\n" if intro else "") + "\n".join(notes)
-    if "open" in keys and find_launcher():
-        # The launcher installs and updates the games itself; checking them this second would be too early.
-        show(gui, head + "\n\nPick the games you want in the Floppa Launcher.\n"
-                         "Open Floppa Setup from the start menu any time to check again.")
-    else:
-        show(gui, head + "\n\n" + as_text(run_checks()[0]))
+def ask(text, yes, no):
+    return kdialog("--icon", "floppaos", "--yesno", text, "--yes-label", yes, "--no-label", no)[0] == 0
+
+
+def mark(path, text):
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n")
+    except OSError:
+        pass
+
+
+def launcher_window(first_run):
+    """The whole window: one question about the Floppa Launcher."""
+    if first_run:
+        if ASKED.is_file():
+            return 0
+    elif find_launcher():
+        if ask("The Floppa Launcher is installed.", "Open it", "Close"):
+            open_launcher()
+        return 0
+    latest = manifest(GAMES[0][3])
+    lx = latest.get("linux") if latest else None
+    if not (isinstance(lx, dict) and lx.get("launcher_url")):
+        if not first_run:   # at login without internet: stay quiet and ask next time
+            show(True, "The Floppa Launcher cannot be downloaded right now. Check the internet connection and try again.")
+        return 0
+    if first_run:
+        mark(ASKED, "asked")
+    if not ask("Install the Floppa Launcher?\n\nIt installs, updates and starts the game projects.", "Install", "Not now"):
+        return 0
+    notes = do_actions(["launcher", "pin"], latest)
+    if not find_launcher():
+        show(True, "\n".join(notes))
+    elif ask("The Floppa Launcher is installed.", "Open it", "Close"):
+        open_launcher()
+    return 0
 
 
 def apply_installer_choices(ch, gui):
@@ -372,13 +403,9 @@ def apply_installer_choices(ch, gui):
     if not any(ch.values()):
         mark_choices_done()
         return 0
-    if gui:
-        notify("Setting up what you chose in the FloppaOS installer …")
-    results, latest = run_checks()
+    latest = manifest(GAMES[0][3])
     if ch["launcher"] and not latest:
-        show(gui, "Floppa Setup could not reach the Floppa servers, so it cannot set up what you chose in the "
-                  "installer yet. It tries again the next time you log in. Or open Floppa Setup from the start "
-                  "menu once this PC is online.\n\n" + as_text(results))
+        notify("No internet yet. The Floppa Launcher is installed at your next login.")
         return 0
     keys = []
     can = bool(latest) and isinstance(latest.get("linux"), dict) and latest["linux"].get("launcher_url")
@@ -392,10 +419,11 @@ def apply_installer_choices(ch, gui):
         keys.append("wine")
     notes = do_actions(keys, latest, pin_wait=90) if keys else []
     mark_choices_done()
-    if keys:
-        report(gui, keys, notes, "Floppa Setup did what you chose in the FloppaOS installer:")
-    else:
-        show(gui, as_text(results))
+    if notes:
+        if gui:
+            notify(" ".join(notes))
+        else:
+            print("\n".join(notes))
     return 0
 
 
@@ -412,6 +440,8 @@ def main():
 
     want_gui = bool(not a.check and not a.yes and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")))
     if a.first_run:
+        if LIVE_SYSTEM.exists():
+            return 0
         ch = installer_choices()
         if ch is not None and not choices_done():
             return apply_installer_choices(ch, want_gui and kdialog_works())
@@ -427,32 +457,18 @@ def main():
         notify(NEEDS_KDIALOG)
         return 0
 
+    if gui:
+        return launcher_window(a.first_run)
+
     results, latest = run_checks()
-    acts = available_actions(latest)
-
-    if not gui:
-        print("Floppa Setup " + VERSION + "\n" + as_text(results))
-        if want_gui:
-            print(NEEDS_KDIALOG)
-        if a.yes:
-            for n in do_actions([k for k, _, on in acts if on and k != "open"], latest):
-                print(n)
-            print(as_text(run_checks()[0]))
-        return 0 if all(s in (OK, INFO) for s, _ in results) else 1
-
-    text = as_text(results)
-    if not acts:
-        kdialog("--msgbox", text)
-        return 0
-    args = ["--separate-output", "--checklist", text + "\n\nTick what Floppa Setup should do:"]
-    for k, label, on in acts:
-        args += [k, label, "on" if on else "off"]
-    code, out = kdialog(*args)
-    keys = [k for k in out.split() if k]
-    if code != 0 or not keys:
-        return 0
-    report(gui, keys, do_actions(keys, latest))
-    return 0
+    print("Floppa Setup " + VERSION + "\n" + as_text(results))
+    if want_gui:
+        print(NEEDS_KDIALOG)
+    if a.yes:
+        for n in do_actions([k for k, _, on in available_actions(latest) if on and k != "open"], latest):
+            print(n)
+        print(as_text(run_checks()[0]))
+    return 0 if all(s in (OK, INFO) for s, _ in results) else 1
 
 
 if __name__ == "__main__":

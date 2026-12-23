@@ -65,6 +65,8 @@ mokutil
 
 # Gaming set (README Phase 5): FPS/performance overlay (64- and 32-bit), the gamescope game compositor, GameMode for
 # 32-bit games, Vulkan diagnostics (vulkaninfo), and compressed swap in RAM (floppaos-defaults configures it).
+# Steam, preinstalled (2026-12-23); its 32-bit AMD driver is listed above
+steam
 mangohud
 lib32-mangohud
 gamescope
