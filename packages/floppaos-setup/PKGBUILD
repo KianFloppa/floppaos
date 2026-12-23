@@ -2,13 +2,13 @@
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
 pkgver=2.1
-pkgrel=5
+pkgrel=6
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
-depends=('python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent')
+depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
