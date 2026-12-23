@@ -60,6 +60,7 @@ floppaos-launcher
 floppaos-chat
 floppaos-streamchat
 floppaos-finals-data
+floppaos-mouse
 floppa-studio
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD

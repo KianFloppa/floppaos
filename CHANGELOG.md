@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- System Settings, Mouse: DPI and polling rate (with the maximum) for Logitech mice, on KDE's own page (new package floppaos-mouse, uses Solaar).
 - Headset volume controls work (PipeWire sets the volume itself on USB headsets).
 - Mouse acceleration is off by default; 1440p screens start at 125 % scaling.
 - **Floppa Shot** has a tray icon with the same menu as on Windows, there from sign-in on (`floppaos-shot` 1.2.0).

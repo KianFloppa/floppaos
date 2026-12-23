@@ -1,0 +1,50 @@
+# KDE's Mouse page with DPI and polling rate for Logitech mice. Built from the plasma-desktop version that is
+# current at build time.
+pkgname=floppaos-mouse
+pkgver=6
+pkgrel=1
+pkgdesc="DPI and polling rate on the Mouse page of System Settings (Logitech mice)"
+arch=(x86_64)
+url="https://github.com/KianFloppa/floppaos"
+license=(GPL-2.0-or-later)
+depends=(plasma-desktop plasma5support solaar python)
+makedepends=(git cmake extra-cmake-modules kwin)
+options=(!debug)
+source=(CMakeLists.txt MouseHardware.qml floppaos-mouse floppaos-mouse.sh floppaos-mouse.desktop)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP)
+
+_version() { pacman -Q plasma-desktop | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
+
+pkgver() { _version; }
+
+prepare() {
+  rm -rf plasma-desktop kcm
+  git clone -q --depth 1 --branch "v$(_version)" https://github.com/KDE/plasma-desktop.git
+  mkdir kcm
+  cp CMakeLists.txt kcm/
+  cp -r plasma-desktop/kcms/mouse plasma-desktop/kcms/libkwindevices kcm/
+  cp MouseHardware.qml kcm/mouse/ui/
+  python - kcm/mouse/ui/main.qml <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path).read()
+new, n = re.subn(r"\n( +)(Kirigami\.FormGroup \{\n +// Acceleration)", r"\n\1MouseHardware {}\n\n\1\2", text)
+assert n == 1, "KDE's Mouse page changed: the place for DPI and polling rate was not found"
+open(path, "w").write(new)
+PY
+}
+
+build() {
+  cmake -S kcm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build build --target kcm_mouse --parallel
+}
+
+package() {
+  local so
+  so="$(find build -name kcm_mouse.so -print -quit)"
+  install -Dm755 "$so" "${pkgdir}/usr/lib/floppaos/mouse-kcm/plasma/kcms/systemsettings/kcm_mouse.so"
+  pacman -Q plasma-desktop > "${pkgdir}/usr/lib/floppaos/mouse-kcm/built-for"
+  install -Dm755 floppaos-mouse "${pkgdir}/usr/bin/floppaos-mouse"
+  install -Dm644 floppaos-mouse.sh "${pkgdir}/etc/xdg/plasma-workspace/env/floppaos-mouse.sh"
+  install -Dm644 floppaos-mouse.desktop "${pkgdir}/etc/xdg/autostart/floppaos-mouse.desktop"
+}

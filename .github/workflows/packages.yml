@@ -24,6 +24,8 @@ on:
       - 'VERSION'
       - '.github/workflows/packages.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'   # daily, so the patched Mouse page follows a new Plasma within a day
 
 permissions:
   contents: read

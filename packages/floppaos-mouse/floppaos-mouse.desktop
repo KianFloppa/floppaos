@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Mouse settings
+Comment=Puts your DPI and polling rate back on the mouse
+Exec=solaar --window=hide
+Icon=preferences-desktop-mouse
+OnlyShowIn=KDE;
+NoDisplay=true

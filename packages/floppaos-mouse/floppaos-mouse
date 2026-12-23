@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""FloppaOS: DPI and polling rate of a Logitech mouse, for System Settings, Mouse. Talks to the mouse through Solaar.
+
+floppaos-mouse get | dpi NUMBER | rate NAME      every call prints the state as JSON
+"""
+import json
+import logging
+import subprocess
+import sys
+
+logging.disable(logging.CRITICAL)
+
+
+def find_mouse():
+    from solaar.cli import _receivers_and_devices
+
+    for r in _receivers_and_devices():
+        devices = [r] if r.isDevice else [r[n] for n in range(1, 7)]
+        for d in devices:
+            try:
+                if d and d.ping() and str(d.kind) == "mouse":
+                    return d
+            except Exception:
+                continue
+    return None
+
+
+def setting(dev, *names):
+    from logitech_receiver import settings_templates
+
+    for name in names:
+        s = settings_templates.check_feature_setting(dev, name)
+        if s:
+            return s
+    return None
+
+
+def state(dev):
+    out = {"found": dev is not None}
+    if dev is None:
+        return out
+    out["name"] = dev.name
+    dpi = setting(dev, "dpi_extended", "dpi")
+    if dpi:
+        value = dpi.read(cached=False)
+        extended = dpi.name == "dpi_extended"
+        choices = dpi.choices[0] if extended else dpi.choices
+        numbers = sorted(int(c) for c in choices if int(c) >= 50)
+        if value is not None and numbers:
+            out.update(dpi=int(value[0] if extended else value), dpiList=numbers)
+    rate = setting(dev, "report_rate_extended", "report_rate")
+    if rate:
+        value = rate.read(cached=False)
+        if value is not None:
+            out.update(rate=str(value), rates=[str(c) for c in rate.choices])
+    return out
+
+
+def write(dev, *args):
+    subprocess.run(["solaar", "config", dev.serial or dev.name, *args], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+
+
+def main(argv):
+    dev = find_mouse()
+    if dev and len(argv) == 2 and argv[0] in ("dpi", "rate"):
+        now = state(dev)
+        # A profile stored in the mouse would override both values.
+        profiles = setting(dev, "onboard_profiles")
+        if profiles and int(profiles.read(cached=False) or 0) != 0:
+            write(dev, "onboard_profiles", "Disabled")
+        if argv[0] == "dpi" and int(argv[1]) in now.get("dpiList", []):
+            if setting(dev, "dpi_extended"):
+                write(dev, "dpi_extended", "X", argv[1])
+                if 1 in setting(dev, "dpi_extended").choices:
+                    write(dev, "dpi_extended", "Y", argv[1])
+            else:
+                write(dev, "dpi", argv[1])
+        elif argv[0] == "rate" and argv[1] in now.get("rates", []):
+            name = "report_rate_extended" if setting(dev, "report_rate_extended") else "report_rate"
+            write(dev, name, argv[1])
+    print(json.dumps(state(dev)))
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except Exception as e:
+        print(json.dumps({"found": False, "error": str(e)}))

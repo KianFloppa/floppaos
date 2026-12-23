@@ -43,7 +43,15 @@ for dir in "${ROOT}"/packages/*/; do
     continue
   fi
   echo "::group::${name}"
-  if [[ "${name}" == floppaos-* ]]; then
+  if [ "${name}" = floppaos-mouse ]; then
+    # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
+    # the other packages still publish and PCs keep KDE's own Mouse page.
+    if (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm); then
+      copy_packages "${dir}" "${OUT}"
+    else
+      echo "::warning::floppaos-mouse did not build"
+    fi
+  elif [[ "${name}" == floppaos-* ]]; then
     (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
   else
