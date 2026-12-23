@@ -97,7 +97,6 @@ kcalc
 kinfocenter
 kdegraphics-thumbnailers
 ffmpegthumbs
-plasma-browser-integration
 plasma-disks
 # Bluetooth (wireless controllers, headsets) and power profiles (Plasma's power menu); services on in iso/airootfs
 bluez

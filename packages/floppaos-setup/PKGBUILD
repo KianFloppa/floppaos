@@ -2,7 +2,7 @@
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
 pkgver=2.1
-pkgrel=4
+pkgrel=5
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"

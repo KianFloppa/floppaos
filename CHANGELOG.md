@@ -7,7 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
-- The FloppaOS logo on black while the desktop loads; faster animations; kwallet-pam removed (the wallet is off).
+- The FloppaOS logo on black while the desktop loads; faster animations; kwallet-pam and plasma-browser-integration removed (both unused).
 - System Settings, Mouse: DPI and polling rate (with the maximum) for Logitech mice, on KDE's own page (new package floppaos-mouse, uses Solaar).
 - Headset volume controls work (PipeWire sets the volume itself on USB headsets).
 - Mouse acceleration is off by default; 1440p screens start at 125 % scaling.

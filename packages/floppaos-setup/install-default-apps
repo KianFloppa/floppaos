@@ -42,3 +42,9 @@ if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
     : >/var/lib/floppaos/removed-kwallet-pam
   fi
 fi
+# Once: the bridge to a browser extension that FloppaOS does not set up.
+if [ ! -e /var/lib/floppaos/removed-browser-integration ]; then
+  if ! pacman -Qq plasma-browser-integration >/dev/null 2>&1 || pacman -Rns --noconfirm plasma-browser-integration; then
+    : >/var/lib/floppaos/removed-browser-integration
+  fi
+fi
