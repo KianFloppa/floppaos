@@ -14,4 +14,6 @@ if [ ! -e "$done_file" ] && pacman -Qq floppaos-media >/dev/null 2>&1; then
   { [ -z "$old" ] || pacman -Rns --noconfirm --noprogressbar --color never $old; } &&
     mkdir -p /var/lib/floppaos && : >"$done_file"
 fi
+# Apps that FloppaOS now comes with: install them here, so the window shows them too.
+[ ! -x /usr/lib/floppaos/install-default-apps ] || /usr/lib/floppaos/install-default-apps
 exit 0

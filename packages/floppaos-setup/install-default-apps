@@ -7,6 +7,9 @@ list=/usr/share/floppaos/default-apps
 seen=/var/lib/floppaos/apps-done
 mkdir -p /var/lib/floppaos
 touch "$seen"
+# one run at a time: the install script and "Update FloppaOS" both start this
+exec 9>/run/floppaos-default-apps.lock
+flock 9
 for try in 1 2 3 4 5; do
   sleep 5
   while [ -e /var/lib/pacman/db.lck ]; do sleep 2; done
@@ -19,6 +22,13 @@ for try in 1 2 3 4 5; do
     printf '%s\n' $new >>"$seen"
     break
   fi
+  # one app that cannot be installed must not hold back the others
+  for app in $new; do
+    if pacman -S --needed --noconfirm --noprogressbar --color never "$app"; then
+      pacman -D --asexplicit "$app" >/dev/null
+      echo "$app" >>"$seen"
+    fi
+  done
 done
 # Once: Floppa Task Manager replaces KDE's System Monitor.
 if [ ! -e /var/lib/floppaos/removed-apps-2 ] && pacman -Qq floppaos-task-manager >/dev/null 2>&1; then
