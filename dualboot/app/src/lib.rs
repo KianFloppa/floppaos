@@ -4,6 +4,7 @@ pub mod disk;
 pub mod download;
 pub mod efi;
 pub mod iso;
+pub mod pagefile;
 pub mod payload;
 pub mod steps;
 

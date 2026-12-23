@@ -2,7 +2,7 @@
 //! The plan (where each partition goes), the steps that carry it out, and the way back.
 //! Every step is written to a state file first, so a crash or power cut in between can still be undone.
 use crate::disk::{self, Drive, Part, Pc};
-use crate::{download, efi, payload, GIB, MIB};
+use crate::{download, efi, pagefile, payload, GIB, MIB};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -83,13 +83,11 @@ pub fn no_room(d: &Drive) -> String {
         d.free / GIB, d.size.saturating_sub(d.min) / GIB);
     let file = d.blocked_by.to_ascii_lowercase();
     let help = if file.contains("pagefile.sys") {
-        "The page file is in the way. Turn it off for a short time: press Win+R, type sysdm.cpl, then Advanced, Performance Settings, \
-         Advanced, Virtual memory Change. Untick \"Automatically manage\", choose the drive, \"No paging file\", Set, and restart the PC. \
-         Turn it on again when FloppaOS is prepared."
+        "The page file is in the way. Turned off for a short time, it makes room. By hand: Win+R, sysdm.cpl, Advanced, \
+         Performance Settings, Advanced, Virtual memory Change."
             .to_string()
     } else if file.contains("hiberfil.sys") {
-        "The hibernation file is in the way. Open Terminal (Admin), type powercfg /h off and restart the PC. \
-         Later, powercfg /h on turns it on again."
+        "The hibernation file is in the way. Turned off for a short time, it makes room. By hand: open Terminal (Admin), type powercfg /h off and restart the PC."
             .to_string()
     } else if file.contains("system volume information") {
         "Restore points are in the way. Search Windows for \"Create a restore point\", choose the drive, Configure, and delete them. \
@@ -208,6 +206,7 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, pause: Vec<String>, 
     }
     s.ready = true;
     save(dir, &s)?;
+    let _ = pagefile::restore(dir); // if it fails, the app shows a button for it
     let _ = fs::remove_file(dir.join(download::file_name())); // 2.5 GB back; only our own download
     Ok(s)
 }
@@ -282,6 +281,7 @@ pub fn remove(dir: &Path, s: &mut State, nvram: bool, say: &dyn Fn(&str, f32)) -
     say("Giving the space back to Windows", 0.7);
     disk::grow(s.disk, &s.win_guid, s.win_size_before)?;
     resume_bitlocker(dir, s)?;
+    pagefile::restore(dir)?;
     forget(dir)
 }
 

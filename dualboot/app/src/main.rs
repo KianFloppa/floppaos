@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, GIB, VERSION};
+use dualboot::{download, pagefile, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -42,6 +42,7 @@ enum Page {
     Working,
     Manage,
     ConfirmRemove,
+    ConfirmPagefile,
     Done(&'static str),
     Failed(String),
 }
@@ -144,6 +145,7 @@ impl App {
                 Page::Manage
             }
             "remove" => Page::ConfirmRemove,
+            "fix" => Page::ConfirmPagefile,
             _ => Page::Setup,
         };
     }
@@ -162,7 +164,10 @@ impl App {
 
     fn check(&mut self, ctx: &egui::Context) {
         self.page = Page::Checking;
-        self.work(ctx, |_| Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed());
+        self.work(ctx, |_| {
+            pagefile::delete_leftover(&steps::folder(), "C");
+            Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed()
+        });
     }
 
     fn receive(&mut self) {
@@ -214,9 +219,16 @@ impl App {
                     ui.label(b);
                 }
             });
-            if button(ui, "Check again", false, true) {
-                self.check(&ui.ctx().clone());
-            }
+            let help = self.pc.drives.iter().any(|d| steps::max_root(d) == 0 && pagefile::can_help(&d.blocked_by, self.pc.ram));
+            ui.horizontal(|ui| {
+                if help && !pagefile::is_off(&steps::folder()) && button(ui, "Fix this for me", true, true) {
+                    self.page = Page::ConfirmPagefile;
+                }
+                if button(ui, "Check again", false, true) {
+                    self.check(&ui.ctx().clone());
+                }
+            });
+            self.pagefile_card(ui);
             return;
         }
 
@@ -281,6 +293,7 @@ impl App {
         if button(ui, "Next", true, ready) {
             self.page = Page::Confirm;
         }
+        self.pagefile_card(ui);
     }
 
     fn confirm(&mut self, ui: &mut Ui) {
@@ -316,6 +329,7 @@ impl App {
 
     fn manage(&mut self, ui: &mut Ui) {
         let Some(state) = self.state.clone() else { return };
+        self.pagefile_card(ui); // only when turning it on again did not work
         if self.installed {
             card(ui, |ui| {
                 ui.label(RichText::new("FloppaOS is installed").size(18.0).color(GREEN));
@@ -371,6 +385,44 @@ impl App {
         self.work(&ui.ctx().clone(), move |tx| {
             let say = |a: &str, p: f32| drop(tx.send(Msg::Say(a.into(), p)));
             Msg::Finished(text(job(&mut state, &say)).map(|()| done))
+        });
+    }
+
+    fn confirm_pagefile(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            ui.label(RichText::new("Turn off the page file for a short time").size(18.0));
+            ui.label("Windows cannot move its page file (extra memory on the drive) and its hibernation file, so they block the space.");
+            ui.label("1.  This turns both off and restarts the PC. Save your work first.");
+            ui.label("2.  Open this app again after the restart and prepare FloppaOS. Keep games closed until then.");
+            ui.label("3.  The app then turns both on again by itself, exactly as they were.");
+        });
+        ui.horizontal(|ui| {
+            if button(ui, "Back", false, true) {
+                self.page = Page::Setup;
+            }
+            if button(ui, "Turn off and restart now", true, true) && !self.demo {
+                let letter = self.pc.drives.iter().find(|d| pagefile::can_help(&d.blocked_by, self.pc.ram)).map(|d| d.letter.clone());
+                let r = letter.map_or(Ok(()), |l| pagefile::turn_off(&steps::folder(), &l)).and_then(|()| disk::restart(false));
+                self.notice = r.err().map(|e| format!("{e:#}"));
+            }
+        });
+    }
+
+    /// Shown while the page file is off, for people who change their mind.
+    fn pagefile_card(&mut self, ui: &mut Ui) {
+        if self.demo || !pagefile::is_off(&steps::folder()) {
+            return;
+        }
+        ui.add_space(10.0);
+        card(ui, |ui| {
+            ui.label(RichText::new("The page file is turned off").size(18.0).color(ORANGE));
+            ui.label("If you have not restarted the PC since then, do that first. The app turns it on again when FloppaOS is prepared. Not installing FloppaOS after all? Turn it on now.");
+            if button(ui, "Turn it on again", false, true) {
+                self.notice = Some(match pagefile::restore(&steps::folder()) {
+                    Ok(()) => "The page file is on again after the next restart.".into(),
+                    Err(e) => format!("{e:#}"),
+                });
+            }
         });
     }
 
@@ -431,6 +483,7 @@ impl eframe::App for App {
                     }),
                     Page::Manage => self.manage(ui),
                     Page::ConfirmRemove => self.confirm_remove(ui),
+                    Page::ConfirmPagefile => self.confirm_pagefile(ui),
                     Page::Done(t) => {
                         let t = *t;
                         card(ui, |ui| {

@@ -7,7 +7,8 @@ A Windows app that installs FloppaOS next to Windows **without a USB stick**. It
 1. **Checks the PC:** UEFI, memory, power, free space, Secure Boot, BitLocker, graphics card. USB drives are never offered.
 2. **Downloads** the released FloppaOS image and checks its SHA-256. Nothing on the disk changes before that.
 3. **Makes room:** Windows shrinks its own drive (files stay). In the freed space, and only there, it makes
-   `[Windows drive] [installer, 3.5 GB, FAT32] [FloppaOS]`.
+   `[Windows drive] [installer, 3.5 GB, FAT32] [FloppaOS]`. Is the page file or hibernation file in the way, one button turns
+   both off and restarts; when FloppaOS is prepared, the app puts back exactly what was set before.
 4. **Copies** the live system to the installer partition and reads it back to check it.
 5. **Restarts once** into the installer. The start entry is used through UEFI's one-time `BootNext` and never put in
    the normal start order, so any later start is Windows again until FloppaOS is really installed.
@@ -43,6 +44,7 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 |---|---|
 | `app/src/steps.rs` | the plan, the steps, clean-up and removal |
 | `app/src/disk.rs` | Windows' Storage commands (PowerShell) |
+| `app/src/pagefile.rs` | turns the page file and hibernation off for a short time when they block the space, and back on |
 | `app/src/efi.rs` | the PC's start menu (UEFI variables) |
 | `app/src/payload.rs`, `iso.rs` | what goes on the installer partition; reading the ISO |
 | `app/src/download.rs` | download and checksum; **the FloppaOS version is set here** |

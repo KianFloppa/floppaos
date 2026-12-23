@@ -1,7 +1,7 @@
 //! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
 //! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
 #![cfg(windows)]
-use dualboot::{disk, efi, steps, GIB, MIB};
+use dualboot::{disk, efi, pagefile, steps, GIB, MIB};
 use std::path::Path;
 
 fn hash(file: &str) -> String {
@@ -107,4 +107,34 @@ fn whole_way_and_back(n: u32, letter: &str) {
     assert_eq!(hash(&data), before);
     no_errors(letter);
     assert!(steps::load(&dir).unwrap().is_none());
+}
+
+/// Turned off and put back exactly. Without the restart, so only the settings.
+#[test]
+#[ignore]
+fn page_file() {
+    let dir = std::env::temp_dir().join("floppa-pagefile-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    let real = pagefile::current().unwrap();
+    println!("page file now: {real:?}");
+    let set = |v: &str| {
+        disk::powershell(&format!("Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value ([string[]]@({v}))")).unwrap();
+    };
+    let auto = || disk::powershell("[string](Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile").unwrap();
+    for (value, left) in [("'?:\\pagefile.sys'", 0), ("'c:\\pagefile.sys 1024 2048','D:\\pagefile.sys 0 0'", 1), ("'C:\\pagefile.sys 0 0'", 0)] {
+        set(value);
+        let before = pagefile::current().unwrap();
+        println!("{before:?} automatic: {}", auto());
+        pagefile::turn_off(&dir, "C").unwrap();
+        pagefile::turn_off(&dir, "C").unwrap(); // twice must not forget the first setting
+        assert!(pagefile::is_off(&dir));
+        let off = pagefile::current().unwrap();
+        assert_eq!((off.paging_files.len(), off.hibernation), (left, false), "{off:?}");
+        assert_eq!(auto(), "False");
+        pagefile::restore(&dir).unwrap();
+        assert_eq!(pagefile::current().unwrap(), before);
+        assert!(!pagefile::is_off(&dir));
+    }
+    let list: Vec<String> = real.paging_files.iter().map(|f| format!("'{f}'")).collect();
+    set(&list.join(","));
 }

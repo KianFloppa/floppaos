@@ -5,6 +5,11 @@ FloppaOS has one version number for the Setup Pack (`install.sh`) and the ISO, i
 ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of ISO builds is in
 `iso/README.md`.
 
+## Unreleased
+
+- **FloppaOS Dual Boot 0.1.5:** when the page file or hibernation file keeps Windows from making room, one button turns them
+  off and restarts the PC. The app turns them on again, exactly as they were, when FloppaOS is prepared.
+
 ## 0.1.4-preview (2026-12-23)
 
 `floppaos-0.1.4-preview-x86_64.iso`, SHA-256 `0497daa529c38824a0aed7f0cf2b2d8f7c3e7fad8e75a1c3978d098b7e9df134`.
