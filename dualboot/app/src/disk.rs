@@ -116,8 +116,7 @@ foreach($d in (Get-Disk | Where-Object {{ $_.PartitionStyle -eq 'GPT' -and -not 
   $min=$p.Size; $minErr=''; $file=''; $t=(Get-Date).AddSeconds(-2)
   try{{ $min=(Get-PartitionSupportedSize -DiskNumber $d.Number -PartitionNumber $p.PartitionNumber).SizeMin }}catch{{ $minErr=[string]$_.Exception.Message }}
   # Windows writes the last file it cannot move to its event log (259); the text is translated, the file name is not
-  try{{ foreach($e in (Get-WinEvent -FilterHashtable @{{LogName='Application';Id=259;StartTime=$t}} -EA Stop)){{ if($e.Message -match "\($l`:\)" -and $e.Message -match '(\[^
-]*?)::?\$'){{ $file=$Matches[1]; break }} }} }}catch{{}}
+  try{{ foreach($e in (Get-WinEvent -FilterHashtable @{{LogName='Application';Id=259;StartTime=$t}} -EA Stop)){{ if($e.Message -match "\($l`:\)" -and $e.Message -match '(\\[^\r\n]*?)::?\$'){{ $file=$Matches[1]; break }} }} }}catch{{}}
   $drives+=@{{ disk=$d.Number; name=[string]$d.FriendlyName; letter=$l; guid=[string]$p.Guid; offset=$p.Offset; size=$p.Size; min=$min; minError=$minErr; blockedBy=$file; free=$v.SizeRemaining; healthy=([string]$v.HealthStatus -eq 'Healthy'); locked=($enc[$l] -ne $null -and $enc[$l] -ne 0); sector=$d.LogicalSectorSize }}
  }}
 }}
