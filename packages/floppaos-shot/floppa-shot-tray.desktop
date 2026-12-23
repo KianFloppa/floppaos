@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Shot tray icon
+Exec=/usr/bin/floppa-shot --tray
+Icon=floppa-shot
+Terminal=false
+NoDisplay=true

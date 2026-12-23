@@ -1,8 +1,8 @@
 # FloppaOS: Floppa Shot as a system package. The released Linux build of github.com/KianFloppa/floppa-shot,
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-shot
-pkgver=1.1.9
-pkgrel=2
+pkgver=1.2.0
+pkgrel=1
 pkgdesc="Floppa Shot: screenshots (Print Screen, Win+Shift+S)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-shot"
@@ -10,10 +10,10 @@ license=('MIT')
 depends=('spectacle' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
 options=('!strip' '!debug')
 install=floppaos-shot.install
-_commit=eb09ffec1f21e3741459efa00290fcc633e7bca4
+_commit=cd1f342fabffd7b559a9a3e7cae5d71e657e7b6f
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-shot/${_commit}"
 source=("floppa-shot::${_raw}/site/floppa-shot-linux-x86_64" "floppa-shot.png::${_raw}/assets/icon256.png")
-sha256sums=('3d0afade5bb713a8981a99a1636e414f37cdd8ab3637ec233050fc99ad887147'
+sha256sums=('e717a1f71988004c113aaf19445bdfe619fd485f2180995da0ffaca1942a3049'
             'e8bd9669affee212f43b46b52c469ee0f94c8644258847cd3e74cf1952059840')
 
 package() {
@@ -22,6 +22,8 @@ package() {
   # Spectacle is still what reads the screen on Wayland, so it stays installed, but it leaves the app list.
   install -Dm644 "${startdir}/floppa-shot.desktop" "${pkgdir}/usr/share/applications/floppa-shot.desktop"
   install -Dm644 "${startdir}/floppa-shot-capture.desktop" "${pkgdir}/usr/share/applications/floppa-shot-capture.desktop"
+  # the tray icon from sign-in on (Floppa Shot, Settings, Tray switches it off per user)
+  install -Dm644 "${startdir}/floppa-shot-tray.desktop" "${pkgdir}/etc/xdg/autostart/floppa-shot-tray.desktop"
   install -Dm755 "${startdir}/floppaos-hide-spectacle" "${pkgdir}/usr/bin/floppaos-hide-spectacle"
   install -Dm644 "${startdir}/floppaos-hide-spectacle.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-hide-spectacle.hook"
 }
