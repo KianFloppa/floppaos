@@ -47,6 +47,8 @@ floppaos-theme-parts
 floppaos-look
 floppaos-setup
 floppaos-defaults
+# Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
+floppaos-no-online-accounts
 
 # FloppaOS installer (built in packages/): Calamares, our settings, and os-prober so GRUB finds Windows
 calamares

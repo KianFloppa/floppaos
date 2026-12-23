@@ -27,7 +27,7 @@ Pane {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "FloppaOS is a free hobby project made by one person. It comes with no warranty: "
+            text: "FloppaOS is a free hobby project. It comes with no warranty: "
                 + "installing it is at your own risk."
         }
         Label {

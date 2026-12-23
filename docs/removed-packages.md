@@ -13,7 +13,8 @@ Everything here can be installed again: `sudo pacman -S <package>`. The list is 
 | **Terminal programs**: `vim`, `irssi`, `lynx`, `lftp`, `mc`, `screen`, `tmux` | 24 MB | Text editor, chat, web browser, FTP, file manager, all without windows. | Kate (editor), Firefox and Dolphin (files) do these jobs. `nano` stays for the terminal. |
 | **Security tools for experts**: `sequoia-sq`, `openpgp-card-tools`, `tpm2-tools` | 30 MB | Encryption keys and chips on the command line. | Nothing. Updates and Secure Boot do not use them. |
 | **NVIDIA firmware**: `linux-firmware-nvidia`, `linux-firmware` | 104 MB | Firmware for NVIDIA graphics cards (`linux-firmware` itself is only a list of the other firmware packages, which all stay). | Nothing on AMD. FloppaOS does not support NVIDIA yet; the firmware comes back with that support. |
-| **Marvell firmware** (from the version after 0.1.3-preview): `linux-firmware-marvell` | 79 MB | Wi-Fi chips of some older laptops and tablets, server network cards. | Nothing on most PCs. No Wi-Fi on a PC with a Marvell chip: connect it by cable or phone (USB) and run `sudo pacman -S linux-firmware-marvell`. |
+| **Marvell firmware** (since 0.1.4-preview): `linux-firmware-marvell` | 79 MB | Wi-Fi chips of some older laptops and tablets, server network cards. | Nothing on most PCs. No Wi-Fi on a PC with a Marvell chip: connect it by cable or phone (USB) and run `sudo pacman -S linux-firmware-marvell`. |
+| **A second web browser engine** (since 0.1.4-preview): `qt6-webengine`, `signon-ui`, `qt6-webchannel`, `openh264`, `re2`, `minizip` | 287 MB | The sign-in window of KDE's "Online Accounts" settings page. | You cannot add online accounts (Google and others) in System Settings; that page is hidden. Firefox and everything else work as before. To get it back: `sudo pacman -S signon-ui`, then delete the two lines about it from `~/.config/kdeglobals`. |
 | **Helper packages** only the programs above used | 54 MB | `ccid`, `ding-libs`, `dnssec-anchors`, `flex`, `gssproxy`, `jemalloc`, `libmaxminddb`, `libotr`, `libuv`, `m4`, `nfsidmap`, `oath-toolkit`, `open-isns`, `pkcs11-helper`, `rpcbind`, `stoken`, `vim-runtime`, `wvstreams` | Nothing. |
 | **VLC parts** | 19 MB | `a52dec`, `faad2`, `freeglut`, `jasper`, `libebml`, `libmatroska`, `libmng`, `libshout`, `libvlc`, `lua54`, `phonon-qt6`, `phonon-qt6-vlc`, `python-six`, `twolame`, `vlc-plugin-a52dec`, `vlc-plugin-alsa`, `vlc-plugin-archive`, `vlc-plugin-dav1d`, `vlc-plugin-dbus`, `vlc-plugin-dbus-screensaver`, `vlc-plugin-faad2`, `vlc-plugin-flac`, `vlc-plugin-gnutls`, `vlc-plugin-inflate`, `vlc-plugin-journal`, `vlc-plugin-jpeg`, `vlc-plugin-matroska`, `vlc-plugin-mpg123`, `vlc-plugin-ogg`, `vlc-plugin-opus`, `vlc-plugin-png`, `vlc-plugin-shout`, `vlc-plugin-speex`, `vlc-plugin-tag`, `vlc-plugin-theora`, `vlc-plugin-twolame`, `vlc-plugin-vorbis`, `vlc-plugin-vpx`, `vlc-plugin-xml`, `vlc-plugins-base` | Not removed by FloppaOS: Arch's packages stopped needing them. Haruna (the video player) does not use VLC. |
 
@@ -23,6 +24,12 @@ Everything here can be installed again: `sudo pacman -S <package>`. The list is 
 later updates (`NoExtract` in `/etc/pacman.conf`). Manuals of commands (`man pacman`) and all licences stay. KDE programs'
 offline handbooks are part of this; their Help menu can still open the online handbook. To get them back, delete the
 `NoExtract` line and reinstall the package.
+
+## Looked at and kept
+
+- MangoHud's Python packages (matplotlib, numpy; about 120 MB): only for drawing graphs from FPS logs, but other programs
+  use the same packages. Pretending they are installed could break programs you add later.
+- Files for building programs (`/usr/include`, static libraries; up to 290 MB): programs from the AUR need them.
 
 ## What stays on purpose
 

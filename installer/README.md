@@ -17,7 +17,7 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
    written (2026-11-22).
 
    The "Before you start" page (`calamares/branding/floppaos/before-you-start.qml`) is text only: FloppaOS is a
-   hobby project by one person with no warranty, installing is at your own risk, back up your files first
+   hobby project with no warranty, installing is at your own risk, back up your files first
    (especially next to Windows), and this is a preview tested in virtual machines. Same wording as the website.
 
    The "Floppa games" page (`calamares/branding/floppaos/floppa-games.qml`, shown by Calamares' notesqml

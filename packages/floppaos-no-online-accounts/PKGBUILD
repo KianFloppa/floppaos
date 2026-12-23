@@ -1,0 +1,23 @@
+# FloppaOS: stands in for "signon-ui", the sign-in window for KDE's "Online Accounts" settings page.
+# signon-ui is the only thing that needs Qt WebEngine, a second complete web browser engine (287 MB) that nothing
+# else on FloppaOS uses. KDE's sharing menu needs signon-ui by name only and works without it. What is lost: adding
+# online accounts (Google and others) in System Settings, so that page is hidden for new users.
+# To get it back: sudo pacman -S signon-ui (replaces this package), then delete the lines below from
+# ~/.config/kdeglobals.
+# No other package may be faked like this: "provides" makes pacman believe the real one is there.
+pkgname=floppaos-no-online-accounts
+pkgver=0.1
+pkgrel=1
+pkgdesc="FloppaOS: leaves out the sign-in window of KDE's Online Accounts and its web engine"
+arch=('any')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+provides=('signon-ui')
+conflicts=('signon-ui')
+
+package() {
+  install -Dm644 /dev/stdin "${pkgdir}/etc/skel/.config/kdeglobals" <<'CFG'
+[KDE Control Module Restrictions]
+kcm_kaccounts=false
+CFG
+}

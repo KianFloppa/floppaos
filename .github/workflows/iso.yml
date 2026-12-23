@@ -103,6 +103,9 @@ jobs:
           set -euo pipefail
           bash tools/test-installer-cleanup.sh out/*.iso /tmp/installer-test --initramfs 2>&1 | tee report/installer-test.txt
           rm -rf --one-file-system /tmp/installer-test
+      - name: Test that the packages fit together and updates stay clean
+        run: bash tools/test-iso-updates.sh out/*.iso 2>&1 | tee report/updates-test.txt
+        shell: bash
       - name: Upload the ISO to Cloudflare R2 (test builds keep the newest 3)
         if: env.R2_ACCOUNT_ID != '' && env.R2_BUCKET != '' && env.R2_ACCESS_KEY_ID != '' && env.R2_SECRET_ACCESS_KEY != ''
         env:
