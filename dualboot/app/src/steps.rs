@@ -67,23 +67,62 @@ pub fn plan(d: &Drive, root: u64) -> Result<Plan> {
     Ok(Plan { win_size, live_offset, root_offset, root_size })
 }
 
+/// Why this drive cannot be used, and what helps. Only for drives where `max_root` is 0.
+pub fn no_room(d: &Drive) -> String {
+    let (l, need) = (&d.letter, (MIN_ROOT + LIVE) / GIB + 1);
+    if !d.healthy {
+        return format!("Drive {l}: has errors. Right-click it in Explorer, Properties, Tools, Check. Then try again.");
+    }
+    if d.free < MIN_ROOT + LIVE + KEEP_FREE + 4 * MIB {
+        return format!("Drive {l}: has only {} GB free. FloppaOS needs {need} GB, and {} GB stay free for Windows.", d.free / GIB, KEEP_FREE / GIB);
+    }
+    if !d.min_error.is_empty() {
+        return format!("Drive {l}: Windows did not say how much smaller it can get. Restart the PC and try again. Windows says: {}", d.min_error);
+    }
+    let start = format!("Drive {l}: has {} GB free, but Windows can only make it {} GB smaller. FloppaOS needs {need} GB.",
+        d.free / GIB, d.size.saturating_sub(d.min) / GIB);
+    let file = d.blocked_by.to_ascii_lowercase();
+    let help = if file.contains("pagefile.sys") {
+        "The page file is in the way. Turn it off for a short time: press Win+R, type sysdm.cpl, then Advanced, Performance Settings, \
+         Advanced, Virtual memory Change. Untick \"Automatically manage\", choose the drive, \"No paging file\", Set, and restart the PC. \
+         Turn it on again when FloppaOS is prepared."
+            .to_string()
+    } else if file.contains("hiberfil.sys") {
+        "The hibernation file is in the way. Open Terminal (Admin), type powercfg /h off and restart the PC. \
+         Later, powercfg /h on turns it on again."
+            .to_string()
+    } else if file.contains("system volume information") {
+        "Restore points are in the way. Search Windows for \"Create a restore point\", choose the drive, Configure, and delete them. \
+         You cannot go back to these restore points afterwards."
+            .to_string()
+    } else if file.is_empty() {
+        "A file that Windows cannot move is in the way.".to_string()
+    } else {
+        format!("A file that Windows cannot move is in the way: {}", d.blocked_by)
+    };
+    format!("{start} {help}")
+}
+
 /// Reasons this PC cannot be set up yet, in plain words.
-pub fn blockers(pc: &Pc) -> Vec<&'static str> {
-    let mut b = vec![];
+pub fn blockers(pc: &Pc) -> Vec<String> {
+    let mut b: Vec<String> = vec![];
     if !pc.uefi || pc.esp.is_empty() {
-        b.push("This PC starts Windows the old way (BIOS). FloppaOS Dual Boot needs UEFI.");
+        b.push("This PC starts Windows the old way (BIOS). FloppaOS Dual Boot needs UEFI.".into());
     }
     if pc.ram < 4 * GIB - 512 * MIB {
-        b.push("This PC has less than 4 GB of memory.");
+        b.push("This PC has less than 4 GB of memory.".into());
     }
     if pc.on_battery {
-        b.push("The laptop runs on battery. Plug it in first.");
+        b.push("The laptop runs on battery. Plug it in first.".into());
     }
     if !pc.esp.is_empty() && pc.esp_free < 12 * MIB {
-        b.push("The small EFI partition is full, so there is no room for the start menu.");
+        b.push("The small EFI partition is full, so there is no room for the start menu.".into());
     }
     if pc.drives.iter().all(|d| max_root(d) == 0) {
-        b.push("No drive is healthy and has enough free space. FloppaOS needs about 44 GB, and 20 GB stay free for Windows.");
+        b.extend(pc.drives.iter().map(no_room));
+        if pc.drives.is_empty() {
+            b.push("No drive was found that Windows can make smaller (it has to be a built-in GPT drive with NTFS).".into());
+        }
     }
     b
 }
@@ -269,6 +308,16 @@ mod tests {
             }
             assert!(plan(&d, max_root(&d) + GIB).is_err());
         }
+    }
+
+    #[test]
+    fn says_why() {
+        let d = Drive { letter: "C".into(), blocked_by: r"\pagefile.sys".into(), ..drive(930 * GIB, 928 * GIB, 150 * GIB) };
+        let t = no_room(&d);
+        assert!(t.contains("150 GB free") && t.contains("2 GB smaller") && t.contains("sysdm.cpl"), "{t}");
+        assert!(no_room(&Drive { free: 30 * GIB, ..d.clone() }).contains("only 30 GB free"));
+        assert!(no_room(&Drive { healthy: false, ..d.clone() }).contains("errors"));
+        assert!(no_room(&Drive { min_error: "x".into(), ..d }).contains("Windows says: x"));
     }
 
     #[test]

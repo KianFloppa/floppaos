@@ -28,6 +28,8 @@ fn windows_own_drive() {
     assert_eq!(d.disk, n);
     println!("{d:#?}");
     assert!(steps::max_root(&d) == 0 && steps::plan(&d, steps::MIN_ROOT).is_err());
+    println!("{}", steps::no_room(&d));
+    assert!(d.min_error.is_empty() && !d.blocked_by.is_empty(), "the file in the way was not found");
 
     let before = hash("C:\\data.bin");
     let end = (d.offset + d.size) / MIB * MIB;

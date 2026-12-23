@@ -129,6 +129,9 @@ impl App {
             uefi: true, secure_boot: page == "secureboot", ram: 32 * GIB, gpus: vec!["AMD Radeon RX".into()], esp: "x".into(), esp_free: GIB,
             drives: vec![drive("C", "Example SSD", 930, 410), drive("D", "Example HDD", 1860, 900)], ..Default::default()
         };
+        if page == "pagefile" {
+            self.pc.drives = vec![Drive { min: 928 * GIB, blocked_by: r"\pagefile.sys".into(), ..drive("C", "Example SSD", 930, 150) }];
+        }
         self.page = match page {
             "confirm" => Page::Confirm,
             "working" => {
@@ -221,17 +224,20 @@ impl App {
             ui.label(RichText::new("Drive").size(18.0));
             for (i, d) in self.pc.drives.iter().enumerate() {
                 let room = steps::max_root(d);
-                let note = if room > 0 { format!("{} GB free", d.free / GIB) } else if d.healthy { "not enough room".into() } else { "has errors, check the drive in Windows first".into() };
+                let note = if room > 0 { format!("{} GB free", d.free / GIB) } else { "cannot be used yet".into() };
                 ui.add_enabled_ui(room > 0, |ui| ui.radio_value(&mut self.pick, i, format!("{}:  {}  ({note})", d.letter, d.name)));
             }
         });
+        for d in self.pc.drives.iter().filter(|d| steps::max_root(d) == 0 && d.free > steps::MIN_ROOT + steps::LIVE + steps::KEEP_FREE) {
+            ui.label(RichText::new(steps::no_room(d)).color(DIM));
+        }
         let drive = self.pc.drives[self.pick].clone();
         let max = steps::max_root(&drive) / GIB;
         self.gb = self.gb.clamp(steps::MIN_ROOT / GIB, max);
         card(ui, |ui| {
             ui.label(RichText::new("Space for FloppaOS and its games").size(18.0));
             ui.add(egui::Slider::new(&mut self.gb, steps::MIN_ROOT / GIB..=max).suffix(" GB"));
-            ui.label(RichText::new(format!("Drive {}: keeps about {} GB free. Games are big, so 100 GB or more is a good choice.",
+            ui.label(RichText::new(format!("Drive {}: keeps about {} GB free. Games are big, so 100 GB or more is a good choice if you have it.",
                 drive.letter, (drive.free / GIB).saturating_sub(self.gb + 4))).color(DIM));
         });
 
