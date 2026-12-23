@@ -20,6 +20,7 @@ Only the Python standard library is used. Dialogs use kdialog (part of KDE). Wit
 says how to get it (start menu, login) or everything is printed in the terminal; --check always prints.
 """
 import argparse
+import base64
 import hashlib
 import io
 import json
@@ -35,7 +36,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0"
+VERSION = "1.1"
 SITE = "https://floppamining.com"
 HOME = Path.home()
 _xdg = os.environ.get("XDG_DATA_HOME", "")
@@ -61,6 +62,24 @@ GAMES = [
     ("mystery", "Floppa Mystery", "mystery", "/launcher/mystery.json"),
     ("felony", "Floppa Felony", "felony", "/launcher/felony.json"),
 ]
+# The launcher's icon (PNG, 128x128). The launcher writes its own when it runs, but the taskbar pin is made before that:
+# until 2026-12-23 it got the theme's "applications-games" instead, a game controller, and kept it.
+LAUNCHER_ICON = (
+    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6"
+    "UTwAAABOUExURf/////MKP/NKP/LKP7HJ6+NIU9DGlVHGpl8IIdtHgsNFQ8QFWxZGxMTFcukJDYuGColF8KcI451H3tmHnFdHee5"
+    "JkU6GdmuJSEeFp+BIWTc0vkAAAABdFJOUwBA5thmAAAAAWJLR0QAiAUdSAAAAAd0SU1FB+oMFxE6ESHIJ68AAAMLSURBVHja7ZuL"
+    "cqsgEIarkouuq8bWaN7/RTtijZIoct/THnammaRm+L/swo8y8PERI8ZuJGma8MieL9PHLMt0/j+2o6+eZsxpZFoQrtVnBlJ5HioI"
+    "iT/5MQuHhUh9yiskIfGtz1gm0/eafgWCIPqMMWr9PYIA9Z9jswre+/86UtLfP8a7H4TrAFOQFoBtFCF0Al5TEDwBrykIn4CXFBDo"
+    "CwOBoAJiDSgqINghhf66E5i44Ol8uVzGvzHO56tBE6lVF8gLgKIoCuBRlOEBABFwDjABSKxKkAOCJUBmDYCuAExG4d8CIC9BBIgA"
+    "ESACkDthBCAHIO+EESACxFEQAcgBDDsh/p0MRIDfAVCV84IMj1oEaJ4X+LduPjLQ4rgoA3OgMArWUcCnnxLkKKyKvADw1+m9Yj30"
+    "+8AX7OivURAunS+ArhQKv6N/VtQ3ccLufEAACPdetTUTK+7vR/p1pdyY0VxQ1ZIcAEBzUm/LbDK6NbsEgDBo6Js64UlG8NBpydSK"
+    "H8OufqvVkPFc0G5nAFDNAO0BuCW+d0DUnZAsZsMtS1Q2wA0A7VuyDUtUN0AXGeCWaGqATgBES9QzQDcAa0sE1DJARwDcEq30LZ8L"
+    "VpaoaYCuMsDYY9bXM0B3AJMlahugQ4DREpXvAL0AjJaobYBOAbpS3wCdArDOXF8ZoH/khnGtXAC0DRhHk3fWAO3Rk4D8LvlTCUDi"
+    "hH2znnSWB8Ofx8P3z8L3EIebJcDD/OdP00RuCZAfPowdIJS/AiD5hwFaW4AvS4ATHi8JSOQRrpYA3R2W9Y9lbeZlPPI0vV9HhLq3"
+    "BGC3+tnsE0N8L7suvVdbAKTbeKqyHoZhaBr+0ry9H6bYuD408tWyRA2Asb4yjINHhVSpBB5jtZ2OBmDRp9nOtwYg2dC43lFJ0gmE"
+    "vc3km1rJt/USjANRn35rN/nm9tADYeOAQdAibB43CliEnYM21Idcwo3F/fNe1PpBqiA96hVgLBwet/N73E/pxKHHJCifuaSV54Vw"
+    "zpDon7xNU36S1z6SVOe3x/jv4htRfBsDWiBq6gAAAABJRU5ErkJggg=="
+)
 OK, TODO, INFO, FAIL = "ok", "todo", "info", "fail"
 MARK = {OK: "✔", TODO: "✘", INFO: "•", FAIL: "✘"}
 NEEDS_KDIALOG = ("Floppa Setup needs kdialog, a small KDE program, for its window (missing or too new for this "
@@ -184,11 +203,14 @@ def install_launcher(latest):
     if not DESKTOP_ENTRY.is_file():   # the launcher rewrites this itself (with its own icon) when it runs
         DESKTOP_ENTRY.parent.mkdir(parents=True, exist_ok=True)
         icon = LAUNCHER_DATA / "launcher_icon.png"
+        if not icon.is_file():
+            icon.parent.mkdir(parents=True, exist_ok=True)
+            icon.write_bytes(base64.b64decode(LAUNCHER_ICON))
         DESKTOP_ENTRY.write_text(
             "[Desktop Entry]\nType=Application\nName=Floppa Launcher\n"
             "Comment=Install, update and play the Floppa games\n"
-            'Exec="%s"\nIcon=%s\nTerminal=false\nCategories=Game;\nStartupWMClass=Floppa Launcher\n'
-            % (LAUNCHER_EXE, icon if icon.is_file() else "applications-games"))
+            'Exec="%s"\nIcon=%s\nTerminal=false\nCategories=Game;\nStartupWMClass=floppa-launcher\n'
+            % (LAUNCHER_EXE, icon))
         DESKTOP_ENTRY.chmod(0o755)
     return LAUNCHER_EXE
 

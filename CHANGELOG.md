@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Floppa Launcher in the taskbar** has its own icon from the start, not a game controller (`floppaos-setup` 1.2). On
+  an installed PC the launcher repairs it by itself from version 3.12.2 on. Its tray menu is the black one from Windows.
 - **Floppa Shot** is the screenshot app (`floppaos-shot`): in the app list, on Print Screen and Win+Shift+S.
   Spectacle leaves the app list; it stays installed because Floppa Shot still reads the screen through it.
 - **Floppad** (Floppa Notepad) is the text editor (`floppaos-notepad`) and opens text files; Kate is no longer in
