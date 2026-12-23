@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# "Update FloppaOS" in the start menu: updates the whole system (Arch Linux and FloppaOS's own packages).
+echo "Updating FloppaOS. Type your password when asked (nothing shows while you type)."
+echo
+if sudo pacman -Syu; then
+  echo
+  echo "Finished. Restart the PC if a new kernel or graphics driver was installed."
+else
+  echo
+  echo "The update did not finish. Check the internet connection and try again."
+fi
+printf 'Press Enter to close. '
+read -r _
