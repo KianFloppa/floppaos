@@ -4,9 +4,9 @@ A Windows 11-style gaming Linux with FloppaNet built in: KDE Plasma 6 with a Win
 menu, pure-black colours for OLED screens, and **Floppa Setup**, which installs the Floppa Launcher and the Floppa
 games.
 
-**Status: 0.1.3 preview (December 2026).** Built and tested in virtual machines only, not yet on many real PCs.
-Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (SHA-256 `2e85ae0b4d8a23567a7ddbf5a9234ed526f4297d99366e9c05dc0e7862f0742e`); release notes:
-[v0.1.3-preview](https://github.com/KianFloppa/floppaos/releases/tag/v0.1.3-preview); source code of every
+**Status: 0.1.4 preview (December 2026).** Built and tested in virtual machines only, not yet on many real PCs.
+Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (SHA-256 `0497daa529c38824a0aed7f0cf2b2d8f7c3e7fad8e75a1c3978d098b7e9df134`); release notes:
+[v0.1.4-preview](https://github.com/KianFloppa/floppaos/releases/tag/v0.1.4-preview); source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).
 
 > **FloppaOS currently only supports AMD graphics cards (Radeon). NVIDIA and Intel come later.**

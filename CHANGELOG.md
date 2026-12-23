@@ -7,10 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.1.4-preview (2026-12-23)
 
-`floppaos-0.1.4-preview-x86_64.iso`, SHA-256 `@SHA@`.
+`floppaos-0.1.4-preview-x86_64.iso`, SHA-256 `0497daa529c38824a0aed7f0cf2b2d8f7c3e7fad8e75a1c3978d098b7e9df134`.
 
 - Smaller by about 365 MB: no Marvell firmware (79 MB) and no second web browser engine (287 MB, only used to add online
   accounts in System Settings). Details: `docs/removed-packages.md`.
+- **FloppaOS Dual Boot 0.1.4** installs this version.
 - The ISO build now checks that all packages fit together and that updates do not bring removed parts back.
 
 ## 0.1.3-preview (2026-12-22)
