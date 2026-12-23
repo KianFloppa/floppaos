@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **FloppaOS Dual Boot 0.1.9:** a new screen while FloppaOS is prepared: the list of steps, which one runs, how long it
+  has been running and how long it usually takes. No more bar standing at 0%.
 - **FloppaOS Dual Boot 0.1.8:** Windows checks the drive for file system errors before anything on it is changed, and
   the PC cannot fall asleep while the app works. Restore points in the way get a button too (it asks first), and the
   "page file is off" box now says that this step is done.

@@ -7,6 +7,7 @@ pub mod efi;
 pub mod iso;
 pub mod pagefile;
 pub mod payload;
+pub mod progress;
 pub mod steps;
 pub mod update;
 

@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, pagefile, update, GIB, VERSION};
+use dualboot::{download, pagefile, progress, update, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -62,6 +62,8 @@ struct App {
     typed: String,
     action: String,
     progress: f32,
+    /// When the shown step began
+    since: std::time::Instant,
     notice: Option<String>,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
@@ -118,7 +120,7 @@ impl App {
         let (tx, rx) = channel();
         let mut app = App {
             page: Page::Checking, pc: Pc::default(), state: None, installed: false, pick: 0, gb: 100, paused: vec![],
-            backup: false, typed: String::new(), action: String::new(), progress: 0.0, notice: None, tx, rx,
+            backup: false, typed: String::new(), action: String::new(), progress: 0.0, since: std::time::Instant::now(), notice: None, tx, rx,
             demo: demo.is_some(),
         };
         match demo {
@@ -150,7 +152,8 @@ impl App {
         self.page = match page {
             "confirm" => Page::Confirm,
             "working" => {
-                (self.action, self.progress) = ("Copying the FloppaOS installer".into(), 0.62);
+                (self.action, self.progress) = ("Making room next to Windows".into(), 0.0);
+                self.since = std::time::Instant::now() - Duration::from_secs(252);
                 Page::Working
             }
             "manage" | "installed" => {
@@ -208,7 +211,12 @@ impl App {
                     self.state = state;
                 }
                 Msg::Updated => std::process::exit(0),
-                Msg::Say(action, progress) => (self.action, self.progress) = (action, progress),
+                Msg::Say(action, progress) => {
+                    if action != self.action && (progress::step_of(&action).is_none() || progress::step_of(&action) != progress::step_of(&self.action)) {
+                        self.since = std::time::Instant::now();
+                    }
+                    (self.action, self.progress) = (action, progress);
+                }
                 Msg::Prepared(Ok(s)) => {
                     self.state = Some(s);
                     self.page = Page::Manage;
@@ -351,7 +359,7 @@ impl App {
                 self.page = Page::Setup;
             }
             if button(ui, "Prepare FloppaOS", true, self.backup) && !self.demo {
-                (self.action, self.progress) = ("Starting".into(), 0.0);
+                (self.action, self.progress, self.since) = ("Starting".into(), 0.0, std::time::Instant::now());
                 self.page = Page::Working;
                 let (esp, root, paused) = (self.pc.esp.clone(), self.gb * GIB, self.paused.clone());
                 self.work(&ui.ctx().clone(), move |tx| {
@@ -360,6 +368,56 @@ impl App {
                 });
             }
         });
+    }
+
+    fn working(&mut self, ui: &mut Ui) {
+        let now = progress::step_of(&self.action);
+        let spent = progress::time(self.since.elapsed().as_secs());
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(30.0).color(ORANGE));
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    let title = match now {
+                        Some(i) => format!("Step {} of {}: {}", i + 1, progress::PREPARE.len(), progress::PREPARE[i].name),
+                        None => self.action.clone(),
+                    };
+                    ui.label(RichText::new(title).size(20.0).color(ORANGE));
+                    ui.label(RichText::new(format!("Working for {spent}")).color(DIM));
+                });
+            });
+            if let Some(step) = now.map(|i| &progress::PREPARE[i]) {
+                ui.add_space(6.0);
+                ui.label(step.hint);
+                if step.measured {
+                    ui.add(egui::ProgressBar::new(self.progress).show_percentage().fill(ORANGE));
+                }
+            }
+        });
+        if let Some(i) = now {
+            ui.add_space(10.0);
+            card(ui, |ui| {
+                for (n, step) in progress::PREPARE.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        // Drawn, not written: symbols do not look the same on every PC
+                        let (place, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
+                        match n.cmp(&i) {
+                            std::cmp::Ordering::Less => drop(ui.painter().circle_filled(place.center(), 6.0, GREEN)),
+                            std::cmp::Ordering::Equal => drop(ui.painter().circle_filled(place.center(), 7.0, ORANGE)),
+                            std::cmp::Ordering::Greater => drop(ui.painter().circle_stroke(place.center(), 5.0, egui::Stroke::new(1.5_f32, DIM))),
+                        }
+                        let (color, note) = match n.cmp(&i) {
+                            std::cmp::Ordering::Less => (GREEN, "  done"),
+                            std::cmp::Ordering::Equal => (TEXT, "  now"),
+                            std::cmp::Ordering::Greater => (DIM, ""),
+                        };
+                        ui.label(RichText::new(format!("{}{note}", step.name)).color(color));
+                    });
+                }
+            });
+        }
+        ui.add_space(10.0);
+        ui.label(RichText::new("Keep the PC on and do not restart it. The window can be closed when this is done.").color(DIM));
     }
 
     fn manage(&mut self, ui: &mut Ui) {
@@ -415,7 +473,7 @@ impl App {
     fn finish_job(&mut self, ui: &Ui, done: &'static str,
                   job: impl FnOnce(&mut State, &dyn Fn(&str, f32)) -> anyhow::Result<()> + Send + 'static) {
         let Some(mut state) = self.state.clone() else { return };
-        (self.action, self.progress) = ("Working".into(), 0.1);
+        (self.action, self.progress, self.since) = ("Working".into(), 0.1, std::time::Instant::now());
         self.page = Page::Working;
         self.work(&ui.ctx().clone(), move |tx| {
             let say = |a: &str, p: f32| drop(tx.send(Msg::Say(a.into(), p)));
@@ -554,11 +612,7 @@ impl eframe::App for App {
                     }
                     Page::Setup => self.setup(ui),
                     Page::Confirm => self.confirm(ui),
-                    Page::Working => card(ui, |ui| {
-                        ui.label(RichText::new(&self.action).size(18.0));
-                        ui.add(egui::ProgressBar::new(self.progress).show_percentage().fill(ORANGE));
-                        ui.label(RichText::new("Keep the PC on. The window can be closed when this is done.").color(DIM));
-                    }),
+                    Page::Working => self.working(ui),
                     Page::Manage => self.manage(ui),
                     Page::ConfirmRemove => self.confirm_remove(ui),
                     Page::ConfirmPagefile => self.confirm_pagefile(ui),

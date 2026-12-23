@@ -47,6 +47,7 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 |---|---|
 | `app/src/steps.rs` | the plan, the steps, clean-up and removal |
 | `app/src/disk.rs` | Windows' Storage commands (PowerShell) |
+| `app/src/progress.rs` | the steps shown while FloppaOS is prepared |
 | `app/src/pagefile.rs` | turns the page file and hibernation off for a short time when they block the space, and back on |
 | `app/src/update.rs` | the app updates itself at every start from `site/dualboot.json` |
 | `app/src/efi.rs` | the PC's start menu (UEFI variables) |
