@@ -27,7 +27,8 @@ DROP="bcachefs-tools bind darkhttpd ddrescue fsarchiver gpart irssi jfsutils ldn
 sed -i -E "/^(${DROP// /|})$/d" "${PROFILE}/packages.x86_64"
 # Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS supports
 # only AMD graphics cards so far. Put it back when NVIDIA support comes.
-sed -i '/^linux-firmware$/d' "${PROFILE}/packages.x86_64"
+# Without linux-firmware-marvell (79 MB) too: Wi-Fi chips of some older laptops and tablets, and server network cards.
+sed -i -E '/^linux-firmware(-marvell)?$/d' "${PROFILE}/packages.x86_64"
 printf 'linux-firmware-%s\n' amd amdgpu atheros broadcom cirrus intel mediatek other radeon realtek ti whence >> "${PROFILE}/packages.x86_64"
 grep -v '^\s*#' "${ROOT}/iso/packages.extra" | sed '/^\s*$/d' >> "${PROFILE}/packages.x86_64"
 sort -u -o "${PROFILE}/packages.x86_64" "${PROFILE}/packages.x86_64"

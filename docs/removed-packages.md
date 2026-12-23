@@ -13,6 +13,7 @@ Everything here can be installed again: `sudo pacman -S <package>`. The list is 
 | **Terminal programs**: `vim`, `irssi`, `lynx`, `lftp`, `mc`, `screen`, `tmux` | 24 MB | Text editor, chat, web browser, FTP, file manager, all without windows. | Kate (editor), Firefox and Dolphin (files) do these jobs. `nano` stays for the terminal. |
 | **Security tools for experts**: `sequoia-sq`, `openpgp-card-tools`, `tpm2-tools` | 30 MB | Encryption keys and chips on the command line. | Nothing. Updates and Secure Boot do not use them. |
 | **NVIDIA firmware**: `linux-firmware-nvidia`, `linux-firmware` | 104 MB | Firmware for NVIDIA graphics cards (`linux-firmware` itself is only a list of the other firmware packages, which all stay). | Nothing on AMD. FloppaOS does not support NVIDIA yet; the firmware comes back with that support. |
+| **Marvell firmware** (from the version after 0.1.3-preview): `linux-firmware-marvell` | 79 MB | Wi-Fi chips of some older laptops and tablets, server network cards. | Nothing on most PCs. No Wi-Fi on a PC with a Marvell chip: connect it by cable or phone (USB) and run `sudo pacman -S linux-firmware-marvell`. |
 | **Helper packages** only the programs above used | 54 MB | `ccid`, `ding-libs`, `dnssec-anchors`, `flex`, `gssproxy`, `jemalloc`, `libmaxminddb`, `libotr`, `libuv`, `m4`, `nfsidmap`, `oath-toolkit`, `open-isns`, `pkcs11-helper`, `rpcbind`, `stoken`, `vim-runtime`, `wvstreams` | Nothing. |
 | **VLC parts** | 19 MB | `a52dec`, `faad2`, `freeglut`, `jasper`, `libebml`, `libmatroska`, `libmng`, `libshout`, `libvlc`, `lua54`, `phonon-qt6`, `phonon-qt6-vlc`, `python-six`, `twolame`, `vlc-plugin-a52dec`, `vlc-plugin-alsa`, `vlc-plugin-archive`, `vlc-plugin-dav1d`, `vlc-plugin-dbus`, `vlc-plugin-dbus-screensaver`, `vlc-plugin-faad2`, `vlc-plugin-flac`, `vlc-plugin-gnutls`, `vlc-plugin-inflate`, `vlc-plugin-journal`, `vlc-plugin-jpeg`, `vlc-plugin-matroska`, `vlc-plugin-mpg123`, `vlc-plugin-ogg`, `vlc-plugin-opus`, `vlc-plugin-png`, `vlc-plugin-shout`, `vlc-plugin-speex`, `vlc-plugin-tag`, `vlc-plugin-theora`, `vlc-plugin-twolame`, `vlc-plugin-vorbis`, `vlc-plugin-vpx`, `vlc-plugin-xml`, `vlc-plugins-base` | Not removed by FloppaOS: Arch's packages stopped needing them. Haruna (the video player) does not use VLC. |
 
@@ -26,6 +27,6 @@ offline handbooks are part of this; their Help menu can still open the online ha
 ## What stays on purpose
 
 - Screen reader and braille support, all languages, all fonts.
-- Firmware for AMD, Intel, Realtek, Atheros, MediaTek, Broadcom and Marvell: without it Wi-Fi or Bluetooth fails on some PCs.
+- Firmware for AMD, Intel, Realtek, Atheros, MediaTek and Broadcom: without it Wi-Fi or Bluetooth fails on some PCs.
 - Drivers for running in VirtualBox, VMware, Hyper-V and QEMU.
 - All games, desktop and Secure Boot parts, and all 32-bit libraries.

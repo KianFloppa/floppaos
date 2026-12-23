@@ -5,6 +5,10 @@ FloppaOS has one version number for the Setup Pack (`install.sh`) and the ISO, i
 ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of ISO builds is in
 `iso/README.md`.
 
+## Unreleased
+
+- Smaller: Marvell firmware (79 MB) is no longer included. Details: `docs/removed-packages.md`.
+
 ## 0.1.3-preview (2026-12-22)
 
 `floppaos-0.1.3-preview-x86_64.iso`, SHA-256 `2e85ae0b4d8a23567a7ddbf5a9234ed526f4297d99366e9c05dc0e7862f0742e`. Install-tested next to a stand-in Windows in QEMU: installs, both systems start.
