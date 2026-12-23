@@ -138,3 +138,14 @@ fn page_file() {
     let list: Vec<String> = real.paging_files.iter().map(|f| format!("'{f}'")).collect();
     set(&list.join(","));
 }
+
+/// Deletes the test PC's change journal for real, the way the button does.
+#[test]
+#[ignore = "changes Windows settings; for a test PC only"]
+fn change_journal() {
+    let there = || disk::powershell("& fsutil.exe usn queryjournal C: | Out-Null; [string]($LASTEXITCODE -eq 0)").unwrap() == "True";
+    disk::powershell("if(-not (& fsutil.exe usn queryjournal C: 2>$null)){ & fsutil.exe usn createjournal m=33554432 a=4194304 C: | Out-Null }").ok();
+    assert!(there(), "no journal to delete");
+    pagefile::delete_journal("C").unwrap();
+    assert!(!there(), "the journal is still there");
+}

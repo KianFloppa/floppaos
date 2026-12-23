@@ -93,6 +93,10 @@ pub fn no_room(d: &Drive) -> String {
         "Restore points are in the way. Search Windows for \"Create a restore point\", choose the drive, Configure, and delete them. \
          You cannot go back to these restore points afterwards."
             .to_string()
+    } else if pagefile::is_journal(&file) {
+        "The Windows change journal (a log of file changes, not your files) is in the way. It can be deleted and Windows makes \
+         a new one. By hand: open Terminal (Admin) and type fsutil usn deletejournal /d /n followed by the drive, like C:"
+            .to_string()
     } else if file.is_empty() {
         "A file that Windows cannot move is in the way.".to_string()
     } else {

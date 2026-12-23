@@ -28,6 +28,19 @@ pub fn is_off(dir: &Path) -> bool {
     file(dir).is_file()
 }
 
+/// The change journal (a log of file changes, none of the files themselves) is in the way.
+pub fn is_journal(blocked_by: &str) -> bool {
+    blocked_by.to_ascii_lowercase().contains("$usnjrnl")
+}
+
+/// Deletes the change journal and waits until it is gone. Windows and its programs make a new one. No restart needed.
+pub fn delete_journal(letter: &str) -> Result<()> {
+    anyhow::ensure!(letter.len() == 1 && letter.chars().all(|c| c.is_ascii_alphabetic()), "bad drive letter");
+    powershell(&format!("$o=& fsutil.exe usn deletejournal /d /n {letter}: ; if($LASTEXITCODE -ne 0){{ throw ($o -join ' ') }}"))
+        .context("The change journal could not be deleted")?;
+    Ok(())
+}
+
 /// Can the button help here? Without a page file Windows needs enough memory.
 pub fn can_help(blocked_by: &str, ram: u64) -> bool {
     let f = blocked_by.to_ascii_lowercase();
@@ -113,5 +126,6 @@ mod tests {
         assert_eq!(without(&v(&[r"c:\pagefile.sys 0 0", r"D:\pagefile.sys 1 2"]), "C"), v(&[r"D:\pagefile.sys 1 2"]));
         assert!(can_help(r"\pagefile.sys", 32 * GIB) && can_help(r"\hiberfil.sys", 32 * GIB));
         assert!(!can_help(r"\pagefile.sys", 8 * GIB) && !can_help(r"\$Mft", 32 * GIB));
+        assert!(is_journal(r"\$Extend\$UsnJrnl") && !is_journal(r"\$Mft"));
     }
 }

@@ -9,6 +9,7 @@ A Windows app that installs FloppaOS next to Windows **without a USB stick**. It
 3. **Makes room:** Windows shrinks its own drive (files stay). In the freed space, and only there, it makes
    `[Windows drive] [installer, 3.5 GB, FAT32] [FloppaOS]`. Is the page file or hibernation file in the way, one button turns
    both off and restarts; when FloppaOS is prepared, the app puts back exactly what was set before.
+   Is the Windows change journal (`$UsnJrnl`) in the way, one button deletes it (no restart; Windows makes a new one).
 4. **Copies** the live system to the installer partition and reads it back to check it.
 5. **Restarts once** into the installer. The start entry is used through UEFI's one-time `BootNext` and never put in
    the normal start order, so any later start is Windows again until FloppaOS is really installed.

@@ -140,6 +140,9 @@ impl App {
         if page == "pagefile" {
             self.pc.drives = vec![Drive { min: 928 * GIB, blocked_by: r"\pagefile.sys".into(), ..drive("C", "Example SSD", 930, 150) }];
         }
+        if page == "journal" {
+            self.pc.drives = vec![Drive { min: 914 * GIB, blocked_by: r"\$Extend\$UsnJrnl".into(), ..drive("C", "Example SSD", 930, 157) }];
+        }
         self.page = match page {
             "confirm" => Page::Confirm,
             "working" => {
@@ -237,7 +240,13 @@ impl App {
                 }
             });
             let help = self.pc.drives.iter().any(|d| steps::max_root(d) == 0 && pagefile::can_help(&d.blocked_by, self.pc.ram));
+            let journal = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && pagefile::is_journal(&d.blocked_by)).map(|d| d.letter.clone());
             ui.horizontal(|ui| {
+                if let Some(letter) = journal {
+                    if button(ui, "Fix this for me", true, !self.demo) {
+                        self.fix_journal(&ui.ctx().clone(), letter);
+                    }
+                }
                 if help && !pagefile::is_off(&steps::folder()) && button(ui, "Fix this for me", true, true) {
                     self.page = Page::ConfirmPagefile;
                 }
@@ -402,6 +411,15 @@ impl App {
         self.work(&ui.ctx().clone(), move |tx| {
             let say = |a: &str, p: f32| drop(tx.send(Msg::Say(a.into(), p)));
             Msg::Finished(text(job(&mut state, &say)).map(|()| done))
+        });
+    }
+
+    /// Harmless and without a restart, so one click: delete the journal, then look at the PC again.
+    fn fix_journal(&mut self, ctx: &egui::Context, letter: String) {
+        self.page = Page::Checking;
+        self.work(ctx, move |_| match pagefile::delete_journal(&letter) {
+            Ok(()) => look_at_pc(),
+            Err(e) => Msg::Finished(Err(format!("{e:#}"))),
         });
     }
 
