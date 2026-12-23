@@ -15,6 +15,14 @@ if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spa
   done
 fi
 
+# No KDE Wallet (its password window came up with every browser start), once.
+wallet_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/wallet-off-1"
+if [ ! -e "$wallet_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  kwriteconfig6 --file kwalletrc --group Wallet --key Enabled false
+  kwriteconfig6 --file kwalletrc --group Wallet --key "First Use" false
+  mkdir -p "$(dirname "$wallet_done")" && : > "$wallet_done"
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0

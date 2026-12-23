@@ -1,7 +1,7 @@
 # FloppaOS: makes the FloppaOS look the default for every NEW user account (ISO only).
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
-pkgver=0.10
+pkgver=0.11
 pkgrel=1
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
@@ -26,6 +26,12 @@ accentColorFromWallpaper=false
 
 [Icons]
 Theme=Fluent-dark
+CFG
+  # No KDE Wallet: it asks for a wallet password whenever the browser starts.
+  install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kwalletrc" <<'CFG'
+[Wallet]
+Enabled=false
+First Use=false
 CFG
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kwinrc" <<'CFG'
 [NightColor]
