@@ -81,6 +81,7 @@ fn look_at_pc() -> Msg {
 
 fn button(ui: &mut Ui, label: &str, main: bool, on: bool) -> bool {
     let (fill, color) = if main { (ORANGE, Color32::BLACK) } else { (Color32::from_rgb(34, 34, 34), TEXT) };
+    ui.spacing_mut().button_padding.x = 16.0;
     let b = egui::Button::new(RichText::new(label).size(16.0).color(color)).fill(fill).min_size(vec2(150.0, 40.0));
     // Its own row: in a left-aligned column egui would also push the text to the left
     ui.allocate_ui_with_layout(vec2(0.0, 40.0), Layout::left_to_right(Align::Center), |ui| ui.add_enabled(on, b).clicked()).inner
@@ -157,6 +158,7 @@ impl App {
                 Page::Working
             }
             "manage" | "installed" => {
+                self.pc.secure_boot = page == "manage";
                 self.installed = page == "installed";
                 self.state = Some(State { ready: true, letter: "C".into(), live: Some(Default::default()), ..Default::default() });
                 Page::Manage
@@ -446,7 +448,12 @@ impl App {
                           It can only use the new partition.");
                 ui.label("If anything goes wrong, restart the PC and Windows starts as usual.");
                 if self.pc.secure_boot {
-                    ui.label(RichText::new("Secure Boot is still on. Switch it off in the PC settings first, then open this app again.").color(ORANGE));
+                    ui.label(RichText::new("First switch off Secure Boot. It is still on.").size(16.0).color(ORANGE));
+                    ui.label("1.  Press the button below. The PC restarts into its settings. A photo of these steps helps.");
+                    ui.label("2.  Find Secure Boot, usually under Boot or Security, and set it to Disabled. On ASUS boards: OS Type, Other OS. \
+                              If you see only a simple screen, look for Advanced Mode (often F7).");
+                    ui.label("3.  Save and leave (often F10). Windows starts again.");
+                    ui.label("4.  Open this app again and press Restart and install.");
                     if button(ui, "Restart into PC settings", true, true) {
                         self.restart(true);
                     }
