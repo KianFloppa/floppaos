@@ -143,9 +143,14 @@ fn page_file() {
 #[test]
 #[ignore = "changes Windows settings; for a test PC only"]
 fn change_journal() {
-    let there = || disk::powershell("& fsutil.exe usn queryjournal C: | Out-Null; [string]($LASTEXITCODE -eq 0)").unwrap() == "True";
-    disk::powershell("if(-not (& fsutil.exe usn queryjournal C: 2>$null)){ & fsutil.exe usn createjournal m=33554432 a=4194304 C: | Out-Null }").ok();
-    assert!(there(), "no journal to delete");
+    // Windows may make a new journal at once, so compare which journal it is: the first line has its id
+    let id = || disk::powershell("$o=& fsutil.exe usn queryjournal C:; if($LASTEXITCODE -eq 0){ [string]$o[0] }").unwrap_or_default();
+    disk::powershell("& fsutil.exe usn createjournal m=33554432 a=4194304 C: | Out-Null").unwrap();
+    let before = id();
+    println!("journal before: {before}");
+    assert!(!before.is_empty(), "no journal to delete");
     pagefile::delete_journal("C").unwrap();
-    assert!(!there(), "the journal is still there");
+    let after = id();
+    println!("journal after: {after:?}");
+    assert_ne!(before, after, "the old journal is still there");
 }
