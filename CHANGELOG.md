@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Update FloppaOS** in the start menu (`floppaos-setup` 0.9): searching for "update" finds it, and it updates the
+  whole system in a terminal window.
 - **FloppaOS Dual Boot 0.1.9:** a new screen while FloppaOS is prepared: the list of steps, which one runs, how long it
   has been running and how long it usually takes. No more bar standing at 0%. With Secure Boot on, the app now lists the steps to switch it off.
 - **FloppaOS Dual Boot 0.1.8:** Windows checks the drive for file system errors before anything on it is changed, and

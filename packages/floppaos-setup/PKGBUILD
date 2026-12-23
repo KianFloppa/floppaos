@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=0.8
+pkgver=0.9
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
@@ -21,6 +21,9 @@ package() {
   # Shown at login until the Floppa Launcher is installed, then it stays silent. After the FloppaOS installer it
   # does the "Floppa games" page's choices at the new user's first login instead (/etc/floppaos/setup-choices.conf).
   install -Dm644 "${startdir}/floppa-setup-autostart.desktop" "${pkgdir}/etc/xdg/autostart/floppa-setup.desktop"
+  # "Update FloppaOS": there is no update app otherwise, and searching for "update" found nothing.
+  install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
+  install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"
   # FloppaOS PC check: read-only hardware report (pc-check/), also on the live desktop of the ISO.
   install -Dm755 "${root}/pc-check/floppaos-pc-check.py" "${pkgdir}/usr/bin/floppaos-pc-check"
   install -Dm644 "${root}/pc-check/floppaos-pc-check.desktop" "${pkgdir}/usr/share/applications/floppaos-pc-check.desktop"
