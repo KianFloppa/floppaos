@@ -66,6 +66,8 @@ downloads FloppaOS, makes room on the drive and starts the installer at the next
 
 1. Back up your important files. Open FloppaOS Dual Boot ([download](https://floppaos.pages.dev/#download)) and allow admin rights.
 2. Pick the drive and how much space FloppaOS gets, then **Prepare FloppaOS**.
+   "Windows can only make it 2 GB smaller" although the drive has space? Windows cannot move some files, mostly the page
+   file. The app names the file and what helps.
 3. Secure Boot on? Use **Restart into PC settings**, switch it off, start Windows and open the app again.
 4. **Restart and install.** Choose language, keyboard, name and password. There is no disk page.
 5. Later, in Windows, open the app again: **Delete installer files** gives 3.5 GB back, **Remove FloppaOS** undoes it all.
