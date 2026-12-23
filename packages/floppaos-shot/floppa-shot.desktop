@@ -3,7 +3,9 @@ Type=Application
 Name=Floppa Shot
 GenericName=Screenshot tool
 Comment=Take a screenshot, mark it up, copy the text
-Exec=floppa-shot
+Exec=/usr/bin/floppa-shot
+# KWin hands the screen picture straight to the app (no Spectacle in between)
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 Icon=floppa-shot
 Terminal=false
 Categories=Utility;Graphics;

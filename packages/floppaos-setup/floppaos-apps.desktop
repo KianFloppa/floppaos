@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Uninstall apps
-Comment=Remove apps from this PC
+Name=Apps
+Comment=Install, update and uninstall apps
 Exec=floppaos-apps
-Icon=edit-delete
+Icon=system-software-install
 Terminal=false
 Categories=System;
-Keywords=uninstall;remove;delete;apps;programs;deinstall;
+Keywords=apps;install;update;steam;discord;uninstall;remove;delete;apps;programs;deinstall;

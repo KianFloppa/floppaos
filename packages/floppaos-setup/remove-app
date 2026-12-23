@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run as root by "Uninstall apps" (pkexec): remove-app PACKAGE. Parts of the system are refused.
+# Run as root by "Apps" (pkexec): remove-app PACKAGE. Parts of the system are refused.
 export LC_ALL=C
 pkg=$1
 case "$pkg" in

@@ -9,7 +9,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 - **Floppa Shot** has a tray icon with the same menu as on Windows, there from sign-in on (`floppaos-shot` 1.2.0).
 - **Floppa Task Manager** is the task manager (right-click the taskbar, Ctrl+Shift+Esc); KDE's System Monitor is removed.
-- **Uninstall apps**: a window in the start menu and System Settings, and "Uninstall" on right-click in the start menu.
+- **Apps**: a window in the start menu and System Settings to install (Steam, Discord and our apps in one click), see
+  updates and uninstall, and "Uninstall" on right-click in the start menu.
+- **Steam** is added by the update too (it was only in new installs).
+- Floppa Shot on KDE takes the screenshot directly, without the delay.
 - Now preinstalled, and added by the update: Floppa Launcher, FloppaChat, Floppa StreamChat, FINALS DATA, Floppa Studio (its Linux version is still a test version).
 - Fixed: Floppa Browser's ad blocker did not load ("Failed to load extension") (`floppa-browser` 1.0.2-2).
 - Fixed: Update FloppaOS said "Could not look for updates" on every PC (`fakeroot` was missing); it now shows the real reason when something fails (`floppaos-setup` 1.6).

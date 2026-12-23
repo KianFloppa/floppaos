@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Floppa Shot capture
-Exec=floppa-shot --capture
+Exec=/usr/bin/floppa-shot --capture
+# KWin hands the screen picture straight to the app (no Spectacle in between)
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
 Icon=floppa-shot
 Terminal=false
 StartupNotify=false

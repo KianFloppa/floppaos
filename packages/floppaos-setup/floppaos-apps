@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Uninstall apps (start menu, System Settings, and "Uninstall" when right-clicking an app in the start menu)."""
+"""Apps: install, update and uninstall (start menu, System Settings, and "Uninstall" when right-clicking an app
+in the start menu)."""
 import configparser
 import glob
 import os
@@ -14,6 +15,16 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QMess
                              QScrollArea, QVBoxLayout, QWidget)
 
 HELPER = "/usr/lib/floppaos/remove-app"
+INSTALLER = "/usr/lib/floppaos/install-app"
+# apps that can be added with one button; install-app accepts exactly these packages
+CATALOGUE = [("Steam", "steam", "steam"), ("Discord", "discord", "discord"),
+             ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
+             ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"),
+             ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher"),
+             ("FINALS DATA", "floppaos-finals-data", "floppaos-finals-data"),
+             ("Floppa Shot", "floppaos-shot", "floppa-shot"), ("Floppad", "floppaos-notepad", "floppa-notepad"),
+             ("Floppa Media", "floppaos-media", "floppa-media"),
+             ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
 OURS = {"floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
         "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data"}
 SYSTEM = ("floppaos-", "plasma-", "linux")
@@ -54,8 +65,8 @@ def apps():
 class Window(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Uninstall apps")
-        self.setWindowIcon(QIcon.fromTheme("edit-delete"))
+        self.setWindowTitle("Apps")
+        self.setWindowIcon(QIcon.fromTheme("system-software-install"))
         self.resize(560, 620)
         self.busy = None
         self.search = QLineEdit(placeholderText="Search apps")
@@ -65,56 +76,96 @@ class Window(QWidget):
         self.area = QScrollArea(widgetResizable=True)
         box = QVBoxLayout(self)
         box.setContentsMargins(20, 20, 20, 16)
+        self.updates = {}
+        self.head = QLabel("Looking for updates...")
+        update = QPushButton("Update everything")
+        update.clicked.connect(lambda: QProcess.startDetached("floppaos-update", []))
+        top = QHBoxLayout()
+        top.addWidget(self.head, 1)
+        top.addWidget(update)
+        box.addLayout(top)
         box.addWidget(self.search)
         box.addWidget(self.area, 1)
         box.addWidget(self.status)
+        self.fill()
+        # no password needed; exit code 2 means there is nothing new
+        self.check = QProcess(self)
+        self.check.finished.connect(self.checked)
+        self.check.start("checkupdates", ["--nocolor"])
+
+    def checked(self, code, _):
+        out = bytes(self.check.readAllStandardOutput()).decode(errors="replace")
+        self.updates = {p[0]: p[-1] for line in out.splitlines() if " -> " in line and (p := line.split())}
+        if code == 0:
+            self.head.setText(f"Updates for {len(self.updates)} packages, apps included.")
+        else:
+            self.head.setText("Everything is up to date." if code == 2 else "Could not look for updates.")
         self.fill()
 
     def fill(self):
         inner = QWidget()
         rows = QVBoxLayout(inner)
         self.rows = []
-        for name, icon, pkg, desktop in apps():
-            row = QWidget()
-            h = QHBoxLayout(row)
-            pic = QLabel()
-            pic.setPixmap((QIcon(icon) if icon.startswith("/") else QIcon.fromTheme(icon)).pixmap(32, 32))
-            pic.setFixedWidth(40)
-            button = QPushButton("Uninstall")
-            button.clicked.connect(lambda _, n=name, p=pkg: self.ask(n, p))
-            h.addWidget(pic)
-            h.addWidget(QLabel(name, textFormat=Qt.TextFormat.PlainText), 1)
-            h.addWidget(button)
-            rows.addWidget(row)
-            self.rows.append((name, pkg, desktop, row))
+        installed = apps()
+        have = set(subprocess.run(["pacman", "-Qq"], capture_output=True, text=True).stdout.split())
+        for name, icon, pkg, desktop in installed:
+            note = f"Update: {self.updates[pkg]}" if pkg in self.updates else ""
+            self.row(rows, name, icon, pkg, desktop, note, "Uninstall", self.ask)
+        missing = [c for c in CATALOGUE if c[1] not in have]
+        if missing:
+            rows.addWidget(QLabel("<b>Get apps</b>"))
+        for name, pkg, icon in missing:
+            self.row(rows, name, icon, pkg, "", "", "Install", self.install)
         rows.addStretch()
         self.area.setWidget(inner)
         self.filter(self.search.text())
+
+    def row(self, rows, name, icon, pkg, desktop, note, label, action):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        pic = QLabel()
+        pic.setPixmap((QIcon(icon) if icon.startswith("/") else QIcon.fromTheme(icon)).pixmap(32, 32))
+        pic.setFixedWidth(40)
+        button = QPushButton(label)
+        button.clicked.connect(lambda _: action(name, pkg))
+        h.addWidget(pic)
+        h.addWidget(QLabel(name, textFormat=Qt.TextFormat.PlainText), 1)
+        h.addWidget(QLabel(note, textFormat=Qt.TextFormat.PlainText))
+        h.addWidget(button)
+        rows.addWidget(row)
+        self.rows.append((name, pkg, desktop, row))
 
     def filter(self, text):
         for name, _, _, row in self.rows:
             row.setVisible(text.lower() in name.lower())
 
     def ask(self, name, pkg):
-        if self.busy or QMessageBox.question(self, "Uninstall", f"Uninstall {name}?") != QMessageBox.StandardButton.Yes:
+        self.confirm(f"Uninstall {name}?", HELPER, pkg, name, "uninstalled", "Uninstalling")
+
+    def install(self, name, pkg):
+        self.confirm(f"Install {name}? Pending updates are installed with it.", INSTALLER, pkg, name,
+                     "installed", "Installing")
+
+    def confirm(self, question, helper, pkg, name, done_word, doing):
+        if self.busy or QMessageBox.question(self, "Apps", question) != QMessageBox.StandardButton.Yes:
             return
         self.busy = QProcess(self)
         self.busy.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        self.busy.finished.connect(lambda code, _: self.done(name, code))
-        self.status.setText(f"Uninstalling {name}...")
+        self.busy.finished.connect(lambda code, _: self.done(name, done_word, code))
+        self.status.setText(f"{doing} {name}... this can take a few minutes.")
         self.area.setEnabled(False)
-        self.busy.start("pkexec", [HELPER, pkg])
+        self.busy.start("pkexec", [helper, pkg])
 
-    def done(self, name, code):
+    def done(self, name, done_word, code):
         out = bytes(self.busy.readAll()).decode(errors="replace").strip()
         self.busy = None
         self.area.setEnabled(True)
         if code == 0:
-            self.status.setText(f"{name} was uninstalled.")
+            self.status.setText(f"{name} was {done_word}.")
             self.fill()
         else:
             why = out.splitlines()[-1] if out else "The password was not accepted."
-            self.status.setText(f"{name} was not uninstalled. {why}")
+            self.status.setText(f"{name} was not {done_word}. {why}")
 
 
 def main():
