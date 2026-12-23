@@ -69,7 +69,8 @@ downloads FloppaOS, makes room on the drive and starts the installer at the next
    "Windows can only make it 2 GB smaller" although the drive has space? Windows cannot move some files, mostly the page
    file. The app names the file; for the page file and the hibernation file,
    **Fix this for me** turns them off, restarts the PC, and turns them on again when FloppaOS is prepared. For the Windows change journal (`$UsnJrnl`) the same button deletes
-   it: no restart, none of your files are in it, and Windows makes a new one.
+   it: no restart, none of your files are in it, and Windows makes a new one. For restore points it asks first, because
+   System Restore cannot go back to them afterwards.
 3. Secure Boot on? Use **Restart into PC settings**, switch it off, start Windows and open the app again.
 4. **Restart and install.** Choose language, keyboard, name and password. There is no disk page.
 5. Later, in Windows, open the app again: **Delete installer files** gives 3.5 GB back, **Remove FloppaOS** undoes it all.

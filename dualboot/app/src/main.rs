@@ -45,6 +45,7 @@ enum Page {
     Manage,
     ConfirmRemove,
     ConfirmPagefile,
+    ConfirmRestorePoints,
     Done(&'static str),
     Failed(String),
 }
@@ -142,6 +143,9 @@ impl App {
         }
         if page == "journal" {
             self.pc.drives = vec![Drive { min: 914 * GIB, blocked_by: r"\$Extend\$UsnJrnl".into(), ..drive("C", "Example SSD", 930, 157) }];
+        }
+        if page == "restore" {
+            self.pc.drives = vec![Drive { min: 913 * GIB, blocked_by: r"\System Volume Information\x".into(), ..drive("C", "Example SSD", 930, 156) }];
         }
         self.page = match page {
             "confirm" => Page::Confirm,
@@ -242,7 +246,11 @@ impl App {
             });
             let help = self.pc.drives.iter().any(|d| steps::max_root(d) == 0 && pagefile::can_help(&d.blocked_by, self.pc.ram));
             let journal = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && pagefile::is_journal(&d.blocked_by)).map(|d| d.letter.clone());
+            let points = self.restore_point_drive().is_some();
             ui.horizontal(|ui| {
+                if points && button(ui, "Fix this for me", true, true) {
+                    self.page = Page::ConfirmRestorePoints;
+                }
                 if let Some(letter) = journal {
                     if button(ui, "Fix this for me", true, !self.demo) {
                         self.fix_journal(&ui.ctx().clone(), letter);
@@ -424,6 +432,33 @@ impl App {
         });
     }
 
+    fn restore_point_drive(&self) -> Option<String> {
+        let d = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && pagefile::is_restore_points(&d.blocked_by));
+        d.map(|d| d.letter.clone())
+    }
+
+    fn confirm_restore_points(&mut self, ui: &mut Ui) {
+        card(ui, |ui| {
+            ui.label(RichText::new("Delete the Windows restore points").size(18.0));
+            ui.label("They block the space FloppaOS needs.");
+            ui.label("Your files, programs and games stay.");
+            ui.label("But you can no longer take Windows back to an earlier day with System Restore. Windows makes new restore points later, if System Restore is on.");
+        });
+        ui.horizontal(|ui| {
+            if button(ui, "Back", false, true) {
+                self.page = Page::Setup;
+            }
+            if button(ui, "Delete restore points", true, true) && !self.demo {
+                let Some(letter) = self.restore_point_drive() else { return };
+                self.page = Page::Checking;
+                self.work(&ui.ctx().clone(), move |_| match pagefile::delete_restore_points(&letter) {
+                    Ok(()) => look_at_pc(),
+                    Err(e) => Msg::Finished(Err(format!("{e:#}"))),
+                });
+            }
+        });
+    }
+
     fn confirm_pagefile(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
             ui.label(RichText::new("Turn off the page file for a short time").size(18.0));
@@ -444,16 +479,23 @@ impl App {
         });
     }
 
-    /// Shown while the page file is off, for people who change their mind.
+    /// Shown while the page file is off. That is a step done, not a problem, so it must not look like one.
     fn pagefile_card(&mut self, ui: &mut Ui) {
-        if self.demo || !pagefile::is_off(&steps::folder()) {
+        let off = if self.demo {
+            self.pc.drives.iter().any(|d| pagefile::is_restore_points(&d.blocked_by))
+        } else {
+            pagefile::is_off(&steps::folder())
+        };
+        if !off {
             return;
         }
         ui.add_space(10.0);
         card(ui, |ui| {
-            ui.label(RichText::new("The page file is turned off").size(18.0).color(ORANGE));
-            ui.label("If you have not restarted the PC since then, do that first. The app turns it on again when FloppaOS is prepared. Not installing FloppaOS after all? Turn it on now.");
-            if button(ui, "Turn it on again", false, true) {
+            ui.label(RichText::new("Done: the page file is off for now").size(18.0).color(GREEN));
+            ui.label("Leave it like this. You do not need to do anything here: the app turns it on again by itself when FloppaOS is prepared.");
+            ui.add_space(4.0);
+            ui.label(RichText::new("Only if you do not want to install FloppaOS any more:").color(DIM));
+            if ui.small_button("Cancel that step and turn the page file on").clicked() && !self.demo {
                 self.notice = Some(match pagefile::restore(&steps::folder()) {
                     Ok(()) => "The page file is on again after the next restart.".into(),
                     Err(e) => format!("{e:#}"),
@@ -520,6 +562,7 @@ impl eframe::App for App {
                     Page::Manage => self.manage(ui),
                     Page::ConfirmRemove => self.confirm_remove(ui),
                     Page::ConfirmPagefile => self.confirm_pagefile(ui),
+                    Page::ConfirmRestorePoints => self.confirm_restore_points(ui),
                     Page::Done(t) => {
                         let t = *t;
                         card(ui, |ui| {

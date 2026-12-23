@@ -41,6 +41,19 @@ pub fn delete_journal(letter: &str) -> Result<()> {
     Ok(())
 }
 
+/// Restore points (shadow copies) are in the way.
+pub fn is_restore_points(blocked_by: &str) -> bool {
+    blocked_by.to_ascii_lowercase().contains("system volume information")
+}
+
+/// Deletes the restore points of this drive. Files stay, but Windows cannot go back to an earlier state: ask first.
+pub fn delete_restore_points(letter: &str) -> Result<()> {
+    anyhow::ensure!(letter.len() == 1 && letter.chars().all(|c| c.is_ascii_alphabetic()), "bad drive letter");
+    powershell(&format!("$o=& vssadmin.exe delete shadows /for={letter}: /all /quiet; if($LASTEXITCODE -ne 0){{ throw (($o | Where-Object {{ $_ }} | Select-Object -Last 1) -join ' ') }}"))
+        .context("The restore points could not be deleted")?;
+    Ok(())
+}
+
 /// Can the button help here? Without a page file Windows needs enough memory.
 pub fn can_help(blocked_by: &str, ram: u64) -> bool {
     let f = blocked_by.to_ascii_lowercase();
@@ -127,5 +140,6 @@ mod tests {
         assert!(can_help(r"\pagefile.sys", 32 * GIB) && can_help(r"\hiberfil.sys", 32 * GIB));
         assert!(!can_help(r"\pagefile.sys", 8 * GIB) && !can_help(r"\$Mft", 32 * GIB));
         assert!(is_journal(r"\$Extend\$UsnJrnl") && !is_journal(r"\$Mft"));
+        assert!(is_restore_points(r"\System Volume Information\{a}{b}") && !is_restore_points(r"\$Mft"));
     }
 }

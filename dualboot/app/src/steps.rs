@@ -90,8 +90,9 @@ pub fn no_room(d: &Drive) -> String {
         "The hibernation file is in the way. Turned off for a short time, it makes room. By hand: open Terminal (Admin), type powercfg /h off and restart the PC."
             .to_string()
     } else if file.contains("system volume information") {
-        "Restore points are in the way. Search Windows for \"Create a restore point\", choose the drive, Configure, and delete them. \
-         You cannot go back to these restore points afterwards."
+        "Windows restore points are in the way. They can be deleted: your files stay, but you cannot take Windows back to an \
+         earlier state afterwards. By hand: open Terminal (Admin), type vssadmin delete shadows /for= followed by the drive, \
+         like C:, then /all"
             .to_string()
     } else if pagefile::is_journal(&file) {
         "The Windows change journal (a log of file changes, not your files) is in the way. It can be deleted and Windows makes \

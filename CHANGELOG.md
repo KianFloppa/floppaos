@@ -8,7 +8,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## Unreleased
 
 - **FloppaOS Dual Boot 0.1.8:** Windows checks the drive for file system errors before anything on it is changed, and
-  the PC cannot fall asleep while the app works.
+  the PC cannot fall asleep while the app works. Restore points in the way get a button too (it asks first), and the
+  "page file is off" box now says that this step is done.
 - **FloppaOS Dual Boot 0.1.7:** when the Windows change journal (`$UsnJrnl`) keeps Windows from making room, one button
   deletes it (no restart, none of your files; Windows makes a new one).
 - **FloppaOS Dual Boot 0.1.6:** the app looks for a newer version at every start and updates itself.

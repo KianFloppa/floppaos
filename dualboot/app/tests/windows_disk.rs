@@ -154,3 +154,14 @@ fn change_journal() {
     println!("journal after: {after:?}");
     assert_ne!(before, after, "the old journal is still there");
 }
+
+/// Makes a restore point's copy of C: and deletes it, the way the button does.
+#[test]
+#[ignore = "changes Windows settings; for a test PC only"]
+fn restore_points() {
+    let count = || disk::powershell("[string]@(Get-CimInstance Win32_ShadowCopy).Count").unwrap().parse::<u32>().unwrap();
+    disk::powershell("$r=([wmiclass]'Win32_ShadowCopy').Create('C:\\','ClientAccessible'); if($r.ReturnValue -ne 0){ throw $r.ReturnValue }").unwrap();
+    assert!(count() > 0, "no copy to delete");
+    pagefile::delete_restore_points("C").unwrap();
+    assert_eq!(count(), 0);
+}
