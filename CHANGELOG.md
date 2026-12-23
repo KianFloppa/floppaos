@@ -8,6 +8,9 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## Unreleased
 
 - **Floppa Shot** has a tray icon with the same menu as on Windows, there from sign-in on (`floppaos-shot` 1.2.0).
+- **Floppa Task Manager** is the task manager (right-click the taskbar, Ctrl+Shift+Esc); KDE's System Monitor is removed.
+- **Uninstall apps**: a window in the start menu and System Settings, and "Uninstall" on right-click in the start menu.
+- Now preinstalled, and added by the update: Floppa Launcher, FloppaChat, Floppa StreamChat, FINALS DATA, Floppa Studio (its Linux version is still a test version).
 - Fixed: Floppa Browser's ad blocker did not load ("Failed to load extension") (`floppa-browser` 1.0.2-2).
 - Fixed: Update FloppaOS said "Could not look for updates" on every PC (`fakeroot` was missing); it now shows the real reason when something fails (`floppaos-setup` 1.6).
 - **Floppa Media** opens pictures, videos and music (`floppaos-media`); Gwenview and Haruna are removed.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FloppaChat
+Comment=Chat and voice calls
+Exec=/usr/lib/floppaos/run-app FloppaChat "data:floppaos/apps"
+Icon=floppaos-chat
+Terminal=false
+Categories=Network;Chat;
+StartupWMClass=FloppaChat

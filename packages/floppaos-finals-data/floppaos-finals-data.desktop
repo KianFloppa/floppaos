@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FINALS DATA
+Comment=Ranks, leaderboards and rank pop-ups for THE FINALS
+Exec=/usr/lib/floppaos/run-app FinalsData-linux-x86_64 "data:floppaos/apps"
+Icon=floppaos-finals-data
+Terminal=false
+Categories=Game;Utility;
+StartupWMClass=FinalsData

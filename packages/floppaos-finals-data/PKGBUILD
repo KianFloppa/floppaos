@@ -1,0 +1,34 @@
+# FloppaOS: FINALS DATA. Takes the newest released Linux build when the package is built (checked against the
+# checksum the app's own update file names); after that the app keeps itself up to date (lib run-app).
+pkgname=floppaos-finals-data
+pkgver=0
+pkgrel=1
+pkgdesc="FINALS DATA: THE FINALS ranks and leaderboards"
+arch=('x86_64')
+license=('MIT')
+depends=('floppaos-setup' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'dbus' 'curl')
+options=('!strip' '!debug')
+source=("info.json::https://thefinals-data.pages.dev/app/version.json")
+sha256sums=('SKIP')
+
+# Fields of the app's version file: _field name "<json>"; _linux = the part inside "linux".
+_field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" <<<"$2" | head -1 | sed -E 's/.*:[[:space:]]*"(.*)"/\1/'; }
+_linux() { tr -d '\n' < "${srcdir}/info.json" | sed -E 's/.*"linux"[[:space:]]*:[[:space:]]*\{//'; }
+
+pkgver() {
+  local j; j="$(cat "${srcdir}/info.json")"; _field version "$j"
+}
+
+prepare() {
+  cd "${srcdir}"
+  curl -sfL --retry 3 -o app.dl "https://thefinals-data.pages.dev/app/FinalsData-linux-x86_64"
+  echo "$(_field sha256 "$(_linux)")  app.dl" | sha256sum -c -
+  mv app.dl FinalsData-linux-x86_64
+}
+
+package() {
+  install -Dm755 "${srcdir}/FinalsData-linux-x86_64" "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64"
+  sha256sum "${srcdir}/FinalsData-linux-x86_64" | cut -d' ' -f1 > "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64.sha256"
+  install -Dm644 "${startdir}/floppaos-finals-data.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppaos-finals-data.png"
+  install -Dm644 "${startdir}/floppaos-finals-data.desktop" "${pkgdir}/usr/share/applications/floppaos-finals-data.desktop"
+}

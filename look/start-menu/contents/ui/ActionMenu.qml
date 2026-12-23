@@ -8,6 +8,7 @@
 import QtQuick 2.15
 
 import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.plasma5support as Plasma5Support
 
 Item {
     id: root
@@ -19,6 +20,13 @@ Item {
 
     signal actionClicked(string actionId, variant actionArgument)
     signal closed
+
+    Plasma5Support.DataSource {
+        id: uninstaller
+        engine: "executable"
+        connectedSources: []
+        onNewData: (source, data) => disconnectSource(source)
+    }
 
     onActionListChanged: refreshMenu();
 
@@ -117,6 +125,11 @@ Item {
             checked   : actionItem.checked ? actionItem.checked : false
 
             onClicked: {
+                if (actionItem.actionId === "_floppaos_uninstall") {
+                    var app = String(actionItem.actionArgument).replace(/[^A-Za-z0-9._:@+-]/g, "");
+                    uninstaller.connectSource("floppaos-apps --uninstall " + app + " #" + Date.now());
+                    return;
+                }
                 root.actionClicked(actionItem.actionId, actionItem.actionArgument);
             }
         }

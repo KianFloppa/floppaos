@@ -31,6 +31,13 @@ if [ ! -e "$media_done" ] && [ -f "$media" ]; then
   xdg-mime default floppa-media.desktop "${types[@]}" >/dev/null 2>&1 && mkdir -p "$(dirname "$media_done")" && : > "$media_done"
 fi
 
+# Ctrl+Shift+Esc opens Floppa Task Manager, once.
+tm_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskmanager-1"
+if [ ! -e "$tm_done" ] && [ -f /usr/share/applications/floppa-task-manager.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  kwriteconfig6 --file kglobalshortcutsrc --group services --group floppa-task-manager.desktop --key _launch "Ctrl+Shift+Esc"
+  mkdir -p "$(dirname "$tm_done")" && : > "$tm_done"
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0

@@ -395,6 +395,9 @@ def mark(path, text):
 def launcher_window(first_run):
     """The whole window: one question about the Floppa Launcher."""
     if first_run:
+        # FloppaOS comes with the launcher installed (package floppaos-launcher): nothing to ask.
+        if Path("/usr/share/applications/floppa-launcher.desktop").is_file():
+            return 0
         if ASKED.is_file():
             return 0
     elif find_launcher():

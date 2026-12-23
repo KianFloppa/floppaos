@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Launcher
+Comment=Install, update and play the Floppa games
+Exec=/usr/lib/floppaos/run-app FloppaLauncher.x86_64 "data:FloppaLauncher"
+Icon=floppa-launcher
+Terminal=false
+Categories=Game;
+StartupWMClass=floppa-launcher

@@ -54,6 +54,13 @@ floppaos-shot
 floppaos-notepad
 # our own picture viewer and video/music player (2026-12-23)
 floppaos-media
+# the rest of the apps FloppaOS comes with (2026-12-23); the task manager is our own
+floppaos-task-manager
+floppaos-launcher
+floppaos-chat
+floppaos-streamchat
+floppaos-finals-data
+floppa-studio
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
 floppaos-no-online-accounts
@@ -82,7 +89,6 @@ zram-generator
 
 # Everyday apps that Windows has out of the box (decision 20): task manager (Ctrl+Shift+Esc), screenshots
 # (Print key), archives, pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
-plasma-systemmonitor
 spectacle
 ark
 7zip

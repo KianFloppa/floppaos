@@ -1,0 +1,7 @@
+_apps() {
+  # not while an image is being built (no running system there)
+  [ -d /run/systemd/system ] && [ ! -d /run/archiso ] || return 0
+  systemd-run --quiet --collect --unit="floppaos-default-apps-$$" /usr/lib/floppaos/install-default-apps || true
+}
+post_install() { _apps; }
+post_upgrade() { _apps; }

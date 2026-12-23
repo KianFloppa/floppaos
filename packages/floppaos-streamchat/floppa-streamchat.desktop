@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa StreamChat
+Comment=Twitch, YouTube, Kick and TikTok chat in one window
+Exec=/usr/lib/floppaos/run-app FloppaStreamChat "data:floppaos/apps"
+Icon=floppa-streamchat
+Terminal=false
+Categories=Network;Chat;
+StartupWMClass=floppa-streamchat

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Uninstall apps
+Comment=Remove apps from this PC
+Exec=floppaos-apps
+Icon=edit-delete
+Terminal=false
+Categories=System;
+Keywords=uninstall;remove;delete;apps;programs;deinstall;

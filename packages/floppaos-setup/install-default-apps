@@ -1,0 +1,28 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs the apps FloppaOS comes with, once each: an app the user uninstalls stays uninstalled. Started by
+# floppaos-setup's install script, so it works with "Update FloppaOS" and with pacman -Syu alike; it waits
+# until that pacman is done.
+list=/usr/share/floppaos/default-apps
+seen=/var/lib/floppaos/apps-done
+mkdir -p /var/lib/floppaos
+touch "$seen"
+for try in 1 2 3 4 5; do
+  sleep 5
+  while [ -e /var/lib/pacman/db.lck ]; do sleep 2; done
+  new=$(grep -vxF -f "$seen" "$list")
+  [ -n "$new" ] || break
+  # shellcheck disable=SC2086
+  if pacman -S --needed --noconfirm --noprogressbar --color never $new; then
+    # shellcheck disable=SC2086
+    pacman -D --asexplicit $new >/dev/null
+    printf '%s\n' $new >>"$seen"
+    break
+  fi
+done
+# Once: Floppa Task Manager replaces KDE's System Monitor.
+if [ ! -e /var/lib/floppaos/removed-apps-2 ] && pacman -Qq floppaos-task-manager >/dev/null 2>&1; then
+  if ! pacman -Qq plasma-systemmonitor >/dev/null 2>&1 || pacman -Rns --noconfirm plasma-systemmonitor; then
+    : >/var/lib/floppaos/removed-apps-2
+  fi
+fi

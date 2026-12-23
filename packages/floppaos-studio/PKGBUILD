@@ -1,0 +1,29 @@
+# FloppaOS: Floppa Studio. The newest released Arch package of github.com/KianFloppa/floppa-studio, repackaged for
+# the [floppaos] repository. The Linux version is still a test version.
+pkgname=floppa-studio
+pkgver=0
+pkgrel=1
+pkgdesc="Floppa Studio: streaming and recording (based on OBS Studio)"
+arch=('x86_64')
+url="https://floppastudio.pages.dev"
+license=('GPL-2.0-or-later')
+depends=('alsa-lib' 'aom' 'at-spi2-core' 'avahi' 'bash' 'brotli' 'bzip2' 'cairo' 'cjson' 'curl' 'dav1d' 'db5.3' 'dbus' 'double-conversion' 'duktape' 'e2fsprogs' 'expat' 'ffmpeg' 'fftw' 'flac' 'fontconfig' 'freetype2' 'fribidi' 'gdk-pixbuf2' 'glib2' 'glslang' 'glycin' 'gmp' 'gnutls' 'graphite' 'gsm' 'harfbuzz' 'hicolor-icon-theme' 'highway' 'icu' 'jack2' 'jansson' 'keyutils' 'krb5' 'lame' 'lcms2' 'leancrypto' 'libass' 'libasyncns' 'libavc1394' 'libb2' 'libbluray' 'libbs2b' 'libbsd' 'libcups' 'libdatrie' 'libdovi' 'libdrm' 'libdvdnav' 'libdvdread' 'libffi' 'libgcc' 'libglvnd' 'libgomp' 'libidn2' 'libiec61883' 'libjpeg-turbo' 'libjxl' 'libmd' 'libmodplug' 'libnghttp2' 'libnghttp3' 'libngtcp2' 'libnotify' 'libogg' 'libopenmpt' 'libp11-kit' 'libpgm' 'libpipewire' 'libplacebo' 'libpng' 'libproxy' 'libpsl' 'libpulse' 'libraw1394' 'librist' 'librsvg' 'libsamplerate' 'libseccomp' 'libsndfile' 'libsodium' 'libsoxr' 'libssh' 'libssh2' 'libstdc++' 'libtasn1' 'libthai' 'libtheora' 'libunibreak' 'libunistring' 'libunwind' 'liburing' 'libva' 'libvdpau' 'libvorbis' 'libvpl' 'libvpx' 'libwebp' 'libx11' 'libxau' 'libxcb' 'libxcomposite' 'libxdamage' 'libxdmcp' 'libxext' 'libxfixes' 'libxi' 'libxkbcommon' 'libxml2' 'libxrandr' 'libxrender' 'libxv' 'lz4' 'mbedtls3' 'md4c' 'mesa' 'mpg123' 'nettle' 'noto-fonts' 'nspr' 'nss' 'ocl-icd' 'opencore-amr' 'openjpeg2' 'openssl' 'opus' 'pango' 'pciutils' 'pcre2' 'pixman' 'polkit' 'python' 'qrcodegencpp-cmake' 'qt6-base' 'qt6-svg' 'rav1e' 'rnnoise' 'rubberband' 'shaderc' 'snappy' 'sndio' 'speex' 'speexdsp' 'spirv-tools' 'srt' 'svt-av1' 'systemd-libs' 'util-linux-libs' 'v4l-utils' 'vid.stab' 'vmaf' 'vulkan-icd-loader' 'wayland' 'x264' 'x265' 'xvidcore' 'xz' 'zeromq' 'zimg' 'zlib' 'zstd' )
+options=('!strip' '!debug')
+source=("info.json::https://floppastudio.pages.dev/linux.json")
+sha256sums=('SKIP')
+
+_field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "${srcdir}/info.json" | head -1 | sed -E 's/.*:[[:space:]]*"(.*)"/\1/'; }
+
+pkgver() {
+  _field version | tr '-' '_'
+}
+
+prepare() {
+  cd "${srcdir}"
+  curl -sfL --retry 3 -o studio.pkg.tar.zst "https://github.com/KianFloppa/floppa-studio/releases/download/linux-$(_field version)/floppa-studio-linux-x86_64.pkg.tar.zst"
+  echo "$(_field sha256)  studio.pkg.tar.zst" | sha256sum -c -
+}
+
+package() {
+  bsdtar -xpf "${srcdir}/studio.pkg.tar.zst" -C "${pkgdir}" --no-same-owner --exclude .PKGINFO --exclude .MTREE --exclude .BUILDINFO --exclude .INSTALL
+}

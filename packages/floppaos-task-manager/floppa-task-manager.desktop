@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+GenericName=Floppa Task Manager
+Comment=Processes, performance, startup apps and services
+Exec=floppa-task-manager
+Icon=floppa-task-manager
+Terminal=false
+Categories=System;Monitor;
+StartupWMClass=floppa-task-manager
+StartupNotify=true
+Keywords=task;manager;processes;performance;floppa;
+X-KDE-Shortcuts=Ctrl+Shift+Esc

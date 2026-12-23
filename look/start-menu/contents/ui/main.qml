@@ -255,7 +255,7 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: "Task Manager"
             icon.name: "utilities-system-monitor"
-            onTriggered: executable.connectSource("plasma-systemmonitor #" + Date.now())
+            onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
         },
         PlasmaCore.Action {
             text: i18n("Edit Applications…")

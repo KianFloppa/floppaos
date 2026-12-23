@@ -27,6 +27,13 @@ function fillActionMenu(i18n, actionMenu, actionList, favoriteModel, favoriteId)
         actionList = [];
     }
 
+    // FloppaOS: "Uninstall" on apps, as on Windows
+    if (favoriteId && /\.desktop$/.test(String(favoriteId))) {
+        actionList = Array.from(actionList).concat([{ "type": "separator" }, {
+            "text": i18n("Uninstall"), "icon": "edit-delete",
+            "actionId": "_floppaos_uninstall", "actionArgument": String(favoriteId) }]);
+    }
+
     actionMenu.actionList = actionList;
 }
 

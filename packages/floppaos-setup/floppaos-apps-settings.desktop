@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Uninstall apps
+Comment=Remove apps from this PC
+Exec=floppaos-apps
+Icon=edit-delete
+Terminal=false
+Keywords=uninstall;remove;delete;apps;programs;deinstall;
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=2

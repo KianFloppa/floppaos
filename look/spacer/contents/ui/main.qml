@@ -29,7 +29,7 @@ PlasmoidItem {
             text: "Task Manager"
             icon.name: "utilities-system-monitor"
             // the comment makes every start a new source, so it also works while one is still open
-            onTriggered: executable.connectSource("plasma-systemmonitor #" + Date.now())
+            onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
         }
     ]
 }

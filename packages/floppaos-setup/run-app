@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# run-app FILE data:FOLDER [arguments]
+# Apps that update themselves must be able to write their own program file, so each user runs a copy in
+# ~/.local/share/FOLDER. It is renewed when the system package brings a different build.
+file=$1
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+dir="$data/${2#data:}"
+shift 2
+src="/usr/lib/floppaos/apps/$file"
+dst="$dir/$file"
+new="$(cat "$src.sha256" 2>/dev/null)"
+if [ ! -x "$dst" ] || [ "$(cat "$dst.packaged" 2>/dev/null)" != "$new" ]; then
+  mkdir -p "$dir" && cp "$src" "$dst.new" && chmod 755 "$dst.new" && mv "$dst.new" "$dst" && echo "$new" >"$dst.packaged"
+fi
+exec "$dst" "$@"

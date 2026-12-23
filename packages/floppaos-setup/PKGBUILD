@@ -1,13 +1,14 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=1.6
+pkgver=2.0
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
+install=floppaos-setup.install
 license=('GPL-3.0-or-later')
-depends=('python' 'kdialog' 'floppaos-common' 'floppaos-shot' 'floppaos-notepad' 'floppaos-media' 'floppa-browser' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent')
+depends=('python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
@@ -29,6 +30,15 @@ package() {
   install -Dm644 "${startdir}/floppaos-update-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-update.desktop"
   install -Dm755 "${startdir}/floppaos-user-defaults" "${pkgdir}/usr/bin/floppaos-user-defaults"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
+  # "Uninstall apps", and the apps FloppaOS comes with
+  install -Dm755 "${startdir}/floppaos-apps" "${pkgdir}/usr/bin/floppaos-apps"
+  install -Dm644 "${startdir}/floppaos-apps.desktop" "${pkgdir}/usr/share/applications/floppaos-apps.desktop"
+  install -Dm644 "${startdir}/floppaos-apps-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-apps.desktop"
+  install -Dm755 "${startdir}/remove-app" "${pkgdir}/usr/lib/floppaos/remove-app"
+  install -Dm644 "${startdir}/org.floppaos.removeapp.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.removeapp.policy"
+  install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
+  install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"
+  install -Dm644 "${startdir}/default-apps" "${pkgdir}/usr/share/floppaos/default-apps"
   # FloppaOS PC check: read-only hardware report (pc-check/), also on the live desktop of the ISO.
   install -Dm755 "${root}/pc-check/floppaos-pc-check.py" "${pkgdir}/usr/bin/floppaos-pc-check"
   install -Dm644 "${root}/pc-check/floppaos-pc-check.desktop" "${pkgdir}/usr/share/applications/floppaos-pc-check.desktop"

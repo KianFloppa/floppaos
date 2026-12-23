@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Uninstall apps (start menu, System Settings, and "Uninstall" when right-clicking an app in the start menu)."""
+import configparser
+import glob
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QProcess, Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+                             QScrollArea, QVBoxLayout, QWidget)
+
+HELPER = "/usr/lib/floppaos/remove-app"
+OURS = {"floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
+        "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data"}
+SYSTEM = ("floppaos-", "plasma-", "linux")
+KEEP = {"kwin", "systemsettings", "dolphin", "pacman", "base", "sudo", "systemd", "grub"}
+
+
+def removable(pkg):
+    return pkg in OURS or not (pkg.startswith(SYSTEM) or pkg in KEEP)
+
+
+def entry(path):
+    """(name, icon) of a menu entry that the app menu shows, else None."""
+    c = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        c.read(path, encoding="utf-8")
+        d = c["Desktop Entry"]
+    except Exception:
+        return None
+    if d.get("NoDisplay") == "true" or d.get("Hidden") == "true" or d.get("Type") != "Application":
+        return None
+    return d.get("Name", Path(path).stem), d.get("Icon", "application-x-executable")
+
+
+def apps():
+    found = {p: e for p in glob.glob("/usr/share/applications/*.desktop") if (e := entry(p))}
+    out = subprocess.run(["pacman", "-Qo", *found], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+    by_pkg = {}
+    for line in out.splitlines():
+        path, _, rest = line.partition(" is owned by ")
+        if path in found and rest:
+            pkg = rest.split()[0]
+            # a package with several menu entries is one app here
+            if removable(pkg) and (pkg not in by_pkg or found[path][0] < by_pkg[pkg][0]):
+                by_pkg[pkg] = (*found[path], Path(path).name)
+    return sorted(((n, i, p, d) for p, (n, i, d) in by_pkg.items()), key=lambda a: a[0].lower())
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Uninstall apps")
+        self.setWindowIcon(QIcon.fromTheme("edit-delete"))
+        self.resize(560, 620)
+        self.busy = None
+        self.search = QLineEdit(placeholderText="Search apps")
+        self.search.textChanged.connect(self.filter)
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.area = QScrollArea(widgetResizable=True)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(20, 20, 20, 16)
+        box.addWidget(self.search)
+        box.addWidget(self.area, 1)
+        box.addWidget(self.status)
+        self.fill()
+
+    def fill(self):
+        inner = QWidget()
+        rows = QVBoxLayout(inner)
+        self.rows = []
+        for name, icon, pkg, desktop in apps():
+            row = QWidget()
+            h = QHBoxLayout(row)
+            pic = QLabel()
+            pic.setPixmap((QIcon(icon) if icon.startswith("/") else QIcon.fromTheme(icon)).pixmap(32, 32))
+            pic.setFixedWidth(40)
+            button = QPushButton("Uninstall")
+            button.clicked.connect(lambda _, n=name, p=pkg: self.ask(n, p))
+            h.addWidget(pic)
+            h.addWidget(QLabel(name, textFormat=Qt.TextFormat.PlainText), 1)
+            h.addWidget(button)
+            rows.addWidget(row)
+            self.rows.append((name, pkg, desktop, row))
+        rows.addStretch()
+        self.area.setWidget(inner)
+        self.filter(self.search.text())
+
+    def filter(self, text):
+        for name, _, _, row in self.rows:
+            row.setVisible(text.lower() in name.lower())
+
+    def ask(self, name, pkg):
+        if self.busy or QMessageBox.question(self, "Uninstall", f"Uninstall {name}?") != QMessageBox.StandardButton.Yes:
+            return
+        self.busy = QProcess(self)
+        self.busy.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        self.busy.finished.connect(lambda code, _: self.done(name, code))
+        self.status.setText(f"Uninstalling {name}...")
+        self.area.setEnabled(False)
+        self.busy.start("pkexec", [HELPER, pkg])
+
+    def done(self, name, code):
+        out = bytes(self.busy.readAll()).decode(errors="replace").strip()
+        self.busy = None
+        self.area.setEnabled(True)
+        if code == 0:
+            self.status.setText(f"{name} was uninstalled.")
+            self.fill()
+        else:
+            why = out.splitlines()[-1] if out else "The password was not accepted."
+            self.status.setText(f"{name} was not uninstalled. {why}")
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setDesktopFileName("floppaos-apps")
+    w = Window()
+    w.show()
+    if len(sys.argv) > 2 and sys.argv[1] == "--uninstall":
+        desktop = sys.argv[2].removeprefix("applications:")
+        for name, pkg, d, _ in w.rows:
+            if d == desktop:
+                w.search.setText(name)
+                w.ask(name, pkg)
+                break
+        else:
+            w.status.setText("This app is part of the system, or was not installed as a package.")
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
