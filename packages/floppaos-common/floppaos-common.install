@@ -1,0 +1,11 @@
+# Writes FloppaOS's version into /etc/os-release, so About This System shows it and updates move it forward.
+_version() {
+  local f="${FLOPPAOS_ROOT}/etc/os-release" v
+  v="$(cat "${FLOPPAOS_ROOT}/usr/share/floppaos/version")"
+  [ -n "${v}" ] && grep -qx 'ID=floppaos' "${f}" 2>/dev/null || return 0
+  sed -i -e '/^VERSION=/d' -e '/^VERSION_ID=/d' \
+         -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"FloppaOS ${v} (based on Arch Linux)\"/" "${f}"
+  printf 'VERSION="%s"\nVERSION_ID=%s\n' "${v}" "${v}" >> "${f}"
+}
+post_install() { _version; }
+post_upgrade() { _version; }

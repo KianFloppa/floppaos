@@ -1,9 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # "Update FloppaOS" in the start menu: updates the whole system (Arch Linux and FloppaOS's own packages).
+version() { cat /usr/share/floppaos/version 2>/dev/null || echo "?"; }
+before="$(version)"
+echo "You have FloppaOS ${before}."
 echo "Updating FloppaOS. Type your password when asked (nothing shows while you type)."
 echo
 if sudo pacman -Syu; then
+  echo
+  echo "FloppaOS ${before} -> $(version). FloppaOS packages on this PC:"
+  pacman -Qs floppaos | grep '^local/' | sed 's|^local/|  |'
   echo
   echo "Finished. Restart the PC if a new kernel or graphics driver was installed."
 else

@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- The installed system records its FloppaOS version (`floppaos-common` 0.3): shown in About This System and by
+  Update FloppaOS.
 - **Update FloppaOS** in the start menu (`floppaos-setup` 0.9): searching for "update" finds it, and it updates the
   whole system in a terminal window.
 - **FloppaOS Dual Boot 0.1.7:** when the Windows change journal (`$UsnJrnl`) keeps Windows from making room, one button
