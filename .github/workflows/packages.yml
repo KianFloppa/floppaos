@@ -21,6 +21,7 @@ on:
       - 'tools/publish-packages.sh'
       - 'tools/icon-audit.py'
       - 'CREDITS.md'
+      - 'VERSION'
       - '.github/workflows/packages.yml'
   workflow_dispatch:
 
