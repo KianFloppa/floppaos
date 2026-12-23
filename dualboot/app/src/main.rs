@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, pagefile, GIB, VERSION};
+use dualboot::{download, pagefile, update, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -21,6 +21,8 @@ enum Msg {
     Say(String, f32),
     Prepared(Result<State, String>),
     Finished(Result<&'static str, String>),
+    /// The app replaced itself and the new version is starting
+    Updated,
 }
 
 impl Msg {
@@ -69,6 +71,11 @@ fn text<T>(r: anyhow::Result<T>) -> Result<T, String> {
     r.map_err(|e| format!("{e:#}"))
 }
 
+fn look_at_pc() -> Msg {
+    pagefile::delete_leftover(&steps::folder(), "C");
+    Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed()
+}
+
 fn button(ui: &mut Ui, label: &str, main: bool, on: bool) -> bool {
     let (fill, color) = if main { (ORANGE, Color32::BLACK) } else { (Color32::from_rgb(34, 34, 34), TEXT) };
     let b = egui::Button::new(RichText::new(label).size(16.0).color(color)).fill(fill).min_size(vec2(150.0, 40.0));
@@ -115,7 +122,7 @@ impl App {
         };
         match demo {
             Some(page) => app.fill_demo(&page),
-            None => app.check(&cc.egui_ctx),
+            None => app.update_then_check(&cc.egui_ctx),
         }
         app
     }
@@ -162,12 +169,21 @@ impl App {
         });
     }
 
+    /// Only at the start, before anything is looked at or changed. Any problem: go on with this version.
+    fn update_then_check(&mut self, ctx: &egui::Context) {
+        self.work(ctx, |tx| {
+            if update::run(&|a| drop(tx.send(Msg::Say(a.into(), 0.0)))).unwrap_or(false) && update::start_new().is_ok() {
+                return Msg::Updated;
+            }
+            let _ = tx.send(Msg::Say(String::new(), 0.0));
+            look_at_pc()
+        });
+    }
+
     fn check(&mut self, ctx: &egui::Context) {
         self.page = Page::Checking;
-        self.work(ctx, |_| {
-            pagefile::delete_leftover(&steps::folder(), "C");
-            Msg::Checked(text(disk::probe(None)), text(steps::load(&steps::folder())), false).installed()
-        });
+        self.action.clear();
+        self.work(ctx, |_| look_at_pc());
     }
 
     fn receive(&mut self) {
@@ -183,6 +199,7 @@ impl App {
                     self.page = if state.is_some() { Page::Manage } else { Page::Setup };
                     self.state = state;
                 }
+                Msg::Updated => std::process::exit(0),
                 Msg::Say(action, progress) => (self.action, self.progress) = (action, progress),
                 Msg::Prepared(Ok(s)) => {
                     self.state = Some(s);
@@ -471,7 +488,7 @@ impl eframe::App for App {
                     Page::Checking => {
                         ui.horizontal(|ui| {
                             ui.spinner();
-                            ui.label("Checking this PC. This can take a minute.");
+                            ui.label(if self.action.is_empty() { "Checking this PC. This can take a minute." } else { &self.action });
                         });
                     }
                     Page::Setup => self.setup(ui),
@@ -514,6 +531,14 @@ impl eframe::App for App {
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().collect();
     let demo = args.iter().position(|a| a == "--demo").map(|i| args.get(i + 1).cloned().unwrap_or_default());
+    if args.iter().any(|a| a == "--update-only") {
+        // For the automatic test: no window
+        std::process::exit(match update::run(&|_| {}) {
+            Ok(true) => 0,
+            Ok(false) => 3,
+            Err(_) => 1,
+        });
+    }
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../../../site/favicon.png")).unwrap_or_default();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([760.0, 680.0]).with_min_inner_size([640.0, 480.0]).with_icon(icon),

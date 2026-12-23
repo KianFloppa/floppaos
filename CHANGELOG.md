@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **FloppaOS Dual Boot 0.1.6:** the app looks for a newer version at every start and updates itself.
 - **FloppaOS Dual Boot 0.1.5:** when the page file or hibernation file keeps Windows from making room, one button turns them
   off and restarts the PC. The app turns them on again, exactly as they were, when FloppaOS is prepared.
 

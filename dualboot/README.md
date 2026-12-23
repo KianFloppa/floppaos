@@ -45,6 +45,7 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 | `app/src/steps.rs` | the plan, the steps, clean-up and removal |
 | `app/src/disk.rs` | Windows' Storage commands (PowerShell) |
 | `app/src/pagefile.rs` | turns the page file and hibernation off for a short time when they block the space, and back on |
+| `app/src/update.rs` | the app updates itself at every start from `site/dualboot.json` |
 | `app/src/efi.rs` | the PC's start menu (UEFI variables) |
 | `app/src/payload.rs`, `iso.rs` | what goes on the installer partition; reading the ISO |
 | `app/src/download.rs` | download and checksum; **the FloppaOS version is set here** |
@@ -55,5 +56,6 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 
 `cargo build --release` in `app/`. GitHub Actions (`dualboot-app`) builds the .exe and runs the whole way and back on a
 real Windows, with a virtual disk and with the drive that Windows itself runs from. To publish a version: run the
-workflow by hand with `publish`, then put the new name and checksum on the website (`site/index.html`). For a new FloppaOS release: update `download.rs`, and check that
+workflow by hand with `publish`, then put the new version, name and checksum in `site/dualboot.json` (every copy of the app updates
+itself from it at its next start) and `site/index.html`. For a new FloppaOS release: update `download.rs`, and check that
 `overlay/live-hook.sh` still replaces a hook that the ISO runs late (`archiso_pxe_common`).

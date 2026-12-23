@@ -74,6 +74,23 @@ jobs:
         env:
           FLOPPA_NO_MANIFEST: '1'
         run: cargo test --locked -- --include-ignored --nocapture --test-threads=1
+      # Built as version 0.0.1 without the admin question, the app has to find, check and put in place the version on the website
+      - name: The app updates itself
+        shell: pwsh
+        env:
+          FLOPPA_NO_MANIFEST: '1'
+          FLOPPA_FAKE_VERSION: '0.0.1'
+        run: |
+          cargo build --locked --target-dir target/update
+          $m = Invoke-RestMethod https://floppaos.pages.dev/dualboot.json
+          $exe = "$env:RUNNER_TEMP\My Downloads\FloppaOS-Dual-Boot.exe"
+          New-Item -ItemType Directory (Split-Path $exe) | Out-Null
+          Copy-Item target/update/debug/FloppaOS-Dual-Boot.exe $exe
+          $p = Start-Process $exe --update-only -Wait -PassThru
+          "Exit code $($p.ExitCode)"; if ($p.ExitCode -ne 0) { throw 'It did not update' }
+          $have = (Get-FileHash $exe).Hash.ToLower()
+          "Now: $have, website: $($m.version) $($m.sha256)"; if ($have -ne $m.sha256) { throw 'Not the version from the website' }
+          Get-ChildItem (Split-Path $exe) | Format-Table Name, Length
       - name: Disk after the test
         if: always()
         shell: pwsh
@@ -137,3 +154,4 @@ jobs:
           echo "${sum}  ${name}" | tee "out/${name}.sha256"
           rclone copyto out/FloppaOS-Dual-Boot.exe "r2:${BUCKET}/release/${name}"
           rclone copyto "out/${name}.sha256" "r2:${BUCKET}/release/${name}.sha256"
+          echo "Next: put version, checksum and address in site/dualboot.json (installed copies update from it) and site/index.html"

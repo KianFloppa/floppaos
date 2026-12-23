@@ -7,6 +7,7 @@ pub mod iso;
 pub mod pagefile;
 pub mod payload;
 pub mod steps;
+pub mod update;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const MIB: u64 = 1024 * 1024;
