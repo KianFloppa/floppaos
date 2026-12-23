@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Fixed: Floppa Browser's ad blocker did not load ("Failed to load extension") (`floppa-browser` 1.0.2-2).
 - Fixed: Update FloppaOS said "Could not look for updates" on every PC (`fakeroot` was missing); it now shows the real reason when something fails (`floppaos-setup` 1.6).
 - **Floppa Media** opens pictures, videos and music (`floppaos-media`); Gwenview and Haruna are removed.
 - **KDE Wallet is off**: no more wallet window when the browser starts (`floppaos-defaults` 0.11).
