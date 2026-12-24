@@ -1,6 +1,6 @@
 # FloppaOS: Floppa Task Manager, the system's task manager. Released Linux build, pinned to one commit and checksum.
 pkgname=floppaos-task-manager
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Floppa Task Manager: the FloppaOS task manager"
 arch=('x86_64')
@@ -8,9 +8,9 @@ url="https://github.com/KianFloppa/floppa-task-manager"
 license=('MIT')
 depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts')
 options=('!strip' '!debug')
-_raw="https://raw.githubusercontent.com/KianFloppa/floppa-task-manager/7c0d66cc3110e456263d5e30bc39da3aef76b499"
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-task-manager/43a17d6b63c7105a499fe45362e5cf49c87ca874"
 source=("floppa-task-manager::${_raw}/site/floppa-task-manager-linux-x86_64" "floppa-task-manager.png::${_raw}/assets/icon256.png")
-sha256sums=('c5319bd2381e1e820723ba958e1d2ab98dc06ed32c59d854635b1c35a0ca1e09'
+sha256sums=('7f171d8cd1985cd8571915a0b677ca976ed7fffa4ef164741872314507e2472f'
             '6302c2e44bf08d9724b6e27912ead102073ae1c9d59a6ede8c9f7a905caa5d30')
 
 package() {

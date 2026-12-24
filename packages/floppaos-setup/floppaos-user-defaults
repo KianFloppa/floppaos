@@ -1,12 +1,34 @@
 #!/bin/bash
 # Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
 # FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
-# Taskbars that already exist: swap KDE's spacer for FloppaOS's (Task Manager on right-click), once.
-taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-1"
+# Taskbars that already exist, once: the empty part is FloppaOS's own (Task Manager on right-click), and the app icons
+# take only the room they need. KDE lets them fill the taskbar, so a right-click on the "empty" part hit them instead.
+taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-2"
 if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spacer ]; then
-  script='panels().forEach(function (p) { p.widgets("org.kde.plasma.panelspacer").forEach(function (old) {
-    var i = old.index; var w = p.addWidget("org.floppaos.spacer"); if (w) { old.remove(); w.index = i; } }); });
-    print("floppaos-ok")'
+  script='panels().forEach(function (p) {
+    var tasks = p.widgets("org.kde.plasma.icontasks")[0];
+    if (!tasks) { return; }
+    var olds = p.widgets("org.kde.plasma.panelspacer"), own = p.widgets("org.floppaos.spacer")[0];
+    var place = !own || own.index <= tasks.index;
+    if (!own) { own = p.addWidget("org.floppaos.spacer"); }
+    if (!own) { return; }
+    if (olds.length) { olds[0].remove(); }
+    tasks.currentConfigGroup = ["General"];
+    tasks.writeConfig("fill", false);
+    if (place) {
+      var known = [], late = [];
+      p.widgets().forEach(function (w) {
+        if (w.id !== own.id) { (w.index < 0 ? late : known).push(w); }
+      });
+      known.sort(function (a, b) { return a.index - b.index; });
+      known = known.concat(late);
+      var order = [];
+      known.forEach(function (w) { order.push(w); if (w.id === tasks.id) { order.push(own); } });
+      // Plasma cannot put a widget last, so the last one is not set: the others push it there
+      order.slice(0, -1).forEach(function (w, i) { w.index = i; });
+    }
+  });
+  print("floppaos-ok")'
   for _ in 1 2 3 4 5 6; do   # at login the desktop may still be starting
     out="$(gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
       --method org.kde.PlasmaShell.evaluateScript "$script" 2>/dev/null)"

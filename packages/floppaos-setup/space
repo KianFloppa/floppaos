@@ -401,6 +401,7 @@ def move():
     if not TRIGGER.is_symlink() or os.readlink(TRIGGER) != str(STATE):
         return                        # somebody else's update
     TRIGGER.unlink()                  # first, so that a problem can't come back at every start
+    os.sync()                         # on the drive now, not later: after a power cut the desktop starts normally
     s = load()
     try:
         if s.get("stage") != "copied":

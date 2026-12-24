@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# FloppaOS: "Pin to taskbar" instead of "Pin to Task Manager" when you right-click an app on the taskbar. The words are
+# compiled into KDE's taskbar, so they are changed there: shorter text in the same place, nothing else moves. Runs after
+# each install or update of plasma-desktop (pacman hook). If KDE changes the words, nothing happens.
+import os
+import tempfile
+
+FILE = "/usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.taskmanager.so"
+INFO = "/usr/share/plasma/plasmoids/org.kde.plasma.icontasks/metadata.json"
+WORDS = {"&Pin to Task Manager": "&Pin to taskbar", "Unpin from Task Manager": "Unpin from taskbar"}
+
+
+def change(data):
+    for old, new in WORDS.items():
+        a, b = old.encode("utf-16-le"), new.encode("utf-16-le")
+        # Qt stores a text as its length (4 bytes), the letters and a zero
+        find = len(old).to_bytes(4, "little") + a + b"\0\0"
+        data = data.replace(find, len(new).to_bytes(4, "little") + b + b"\0" * (len(a) - len(b) + 2))
+    return data
+
+
+def english():
+    # other languages look their translation up by KDE's words, so those stay as they are
+    try:
+        lang = next(l for l in open("/etc/locale.conf") if l.startswith("LANG=")).split("=", 1)[1].strip().strip('"')
+    except (OSError, StopIteration):
+        return True
+    return lang.startswith(("en", "C", "POSIX")) or not lang
+
+
+def rename(data):
+    # its settings entry: "Configure Taskbar Apps..." instead of "Configure Icons-Only Task Manager..."
+    return data.replace(b'"Name": "Icons-Only Task Manager"', b'"Name": "Taskbar Apps"')
+
+
+def write(path, how):
+    try:
+        with open(path, "rb") as f:
+            old = f.read()
+    except OSError:
+        return
+    new = how(old)
+    if new == old:
+        return
+    st = os.stat(path)
+    # a new file next to it, then swapped in: a running desktop keeps the one it has open
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(new)
+        os.chmod(tmp, st.st_mode & 0o7777)
+        os.chown(tmp, st.st_uid, st.st_gid)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+if __name__ == "__main__" and english():
+    write(FILE, change)
+    write(INFO, rename)

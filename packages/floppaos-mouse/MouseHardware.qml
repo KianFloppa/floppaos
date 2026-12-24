@@ -13,8 +13,6 @@ Kirigami.FormGroup {
     readonly property var dpiList: info.dpiList ?? []
     readonly property var rates: info.rates ?? []
 
-    visible: info.found === true
-
     function hertz(name: string): int {
         const value = parseInt(name)
         return Math.round(name.endsWith("us") ? 1000000 / value : 1000 / value)
@@ -26,7 +24,7 @@ Kirigami.FormGroup {
 
     function call(args: string) {
         busy = true
-        runner.connectSource("floppaos-mouse " + args)
+        runner.connectSource("floppaos-mouse " + args + " #" + Date.now())
     }
 
     Component.onCompleted: call("get")
@@ -39,7 +37,28 @@ Kirigami.FormGroup {
             try {
                 hardware.info = JSON.parse(data["stdout"])
             } catch (e) {
-                hardware.info = { found: false }
+                hardware.info = { found: false, reason: "The mouse could not be read." }
+            }
+        }
+    }
+
+    // never just empty: say why DPI and polling rate are missing
+    Kirigami.FormEntry {
+        visible: hardware.dpiList.length === 0 && hardware.rates.length === 0
+        contentItem: RowLayout {
+            Kirigami.FormData.label: "DPI and polling rate:"
+            QQC2.Label {
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+                text: hardware.busy ? "Looking for your mouse…"
+                    : hardware.info.found ? (hardware.info.name ?? "This mouse") + " does not offer them."
+                    : hardware.info.reason ?? ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+            }
+            QQC2.Button {
+                visible: !hardware.busy
+                text: "Try again"
+                onClicked: hardware.call("get")
             }
         }
     }

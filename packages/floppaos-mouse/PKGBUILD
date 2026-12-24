@@ -2,7 +2,7 @@
 # current at build time.
 pkgname=floppaos-mouse
 pkgver=6
-pkgrel=1
+pkgrel=2
 pkgdesc="DPI and polling rate on the Mouse page of System Settings (Logitech mice)"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
