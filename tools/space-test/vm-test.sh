@@ -26,7 +26,7 @@ set -euo pipefail
 sb="$1"
 pacman -Syu --noconfirm --needed arch-install-scripts base-devel >/dev/null
 extra=(); [ "$sb" = no ] || extra=(sbsigntools mokutil openssl)
-pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfs-3g python udisks2 sudo "${extra[@]}" > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
+pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfsprogs python udisks2 sudo "${extra[@]}" > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
 printf 'UUID=%s / ext4 rw,relatime 0 1\nUUID=%s /boot/efi vfat rw,relatime,umask=0077 0 2\n' "$(blkid -p -o value -s UUID "$(findmnt -no SOURCE /r)")" "$(blkid -p -o value -s UUID "$(findmnt -no SOURCE /r/boot/efi)")" > /r/etc/fstab; cat /r/etc/fstab
 echo floppa > /r/etc/hostname; echo 'NAME="FloppaOS"
 PRETTY_NAME="FloppaOS"

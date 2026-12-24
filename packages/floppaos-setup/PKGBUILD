@@ -9,7 +9,7 @@ url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
 depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
-         'ntfs-3g' 'rsync' 'e2fsprogs' 'udisks2' 'grub')
+         'ntfsprogs' 'rsync' 'e2fsprogs' 'udisks2' 'grub')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
