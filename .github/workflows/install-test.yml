@@ -5,13 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       image: {description: 'File name in the private folder iso/ (empty: the newest)', required: false, default: ''}
+      only: {description: 'APPS, SECUREBOOT or RESTART (empty: all three)', required: false, default: ''}
 permissions:
   contents: read
 jobs:
   install:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: {fail-fast: false, matrix: {tick: [APPS, SECUREBOOT]}}
+    strategy: {fail-fast: false, matrix: {tick: "${{ fromJSON(inputs.only && format('[\"{0}\"]', inputs.only) || '[\"APPS\",\"SECUREBOOT\",\"RESTART\"]') }}"}}
     steps:
       - uses: actions/checkout@v6
       - name: Tools

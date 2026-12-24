@@ -135,16 +135,37 @@ RowLayout{
 
     // an update that needs a restart leaves this note until the PC has restarted (floppaos-setup, restart-needed)
     property bool restartNeeded: false
+    property var restartInto: []   // "windows" and "menu", as far as this PC can do it
     Plasma5Support.DataSource {
         id: restartNote
         engine: "executable"
         connectedSources: []
-        function look() { connectSource("test -e /run/floppaos-restart-needed") }
+        readonly property string note: "test -e /run/floppaos-restart-needed"
+        readonly property string list: "/usr/lib/floppaos/restart-into list"
+        function look() { connectSource(note); connectSource(list) }
+        // once: what the PC starts next, FloppaOS stays the default
+        function into(what) {
+            connectSource("pkexec /usr/lib/floppaos/restart-into " + what + " && gdbus call --session --dest org.kde.Shutdown "
+                          + "--object-path /Shutdown --method org.kde.Shutdown.logoutAndReboot")
+        }
         onNewData: (source, data) => {
-            footer.restartNeeded = data["exit code"] === 0
+            if (source === note) footer.restartNeeded = data["exit code"] === 0
+            if (source === list) footer.restartInto = data["stdout"].trim().split("\n")
             disconnectSource(source)
         }
         Component.onCompleted: look()
+    }
+    PlasmaExtras.Menu {
+        id: restartMenu
+        visualParent: restartButton
+        placement: PlasmaExtras.Menu.TopPosedLeftAlignedPopup
+        PlasmaExtras.MenuItem { text: i18n("Restart"); icon: "system-reboot"; onClicked: sessionManager.requestReboot() }
+        PlasmaExtras.MenuItem { text: i18n("Restart into Windows"); icon: "computer"; onClicked: restartNote.into("windows") }
+        PlasmaExtras.MenuItem {
+            text: i18n("Restart to the boot menu"); icon: "view-list-text"
+            visible: footer.restartInto.includes("menu")
+            onClicked: restartNote.into("menu")
+        }
     }
     Connections {
         target: kicker
@@ -168,7 +189,8 @@ RowLayout{
         PlasmaComponents3.ToolTip.visible: hovered
         PlasmaComponents3.ToolTip.text: footer.restartNeeded ? i18n("Restart to finish the update") : i18n("Restart")
         
-        onClicked: sessionManager.requestReboot()
+        id: restartButton
+        onClicked: footer.restartInto.includes("windows") ? restartMenu.open() : sessionManager.requestReboot()
     }
     
     PlasmaComponents3.ToolButton {

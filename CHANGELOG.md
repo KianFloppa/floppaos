@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.2.1 (2026-12-24)
+
+- Start menu: with Windows on the PC, Restart opens a small menu: Restart, Restart into Windows, Restart to the boot menu. The last two count for one start (`restart-into`: UEFI BootNext, or a GRUB note in `/boot/grub/custom.cfg` and `grubenv`); FloppaOS stays the default. No password for whoever sits at the PC.
+- Update FloppaOS: patch notes scroll, "Show details" only shows up when there is something to show, takes the place of the notes, and pacman's "[Y/n]" lines are left out.
+
 ## 0.2.0 (2026-12-24)
 
 - Update FloppaOS asks for a restart only when a core part was updated (kernel, firmware, systemd, glibc, D-Bus, KWin, Plasma, Qt, Xwayland, PipeWire; list in `floppaos-restart-needed.hook`), and has a "Restart now" button then. Works for updates in a console too.

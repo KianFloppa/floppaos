@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.2.1
+Start menu, Restart: straight into Windows or to the boot menu, for one time (FloppaOS stays the default)
+Update FloppaOS: long patch notes scroll, and Show details only appears when there is something to show
 0.2.0
 Updates only ask for a restart when one is really needed
 Start menu: a dot on Restart while an update is waiting for it

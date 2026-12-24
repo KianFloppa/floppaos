@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QFontDatabase, QIcon
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton,
+from PyQt6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
                              QVBoxLayout, QWidget)
 
 VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
@@ -143,6 +143,11 @@ class Window(QWidget):
         self.status.setWordWrap(True)
         self.detail = QLabel()
         self.detail.setWordWrap(True)
+        self.detail.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.notes = QScrollArea(widgetResizable=True)   # long patch notes scroll
+        self.notes.setFrameShape(QFrame.Shape.NoFrame)
+        self.notes.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.notes.setWidget(self.detail)
         self.bar = QProgressBar()
         self.log = QPlainTextEdit(readOnly=True)
         self.log.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
@@ -171,13 +176,13 @@ class Window(QWidget):
         box.addLayout(head)
         box.addSpacing(10)
         box.addWidget(self.status)
-        box.addWidget(self.detail)
         box.addWidget(self.bar)
-        box.addWidget(self.log, 1)
-        self.spacer = QWidget()
-        box.addWidget(self.spacer, 1)
+        box.addWidget(self.notes, 1)
+        box.addWidget(self.log, 2)
         box.addLayout(buttons)
         self.log.hide()
+        self.more.hide()   # only offered once there is something to show
+        self.log.textChanged.connect(self.details_there)
         self.bar.hide()
 
         self.timer = QTimer(self, interval=300, timeout=self.follow)
@@ -189,19 +194,22 @@ class Window(QWidget):
 
     def show_details(self, on):
         self.log.setVisible(on)
-        self.spacer.setVisible(not on)
+        # the details take the place of the patch notes; during an update the line with the progress stays
+        self.notes.setVisible(not on or "<ul>" not in self.detail.text())
+        self.notes.setMaximumHeight(self.fontMetrics().lineSpacing() * 3 if on else 16777215)
         self.more.setText("Hide details" if on else "Show details")
 
-    def shorten(self, detail):
-        """At most five news lines, so nothing is cut off at the bottom of the window."""
-        items = re.findall(r"<li>.*?</li>", detail, re.S)
-        for i in items[5:]:
-            detail = detail.replace(i, "", 1)
-        return detail.replace("</ul>", "<li>All patch notes: floppaos.pages.dev/changelog</li></ul>", 1) if len(items) > 5 else detail
+    def details_there(self):
+        there = bool(self.log.toPlainText().strip())
+        self.more.setVisible(there)
+        if not there:
+            self.more.setChecked(False)
 
     def state(self, status, detail="", update=False, busy=False, restart=False):
         self.status.setText(status)
-        self.detail.setText(self.shorten(detail))
+        self.detail.setText(detail)
+        self.notes.verticalScrollBar().setValue(0)
+        self.show_details(self.more.isChecked())
         self.go.setVisible(update)
         self.again.setVisible(restart)
         self.check.setEnabled(not busy)
@@ -268,7 +276,8 @@ class Window(QWidget):
         try:
             if LOG.stat().st_mtime_ns == self.old_log:
                 return ""
-            return LOG.read_text(errors="replace")
+            # pacman prints its questions even when nobody is asked
+            return re.sub(r"^:: Proceed with .*\[Y/n\].*\n?", "", LOG.read_text(errors="replace"), flags=re.M)
         except OSError:
             return ""
 

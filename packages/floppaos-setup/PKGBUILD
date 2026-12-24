@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=2.7
+pkgver=2.8
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -31,6 +31,8 @@ package() {
   install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
   install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"
   install -Dm755 "${startdir}/update-system" "${pkgdir}/usr/lib/floppaos/update-system"
+  install -Dm755 "${startdir}/restart-into" "${pkgdir}/usr/lib/floppaos/restart-into"
+  install -Dm644 "${startdir}/org.floppaos.restartinto.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.restartinto.policy"
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"
   install -Dm644 "${startdir}/floppaos-restart-needed.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-restart-needed.hook"
   install -Dm644 "${startdir}/org.floppaos.update.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.update.policy"

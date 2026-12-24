@@ -3,6 +3,7 @@
 # partition on the PC's own disk, UEFI entry used once through BootNext. Clicks through the installer, then checks
 # that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
 # APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
+# RESTART=1 tests "Restart into Windows" and "Restart to the boot menu" (packages/floppaos-setup/restart-into).
 # SECUREBOOT=1 ticks Secure Boot, checks the files and ends before the first start.
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -105,6 +106,45 @@ umount e m; losetup -d "${loop}"
 say "First starts"
 # "up" stays on the first entry (FloppaOS) and stops the menu's countdown
 menu() { vm sleep 3 key up key up key up key up key up key up key up key up key up key up key up key up sleep 1; }
+if [ -n "${RESTART:-}" ]; then
+  say "Restart into Windows and to the boot menu, once each"
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
+  repo="${here}/../.."
+  install -Dm755 "${repo}/packages/floppaos-setup/restart-into" m/usr/lib/floppaos/restart-into
+  install -Dm644 "${repo}/packages/floppaos-setup/org.floppaos.restartinto.policy" m/usr/share/polkit-1/actions/org.floppaos.restartinto.policy
+  # a real PC has this entry from Windows' own setup
+  cat > m/etc/systemd/system/winentry.service <<'U'
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'efibootmgr | grep -q "Windows Boot Manager" || efibootmgr --create-only -d /dev/nvme0n1 -p 1 -L "Windows Boot Manager" -l "\\\\EFI\\\\Microsoft\\\\Boot\\\\bootmgfw.efi"'
+[Install]
+WantedBy=multi-user.target
+U
+  ln -s /etc/systemd/system/winentry.service m/etc/systemd/system/multi-user.target.wants/winentry.service
+  mkdir -p m/home/tester/.config/autostart
+  cat > m/home/tester/into.sh <<'L'
+#!/bin/bash
+sleep 20; n=$(($(cat ~/n 2>/dev/null || echo 0) + 1)); echo $n > ~/n
+exec >> ~/into.log 2>&1
+echo "== start $n"; efibootmgr | grep -E "BootOrder|BootNext|Windows|FloppaOS"; /usr/lib/floppaos/restart-into list
+case $n in 1) what=windows ;; 2) what=menu ;; *) exit ;; esac
+pkexec /usr/lib/floppaos/restart-into $what; echo "$what: $?"; efibootmgr | grep BootNext; sync
+gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logoutAndReboot
+L
+  printf '[Desktop Entry]\nType=Application\nName=t\nExec=bash /home/tester/into.sh\n' > m/home/tester/.config/autostart/t.desktop
+  chown -R 1000:1000 m/home/tester/into.sh m/home/tester/.config; umount m; losetup -d "${loop}"
+  login() { vm type testtest1 key ret; }
+  start into; vm sleep 75; shot 20-first-login; login; vm sleep 85; shot 21-windows-directly
+  vm cmd system_reset sleep 80; shot 22-floppaos-is-default; login; vm sleep 85; shot 23-menu-waits; vm sleep 30; shot 24-menu-still-waits
+  vm key ret sleep 65; shot 25-floppaos; login; vm sleep 40; vm cmd system_reset sleep 80; shot 26-no-longer-waits; stop
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
+  cat m/home/tester/into.log; cat m/boot/grub/custom.cfg; tr '#' '\n' < m/boot/grub/grubenv | grep -v '^$'
+  check "both could be chosen without a password" bash -c "grep -q 'windows: 0' m/home/tester/into.log && grep -q 'menu: 0' m/home/tester/into.log"
+  check "three starts of FloppaOS" grep -q "== start 3" m/home/tester/into.log
+  check "the boot menu's note is gone again" bash -c "! grep -q floppaos_menu m/boot/grub/grubenv"
+  umount m; losetup -d "${loop}"
+  exit "${bad}"
+fi
 start floppaos; menu; shot 11-menu; vm key ret sleep 60; shot 12-login
 vm type testtest1 key ret sleep 40; shot 13-desktop; stop
 start windows; menu; vm key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
