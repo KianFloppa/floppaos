@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""AMD graphics: which card and driver this PC has, whether Anti-Lag 2 is there, and the newest FSR for games.
+
+Newest FSR: games with FSR 3.1 or 4 load AMD's upscaler from a driver file that only Windows has. GE-Proton (a build of Steam's
+Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when PROTON_FSR4_UPGRADE=1 is set. The switch
+  - keeps the newest GE-Proton in Steam's own folder for such tools, always under the same name, so no game has to be changed
+    after an update,
+  - makes it Steam's choice for all Windows games that have no choice of their own,
+  - sets the variable for everything the user starts.
+Nothing is ever put into a game's folder: anti-cheat programs check it.
+
+  floppaos-amd             the window
+  floppaos-amd --status    the same facts as text
+  floppaos-amd --on | --off | --update    without a window (--update: weekly, floppaos-amd.timer)
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+ENV = CONF / "environment.d/60-floppaos-fsr.conf"
+STATE = CONF / "floppaos-amd.json"
+TOOL = "FloppaOS-GE-Proton"
+TITLE = "GE-Proton, newest (FloppaOS)"
+API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
+FINALS = "2073850"
+SPACE = 3 * 1024 ** 3   # download plus unpacked
+
+
+def out(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=20, env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+# ---------- the card and its driver ----------
+
+def card():
+    """{name, chip, series, mesa, antilag} of the AMD card, or None"""
+    text = out("vulkaninfo") if "FLOPPAOS_VULKANINFO" not in os.environ else Path(os.environ["FLOPPAOS_VULKANINFO"]).read_text()
+    best = None
+    for part in re.split(r"^GPU\d+:$", text, flags=re.M)[1:] or [text]:
+        name = re.search(r"deviceName\s*=\s*(.+)", part)
+        if not name or "RADV" not in name[1]:
+            continue
+        chip = re.search(r"\(RADV ([A-Z0-9_ ]+)\)", name[1])
+        mesa = re.search(r"driverInfo\s*=\s*Mesa ([\d.]+)", part)
+        c = {"name": re.sub(r"\s*\(RADV.*", "", name[1]).strip(), "chip": chip[1] if chip else "", "mesa": mesa[1] if mesa else "",
+             "antilag": "VK_AMD_anti_lag" in part, "own": "DISCRETE" in part}
+        n = re.match(r"NAVI(\d)", c["chip"])
+        c["series"] = {"4": 4, "3": 3, "2": 2, "1": 1}.get(n[1], 0) if n else 0
+        if best is None or c["own"] and not best["own"]:   # the graphics card before the one inside the processor
+            best = c
+    return best
+
+
+# ---------- Steam ----------
+
+def steam():
+    for p in (HOME / ".local/share/Steam", HOME / ".steam/steam"):
+        if (p / "config").is_dir():
+            return p.resolve()
+    return None
+
+
+def steam_runs():
+    for p in Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if p.read_text().strip() == "steam" and p.stat().st_uid == os.getuid():
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def vdf_read(text):
+    """Steam's text format as [[key, value or list]], in order"""
+    stack = [[]]
+    key = None
+    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|([{}])|//[^\n]*', text):
+        if m[2] == "{":
+            new = []
+            stack[-1].append([key, new])
+            stack.append(new)
+            key = None
+        elif m[2] == "}":
+            stack.pop()
+            if not stack:
+                raise ValueError("Steam's settings file is not in order")
+        elif m[1] is not None:
+            if key is None:
+                key = m[1]
+            else:
+                stack[-1].append([key, m[1]])
+                key = None
+    if len(stack) != 1 or key is not None:
+        raise ValueError("Steam's settings file is not in order")
+    return stack[0]
+
+
+def vdf_write(tree, depth=0):
+    tab = "\t" * depth
+    return "".join(f'{tab}"{k}"\n{tab}{{\n{vdf_write(v, depth + 1)}{tab}}}\n' if isinstance(v, list) else f'{tab}"{k}"\t\t"{v}"\n' for k, v in tree)
+
+
+def sub(tree, name, make=False):
+    for k, v in tree:
+        if k.lower() == name.lower() and isinstance(v, list):
+            return v
+    if not make:
+        return None
+    tree.append([name, []])
+    return tree[-1][1]
+
+
+def mapping(tree, make=False):
+    for name in ("InstallConfigStore", "Software", "Valve", "Steam", "CompatToolMapping"):
+        tree = sub(tree, name, make)
+        if tree is None:
+            return None
+    return tree
+
+
+def choices():
+    """{game id: tool} as set in Steam; "0" is all games without a choice of their own"""
+    root = steam()
+    try:
+        tree = mapping(vdf_read((root / "config/config.vdf").read_text(encoding="utf-8"))) or []
+    except (OSError, ValueError, TypeError):
+        return {}
+    return {k: next((x for n, x in v if n == "name"), "") for k, v in tree if isinstance(v, list)}
+
+
+def choose(changes):
+    """changes: {game id: tool, or None to take our choice back}"""
+    if steam_runs():
+        raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
+    file = steam() / "config/config.vdf"
+    text = file.read_text(encoding="utf-8")
+    tree = vdf_read(text)
+    table = mapping(tree, make=True)
+    for game, tool in changes.items():
+        now = next((v for k, v in table if k == game), None)
+        if tool is None:
+            if now is not None and any(n == "name" and x == TOOL for n, x in now):
+                table[:] = [e for e in table if e[0] != game]
+            continue
+        table[:] = [e for e in table if e[0] != game]
+        table.append([game, [["name", tool], ["config", ""], ["priority", "75" if game == "0" else "250"]]])
+    shutil.copy2(file, file.with_name("config.vdf.floppaos-backup"))
+    new = file.with_name("config.vdf.floppaos-new")
+    new.write_text(vdf_write(tree), encoding="utf-8")
+    os.chmod(new, file.stat().st_mode & 0o777)
+    new.replace(file)
+
+
+# ---------- GE-Proton ----------
+
+def tools():
+    root = steam()
+    return root / "compatibilitytools.d" if root else None
+
+
+def installed():
+    try:
+        return (tools() / TOOL / "floppaos-version").read_text().strip()
+    except (OSError, TypeError):
+        return ""
+
+
+def fetch(url, timeout=30):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "FloppaOS"}), timeout=timeout)
+
+
+def newest():
+    """(version, download address, sha512) of the newest GE-Proton"""
+    with fetch(API) as r:
+        d = json.load(r)
+    files = {a["name"]: a["browser_download_url"] for a in d["assets"]}
+    tag = d["tag_name"]
+    pack = next(n for n in files if n.endswith(".tar.gz") and "arm" not in n.lower() and "aarch" not in n.lower())
+    with fetch(files[next(n for n in files if n == pack.replace(".tar.gz", ".sha512sum") or n == pack + ".sha512sum")]) as r:
+        total = next(l.split()[0] for l in r.read().decode().splitlines() if l.strip().endswith(pack))
+    if not re.fullmatch(r"[0-9a-f]{128}", total):
+        raise RuntimeError("The download has no checksum")
+    return tag, files[pack], total
+
+
+def install(say=lambda text, percent: None):
+    """Puts the newest GE-Proton in place. True when something changed."""
+    say("Looking for the newest GE-Proton", 0)
+    tag, url, total = newest()
+    if installed() == tag:
+        return False
+    if steam_runs():
+        raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
+    place = tools()
+    place.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(place).free < SPACE:
+        raise RuntimeError("Not enough space: about 3 GB have to be free.")
+    work = place / ".floppaos-new"
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir()
+    try:
+        pack, digest = work / "pack.tar.gz", hashlib.sha512()
+        with fetch(url, 60) as r, open(pack, "wb") as f:
+            size, got = int(r.headers.get("Content-Length") or 0), 0
+            while block := r.read(1 << 20):
+                f.write(block)
+                digest.update(block)
+                got += len(block)
+                say(f"Downloading {tag}: {got >> 20} of {size >> 20} MB", 80 * got // size if size else 0)
+        if digest.hexdigest() != total:
+            raise RuntimeError("The download arrived damaged. Try again.")
+        say(f"Unpacking {tag}", 82)
+        with tarfile.open(pack) as t:
+            t.extractall(work, filter="tar")
+        pack.unlink()
+        new = next(p for p in work.iterdir() if (p / "compatibilitytool.vdf").is_file())
+        # always the same name for Steam, whatever version is inside
+        about = new / "compatibilitytool.vdf"
+        tree = vdf_read(about.read_text(encoding="utf-8"))
+        entry = sub(sub(tree, "compatibilitytools"), "compat_tools")[0]
+        entry[0] = TOOL
+        for pair in entry[1]:
+            if pair[0] == "display_name":
+                pair[1] = TITLE
+        about.write_text(vdf_write(tree), encoding="utf-8")
+        (new / "floppaos-version").write_text(tag + "\n")
+        say("Finishing", 96)
+        old = place / TOOL
+        if old.exists():
+            old.rename(work / "old")
+        new.rename(old)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return True
+
+
+def is_on():
+    return ENV.exists() and bool(installed())
+
+
+def show_mark():
+    try:
+        return "PROTON_FSR4_INDICATOR=1" in ENV.read_text()
+    except OSError:
+        return False
+
+
+def write_env(mark):
+    ENV.parent.mkdir(parents=True, exist_ok=True)
+    ENV.write_text("# written by floppaos-amd (AMD graphics in System Settings)\nPROTON_FSR4_UPGRADE=1\n" + ("PROTON_FSR4_INDICATOR=1\n" if mark else ""))
+
+
+def timer(on):
+    subprocess.run(["systemctl", "--user", "enable" if on else "disable", "--now", "floppaos-amd.timer"], capture_output=True)
+
+
+def turn_on(say=lambda text, percent: None):
+    if not steam():
+        raise RuntimeError("Start Steam once and sign in, then try again.")
+    if steam_runs():
+        raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
+    install(say)
+    before = choices().get("0", "")
+    if before != TOOL:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps({"before": before}))
+    choose({"0": TOOL})
+    write_env(show_mark())
+    timer(True)
+
+
+def turn_off():
+    if steam():
+        try:
+            before = json.loads(STATE.read_text()).get("before", "")
+        except (OSError, ValueError):
+            before = ""
+        ours = [g for g, t in choices().items() if t == TOOL]
+        if ours:
+            choose({g: (before or None) if g == "0" else None for g in ours})
+        if tools() and (tools() / TOOL).exists():
+            shutil.rmtree(tools() / TOOL)
+    ENV.unlink(missing_ok=True)
+    timer(False)
+
+
+def facts():
+    """[(title, text, good)] for the window; good: True, False or None (just information)"""
+    c = card()
+    if not c:
+        return [("Graphics card", "No AMD graphics card found", False)]
+    rows = [("Graphics card", c["name"], None),
+            ("Driver", f"Mesa {c['mesa']}, the newest one comes with Update FloppaOS", None),
+            ("Anti-Lag 2", "Ready. Games that have it show the switch in their own settings" if c["antilag"]
+             else "Missing in this driver. Run Update FloppaOS", c["antilag"])]
+    if c["series"] < 2:
+        rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older", False))
+    elif is_on():
+        rows.append(("Newest FSR", f"On, with {installed()}. Kept up to date by itself", True))
+    else:
+        rows.append(("Newest FSR", "Off. Games use the FSR they come with, and may fall back to FSR 3 without saying so", False))
+    return rows
+
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    say = lambda text, percent: print(f"{percent:3d}% {text}", flush=True)
+    try:
+        if arg == "--status":
+            for title, text, _ in facts():
+                print(f"{title}: {text}")
+        elif arg == "--on":
+            turn_on(say)
+        elif arg == "--off":
+            turn_off()
+        elif arg == "--update":
+            if is_on() and not steam_runs():
+                print("updated" if install(say) else "already the newest")
+        else:
+            return window()
+    except (RuntimeError, OSError, ValueError, StopIteration, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def window():
+    from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
+                                 QVBoxLayout, QWidget)
+
+    class Work(QThread):
+        step = pyqtSignal(str, int)
+        end = pyqtSignal(str)
+
+        def __init__(self, job):
+            super().__init__()
+            self.job = job
+
+        def run(self):
+            last = [0.0]
+
+            def say(text, percent):
+                if time.monotonic() - last[0] > 0.2 or percent > 80:
+                    last[0] = time.monotonic()
+                    self.step.emit(text, percent)
+            try:
+                self.job(say)
+                self.end.emit("")
+            except Exception as e:   # shown to the user, whatever it is
+                self.end.emit(str(e) or type(e).__name__)
+
+    class Window(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle("AMD graphics")
+            self.setMinimumWidth(640)
+            self.work = None
+            box = QVBoxLayout(self)
+            box.setContentsMargins(24, 24, 24, 20)
+            box.setSpacing(12)
+            title = QLabel("AMD graphics")
+            f = title.font()
+            f.setPointSize(f.pointSize() + 8)
+            f.setBold(True)
+            title.setFont(f)
+            box.addWidget(title)
+            self.grid = QGridLayout()
+            self.grid.setHorizontalSpacing(18)
+            self.grid.setVerticalSpacing(10)
+            self.grid.setColumnStretch(1, 1)
+            box.addLayout(self.grid)
+            line = QFrame()
+            line.setFrameShape(QFrame.Shape.HLine)
+            box.addWidget(line)
+            self.fsr = QCheckBox("Newest FSR in all Windows games")
+            self.fsr.clicked.connect(self.switch)
+            box.addWidget(self.fsr)
+            self.about = QLabel("Installs GE-Proton (about 500 MB) for Steam and keeps it up to date. Games with FSR 3.1 or newer then get the "
+                                "newest FSR 4. Nothing is changed in the games' own folders.")
+            self.about.setWordWrap(True)
+            box.addWidget(self.about)
+            self.mark = QCheckBox("Show in the game which FSR is running (small text in the corner)")
+            self.mark.clicked.connect(lambda on: (write_env(on), self.note("Counts after you sign in again.")))
+            box.addWidget(self.mark)
+            self.own = QLabel()
+            self.own.setWordWrap(True)
+            self.own_button = QPushButton("Use it for these too")
+            self.own_button.clicked.connect(lambda: self.start(lambda say: choose({g: TOOL for g in self.others()}), "Done."))
+            box.addWidget(self.own)
+            row = QHBoxLayout()
+            row.addWidget(self.own_button)
+            row.addStretch()
+            box.addLayout(row)
+            self.bar = QProgressBar()
+            self.text = QLabel()
+            self.text.setWordWrap(True)
+            box.addWidget(self.bar)
+            box.addWidget(self.text)
+            box.addStretch()
+            self.bar.hide()
+            self.fill()
+
+        def others(self):
+            return [g for g, t in choices().items() if g != "0" and t and t != TOOL]
+
+        def game(self, app):
+            for lib in {steam()} | {Path(p) for p in re.findall(r'"path"\s+"([^"]+)"', self.libs())}:
+                try:
+                    return re.search(r'"name"\s+"([^"]+)"', (lib / f"steamapps/appmanifest_{app}.acf").read_text(errors="replace"))[1]
+                except (OSError, TypeError):
+                    pass
+            return "THE FINALS" if app == FINALS else None
+
+        def libs(self):
+            try:
+                return (steam() / "steamapps/libraryfolders.vdf").read_text(errors="replace")
+            except (OSError, TypeError):
+                return ""
+
+        def fill(self):
+            while self.grid.count():
+                self.grid.takeAt(0).widget().deleteLater()
+            for i, (title, text, good) in enumerate(facts()):
+                a, b = QLabel(f"<b>{title}</b>"), QLabel(text)
+                b.setWordWrap(True)
+                if good is not None:
+                    b.setStyleSheet("color: #3ddc84" if good else "color: #ff9a2e")
+                self.grid.addWidget(a, i, 0, Qt.AlignmentFlag.AlignTop)
+                self.grid.addWidget(b, i, 1)
+            c, on = card(), is_on()
+            can = bool(c and c["series"] >= 2)
+            for w in (self.fsr, self.about):
+                w.setVisible(can)
+            self.fsr.setChecked(on)
+            self.mark.setVisible(can and on)
+            self.mark.setChecked(show_mark())
+            names = [n for n in map(self.game, self.others()) if n] if on else []
+            self.own.setVisible(bool(names))
+            self.own_button.setVisible(bool(names))
+            self.own.setText("These games have their own Proton chosen in Steam and keep it: " + ", ".join(sorted(names)))
+
+        def note(self, text):
+            self.text.setText(text)
+
+        def start(self, job, done):
+            for w in (self.fsr, self.mark, self.own_button):
+                w.setEnabled(False)
+            self.bar.setRange(0, 0)
+            self.bar.show()
+            self.note("Working...")
+            self.work = Work(job)
+            self.work.step.connect(lambda t, p: (self.bar.setRange(0, 100 if p else 0), self.bar.setValue(p), self.note(t)))
+            self.work.end.connect(lambda error: self.finished(error, done))
+            self.work.start()
+
+        def finished(self, error, done):
+            self.work.wait()
+            self.work = None
+            self.bar.hide()
+            for w in (self.fsr, self.mark, self.own_button):
+                w.setEnabled(True)
+            self.fill()
+            self.note(error or done)
+
+        def switch(self, on):
+            self.fsr.setChecked(not on)   # changes when it is done
+            if on:
+                self.start(turn_on, "On. Sign out and in again (or restart), then start Steam.")
+            else:
+                self.start(lambda say: turn_off(), "Off. Steam uses its own Proton again after you sign in again.")
+
+        def closeEvent(self, event):
+            if self.work:   # in the middle of the download
+                event.ignore()
+                self.showMinimized()
+
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("floppaos-amd")
+    app.setDesktopFileName("floppaos-amd")
+    app.setWindowIcon(QIcon.fromTheme("floppaos-amd"))
+    w = Window()
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

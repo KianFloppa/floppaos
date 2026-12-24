@@ -1,0 +1,32 @@
+#!/bin/bash
+# Test of floppaos-amd with a stand-in Steam folder. "real": also downloads the real GE-Proton. SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+app="$(cd "$(dirname "$0")" && pwd)/floppaos-amd"; export HOME="$(mktemp -d)"; unset XDG_CONFIG_HOME; S="$HOME/.local/share/Steam"
+mkdir -p "$S/config"
+printf 'GPU0:\n\tdeviceName = AMD Radeon RX 9070 XT (RADV NAVI48)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdriverInfo = Mesa 26.3.3-arch1.1\n\tVK_AMD_anti_lag : extension revision 1\nGPU1:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n' > "$HOME/vk"; export FLOPPAOS_VULKANINFO="$HOME/vk"
+printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"path"\t\t"C:\\\\\\\\x \\"y\\""\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_experimental"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}\n\t\t\t\t\t"2073850"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_11"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$S/config/config.vdf"
+cp "$S/config/config.vdf" "$HOME/before"
+if [ "${1:-}" != real ]; then   # a small stand-in for GE-Proton
+  mkdir -p "$HOME/w/GE-Proton99-1"; printf '"compatibilitytools"\n{\n  "compat_tools"\n  {\n    "GE-Proton99-1" // name\n    {\n      "install_path" "."\n      "display_name" "GE-Proton99-1"\n      "from_oslist"  "windows"\n      "to_oslist"    "linux"\n    }\n  }\n}\n' > "$HOME/w/GE-Proton99-1/compatibilitytool.vdf"; echo x > "$HOME/w/GE-Proton99-1/proton"
+  tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum)
+  printf '{"tag_name":"GE-Proton99-1","assets":[{"name":"GE-Proton99-1.tar.gz","browser_download_url":"file://%s/GE-Proton99-1.tar.gz"},{"name":"GE-Proton99-1.sha512sum","browser_download_url":"file://%s/GE-Proton99-1.sha512sum"}]}' "$HOME" "$HOME" > "$HOME/api"
+  sed "s|^API = .*|API = \"file://$HOME/api\"|" "$app" > "$HOME/app"; app="$HOME/app"
+fi
+run() { python3 "$app" "$@"; }
+run --status; run --on | grep -v Downloading; run --status
+grep -A2 '"0"' "$S/config/config.vdf" | grep -q FloppaOS-GE-Proton && echo "ok all games"
+grep -A2 '"2073850"' "$S/config/config.vdf" | grep -q proton_11 && echo "ok own choice kept"
+T="$S/compatibilitytools.d/FloppaOS-GE-Proton"; cat "$T/compatibilitytool.vdf" "$HOME/.config/environment.d/60-floppaos-fsr.conf"; test -e "$T/proton"; ls -A "$S/compatibilitytools.d"; du -sh "$T"
+run --update
+if [ "${1:-}" != real ]; then   # a damaged download must leave the old one in place
+  sed -i 's/99-1"/99-2"/' "$HOME/api"; echo broken >> "$HOME/GE-Proton99-1.tar.gz"
+  if run --update; then echo "FAIL damaged download accepted"; exit 1; fi
+  test "$(cat "$T/floppaos-version")" = GE-Proton99-1 && echo "ok damaged download refused"
+fi
+run --off; run --status
+python3 - "$app" "$HOME/before" "$S/config/config.vdf" <<'P'
+import sys, importlib.util, importlib.machinery
+l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
+s = lambda f: sorted(map(str, a.mapping(a.vdf_read(open(f).read())))); assert s(sys.argv[2]) == s(sys.argv[3]); line = lambda f: next(l.strip() for l in open(f) if "path" in l); assert line(sys.argv[2]) == line(sys.argv[3]); print("ok Steam's file is as before")
+P
+test ! -e "$T" && test ! -e "$HOME/.config/environment.d/60-floppaos-fsr.conf" && echo "ok all gone again"

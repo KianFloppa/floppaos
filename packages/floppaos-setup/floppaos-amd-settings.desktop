@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AMD graphics
+Comment=Your graphics card, its driver, Anti-Lag 2 and the newest FSR for games
+Exec=floppaos-amd
+Icon=floppaos-amd
+Terminal=false
+X-KDE-System-Settings-Parent-Category=hardware
+X-KDE-Weight=90

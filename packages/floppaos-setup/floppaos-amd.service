@@ -1,0 +1,7 @@
+[Unit]
+Description=Newest GE-Proton for "Newest FSR" (AMD graphics)
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/floppaos-amd --update

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- AMD graphics: a graphics card. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <path d="M9 17v32" stroke="#ffab4a" stroke-width="4.500" stroke-linecap="round"/>
+  <rect x="13" y="20" width="43" height="23" rx="4" fill="url(#o)"/>
+  <path d="M19 43v5h20v-5" fill="#ffab4a"/>
+  <g fill="#1d1d20"><circle cx="25" cy="31.500" r="7.500"/><circle cx="44" cy="31.500" r="7.500"/></g>
+  <g fill="#ffab4a"><circle cx="25" cy="31.500" r="2.500"/><circle cx="44" cy="31.500" r="2.500"/></g>
+</svg>

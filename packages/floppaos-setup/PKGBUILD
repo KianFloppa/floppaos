@@ -1,18 +1,17 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=2.8
+pkgver=2.9
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
-depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
+depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
-            'vulkan-tools: PC check: Vulkan (vulkaninfo)'
             'libnotify: the short "setting up" notification at the first login (notify-send)'
             'konsole: the optional Wine install runs in a terminal window')
 
@@ -31,6 +30,11 @@ package() {
   install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
   install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"
   install -Dm755 "${startdir}/update-system" "${pkgdir}/usr/lib/floppaos/update-system"
+  # AMD graphics: card, driver, Anti-Lag 2, newest FSR (GE-Proton). The timer is off until someone switches that on.
+  install -Dm755 "${startdir}/floppaos-amd" "${pkgdir}/usr/bin/floppaos-amd"
+  install -Dm644 "${startdir}/floppaos-amd.desktop" "${pkgdir}/usr/share/applications/floppaos-amd.desktop"
+  install -Dm644 "${startdir}/floppaos-amd-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-amd.desktop"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-amd.service" "${startdir}/floppaos-amd.timer"
   install -Dm755 "${startdir}/restart-into" "${pkgdir}/usr/lib/floppaos/restart-into"
   install -Dm644 "${startdir}/org.floppaos.restartinto.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.restartinto.policy"
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"
@@ -69,7 +73,7 @@ package() {
   install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
   install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
   install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
-  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg"
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg" "${startdir}/floppaos-amd.svg"
   install -Dm644 "${startdir}/floppaos-space.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-space.svg"
   install -Dm644 "${startdir}/floppaos-space.desktop" "${pkgdir}/usr/share/applications/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-space.desktop"

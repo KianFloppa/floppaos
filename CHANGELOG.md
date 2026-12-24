@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.3.0 (2026-12-24)
+
+- **AMD graphics** (System Settings, Connected Devices; `floppaos-amd`): card, Mesa version, whether the driver offers `VK_AMD_anti_lag` (built into Mesa since 26.3), and a switch for the newest FSR in Windows games. It installs the newest GE-Proton for Steam (checksum checked, always under one name), makes it the default for games without a choice of their own, sets `PROTON_FSR4_UPGRADE=1` and looks for a newer one every day. Off by default, everything is taken back when switched off, and nothing is put into the games' folders. Optional: FSR's own small text in the game that shows which version runs.
+
 ## 0.2.1 (2026-12-24)
 
 - Start menu: with Windows on the PC, Restart opens a small menu: Restart, Restart into Windows, Restart to the boot menu. The last two count for one start (`restart-into`: UEFI BootNext, or a GRUB note in `/boot/grub/custom.cfg` and `grubenv`); FloppaOS stays the default. No password for whoever sits at the PC.
