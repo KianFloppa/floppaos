@@ -16,6 +16,7 @@ QT_QPA_PLATFORM=xcb konsole --fullscreen --hide-menubar --hide-tabbar -e bash /t
 echo "== reader"; ./FinalsData --read-test; tail -3 ~/.local/share/finals-data/log.txt
 cat ~/.local/share/applications/finals-data.desktop
 echo "== pop-ups"; FD_DEMO=1 timeout 22 ./FinalsData --tray --updated & 
-sleep 11; echo "windows:"; xwininfo -root -tree 2>/dev/null | grep -i "finals"
+sleep 11; pacman -Q gst-plugins-good pipewire-audio
 wait %2 2>/dev/null; sleep 12
+for f in ~/.config/finals-data/sound-now; do ls -l "$f"; timeout 8 pw-play --volume=0.6 "$f"; echo "pw-play: $?"; done
 echo "== done"; sync
