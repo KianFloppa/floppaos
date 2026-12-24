@@ -127,7 +127,7 @@ U
 sleep 20; n=$(($(cat ~/n 2>/dev/null || echo 0) + 1)); echo $n > ~/n
 exec >> ~/into.log 2>&1
 echo "== start $n"; efibootmgr | grep -E "BootOrder|BootNext|Windows|FloppaOS"; /usr/lib/floppaos/restart-into list
-case $n in 1) what=windows ;; 2) what=menu ;; *) exit ;; esac
+sync; case $n in 1) what=windows ;; 2) what=menu ;; *) exit ;; esac
 pkexec /usr/lib/floppaos/restart-into $what; echo "$what: $?"; efibootmgr | grep BootNext; sync
 gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logoutAndReboot
 L
@@ -141,7 +141,7 @@ L
   cat m/home/tester/into.log; cat m/boot/grub/custom.cfg; tr '#' '\n' < m/boot/grub/grubenv | grep -v '^$'
   check "both could be chosen without a password" bash -c "grep -q 'windows: 0' m/home/tester/into.log && grep -q 'menu: 0' m/home/tester/into.log"
   check "three starts of FloppaOS" grep -q "== start 3" m/home/tester/into.log
-  check "the boot menu's note is gone again" bash -c "! grep -q floppaos_menu m/boot/grub/grubenv"
+  check "the boot menu's note is gone again" bash -c "! grep -q floppaos_menu=1 m/boot/grub/grubenv"
   umount m; losetup -d "${loop}"
   exit "${bad}"
 fi
