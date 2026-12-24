@@ -2,7 +2,7 @@
 # github.com/KianFloppa/floppa-browser, repackaged for the [floppaos] repository (so it is in the image and gets
 # updates with Update FloppaOS). Raise pkgver and sha256sums for a new release.
 pkgname=floppa-browser
-pkgver=1.0.2
+pkgver=1.0.3
 pkgrel=3
 pkgdesc="A Chromium browser without Google inside (ungoogled-chromium with the Floppa layer)"
 arch=('x86_64')
@@ -10,16 +10,14 @@ url="https://floppabrowser.pages.dev"
 license=('BSD-3-Clause')
 depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3' 'libcups' 'libdrm' 'libpulse' 'libx11'
          'libxcb' 'libxcomposite' 'libxdamage' 'libxext' 'libxfixes' 'libxkbcommon' 'libxrandr' 'mesa' 'nspr' 'nss'
-         'pango' 'python' 'ttf-liberation' 'xdg-utils')
+         'pango' 'ttf-liberation' 'xdg-utils')
 optdepends=('kdialog: import from Chrome (KDE)' 'zenity: import from Chrome (GNOME and others)')
 options=('!strip' '!debug')
 source=("https://github.com/KianFloppa/floppa-browser/releases/download/linux-v${pkgver}/floppa-browser-${pkgver}-1-x86_64.pkg.tar.zst")
-sha256sums=('c456612bec8876081e90b8f668a5cbc188129b72d108ec4d9bfed0ee7b58b383')
+sha256sums=('0af047ad73723a446688cb9322b835eee99a648d2e4c392b600583c5d3f30b90')
 
 package() {
   cp -a --no-preserve=ownership "${srcdir}/opt" "${srcdir}/usr" "${pkgdir}/"
   # The release still has its debugging data inside (about 190 MB on disk, 25 MB of download): take it out.
   strip --strip-unneeded "${pkgdir}/opt/floppa-browser/chrome" "${pkgdir}/opt/floppa-browser/chrome_crashpad_handler"
-  # The launcher with the ad blocker fix (linux/floppa-browser in the browser's repo); drop with the next release.
-  install -Dm755 "${startdir}/floppa-browser.sh" "${pkgdir}/usr/bin/floppa-browser"
 }
