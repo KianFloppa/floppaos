@@ -23,7 +23,9 @@ deploy.
 
 **2026-12-24:** the menu moved from the bottom to the top. The first screen holds only logo, name, one line, three
 buttons and the AMD note (no glow or orange borders, KianFloppa's wish). `changelog/` is the patch notes page, a
-hand-made copy of `CHANGELOG.md`: add new releases there and to "What's new" on the front page. The old start menu
+page written by `tools/site.py`. Never change versions, patch notes, checksums or download links by hand: they come from
+`VERSION`, `news.txt`, `CHANGELOG.md` (dates), `site/iso.json` and `site/dualboot.json`. After changing one of these run
+`python3 tools/site.py` and commit; `packages.yml` stops a release when the website is behind. The old start menu
 screenshot is off the page (it showed Firefox); a new one from a real FloppaOS PC is still wanted.
 
 Changing the page: keep it free of scripts and of files from other addresses, update `lastmod` in `sitemap.xml`,

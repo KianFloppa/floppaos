@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FloppaOS – free gaming Linux in a Windows 11 style</title>
-<meta name="description" content="FloppaOS is a free, open-source gaming Linux with a Windows 11-style desktop on pure black. Download the 0.1.4 preview ISO or try the Setup Pack on CachyOS.">
+<meta name="description" content="FloppaOS is a free, open-source gaming Linux with a Windows 11-style desktop on pure black. Install it next to Windows without a USB stick, or download the ISO.">
 <meta name="msvalidate.01" content="9A0A752A0233CA00ADC194C65C154B3F">
 <link rel="canonical" href="https://floppaos.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FloppaOS">
 <meta property="og:title" content="FloppaOS – free gaming Linux in a Windows 11 style">
-<meta property="og:description" content="A free, open-source gaming Linux with a Windows 11-style desktop on pure black. Version 0.1.4 preview. Installing next to Windows is tested and works.">
+<meta property="og:description" content="A free, open-source gaming Linux with a Windows 11-style desktop on pure black. Installing next to Windows is tested and works.">
 <meta property="og:url" content="https://floppaos.pages.dev/">
 <meta property="og:image" content="https://floppaos.pages.dev/assets/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -23,12 +23,13 @@
 <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/bricolage.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=10">
+<link rel="stylesheet" href="/assets/site.css?v=36e90b3c">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://floppaos.pages.dev/#website","url":"https://floppaos.pages.dev/","name":"FloppaOS","inLanguage":"en","publisher":{"@id":"https://kianfloppa.pages.dev/#kian"}},{"@context":"https://schema.org","@type":"Person","@id":"https://kianfloppa.pages.dev/#kian","name":"KianFloppa","url":"https://kianfloppa.pages.dev/home/"},{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FloppaOS","url":"https://floppaos.pages.dev/","description":"A free, open-source gaming Linux based on Arch Linux, with a Windows 11-style desktop on pure black.","applicationCategory":"Operating system","operatingSystem":"Linux","isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","image":"https://floppaos.pages.dev/assets/start-menu.jpg","author":{"@id":"https://kianfloppa.pages.dev/#kian"}}]</script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
 
+<!--gen menu-->
 <nav class="taskbar" aria-label="Sections">
   <a class="start" href="#top"><img src="/assets/logo.svg" alt="FloppaOS, back to the top" width="28" height="28"></a>
   <a href="#features">Features</a>
@@ -36,8 +37,9 @@
   <a href="#download">Download</a>
   <a href="/changelog/">Patch notes</a>
   <a href="https://github.com/KianFloppa/floppaos">Source</a>
-  <span class="tray"><span>0.1.4</span><span>preview</span></span>
+  <a class="version" href="/changelog/#v0.1.8" title="Newest version: what is new">Version 0.1.8</a>
 </nav>
+<!--/gen-->
 
 
 <main id="main">
@@ -46,14 +48,14 @@
     <h1>FloppaOS</h1>
     <p class="lede">A free gaming Linux with the desktop you know from Windows&nbsp;11. Pure black, made for OLED screens.</p>
     <p class="actions">
-      <a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Install from Windows</a>
+      <!--gen app--><a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Install from Windows</a><!--/gen-->
       <a class="button" href="#iso">Download the ISO</a>
       <a class="button" href="https://github.com/KianFloppa/floppaos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source code on GitHub</a>
     </p>
-    <p class="status"><strong>Preview. AMD graphics cards only, for now.</strong></p>
+    <p class="status"><strong>AMD graphics cards only, for now.</strong></p>
   </header>
 
-  <div class="below"><p class="hint">No USB stick needed. Back up your files first. <a href="#download">How it works</a> &middot; <a href="#try">Already on CachyOS? Try the Setup Pack</a></p><p class="ver">Download 0.1.4 preview, updates to 0.1.6.</p></div>
+  <div class="below"><p class="hint">No USB stick needed. Back up your files first. <a href="#download">How it works</a> &middot; <a href="#try">Already on CachyOS? Try the Setup Pack</a></p><p class="ver"><!--gen newest-->Newest version: <a href="/changelog/#v0.1.8">0.1.8</a>, 24 December 2026<!--/gen--></p></div>
 
   <ul class="trust">
     <li><b>Open source</b><span>All FloppaOS code is public. Check it, build it yourself or send fixes.</span></li>
@@ -61,7 +63,7 @@
     <li><b>Next to Windows</b><span>Keep Windows and pick at every start.</span></li>
   </ul>
 
-  <aside class="news"><h2>What's new</h2><ul><li><b>0.1.6</b> Streaming and THE FINALS apps are now optional</li><li><b>0.1.6</b> Floppa Browser opens PDF files; Okular is gone</li><li><b>0.1.5</b> More space: make FloppaOS bigger without reinstalling</li><li><b>0.1.5</b> Apps window to install, update and uninstall</li></ul><a href="/changelog/">All patch notes</a></aside>
+  <aside class="news"><h2>What's new</h2><!--gen news--><ul><li><b>Living desktop:</b> Time and PC numbers on the black desktop (System Settings, Wallpaper, Wallpaper type)</li><li><b>Update FloppaOS:</b> Faster servers, and it switches by itself when one is stuck</li><li><b>Update FloppaOS:</b> Shows how many MB have arrived, never searches forever, and has its own icon</li><li><b>Update FloppaOS:</b> No longer fails after an update that was stopped halfway</li><li>Epic Games shows its logo in the taskbar</li></ul><a href="/changelog/">All patch notes</a><!--/gen--></aside>
 
   <section id="features" aria-labelledby="features-h">
     <h2 id="features-h">What you get</h2>
@@ -109,14 +111,14 @@ cd floppaos
       <p><strong>AMD graphics cards only, for now.</strong> NVIDIA and Intel graphics are not supported yet.</p>
     </div>
     <p>FloppaOS Dual Boot runs in Windows. It downloads FloppaOS, makes room on your drive and starts the installer. That installer has no "erase disk" button and only uses the new partition. The app can also remove FloppaOS again.</p>
-    <p class="actions"><a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Download FloppaOS Dual Boot for Windows</a></p>
+    <p class="actions"><!--gen app2--><a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Download FloppaOS Dual Boot for Windows</a><!--/gen--></p>
     <ol class="steps">
       <li>Back up your important files and open the app. Windows warns about it because it is not signed yet.</li>
       <li>Choose the drive and the size, then click "Prepare FloppaOS". If the Windows page file is in the way, the app can fix that for you.</li>
       <li>If Secure Boot is on, the app helps you to switch it off.</li>
       <li>Click "Restart and install". From then on, a menu at every start lets you choose FloppaOS or Windows.</li>
     </ol>
-    <p><strong>Tested and works:</strong> it installed FloppaOS next to Windows on a real PC, and passes its tests on Windows and in a virtual PC. Every PC is different, so we cannot guarantee it will not break yours. Back up your files first. Its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">9df20a899e31d436b47b45be6772cecb27a8e26e093bec384515d75427f1b9b8</code></p>
+    <p><strong>Tested and works:</strong> it installed FloppaOS next to Windows on a real PC, and passes its tests on Windows and in a virtual PC. Every PC is different, so we cannot guarantee it will not break yours. Back up your files first. Its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum"><!--gen appsum-->94ff5615955e059f5aa42b8836d44b7d2ca538f4959063fc71588e7918d9b849<!--/gen--></code></p>
     <dl class="needs">
       <div><dt>Windows</dt><dd>10 or 11, started with UEFI</dd></div>
       <div><dt>Disk</dt><dd>About 65 GB free</dd></div>
@@ -126,9 +128,12 @@ cd floppaos
 
   <section id="iso" aria-labelledby="iso-h">
     <h2 id="iso-h">Or download the ISO for a USB stick</h2>
-    <p>Version 0.1.4 preview, December 2026. It has been tested in virtual machines and on one real PC, not yet on many. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.1.4-preview">release notes</a>.</p>
+    <p>FloppaOS has been tested in virtual machines and on one real PC, not yet on many.</p>
+    <!--gen iso-->
+    <p>Version 0.1.4, December 2026. Update FloppaOS brings it to 0.1.8 after the installation. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.1.4-preview">release notes</a>.</p>
     <p class="actions"><a class="button" href="/download/floppaos-0.1.4-preview-x86_64.iso" download>Download the ISO (2.1 GB)</a></p>
     <p>Check the download: its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">0497daa529c38824a0aed7f0cf2b2d8f7c3e7fad8e75a1c3978d098b7e9df134</code><br>On Windows type <code>Get-FileHash floppaos-0.1.4-preview-x86_64.iso</code> in PowerShell, on Linux <code>sha256sum floppaos-0.1.4-preview-x86_64.iso</code>.</p>
+    <!--/gen-->
     <p>To install, write it to a USB stick, for example with Rufus in DD Image mode, switch Secure Boot off for the stick, start the PC from it and double-click "Install FloppaOS". The <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/install-guide.md">install guide</a> has every step, also for a virtual machine.</p>
     <dl class="needs">
       <div><dt>PC</dt><dd>64-bit, starts with UEFI</dd></div>
@@ -145,14 +150,14 @@ cd floppaos
       <li>FloppaOS and the Setup Pack come with no warranty. Use them at your own risk and back up your files first.</li>
       <li>Some online games with kernel anti-cheat only run on Windows. Keep Windows and install FloppaOS next to it.</li>
       <li>The USB stick starts with Secure Boot switched off. The installed FloppaOS can run with it on.</li>
-      <li>FloppaOS has been tested in virtual machines and on one real PC so far. The full version, without "preview", comes after tests on more PCs.</li>
+      <li>FloppaOS has been tested in virtual machines and on one real PC so far. Every PC is different, so back up first.</li>
     </ul>
   </section>
 
   <section id="source" aria-labelledby="source-h">
     <h2 id="source-h">Open source</h2>
     <p>The <a href="https://github.com/KianFloppa/floppaos">code is on GitHub</a> under GPL-3.0: read it, build the ISO yourself, or send fixes. The name FloppaOS, the caracal logo and the artwork are not under the GPL and stay with KianFloppa, so forks need their own name and logo (<a href="https://github.com/KianFloppa/floppaos/blob/main/TRADEMARKS.md">TRADEMARKS.md</a>).</p>
-    <p>The source code of every program in the ISO is online too: the <a href="https://github.com/KianFloppa/floppaos/releases/tag/sources-0.1.4-preview">source release</a> has each package's full source, and <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/source-code.md">source-code.md</a> says where everything is.</p>
+    <p>The source code of every program in the ISO is online too: the <!--gen sources--><a href="https://github.com/KianFloppa/floppaos/releases/tag/sources-0.1.4-preview">source release</a><!--/gen--> has each package's full source, and <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/source-code.md">source-code.md</a> says where everything is.</p>
     <p>Found a security problem? Please report it privately first: the contact is in <a href="/.well-known/security.txt">security.txt</a>.</p>
   </section>
 </main>

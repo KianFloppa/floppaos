@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit, 
 
 VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
 LOG = Path(os.environ.get("FLOPPAOS_UPDATE_LOG", "/run/floppaos-update.log"))
+BYTES = Path(os.environ.get("FLOPPAOS_UPDATE_BYTES", "/run/floppaos-update.bytes"))
 NEWS = Path(os.environ.get("FLOPPAOS_NEWS", "/usr/share/floppaos/news.txt"))
 HELPER = os.environ.get("FLOPPAOS_UPDATE_HELPER", "/usr/lib/floppaos/update-system")
 
@@ -93,6 +94,16 @@ def progress(log):
     if not total:
         return 0, "Getting the list of updates"
     n = int(total.group(1))
+    if BYTES.exists():   # update-system keeps this file while it downloads
+        size = re.findall(r"^Total Download Size: +([\d.]+) (\w)iB", log, re.M)
+        whole = float(size[-1][0]) * {"K": 1 / 1024, "M": 1, "G": 1024}[size[-1][1]] if size and size[-1][1] in "KMG" else 0
+        try:
+            got = int(BYTES.read_text()) / 1048576
+        except (OSError, ValueError):
+            got = 0.0
+        again = ". The server was too slow, so another one is used now" if ":: The server is too slow" in log else ""
+        if whole:
+            return max(1, min(40, int(40 * got / whole))), f"Downloading: {min(got, whole):.0f} of {whole:.0f} MB{again}"
     done = re.findall(r"^(?:upgrading|installing|reinstalling|downgrading) (\S+?)\.\.\.", log, re.M)
     if done:
         return min(95, 40 + 55 * len(done) // n), f"Installing {min(len(done), n)} of {n}: {done[-1]}"

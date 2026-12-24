@@ -52,6 +52,8 @@ jobs:
           path: /var/cache/floppaos-built
           key: compiled-${{ github.run_id }}
           restore-keys: compiled-
+      - name: Is the website up to date?   # version, patch notes, checksums; if not: python3 tools/site.py, commit
+        run: python3 tools/site.py --check
       - name: Build packages
         run: bash tools/build-packages.sh repo /var/cache/floppaos-built
       - name: List package contents

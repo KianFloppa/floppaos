@@ -1,6 +1,6 @@
 # Install guide
 
-Two ways to get FloppaOS. The ISO is a preview (0.1.4-preview), tested in virtual machines so far
+Two ways to get FloppaOS. The ISO has been tested in virtual machines so far
 (see `CHANGELOG.md`).
 
 > **FloppaOS currently only supports AMD graphics cards (Radeon). NVIDIA and Intel come later.**

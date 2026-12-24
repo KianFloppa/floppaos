@@ -1,6 +1,6 @@
 /* FloppaOS site. The page is the FloppaOS desktop: pure black (OLED, like the system), the caracal's
    orange from the logo, and the navigation is a taskbar at the bottom with the start button on the left
-   and the version where the clock would be. No scripts. */
+   and the newest version on the right. No scripts. */
 
 @font-face {
   font-family: "Bricolage Grotesque";
@@ -240,7 +240,7 @@ pre code { font-size: inherit; }
 .legal h2 { font-size: 1.25rem; }
 .legal section { padding-block: 1rem 0; }
 
-/* The taskbar: start button far left, sections like pinned apps, the version where the clock sits. */
+/* The taskbar: start button far left, sections like pinned apps, the newest version on the right. */
 
 .taskbar {
   position: fixed;
@@ -285,21 +285,9 @@ pre code { font-size: inherit; }
 .taskbar .start { padding: 0 .6rem; }
 .taskbar .start img { display: block; }
 
-.tray {
-  display: grid;
-  justify-items: end;
-  margin-left: auto;
-  padding: 0 .75rem;
-  font-size: .75rem;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.tray span + span { color: var(--ash); }
-
 @media (max-width: 560px) {
   .taskbar { gap: 0; padding-inline: .25rem; }
   .taskbar a { padding: 0 .5rem; font-size: .875rem; }
-  .tray { display: none; }
   .needs { grid-template-columns: 1fr; gap: 0; }
   .needs dd { margin-bottom: .7rem; }
 }
@@ -358,4 +346,17 @@ html{scroll-padding-top:calc(var(--bar) + 1rem)}
 .below{text-align:center;margin-bottom:2rem}
 .below .hint{max-width:none;margin-inline:auto}
 .log{padding-top:32px}
-@media (max-width:600px){.taskbar a[href$="#try"],.taskbar a[href*="github.com"],.taskbar .tray{display:none}.taskbar{gap:0}.taskbar a{padding-inline:.45rem;font-size:.95rem}}
+@media (max-width:600px){.taskbar a[href$="#try"],.taskbar a[href*="github.com"]{display:none}.taskbar{gap:0}.taskbar a{padding-inline:.45rem;font-size:.95rem}}
+
+/* the newest version, at the right end of the menu; leads to its patch notes */
+.taskbar .version{margin-left:auto;margin-right:.5rem;height:32px;padding:0 .8rem;border:1px solid var(--line);border-radius:999px;color:var(--ash);font-size:.875rem;font-variant-numeric:tabular-nums}
+.taskbar .version:hover{color:var(--ink)}
+.taskbar .version::after{display:none}
+.taskbar a[aria-current]::after{width:16px}
+.log{margin-inline:auto}
+.log section{padding-block:1.6rem .4rem;border-top:1px solid var(--line);scroll-margin-top:var(--bar)}
+.log h2{display:flex;align-items:center;gap:.7rem;margin:0 0 .2rem}
+.log .date{margin:0 0 .6rem;color:var(--ash);font-size:1rem}
+.log .new{padding:.2rem .6rem;border-radius:999px;background:var(--amber);color:var(--black);font-size:.8rem;font-weight:700;letter-spacing:0}
+.ver{color:var(--ash);font-size:1rem}
+@media (max-width:420px){.taskbar .version{padding-inline:.6rem;margin-right:.25rem;font-size:.8rem}}

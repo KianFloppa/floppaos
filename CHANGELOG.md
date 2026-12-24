@@ -12,6 +12,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 Versions are plain numbers from now on; "beta" is only for builds of the branch `beta` (`docs/beta.md`, not in use yet).
 
 - **Living desktop** (`look/living-desktop`): time and PC numbers on the black desktop, as a wallpaper type. Four styles (Clock, Corner, Wander, Outline), color, size, brightness, place and numbers for each screen. Made for OLED: few soft pixels that move every minute. Reads and moves nothing while a game or maximized window covers it.
+- Update FloppaOS downloads first and installs then. Arch's own worldwide servers come first in the list; a server that sends less than 200 KB in 40 seconds is left for the next one; the window shows the MB.
 - Update FloppaOS: gives up after 45 seconds when a server does not answer (it could search for minutes); own icons for it and for Apps.
 - **More space is much faster on full Windows drives:** its own build of `ntfsresize` (`packages/floppa-ntfsresize`) looks for free space 64 clusters at a time and copies up to 1 MiB at once. On a 300 GB test drive the search took 1.4 instead of 49 seconds; the result is byte for byte the same.
 - **Apps show their own icons.** The Fluent icon theme redraws thousands of apps in its own style (Discord with a shadow around it); only its system icons stay (`tools/icon-own-apps.py`, `look/fluent-system-icons.txt`).
