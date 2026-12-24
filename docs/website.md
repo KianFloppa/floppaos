@@ -36,4 +36,5 @@ gets the link and the SHA-256 checksum.
 - Bing/DuckDuckGo: front pages and changelog/ pages of both sites sent through IndexNow (key file in the site root).
 - Google Search Console: sitemap.xml resubmitted for both (still shows "Couldn't fetch"; the files load and parse). "Request indexing" hit the daily quota: request floppaos and floppabrowser front pages again from 2026-12-25.
 - The GitHub "Website" field of both repos links to the sites.
-- Next: Bing Webmaster Tools, "Import from Google Search Console" (needs the owner to sign in).
+- Bing Webmaster Tools (signed in): sitemap.xml and both pages submitted for floppaos and floppabrowser. Front page also submitted for floppamining.com, floppaland.com, notepad, streamchat, files, boost, crosshair, studio, thefinals-data.
+- floppashot is not in this Bing account ("unauthorized"); floppamedia and floppataskmanager showed the same kind of error. Still to add.
