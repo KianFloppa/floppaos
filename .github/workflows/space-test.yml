@@ -61,7 +61,7 @@ jobs:
           dd if=work/windows.img of=out.raw bs=1M seek=1 conv=notrunc,sparse status=none
           qemu-img convert -f raw -O vpc -o subformat=dynamic,force_size=on out.raw out.vhd; ls -la out.vhd
       - if: always()
-        run: sudo tail -c 6000 work/serial-*.log || true
+        run: for f in work/serial-*.log; do echo "== $f"; sudo tr '\r' '\n' < $f | grep -av 'start job is running' | tail -60; done || true
       - uses: actions/upload-artifact@v6
         with: {name: "changed-${{ matrix.secureboot }}", path: out.vhd, retention-days: 1, compression-level: 1}
   windows-check:

@@ -27,7 +27,7 @@ sb="$1"
 pacman -Syu --noconfirm --needed arch-install-scripts base-devel >/dev/null
 extra=(); [ "$sb" = no ] || extra=(sbsigntools mokutil openssl)
 pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfs-3g python udisks2 sudo "${extra[@]}" > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
-genfstab -U /r | grep -v swap > /r/etc/fstab
+printf 'UUID=%s / ext4 rw,relatime 0 1\nUUID=%s /boot/efi vfat rw,relatime,umask=0077 0 2\n' "$(blkid -p -o value -s UUID "$(findmnt -no SOURCE /r)")" "$(blkid -p -o value -s UUID "$(findmnt -no SOURCE /r/boot/efi)")" > /r/etc/fstab; cat /r/etc/fstab
 echo floppa > /r/etc/hostname; echo 'NAME="FloppaOS"
 PRETTY_NAME="FloppaOS"
 ID=floppaos
@@ -67,7 +67,7 @@ up() {
     -display none -serial "file:serial-$1.log" -monitor unix:mon.sock,server,nowait -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22 & pid=$!
 }
 vm() { ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=4 root@127.0.0.1 "$@"; }
-ready() { for _ in $(seq 1 90); do vm true 2>/dev/null && return 0; sleep 2; done; echo "The virtual PC does not answer"; tail -c 3000 serial-*.log; return 1; }
+ready() { for _ in $(seq 1 90); do vm true 2>/dev/null && return 0; sleep 2; done; echo "The virtual PC does not answer"; tr '\r' '\n' < "$(ls -t serial-*.log | head -1)" | grep -av 'start job is running' | tail -40; return 1; }
 off() { vm systemctl poweroff || true; wait "${pid}" || true; }
 kill_power() { kill -9 "${pid}"; wait "${pid}" 2>/dev/null || true; }
 stage() { vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("stage"), d.get("error",""), d.get("problem",""))'; }
