@@ -129,8 +129,9 @@ L
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"
   echo "FloppaOS version: $(cat m/usr/share/floppaos/version)"; ls m/var/lib/pacman/local | grep -E "^(floppa|lact)"
-  journalctl -D m/var/log/journal --user-unit "plasma-plasmashell*" -o cat --no-pager 2>/dev/null | grep -iE "floppaos.living|Numbers.qml|Digits.qml|View.qml" | sort | uniq -c | head; cat m/home/tester/living.log 2>/dev/null
-  journalctl -D m/var/log/journal -u floppaos-chosen-apps -o cat --no-pager 2>/dev/null | tail -12
+  journalctl -D m/var/log/journal --user-unit "plasma-plasmashell*" -o cat --no-pager 2>/dev/null | grep -iE "floppaos.living|Numbers.qml|Digits.qml|View.qml" | sort | uniq -c | head || true   # no hits is the good case
+  cat m/home/tester/living.log 2>/dev/null || true
+  journalctl -D m/var/log/journal -u floppaos-chosen-apps -o cat --no-pager 2>/dev/null | tail -12 || true
   umount m; losetup -d "${loop}"
 fi
 exit "${bad}"
