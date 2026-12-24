@@ -1,0 +1,42 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS: starts the official Epic Games Launcher (Epic's Linux preview). Epic does not allow passing it on, so this
+# fetches it from Epic itself, into the user's own folder, and takes the newest version at each start.
+set -u
+url=https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb
+home="${XDG_DATA_HOME:-$HOME/.local/share}/floppaos-epic"
+mkdir -p "$home"
+have=$(readlink "$home/current" 2>/dev/null)
+
+fail() { kdialog --title "Epic Games" --error "$1" 2>/dev/null; exit 1; }
+
+# 1. Which version does Epic offer? The download link leads to a file in a folder named after it.
+file=$(curl -sf --proto '=https' --max-time 8 -o /dev/null -w '%{redirect_url}' "$url")
+file=${file%%\?*}
+case "$file" in https://*.epicgames.com/*.deb) ;; *) file= ;; esac
+new=$(printf '%s' "$file" | sed -nE 's#.*/([0-9][A-Za-z0-9.%_-]*)/Linux/.*#\1#p' | sed 's/%2B/+/Ig')
+
+# 2. Fetch it when it is new. One start at a time, and never while the launcher is open.
+exec 9>"$home/lock"
+if [ -n "$new" ] && [ "$new" != "$have" ] && flock -n 9 && ! pgrep -u "$(id -u)" -x EpicGamesLaunch >/dev/null; then
+  [ -n "$have" ] || kdialog --title "Epic Games" --passivepopup "Getting the launcher from Epic. It opens by itself in a moment." 20 2>/dev/null &
+  tmp=$(mktemp -d "$home/new.XXXXXX")
+  if curl -sfL --proto '=https' --proto-redir '=https' --retry 2 -o "$tmp/epic.deb" "$file" &&
+     bsdtar -xf "$tmp/epic.deb" -C "$tmp" && mkdir "$tmp/app" && bsdtar -xf "$tmp"/data.tar.* -C "$tmp/app" &&
+     [ -x "$tmp/app/usr/bin/EpicGamesLauncher" ]; then
+    [ ! -e "$home/$new" ] || mv "$home/$new" "$tmp/before"
+    mv "$tmp/app" "$home/$new" && ln -sfn "$new" "$home/current"
+    for icon in "$home/$new"/usr/share/icons/hicolor/*/apps/EpicGamesLauncher.png; do
+      size=$(basename "$(dirname "$(dirname "$icon")")")
+      install -Dm644 "$icon" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/$size/apps/EpicGamesLauncher.png"
+    done
+    [ -z "$have" ] || [ "$have" = "$new" ] || mv "$home/$have" "$tmp/old"
+  fi
+  case "$tmp" in "$home"/new.??????) rm -r -- "$tmp" ;; esac
+fi
+exec 9>&-
+
+app="$home/current/usr/bin/EpicGamesLauncher"
+[ -x "$app" ] || fail "The launcher could not be fetched from Epic. Check the internet connection and try again."
+export EGL_DISABLE_SELF_UPDATE=1   # step 2 does that
+exec "$app" "$@"

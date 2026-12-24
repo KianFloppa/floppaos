@@ -17,7 +17,9 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QMess
 HELPER = "/usr/lib/floppaos/remove-app"
 INSTALLER = "/usr/lib/floppaos/install-app"
 # apps that can be added with one button; install-app accepts exactly these packages
-CATALOGUE = [("Steam", "steam", "steam"), ("Discord", "discord", "discord"),
+CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
+             ("GPU settings (LACT: fan, clocks, power limit)", "lact", "io.github.ilya_zlobintsev.LACT"),
+             ("Discord", "discord", "discord"),
              ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
              ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"),
              ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher"),
@@ -26,7 +28,7 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Discord", "discord", "discord"),
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
 OURS = {"floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
-        "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data"}
+        "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic"}
 SYSTEM = ("floppaos-", "plasma-", "linux")
 KEEP = {"kwin", "systemsettings", "dolphin", "pacman", "base", "sudo", "systemd", "grub"}
 

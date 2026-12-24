@@ -125,10 +125,14 @@ vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; ex
 vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
 vm 'sync; systemctl reboot' || true; sleep 25; ready
 tail -c 2500 serial-four.log
-check "runs from the new place" test "$(root)" = /dev/nvme0n1p7; echo "$(stage)"
+check "runs from the new place" test "$(root)" = /dev/nvme0n1p4; echo "$(stage)"
 check "files are complete" same
 check "changes made after the first copy are there" vm 'grep -q changed /home/kian/late'
-check "hard links, sparse files, ACLs, attributes and owners" vm 'cd /home/kian; [ $(stat -c %i big.bin) = $(stat -c %i hard.bin) ] && [ $(stat -c %b sparse.img) -lt 100 ] && getfacl -p acl | grep -q "user:33:r" && getfattr -n user.note acl | grep -q floppa && [ $(stat -c %u acl) = 1000 ]'
+check "hard links" vm 'cd /home/kian; [ $(stat -c %i big.bin) = $(stat -c %i hard.bin) ]'
+check "sparse files" vm '[ $(stat -c %b /home/kian/sparse.img) -lt 100 ]'
+check "ACLs" vm 'getfacl -np /home/kian/acl | grep -q "user:33:r"'
+check "attributes" vm 'getfattr -n user.note /home/kian/acl | grep -q floppa'
+check "owners" vm '[ $(stat -c %u /home/kian/acl) = 1000 ]'
 check "capabilities" vm 'getcap /usr/bin/newuidmap | grep -q setuid'
 check "the menu still offers the old copy" vm 'grep -q "on /dev/nvme0n1p5" /boot/grub/grub.cfg'
 vm /usr/lib/floppaos/space finish || { vm cat /run/floppaos-space.log; exit 1; }
@@ -137,19 +141,19 @@ check "partitions as planned" python3 - "${before}" "${after}" "${gb}" <<'P'
 import json, sys
 b, a = ({int(p["node"].rsplit("p", 1)[1]): p for p in json.loads(x)["partitiontable"]["partitions"]} for x in sys.argv[1:3])
 end = lambda p: p["start"] + p["size"]
-assert sorted(a) == [1, 2, 3, 6, 7], sorted(a)
+assert sorted(a) == [1, 2, 3, 4, 6], sorted(a)
 assert all(a[n] == b[n] for n in (1, 2, 6)), "another partition changed"
-assert a[3]["start"] == b[3]["start"] and end(a[3]) == a[7]["start"] and end(a[7]) == end(b[5])
+assert a[3]["start"] == b[3]["start"] and end(a[3]) == a[4]["start"] and end(a[4]) == end(b[5])
 assert abs(b[3]["size"] - a[3]["size"] - int(sys.argv[3]) * 2097152) <= 2048
-assert a[7]["uuid"] == b[5]["uuid"], "the Windows app would not find FloppaOS"
+assert a[4]["uuid"] == b[5]["uuid"], "the Windows app would not find FloppaOS"
 assert a[3]["uuid"] == b[3]["uuid"]
 P
 check "FloppaOS has the space" vm "[ \$(df --output=size -BG / | tail -1 | tr -dc 0-9) -ge $((9 + gb)) ]"
-check "starts again" reboot_vm; check "from the new place" test "$(root)" = /dev/nvme0n1p7
+check "starts again" reboot_vm; check "from the new place" test "$(root)" = /dev/nvme0n1p4
 check "files are complete" same; vm journalctl -b -p err --no-pager | tail -5; echo "$(stage)"
 off
 loop="$(losetup -Pf --show disk.raw)"
-check "FloppaOS's file system has no errors" e2fsck -fn "${loop}p7"
+check "FloppaOS's file system has no errors" e2fsck -fn "${loop}p4"
 check "the recovery partition is unchanged" bash -c "[ \"\$(sha256sum < ${loop}p6)\" = \"\$(cat recovery.sum)\" ]"
 dd if="${loop}p3" of=windows.img bs=4M conv=sparse status=none; losetup -d "${loop}"
 exit "${bad}"
