@@ -4,6 +4,7 @@
 # that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
 # APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
 # RESTART=1 tests "Restart into Windows" and "Restart to the boot menu" (packages/floppaos-setup/restart-into).
+# MEASURE=1 measures an idle desktop: startup time, memory and processes (own programs and the system's).
 # SECUREBOOT=1 ticks Secure Boot, checks the files and ends before the first start.
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -144,6 +145,19 @@ L
   check "the boot menu's note is gone again" bash -c "! grep -q floppaos_menu=1 m/boot/grub/grubenv"
   umount m; losetup -d "${loop}"
   exit "${bad}"
+fi
+if [ -n "${MEASURE:-}" ]; then
+  say "Idle desktop: startup, memory, processes"
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; mkdir -p m/home/tester/.config/autostart
+  install -Dm755 "${here}/measure.sh" m/usr/local/bin/measure.sh
+  printf '[Unit]\nAfter=graphical.target\n[Service]\nType=simple\nExecStart=/usr/local/bin/measure.sh\n' > m/etc/systemd/system/measure.service
+  printf '[Timer]\nOnBootSec=20\n[Install]\nWantedBy=timers.target\n' > m/etc/systemd/system/measure.timer
+  mkdir -p m/etc/systemd/system/timers.target.wants; ln -s /etc/systemd/system/measure.timer m/etc/systemd/system/timers.target.wants/
+  umount m; losetup -d "${loop}"
+  # the first login sets things up, so it does not count; the second one is measured
+  for n in 1 2; do nic=user,model=virtio-net-pci start "idle$n"; vm sleep 60 type testtest1 key ret sleep 270; shot "30-idle$n"; stop; done
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; cp m/var/log/measure-*.txt .; cat "$(ls m/var/log/measure-*.txt | tail -1)"
+  umount m; losetup -d "${loop}"; exit "${bad}"
 fi
 start floppaos; menu; shot 11-menu; vm key ret sleep 60; shot 12-login
 vm type testtest1 key ret sleep 40; shot 13-desktop; stop

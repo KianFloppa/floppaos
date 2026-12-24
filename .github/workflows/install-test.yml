@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       image: {description: 'File name in the private folder iso/ (empty: the newest)', required: false, default: ''}
-      only: {description: 'APPS, SECUREBOOT or RESTART (empty: all three)', required: false, default: ''}
+      only: {description: 'APPS, SECUREBOOT, RESTART or MEASURE (empty: the first three)', required: false, default: ''}
 permissions:
   contents: read
 jobs:
