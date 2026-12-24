@@ -2,7 +2,7 @@
 # checksum the app's own update file names); after that the app keeps itself up to date (lib run-app).
 pkgname=floppaos-launcher
 pkgver=0
-pkgrel=1
+pkgrel=2
 pkgdesc="Floppa Launcher: installs, updates and starts the game projects"
 arch=('x86_64')
 license=('MIT')
