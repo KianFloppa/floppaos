@@ -3,25 +3,65 @@
 
 floppaos-mouse get | dpi NUMBER | rate NAME      every call prints the state as JSON
 """
+import glob
 import json
 import logging
+import os
 import subprocess
 import sys
+import time
 
 logging.disable(logging.CRITICAL)
 
 
-def find_mouse():
+def nodes():
+    """The Logitech devices and receivers that are plugged in, as /dev/hidraw files."""
+    out = []
+    for path in glob.glob("/sys/class/hidraw/*/device/uevent"):
+        try:
+            text = open(path).read().upper()
+        except OSError:
+            continue
+        if ":0000046D:" in text:
+            out.append("/dev/" + path.split("/")[4])
+    return out
+
+
+def reason():
+    """Why there is no mouse, in words for the Mouse page."""
+    found = nodes()
+    if not found:
+        return "No Logitech mouse or receiver is plugged in."
+    if not any(os.access(n, os.R_OK | os.W_OK) for n in found):
+        return "FloppaOS may not talk to the mouse yet. Restart the PC once."
+    return "The mouse does not answer. Move it, then press Try again."
+
+
+def look():
     from solaar.cli import _receivers_and_devices
 
     for r in _receivers_and_devices():
-        devices = [r] if r.isDevice else [r[n] for n in range(1, 7)]
-        for d in devices:
+        for n in [None] if r.isDevice else range(1, 7):
             try:
-                if d and d.ping() and str(d.kind) == "mouse":
+                d = r if n is None else r[n]
+                # some receivers don't say what kind of device it is: anything with a DPI setting is a mouse
+                if d and d.ping() and (str(d.kind) == "mouse" or setting(d, "dpi_extended", "dpi")):
                     return d
             except Exception:
                 continue
+    return None
+
+
+def find_mouse():
+    # a mouse that just woke up misses the first question
+    for wait in (0, 0.4, 1):
+        time.sleep(wait)
+        try:
+            dev = look()
+        except (Exception, SystemExit):  # solaar's own code ends the program when a device cannot be opened
+            dev = None
+        if dev or not nodes():
+            return dev
     return None
 
 
@@ -38,6 +78,7 @@ def setting(dev, *names):
 def state(dev):
     out = {"found": dev is not None}
     if dev is None:
+        out["reason"] = reason()
         return out
     out["name"] = dev.name
     dpi = setting(dev, "dpi_extended", "dpi")
@@ -86,4 +127,4 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except Exception as e:
-        print(json.dumps({"found": False, "error": str(e)}))
+        print(json.dumps({"found": False, "reason": reason(), "error": str(e)}))

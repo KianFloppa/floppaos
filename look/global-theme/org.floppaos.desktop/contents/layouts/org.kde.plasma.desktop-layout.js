@@ -26,6 +26,8 @@ start.writeConfig("icon", "floppaos");
 var tasks = p.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("iconSpacing", 1);
+// only as wide as the icons: the rest is the empty part below, with Task Manager on right-click
+tasks.writeConfig("fill", false);
 var pinned = [
     "applications:org.kde.dolphin.desktop",
     "applications:floppa-browser.desktop",
