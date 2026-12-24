@@ -155,7 +155,7 @@ if [ -n "${MEASURE:-}" ]; then
   mkdir -p m/etc/systemd/system/timers.target.wants; ln -s /etc/systemd/system/measure.timer m/etc/systemd/system/timers.target.wants/
   umount m; losetup -d "${loop}"
   # the first login sets things up, so it does not count; the second one is measured
-  for n in 1 2; do nic=user,model=virtio-net-pci start "idle$n"; vm sleep 60 type testtest1 key ret sleep 270; shot "30-idle$n"; stop; done
+  for n in 1 2; do nic=user,model=virtio-net-pci start "idle$n"; vm sleep 60 type testtest1 key ret sleep "$([ $n = 1 ] && echo 60 || echo 270)"; shot "30-idle$n"; vm key print sleep 5; shot "31-print$n"; vm drag 300,200 900,600 sleep 4; shot "32-area$n"; stop; done
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; cp m/var/log/measure-*.txt .; cat "$(ls m/var/log/measure-*.txt | tail -1)"
   umount m; losetup -d "${loop}"; exit "${bad}"
 fi

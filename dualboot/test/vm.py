@@ -28,6 +28,12 @@ while i<len(sys.argv):
         x,y=map(int,v.split(','));y+=int(open('offset').read()) if os.path.exists('offset') else 0;w,h=1280,800
         c('input-send-event',events=[{"type":"abs","data":{"axis":"x","value":x*32767//w}},{"type":"abs","data":{"axis":"y","value":y*32767//h}}]);time.sleep(.5)
         for d in(True,False):c('input-send-event',events=[{"type":"btn","data":{"down":d,"button":"left"}}]);time.sleep(.2)
+    elif a=='drag':  # x1,y1 x2,y2
+        p=[tuple(map(int,q.split(','))) for q in (v,sys.argv[i])];i+=1
+        to=lambda x,y:c('input-send-event',events=[{"type":"abs","data":{"axis":"x","value":x*32767//1280}},{"type":"abs","data":{"axis":"y","value":y*32767//800}}])
+        to(*p[0]);time.sleep(.4);c('input-send-event',events=[{"type":"btn","data":{"down":True,"button":"left"}}])
+        for n in range(1,9):to(*(a0+(b0-a0)*n//8 for a0,b0 in zip(*p)));time.sleep(.1)
+        c('input-send-event',events=[{"type":"btn","data":{"down":False,"button":"left"}}])
     elif a=='sleep':time.sleep(float(v))
     elif a=='shot':
         c('screendump',filename='s.ppm');time.sleep(1);subprocess.run(['convert','s.ppm',''+v])
