@@ -2,7 +2,7 @@
 Type=Application
 Name=Mouse settings
 Comment=Puts your DPI and polling rate back on the mouse
-Exec=solaar --window=hide
+Exec=/usr/lib/floppaos/mouse-restore
 Icon=preferences-desktop-mouse
 OnlyShowIn=KDE;
 NoDisplay=true

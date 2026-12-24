@@ -4,9 +4,14 @@ Operation = Upgrade
 Type = Path
 Target = usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so
 Target = usr/share/plasma/avatars/*
+Target = usr/share/applications/designer.desktop
+Target = usr/share/applications/qv4l2.desktop
+Target = usr/share/applications/lstopo.desktop
+Target = usr/share/applications/vkcube.desktop
+Target = usr/share/applications/mpv.desktop
 Target = usr/lib/floppaos/left-out
 
 [Action]
-Description = Leaving out KDE's user feedback page and profile pictures...
+Description = Tidying the start menu and settings...
 When = PostTransaction
 Exec = /usr/lib/floppaos/left-out

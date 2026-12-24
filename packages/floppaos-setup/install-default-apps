@@ -60,6 +60,36 @@ if [ ! -e /var/lib/floppaos/removed-browser-integration ]; then
     : >/var/lib/floppaos/removed-browser-integration
   fi
 fi
+# Once: Floppa Shot reads the screen itself, so Spectacle goes.
+if [ ! -e /var/lib/floppaos/removed-spectacle ] && pacman -Qq floppaos-shot >/dev/null 2>&1; then
+  if ! pacman -Qq spectacle >/dev/null 2>&1 || pacman -Rns --noconfirm spectacle; then
+    : >/var/lib/floppaos/removed-spectacle
+  fi
+fi
+# Once: the FPS overlay MangoHud became optional ("Apps"). It stays where someone uses it: a game with "mangohud" in its
+# launch options would no longer start.
+if [ ! -e /var/lib/floppaos/removed-mangohud ]; then
+  used=
+  for home in /root /home/*; do
+    [ ! -e "$home/.config/MangoHud" ] || used=1
+    for f in "$home"/.local/share/Steam/userdata/*/config/localconfig.vdf "$home"/.steam/steam/userdata/*/config/localconfig.vdf \
+             "$home"/.config/environment.d/*.conf "$home"/.config/heroic/GamesConfig/*.json "$home"/.bashrc "$home"/.profile; do
+      [ ! -f "$f" ] || ! grep -qi mangohud "$f" || used=1
+    done
+  done
+  old=$(pacman -Qq mangohud lib32-mangohud 2>/dev/null)
+  # shellcheck disable=SC2086
+  if [ -n "$used" ] || [ -z "$old" ] || pacman -Rns --noconfirm $old; then
+    : >/var/lib/floppaos/removed-mangohud
+  fi
+fi
+# Once: these two only came along as parts of other programs; as such they go when nothing needs them, and
+# floppaos-look's left-out takes their test programs out of the start menu.
+if [ ! -e /var/lib/floppaos/parts-only ]; then
+  for part in qt6-tools vulkan-tools; do ! pacman -Qq "$part" >/dev/null 2>&1 || pacman -D --asdeps "$part" >/dev/null; done
+  : >/var/lib/floppaos/parts-only
+  [ ! -x /usr/lib/floppaos/left-out ] || /usr/lib/floppaos/left-out
+fi
 # Once, on a dual boot with Windows: keep the PC's hardware clock in local time, as Windows expects it. Otherwise
 # Windows shows the wrong time after FloppaOS ran. Undo: timedatectl set-local-rtc 0
 if [ ! -e /var/lib/floppaos/windows-clock ] && command -v efibootmgr >/dev/null 2>&1 && entries=$(efibootmgr 2>/dev/null); then

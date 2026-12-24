@@ -1,8 +1,8 @@
 # FloppaOS: makes the FloppaOS look the default for every NEW user account (ISO only).
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
-pkgver=0.11
-pkgrel=3
+pkgver=0.12
+pkgrel=1
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
@@ -26,6 +26,17 @@ accentColorFromWallpaper=false
 
 [Icons]
 Theme=Fluent-dark
+CFG
+  # Search finds files by name. Reading the text inside every file cost disk and processor time in the background;
+  # System Settings, File Search switches it on.
+  install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/baloofilerc" <<'CFG'
+[General]
+only basic indexing=true
+CFG
+  # No KDE background part that asks for donations.
+  install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kded6rc" <<'CFG'
+[Module-donationmessage]
+autoload=false
 CFG
   # No KDE Wallet: it asks for a wallet password whenever the browser starts.
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kwalletrc" <<'CFG'

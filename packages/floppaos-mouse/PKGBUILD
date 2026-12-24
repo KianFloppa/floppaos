@@ -3,7 +3,7 @@
 pkgname=floppaos-mouse
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=3
+pkgrel=4
 pkgdesc="DPI and polling rate on the Mouse page of System Settings (Logitech mice)"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -11,8 +11,8 @@ license=(GPL-2.0-or-later)
 depends=(plasma-desktop plasma5support solaar python)
 makedepends=(git cmake extra-cmake-modules kwin)
 options=(!debug)
-source=(CMakeLists.txt keyboardparts.h MouseHardware.qml floppaos-mouse floppaos-mouse.sh floppaos-mouse.desktop)
-sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP)
+source=(CMakeLists.txt keyboardparts.h MouseHardware.qml floppaos-mouse floppaos-mouse.sh floppaos-mouse.desktop mouse-restore)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP SKIP)
 
 _version() { pacman -Q plasma-desktop | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
 
@@ -97,5 +97,6 @@ package() {
   pacman -Q plasma-desktop > "${pkgdir}/usr/lib/floppaos/mouse-kcm/built-for"
   install -Dm755 floppaos-mouse "${pkgdir}/usr/bin/floppaos-mouse"
   install -Dm644 floppaos-mouse.sh "${pkgdir}/etc/xdg/plasma-workspace/env/floppaos-mouse.sh"
+  install -Dm755 mouse-restore "${pkgdir}/usr/lib/floppaos/mouse-restore"
   install -Dm644 floppaos-mouse.desktop "${pkgdir}/etc/xdg/autostart/floppaos-mouse.desktop"
 }

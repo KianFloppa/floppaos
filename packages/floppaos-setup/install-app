@@ -7,6 +7,7 @@ list= lact=
 for app in "$@"; do
   case "$app" in
     steam) list="$list vulkan-radeon lib32-vulkan-radeon steam" ;;
+    mangohud) list="$list mangohud lib32-mangohud" ;;
     lact) list="$list lact" lact=1 ;;
     discord|floppaos-epic|floppaos-claude|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager)
       list="$list $app" ;;

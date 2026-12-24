@@ -1,0 +1,6 @@
+#!/bin/sh
+# At login: Solaar puts the saved DPI and polling rate back on a Logitech mouse and does so again when the mouse wakes up.
+# It only stays in memory when a Logitech device is there and something was saved for it.
+[ -s "${XDG_CONFIG_HOME:-$HOME/.config}/solaar/config.yaml" ] || exit 0
+cat /sys/class/hidraw/*/device/uevent 2>/dev/null | grep -qi ':0000046D:' || exit 0
+exec solaar --window=hide

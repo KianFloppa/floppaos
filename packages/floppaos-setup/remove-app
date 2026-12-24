@@ -9,6 +9,8 @@ case "$pkg" in
   floppaos-*|plasma-*|kwin|systemsettings|dolphin|pacman|linux|linux-*|base|sudo|systemd|grub) echo "$pkg is part of the system and stays."; exit 3 ;;
 esac
 [ "$pkg" != lact ] || systemctl disable --now lactd.service
-pacman -Rns --noconfirm --noprogressbar --color never "$pkg" || exit 1
+[ "$pkg" != mangohud ] || ! pacman -Qq lib32-mangohud >/dev/null 2>&1 || set -- lib32-mangohud
+[ "$pkg" = mangohud ] || shift
+pacman -Rns --noconfirm --noprogressbar --color never "$pkg" "$@" || exit 1
 mkdir -p /var/lib/floppaos
 echo "$pkg" >>/var/lib/floppaos/apps-done

@@ -5,7 +5,25 @@
 #    because Plasma and the file manager need it to start.
 #  - the profile pictures that come with KDE. "Change Avatar" keeps: choose a file, your letter or a person on a colour.
 #    A picture someone already uses stays, the system has its own copy of it.
-# To get them back: remove the hook file, then sudo pacman -S plasma-workspace
+#  - start menu entries of test programs that only came along as parts of something else (Qt Designer, vkcube, mpv next
+#    to Floppa Media, ...). The programs stay. An entry comes back when its package is installed on purpose.
+# To get the first two back: remove the hook file, then sudo pacman -S plasma-workspace
 root=${1:-}
 rm -f "$root/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so" "$root/usr/share/applications/kcm_feedback.desktop"
 [ ! -d "$root/usr/share/plasma/avatars" ] || find "$root/usr/share/plasma/avatars" -mindepth 1 -delete
+
+# Hidden with a copy in /usr/local/share, which wins over /usr/share; the first line marks the copy as ours.
+own=$root/usr/local/share/applications
+for f in assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo vkcube vkcubepp mpv; do
+  case $f in assistant|designer|linguist|qdbusviewer) pkg=qt6-tools ;; qv*) pkg=v4l-utils ;; lstopo) pkg=hwloc ;; vk*) pkg=vulkan-tools ;; *) pkg=$f ;; esac
+  src=$root/usr/share/applications/$f.desktop copy=$own/$f.desktop
+  if [ -f "$src" ] && pacman ${root:+--root "$root"} -Qdq "$pkg" >/dev/null 2>&1; then
+    [ ! -e "$copy" ] || continue
+    mkdir -p "$own"
+    { echo '# Hidden by FloppaOS (/usr/lib/floppaos/left-out)'; sed '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$src"; } >"$copy"
+    chmod 644 "$copy"
+  elif [ -f "$copy" ] && head -n 1 "$copy" | grep -q '^# Hidden by FloppaOS'; then
+    rm -f "$copy"
+  fi
+done
+exit 0

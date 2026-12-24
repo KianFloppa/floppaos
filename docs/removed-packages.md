@@ -21,6 +21,20 @@ Everything here can be installed again: `sudo pacman -S <package>`. The list is 
 Since 0.1.6-preview also: **Okular** (20 MB, PDF viewer; Floppa Browser does that, but not EPUB books) and, now optional in
 "Apps" and in the installer, **Floppa Studio** (396 MB), **Floppa StreamChat** (20 MB) and **FINALS DATA** (7 MB).
 
+Since 0.4.0 also:
+
+| Package | Size | What you notice |
+|---|---|---|
+| **Spectacle** (`spectacle` and its helpers) | 41 MB | Nothing: Floppa Shot takes the screenshots and reads the screen itself. |
+| **MangoHud** (`mangohud`, `lib32-mangohud`, with matplotlib and numpy) | 166 MB | The FPS overlay is now one click in "Apps". PCs that already use it keep it. |
+| **Git** (`git`) | 35 MB | Only new installations: programmers and AUR users install it with `sudo pacman -S git`. |
+
+Start menu entries of test programs that only came along as parts of others (Qt Designer, Qt Assistant, Qt Linguist, D-Bus
+Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).
+
+Less work in the background: file search looks at names, not at the text inside files (System Settings, File Search switches
+it on); Solaar only starts when a Logitech device has saved settings.
+
 ## Documentation files
 
 `/usr/share/doc`, `/usr/share/gtk-doc` and the manual sections 2, 3 and 3p (for programmers) are not unpacked, now and in
@@ -30,8 +44,7 @@ offline handbooks are part of this; their Help menu can still open the online ha
 
 ## Looked at and kept
 
-- MangoHud's Python packages (matplotlib, numpy; about 120 MB): only for drawing graphs from FPS logs, but other programs
-  use the same packages. Pretending they are installed could break programs you add later.
+- PDF and camera picture previews in the file manager (`kdegraphics-thumbnailers` with Ghostscript, 55 MB).
 - Files for building programs (`/usr/include`, static libraries; up to 290 MB): programs from the AUR need them.
 
 ## What stays on purpose

@@ -14,7 +14,6 @@ kde-gtk-config
 konsole
 dolphin
 kdialog
-qt6-tools
 xdg-user-dirs
 xdg-desktop-portal-kde
 noto-fonts
@@ -38,7 +37,6 @@ gamemode
 floppa-browser
 # Tools Floppa Setup and the look need
 python
-git
 sudo
 # notify-send, which many scripts and programs use for notifications
 libnotify
@@ -72,20 +70,15 @@ floppaos-secureboot
 sbsigntools
 mokutil
 
-# Gaming set (README Phase 5): FPS/performance overlay (64- and 32-bit), the gamescope game compositor, GameMode for
-# 32-bit games, Vulkan diagnostics (vulkaninfo), and compressed swap in RAM (floppaos-defaults configures it).
+# Gaming set (README Phase 5): the gamescope game compositor, GameMode for 32-bit games, and compressed swap in RAM
+# (floppaos-defaults configures it). The FPS overlay MangoHud is optional since 0.4.0 ("Apps").
 # Steam, preinstalled (2026-12-23); its 32-bit AMD driver is listed above
 steam
-mangohud
-lib32-mangohud
 gamescope
 lib32-gamemode
-vulkan-tools
 zram-generator
 
-# Everyday apps that Windows has out of the box (decision 20): task manager (Ctrl+Shift+Esc), screenshots
-# (Print key), archives, pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
-spectacle
+# Everyday apps that Windows has out of the box (decision 20): archives, pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
 ark
 7zip
 unzip

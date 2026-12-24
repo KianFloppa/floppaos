@@ -2,12 +2,12 @@
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-shot
 pkgver=1.2.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Floppa Shot: screenshots (Print Screen, Win+Shift+S)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-shot"
 license=('MIT')
-depends=('spectacle' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
 options=('!strip' '!debug')
 install=floppaos-shot.install
 _commit=565c24fd509b8c50c0d011456780512a0a5d76d2
@@ -19,11 +19,9 @@ sha256sums=('625c22292f3fd7676e23facbbc4fd1413b0920191c1b3cb7c2cc5957ebfb84fa'
 package() {
   install -Dm755 "${srcdir}/floppa-shot" "${pkgdir}/usr/bin/floppa-shot"
   install -Dm644 "${srcdir}/floppa-shot.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-shot.png"
-  # Spectacle is still what reads the screen on Wayland, so it stays installed, but it leaves the app list.
+  # KWin hands the screen picture straight to the app (X-KDE-DBUS-Restricted-Interfaces in both entries)
   install -Dm644 "${startdir}/floppa-shot.desktop" "${pkgdir}/usr/share/applications/floppa-shot.desktop"
   install -Dm644 "${startdir}/floppa-shot-capture.desktop" "${pkgdir}/usr/share/applications/floppa-shot-capture.desktop"
   # the tray icon from sign-in on (Floppa Shot, Settings, Tray switches it off per user)
   install -Dm644 "${startdir}/floppa-shot-tray.desktop" "${pkgdir}/etc/xdg/autostart/floppa-shot-tray.desktop"
-  install -Dm755 "${startdir}/floppaos-hide-spectacle" "${pkgdir}/usr/bin/floppaos-hide-spectacle"
-  install -Dm644 "${startdir}/floppaos-hide-spectacle.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-hide-spectacle.hook"
 }

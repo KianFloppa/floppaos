@@ -7,6 +7,15 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.0 (2026-12-24)
+
+- Left out: Spectacle (41 MB; Floppa Shot reads the screen through KWin itself) and Git (35 MB, new installations only). MangoHud with its Python parts (166 MB) is optional in "Apps"; PCs where a game, Steam or a config file uses it keep it. Details: `docs/removed-packages.md`.
+- Solaar (76 MB of memory) only starts at login when a Logitech device is connected and has saved settings (`mouse-restore`).
+- Start menu: test programs that only came along as parts of others are hidden (Qt Designer, vkcube, lstopo, mpv, ...). "Apps" no longer offers to uninstall parts that other programs need.
+- File search indexes names only (`/etc/xdg/baloofilerc`); KDE's donation notice is off.
+- Website: the top bar fits on phones; `tools/check_mobile.py` checks every page at phone sizes.
+- Test: `install-test.yml` with `only=MEASURE` measures startup, memory and processes of an idle desktop. Before this version: 3.7 s from kernel to desktop login, 977 MB used, no processor use.
+
 ## 0.3.0 (2026-12-24)
 
 - **AMD graphics** (System Settings, Connected Devices; `floppaos-amd`): card, Mesa version, whether the driver offers `VK_AMD_anti_lag` (built into Mesa since 26.3), and a switch for the newest FSR in Windows games. It installs the newest GE-Proton for Steam (checksum checked, always under one name), makes it the default for games without a choice of their own, sets `PROTON_FSR4_UPGRADE=1` and looks for a newer one every day. Off by default, everything is taken back when switched off, and nothing is put into the games' folders. Optional: FSR's own small text in the game that shows which version runs.

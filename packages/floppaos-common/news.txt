@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.0
+About 240 MB smaller: Spectacle is gone (Floppa Shot does its job) and the FPS overlay MangoHud is optional in Apps
+Less memory: the program for Logitech mice only runs when it is needed (76 MB)
+Start menu: no more test programs for developers
+File search looks at names and no longer reads every file in the background
 0.3.0
 New in System Settings: AMD graphics shows your card, driver and Anti-Lag 2, and can give all Windows games the newest FSR
 0.2.1
