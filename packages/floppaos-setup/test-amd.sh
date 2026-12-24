@@ -3,7 +3,7 @@
 set -euo pipefail
 app="$(cd "$(dirname "$0")" && pwd)/floppaos-amd"; export HOME="$(mktemp -d)"; unset XDG_CONFIG_HOME; S="$HOME/.local/share/Steam"
 mkdir -p "$S/config"
-printf 'GPU0:\n\tdeviceName = AMD Radeon RX 9070 XT (RADV NAVI48)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdriverInfo = Mesa 26.3.3-arch1.1\n\tVK_AMD_anti_lag : extension revision 1\nGPU1:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n' > "$HOME/vk"; export FLOPPAOS_VULKANINFO="$HOME/vk"
+printf 'GPU0:\n\tdeviceName = AMD Radeon RX 9060 XT (RADV GFX1200)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdriverInfo = Mesa 26.3.3-arch1.1\n\tVK_AMD_anti_lag : extension revision 1\nGPU1:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n' > "$HOME/vk"; export FLOPPAOS_VULKANINFO="$HOME/vk"
 printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"path"\t\t"C:\\\\\\\\x \\"y\\""\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_experimental"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}\n\t\t\t\t\t"2073850"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_11"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$S/config/config.vdf"
 cp "$S/config/config.vdf" "$HOME/before"
 if [ "${1:-}" != real ]; then   # a small stand-in for GE-Proton

@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.1
+AMD graphics: RX 9000 cards are recognised, so the switch for the newest FSR 4 is there
 0.4.0
 About 200 MB smaller: Spectacle is gone (Floppa Shot does its job) and the FPS overlay MangoHud is optional in Apps
 Less memory: the program for Logitech mice only runs when it is needed (76 MB)

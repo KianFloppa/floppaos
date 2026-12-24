@@ -46,6 +46,23 @@ def out(*cmd):
 
 # ---------- the card and its driver ----------
 
+def series(name, chip):
+    """RDNA generation: 4 (RX 9000), 3, 2, 1; 0: older; None: not known. By the name first: the driver's name for the chip has
+    changed between versions (NAVI44, GFX1200)."""
+    n = re.search(r"\bRX\s*(\d)(\d{2,3})\b", name)
+    if n and len(n[2]) == 3:
+        return {"9": 4, "7": 3, "6": 2, "5": 1}.get(n[1])
+    if n:
+        return 0   # RX 400, 500
+    n = re.match(r"NAVI(\d)\d", chip)
+    if n:
+        return int(n[1]) if n[1] in "1234" else None
+    n = re.match(r"GFX(\d\d)(\d*)", chip)
+    if n:
+        return {"12": 4, "11": 3}.get(n[1]) or (2 if n[1] == "10" and n[2].startswith("3") else 1 if n[1] == "10" else None)
+    return None
+
+
 def card():
     """{name, chip, series, mesa, antilag} of the AMD card, or None"""
     text = out("vulkaninfo") if "FLOPPAOS_VULKANINFO" not in os.environ else Path(os.environ["FLOPPAOS_VULKANINFO"]).read_text()
@@ -58,8 +75,7 @@ def card():
         mesa = re.search(r"driverInfo\s*=\s*Mesa ([\d.]+)", part)
         c = {"name": re.sub(r"\s*\(RADV.*", "", name[1]).strip(), "chip": chip[1] if chip else "", "mesa": mesa[1] if mesa else "",
              "antilag": "VK_AMD_anti_lag" in part, "own": "DISCRETE" in part}
-        n = re.match(r"NAVI(\d)", c["chip"])
-        c["series"] = {"4": 4, "3": 3, "2": 2, "1": 1}.get(n[1], 0) if n else 0
+        c["series"] = series(c["name"], c["chip"])
         if best is None or c["own"] and not best["own"]:   # the graphics card before the one inside the processor
             best = c
     return best
@@ -307,7 +323,7 @@ def facts():
             ("Driver", f"Mesa {c['mesa']}, the newest one comes with Update FloppaOS", None),
             ("Anti-Lag 2", "Ready. Games that have it show the switch in their own settings" if c["antilag"]
              else "Missing in this driver. Run Update FloppaOS", c["antilag"])]
-    if c["series"] < 2:
+    if c["series"] is not None and c["series"] < 2:   # an unknown card gets the switch
         rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older", False))
     elif is_on():
         rows.append(("Newest FSR", f"On, with {installed()}. Kept up to date by itself", True))
@@ -444,7 +460,7 @@ def window():
                 self.grid.addWidget(a, i, 0, Qt.AlignmentFlag.AlignTop)
                 self.grid.addWidget(b, i, 1)
             c, on = card(), is_on()
-            can = bool(c and c["series"] >= 2)
+            can = bool(c and (c["series"] is None or c["series"] >= 2))
             for w in (self.fsr, self.about):
                 w.setVisible(can)
             self.fsr.setChecked(on)

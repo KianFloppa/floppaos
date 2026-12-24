@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.1 (2026-12-24)
+
+- AMD graphics: the card is recognised by its name (RX 9060 XT was "can't run FSR 4" because the driver calls its chip GFX1200). A card it does not know gets the switch too.
+
 ## 0.4.0 (2026-12-24)
 
 - Left out: Spectacle (41 MB; Floppa Shot reads the screen through KWin itself) and Git (35 MB, new installations only). MangoHud with its Python parts (166 MB) is optional in "Apps"; PCs where a game, Steam or a config file uses it keep it. Details: `docs/removed-packages.md`.
