@@ -26,7 +26,7 @@ set -euo pipefail
 sb="$1"
 pacman -Syu --noconfirm --needed arch-install-scripts base-devel >/dev/null
 extra=(); [ "$sb" = no ] || extra=(sbsigntools mokutil openssl)
-pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfs-3g python udisks2 sudo "${extra[@]}" >/dev/null 2>&1
+pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfs-3g python udisks2 sudo "${extra[@]}" > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
 genfstab -U /r | grep -v swap > /r/etc/fstab
 echo floppa > /r/etc/hostname; echo 'NAME="FloppaOS"
 PRETTY_NAME="FloppaOS"
@@ -48,7 +48,7 @@ echo hi > acl; setfacl -m u:33:r acl; setfattr -n user.note -v floppa acl; chown
 if [ "$sb" = yes ]; then
   useradd -m b; cp -r /repo /home/b/repo; chown -R b /home/b
   for n in floppaos-shim floppaos-secureboot; do (cd /home/b/repo/packages/$n && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1; cp ./*.pkg.tar.zst /r/root/); done
-  arch-chroot /r bash -c 'pacman -Udd --noconfirm /root/*.pkg.tar.zst'
+  pacman --root /r -Udd --noconfirm /r/root/*.pkg.tar.zst
 fi
 arch-chroot /r grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=FloppaOS --no-nvram --force
 mkdir -p /r/boot/efi/EFI/BOOT; cp /r/boot/efi/EFI/FloppaOS/grubx64.efi /r/boot/efi/EFI/BOOT/BOOTX64.EFI
