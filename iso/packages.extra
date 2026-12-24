@@ -56,10 +56,7 @@ floppaos-media
 floppaos-task-manager
 floppaos-launcher
 floppaos-chat
-floppaos-streamchat
-floppaos-finals-data
 floppaos-mouse
-floppa-studio
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
 floppaos-no-online-accounts
@@ -92,7 +89,6 @@ spectacle
 ark
 7zip
 unzip
-okular
 kcalc
 kinfocenter
 kdegraphics-thumbnailers

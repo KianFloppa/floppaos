@@ -5,6 +5,8 @@ Windows drives: files in Downloads, Documents and your other folders can be dele
 More space: shows its steps, the time left and that it is working; the Windows drive is locked meanwhile
 More space: uses free space that Windows made itself, without touching Windows
 The version is shown in every FloppaOS window
+Apps: tick several apps and install them in one go
+PDF files open in Floppa Browser, Okular is gone (Floppa Browser can't open EPUB books)
 Update FloppaOS waits while More space is working
 File manager: "Windows drive" instead of "Basic data partition", and the installer's leftover drive is hidden
 System Settings: More space is listed as "Partition size"

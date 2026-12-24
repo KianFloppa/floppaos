@@ -42,6 +42,12 @@ if [ ! -e /var/lib/floppaos/removed-kate ] && pacman -Qq floppaos-notepad >/dev/
     : >/var/lib/floppaos/removed-kate
   fi
 fi
+# Once: Floppa Browser opens PDF files (forms, text, drawing, printing), so Okular goes.
+if [ ! -e /var/lib/floppaos/removed-okular ] && pacman -Qq floppa-browser >/dev/null 2>&1; then
+  if ! pacman -Qq okular >/dev/null 2>&1 || pacman -Rns --noconfirm okular; then
+    : >/var/lib/floppaos/removed-okular
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

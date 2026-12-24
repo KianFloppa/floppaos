@@ -3,7 +3,7 @@
 # `floppaos-look-remove`. Making it the default for new users is the job of a later package (ISO only).
 pkgname=floppaos-look
 pkgver=0.18
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS look for KDE Plasma 6: global theme with a Windows-style taskbar and pure-black colours"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"

@@ -46,6 +46,11 @@ package() {
   install -d "${pkgdir}/usr/lib/systemd/user/default.target.wants"
   ln -s ../floppaos-windows-folders.path "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.path"
   ln -s ../floppaos-windows-folders.service "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.service"
+  # optional apps ticked in the installer
+  install -Dm755 "${startdir}/install-chosen-apps" "${pkgdir}/usr/lib/floppaos/install-chosen-apps"
+  install -Dm644 "${startdir}/floppaos-chosen-apps.service" "${pkgdir}/usr/lib/systemd/system/floppaos-chosen-apps.service"
+  install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../floppaos-chosen-apps.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-chosen-apps.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"

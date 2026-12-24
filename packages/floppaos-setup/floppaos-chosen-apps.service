@@ -1,0 +1,13 @@
+[Unit]
+Description=Apps chosen in the FloppaOS installer
+ConditionPathExists=/etc/floppaos/chosen-apps
+ConditionPathExists=!/run/archiso
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/install-chosen-apps
+
+[Install]
+WantedBy=multi-user.target

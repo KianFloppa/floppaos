@@ -18,6 +18,9 @@ Everything here can be installed again: `sudo pacman -S <package>`. The list is 
 | **Helper packages** only the programs above used | 54 MB | `ccid`, `ding-libs`, `dnssec-anchors`, `flex`, `gssproxy`, `jemalloc`, `libmaxminddb`, `libotr`, `libuv`, `m4`, `nfsidmap`, `oath-toolkit`, `open-isns`, `pkcs11-helper`, `rpcbind`, `stoken`, `vim-runtime`, `wvstreams` | Nothing. |
 | **VLC parts** | 19 MB | `a52dec`, `faad2`, `freeglut`, `jasper`, `libebml`, `libmatroska`, `libmng`, `libshout`, `libvlc`, `lua54`, `phonon-qt6`, `phonon-qt6-vlc`, `python-six`, `twolame`, `vlc-plugin-a52dec`, `vlc-plugin-alsa`, `vlc-plugin-archive`, `vlc-plugin-dav1d`, `vlc-plugin-dbus`, `vlc-plugin-dbus-screensaver`, `vlc-plugin-faad2`, `vlc-plugin-flac`, `vlc-plugin-gnutls`, `vlc-plugin-inflate`, `vlc-plugin-journal`, `vlc-plugin-jpeg`, `vlc-plugin-matroska`, `vlc-plugin-mpg123`, `vlc-plugin-ogg`, `vlc-plugin-opus`, `vlc-plugin-png`, `vlc-plugin-shout`, `vlc-plugin-speex`, `vlc-plugin-tag`, `vlc-plugin-theora`, `vlc-plugin-twolame`, `vlc-plugin-vorbis`, `vlc-plugin-vpx`, `vlc-plugin-xml`, `vlc-plugins-base` | Not removed by FloppaOS: Arch's packages stopped needing them. Haruna (the video player) does not use VLC. |
 
+Since 0.1.6-preview also: **Okular** (20 MB, PDF viewer; Floppa Browser does that, but not EPUB books) and, now optional in
+"Apps" and in the installer, **Floppa Studio** (396 MB), **Floppa StreamChat** (20 MB) and **FINALS DATA** (7 MB).
+
 ## Documentation files
 
 `/usr/share/doc`, `/usr/share/gtk-doc` and the manual sections 2, 3 and 3p (for programmers) are not unpacked, now and in

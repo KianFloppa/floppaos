@@ -8,6 +8,7 @@
 #  - FloppaOS's own (packages/floppaos-*): small; built every time, without installing dependencies
 #    (they depend on each other, and pacman cannot install those from Arch's servers). Their few build
 #    tools (librsvg, plymouth, grub and noto-fonts for floppaos-defaults) are installed by the workflows' "Tools" step.
+#    floppaos-theme-parts and floppaos-mouse take minutes and rarely change: they are kept in the cache as well.
 #  - Compiled third-party packages (every other folder, e.g. packages/calamares): their build dependencies
 #    are installed with pacman, and the built package is kept in the cache folder under a fingerprint of
 #    the package folder. The slow compile only happens again when that folder changes.
@@ -33,7 +34,16 @@ copy_packages() {
 }
 
 fingerprint() {  # of the files git tracks in a package folder (so downloads and build output don't count)
-  git -C "${ROOT}" ls-files -s -- "packages/$1" | sha256sum | cut -c1-16
+  local more=()
+  [ "$1" != floppaos-theme-parts ] || more=(look CREDITS.md)   # it is built from these
+  git -C "${ROOT}" ls-files -s -- "packages/$1" "${more[@]}" | sha256sum | cut -c1-16
+}
+
+keep_build() {  # puts the build of this round into the cache, in place of older ones
+  [ -n "${kept}" ] || return 0
+  mkdir -p "${kept}"
+  copy_packages "${dir}" "${kept}"
+  find "${CACHE}" -mindepth 1 -maxdepth 1 -type d -name "${name}-*" ! -path "${kept}" -exec rm -rf {} +
 }
 
 for dir in "${ROOT}"/packages/*/; do
@@ -46,12 +56,19 @@ for dir in "${ROOT}"/packages/*/; do
   if [ "${name}" = floppaos-mouse ]; then
     # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
     # the other packages still publish and PCs keep KDE's own Mouse page.
-    if (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm); then
+    # Kept until the folder or KDE's version changes: compiling it takes a minute.
+    key="$(fingerprint "${name}")-$(pacman -Si plasma-desktop | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
+    kept="${CACHE:+${CACHE}/${name}-${key}}"
+    if [ -n "${kept}" ] && compgen -G "${kept}/*.pkg.tar.zst" >/dev/null; then
+      echo "${name}: using the kept build (${key})"
+      copy_packages "${kept}" "${OUT}"
+    elif (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm); then
       copy_packages "${dir}" "${OUT}"
+      keep_build
     else
       echo "::warning::floppaos-mouse did not build"
     fi
-  elif [[ "${name}" == floppaos-* ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts ]]; then
     (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
   else
@@ -62,14 +79,11 @@ for dir in "${ROOT}"/packages/*/; do
       copy_packages "${cached}" "${OUT}"
     else
       echo "${name}: compiling (fingerprint ${key}, not in the cache)"
-      (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm)
+      deps=--syncdeps; [ "${name}" != floppaos-theme-parts ] || deps=--nodeps
+      (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
-      if [ -n "${cached}" ]; then
-        mkdir -p "${cached}"
-        copy_packages "${dir}" "${cached}"
-        # keep only this fingerprint of the package in the cache
-        find "${CACHE}" -mindepth 1 -maxdepth 1 -type d -name "${name}-*" ! -name "${name}-${key}" -exec rm -rf {} +
-      fi
+      kept="${cached}"
+      keep_build
     fi
   fi
   echo "::endgroup::"

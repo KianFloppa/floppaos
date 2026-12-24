@@ -24,6 +24,11 @@ Pane {
             "pin": launcher.checked && pin.checked,
             "wine": wine.checked
         })
+        var apps = {}
+        for (var i = 0; i < optional.count; i++) {
+            apps[optional.itemAt(i).pkg] = optional.itemAt(i).checked
+        }
+        Global.insert("floppaos_apps", apps)
     }
     // The page is loaded when the installer starts, so the defaults are stored even before it is shown.
     Component.onCompleted: save()
@@ -80,13 +85,45 @@ Pane {
                 + "password when it installs it."
         }
 
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 10
+            wrapMode: Text.WordWrap
+            font.bold: true
+            text: "Optional apps (installed at the first start with internet)"
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 24
+            rowSpacing: 0
+            Repeater {
+                id: optional
+                model: [
+                    { pkg: "floppaos-streamchat", name: "Floppa StreamChat (chat for streamers)" },
+                    { pkg: "floppa-studio", name: "Floppa Studio (streaming, test version)" },
+                    { pkg: "floppaos-finals-data", name: "FINALS DATA (stats for THE FINALS)" },
+                    { pkg: "discord", name: "Discord" },
+                    { pkg: "floppaos-epic", name: "Epic Games" },
+                    { pkg: "floppaos-claude", name: "Claude" },
+                    { pkg: "lact", name: "GPU settings (LACT)" }
+                ]
+                CheckBox {
+                    required property var modelData
+                    property string pkg: modelData.pkg
+                    text: modelData.name
+                    onToggled: page.save()
+                }
+            }
+        }
+
         Item { Layout.fillHeight: true }
 
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             opacity: 0.75
-            text: "You can change this later: open Floppa Setup from the start menu."
+            text: "You can change this later: open Floppa Setup or Apps from the start menu."
         }
     }
 }

@@ -18,6 +18,10 @@ import libcalamares
 CHOICES_FILE = "etc/floppaos/setup-choices.conf"
 # The same rule as Calamares' users page uses for login names.
 LOGIN_NAME = re.compile(r"[a-z_][a-z0-9_-]{0,30}\$?")
+# Optional apps on the same page ("floppaos_apps" = {package: bool}); installed at the first start with internet by
+# floppaos-chosen-apps.service. Only these names are ever written.
+APPS_FILE = "etc/floppaos/chosen-apps"
+APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude", "lact")
 DEFAULTS = {"launcher": True, "pin": True, "wine": False}
 
 
@@ -47,6 +51,13 @@ def choices_text(choices, user):
     return "\n".join(lines) + "\n"
 
 
+def apps_text(apps):
+    """One package a line for everything ticked, or an empty text."""
+    if not isinstance(apps, dict):
+        return ""
+    return "".join(a + "\n" for a in APPS if _yes(apps.get(a)))
+
+
 def run():
     gs = libcalamares.globalstorage
     root = gs.value("rootMountPoint") if gs.contains("rootMountPoint") else None
@@ -64,6 +75,10 @@ def run():
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         os.chmod(path, 0o644)
+        apps = apps_text(gs.value("floppaos_apps") if gs.contains("floppaos_apps") else None)
+        if apps:
+            with open(os.path.join(root, APPS_FILE), "w", encoding="utf-8") as f:
+                f.write(apps)
     except OSError as e:
         libcalamares.utils.warning("floppasetup: could not write %s: %s" % (path, e))
         return None

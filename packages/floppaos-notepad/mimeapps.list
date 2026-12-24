@@ -7,6 +7,7 @@ text/csv=floppa-notepad.desktop
 application/xml=floppa-notepad.desktop
 text/x-ini=floppa-notepad.desktop
 text/html=floppa-browser.desktop
+application/pdf=floppa-browser.desktop
 application/xhtml+xml=floppa-browser.desktop
 x-scheme-handler/http=floppa-browser.desktop
 x-scheme-handler/https=floppa-browser.desktop

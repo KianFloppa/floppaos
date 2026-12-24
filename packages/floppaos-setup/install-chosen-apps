@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installs the optional apps ticked in the installer, at the first start with internet (floppaos-chosen-apps.service).
+# /etc/floppaos/chosen-apps: one package a line. install-app only takes apps from its own list.
+file=/etc/floppaos/chosen-apps
+apps=$(grep -E '^[a-z0-9-]+$' "$file" | sort -u)
+for try in 1 2 3 4 5 6; do
+  while [ -e /var/lib/pacman/db.lck ]; do sleep 3; done
+  # shellcheck disable=SC2086
+  if [ -z "$apps" ] || /usr/lib/floppaos/install-app $apps; then
+    rm -f "$file"
+    exit 0
+  fi
+  sleep 20
+done
+exit 1   # the next start tries again

@@ -6,7 +6,7 @@
 # Sources: installer/ (see installer/README.md).
 pkgname=floppaos-installer
 pkgver=0.17
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS installer: Calamares settings, branding and helpers (live ISO only)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"

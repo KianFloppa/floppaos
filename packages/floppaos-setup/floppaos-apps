@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
                              QScrollArea, QVBoxLayout, QWidget)
 
 HELPER = "/usr/lib/floppaos/remove-app"
@@ -80,6 +80,9 @@ class Window(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(20, 20, 20, 16)
         self.updates = {}
+        self.ticks, self.chosen = {}, set()
+        self.get = QPushButton("Install selected apps")
+        self.get.clicked.connect(self.install)
         self.head = QLabel("Looking for updates...")
         update = QPushButton("Update everything")
         update.clicked.connect(lambda: QProcess.startDetached("floppaos-update", []))
@@ -89,6 +92,7 @@ class Window(QWidget):
         box.addLayout(top)
         box.addWidget(self.search)
         box.addWidget(self.area, 1)
+        box.addWidget(self.get)
         box.addWidget(self.status)
         try:
             version = Path("/usr/share/floppaos/version").read_text().strip()
@@ -124,8 +128,11 @@ class Window(QWidget):
         missing = [c for c in CATALOGUE if c[1] not in have]
         if missing:
             rows.addWidget(QLabel("<b>Get apps</b>"))
+        self.ticks = {}
         for name, pkg, icon in missing:
-            self.row(rows, name, icon, pkg, "", "", "Install", self.install)
+            self.row(rows, name, icon, pkg, "", "", None, None)
+        self.get.setVisible(bool(missing))
+        self.ticked()
         rows.addStretch()
         self.area.setWidget(inner)
         self.filter(self.search.text())
@@ -136,8 +143,13 @@ class Window(QWidget):
         pic = QLabel()
         pic.setPixmap((QIcon(icon) if icon.startswith("/") else QIcon.fromTheme(icon)).pixmap(32, 32))
         pic.setFixedWidth(40)
-        button = QPushButton(label)
-        button.clicked.connect(lambda _: action(name, pkg))
+        if label:
+            button = QPushButton(label)
+            button.clicked.connect(lambda _: action(name, pkg))
+        else:   # one that can be added: a tick box, and one button for all of them
+            button = self.ticks[pkg] = QCheckBox()
+            button.setChecked(pkg in self.chosen)
+            button.toggled.connect(self.ticked)
         h.addWidget(pic)
         h.addWidget(QLabel(name, textFormat=Qt.TextFormat.PlainText), 1)
         h.addWidget(QLabel(note, textFormat=Qt.TextFormat.PlainText))
@@ -152,8 +164,15 @@ class Window(QWidget):
     def ask(self, name, pkg):
         self.confirm(f"Uninstall {name}?", HELPER, pkg, name, "uninstalled", "Uninstalling")
 
-    def install(self, name, pkg):
-        self.confirm(f"Install {name}? Pending updates are installed with it.", INSTALLER, pkg, name,
+    def ticked(self):
+        self.chosen = {pkg for pkg, box in self.ticks.items() if box.isChecked()}
+        self.get.setEnabled(bool(self.chosen))
+        self.get.setText(f"Install {len(self.chosen)} app{'s' if len(self.chosen) != 1 else ''}" if self.chosen else "Install selected apps")
+
+    def install(self):
+        picked = [(n, p) for n, p, _ in CATALOGUE if p in self.chosen]
+        names = ", ".join(n for n, _ in picked)
+        self.confirm(f"Install {names}? Pending updates are installed with it.", INSTALLER, [p for _, p in picked], names,
                      "installed", "Installing")
 
     def confirm(self, question, helper, pkg, name, done_word, doing):
@@ -164,12 +183,14 @@ class Window(QWidget):
         self.busy.finished.connect(lambda code, _: self.done(name, done_word, code))
         self.status.setText(f"{doing} {name}... this can take a few minutes.")
         self.area.setEnabled(False)
-        self.busy.start("pkexec", [helper, pkg])
+        self.get.setEnabled(False)
+        self.busy.start("pkexec", [helper, *(pkg if isinstance(pkg, list) else [pkg])])
 
     def done(self, name, done_word, code):
         out = bytes(self.busy.readAll()).decode(errors="replace").strip()
         self.busy = None
         self.area.setEnabled(True)
+        self.ticked()
         if code == 0:
             self.status.setText(f"{name} was {done_word}.")
             self.fill()
