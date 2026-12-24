@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.1.9
+Profile pictures: only colors with your letter, a new simple person, or your own picture
+The User Feedback page is gone from System Settings
+FINALS DATA: pop-ups and lobby ranks work, with a Comp preset for THE FINALS
 0.1.8
 Living desktop: time and PC numbers on the black desktop (System Settings, Wallpaper, Wallpaper type)
 Update FloppaOS: faster servers, and it switches by itself when one is stuck

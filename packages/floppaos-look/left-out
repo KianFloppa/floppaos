@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Parts of KDE Plasma that FloppaOS leaves out (floppaos-left-out.hook runs this again after each Plasma update):
+#  - "User Feedback" in System Settings: sends usage data to KDE, not to FloppaOS. It was off anyway. The library stays,
+#    because Plasma and the file manager need it to start.
+#  - the profile pictures that come with KDE. "Change Avatar" keeps: choose a file, your letter or a person on a colour.
+#    A picture someone already uses stays, the system has its own copy of it.
+# To get them back: remove the hook file, then sudo pacman -S plasma-workspace
+root=${1:-}
+rm -f "$root/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so" "$root/usr/share/applications/kcm_feedback.desktop"
+[ ! -d "$root/usr/share/plasma/avatars" ] || find "$root/usr/share/plasma/avatars" -mindepth 1 -delete

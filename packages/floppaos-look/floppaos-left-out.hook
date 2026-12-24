@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so
+Target = usr/share/plasma/avatars/*
+Target = usr/lib/floppaos/left-out
+
+[Action]
+Description = Leaving out KDE's user feedback page and profile pictures...
+When = PostTransaction
+Exec = /usr/lib/floppaos/left-out

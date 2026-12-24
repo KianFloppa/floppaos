@@ -39,7 +39,7 @@ RowLayout{
                 if (faceUrl !== "") {
                     return faceUrl
                 }
-                return "file://usr/share/icons/breeze/apps/48/kuser.svg"
+                return "file:///usr/share/icons/Fluent-dark/scalable/places/user-identity.svg"
             }
             cache: false
             visible: source !== ""

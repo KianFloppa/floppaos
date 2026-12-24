@@ -65,6 +65,11 @@ done
 # Apps show their own icons, not Fluent's drawings of them (Fluent-dark shares the folder).
 python3 -I "${here}/../tools/icon-own-apps.py" "${std}" "${here}/fluent-system-icons.txt"
 
+# The person shown where someone has no picture, and on "Change Avatar" (Fluent-dark shares the folder).
+for f in user-identity avatar-default; do
+  cp --remove-destination "${here}/assets/person.svg" "${std}/scalable/places/${f}.svg"
+done
+
 # No Microsoft product logos, no Windows or Apple logo (Fluent's own links into removed icons go too).
 python3 -I "${here}/../tools/icon-audit.py" strip "${std}" "${here}/assets/floppaos-start.svg"
 python3 -I "${here}/../tools/icon-audit.py" strip "${dark}" "${here}/assets/floppaos-start.svg"

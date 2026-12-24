@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.1.9 (2026-12-24)
+
+- System Settings: KDE's "User Feedback" page is left out (it would send usage data to KDE and was off). The library behind it stays, Plasma and Dolphin need it.
+- Profile pictures: KDE's 57 pictures are left out (9 MB). "Change Avatar" keeps a file of your own, your letter on a color and a person on a color. New simple person icon, also on the login screen and in the start menu, where the picture was missing for people without one.
+- FINALS DATA package brings `tesseract` (lobby ranks) and the sound parts of GStreamer. App 1.4.0: pop-ups no longer cut off at 125%, the game is found under Proton, the lock holds, Comp preset, ray tracing settings.
+- Virtual PC test for apps that need the real desktop (`app-test.yml`).
+
 ## 0.1.8 (2026-12-24)
 
 Versions are plain numbers from now on; "beta" is only for builds of the branch `beta` (`docs/beta.md`, not in use yet).
