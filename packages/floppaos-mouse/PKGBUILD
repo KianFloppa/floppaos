@@ -1,7 +1,8 @@
 # KDE's Mouse page with DPI and polling rate for Logitech mice. Built from the plasma-desktop version that is
 # current at build time.
 pkgname=floppaos-mouse
-pkgver=6
+# Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
+pkgver=6.8.4
 pkgrel=2
 pkgdesc="DPI and polling rate on the Mouse page of System Settings (Logitech mice)"
 arch=(x86_64)
