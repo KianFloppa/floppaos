@@ -1,6 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
 0.1.8-preview
+Discord, Steam and other apps show their own icons (no more redrawn ones with a glow)
+Mouse settings: keyboards such as Wooting are no longer listed as a mouse
 More space: much faster on full Windows drives
 More space: the start screen shows how far the move is and how long it still takes
 0.1.7-preview

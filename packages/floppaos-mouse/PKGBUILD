@@ -3,7 +3,7 @@
 pkgname=floppaos-mouse
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=2
+pkgrel=3
 pkgdesc="DPI and polling rate on the Mouse page of System Settings (Logitech mice)"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -11,8 +11,8 @@ license=(GPL-2.0-or-later)
 depends=(plasma-desktop plasma5support solaar python)
 makedepends=(git cmake extra-cmake-modules kwin)
 options=(!debug)
-source=(CMakeLists.txt MouseHardware.qml floppaos-mouse floppaos-mouse.sh floppaos-mouse.desktop)
-sha256sums=(SKIP SKIP SKIP SKIP SKIP)
+source=(CMakeLists.txt keyboardparts.h MouseHardware.qml floppaos-mouse floppaos-mouse.sh floppaos-mouse.desktop)
+sha256sums=(SKIP SKIP SKIP SKIP SKIP SKIP)
 
 _version() { pacman -Q plasma-desktop | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
 
@@ -32,6 +32,56 @@ text = open(path).read()
 new, n = re.subn(r"\n( +)(Kirigami\.FormGroup \{\n +// Acceleration)", r"\n\1MouseHardware {}\n\n\1\2", text)
 assert n == 1, "KDE's Mouse page changed: the place for DPI and polling rate was not found"
 open(path, "w").write(new)
+PY
+  cp keyboardparts.h kcm/libkwindevices/
+  python - kcm/libkwindevices/devicesmodel.cpp <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+def swap(old, new):
+    global text
+    assert text.count(old) == 1, "KDE's list of mice changed: " + old
+    text = text.replace(old, new)
+swap("namespace KWinDevices\n{\n\nstatic", """#include "keyboardparts.h"
+
+namespace KWinDevices
+{
+
+// Parts of a keyboard that count as a pointer (keyboardparts.h)
+static QStringList partsOfKeyboards()
+{
+    const QString service = QStringLiteral("org.kde.KWin"), path = QStringLiteral("/org/kde/KWin/InputDevice");
+    const auto list = [&](const QString &method) {
+        const auto reply = QDBusConnection::sessionBus().call(
+            QDBusMessage::createMethodCall(service, path, QStringLiteral("org.kde.KWin.InputDeviceManager"), method));
+        return reply.arguments().isEmpty() ? QStringList{} : reply.arguments().at(0).toStringList();
+    };
+    const auto name = [&](const QString &sysName) {
+        return org::kde::KWin::InputDevice{service, path + QLatin1Char('/') + sysName, QDBusConnection::sessionBus()}.property("name").toString();
+    };
+    QMap<QString, QString> pointers;
+    QStringList keyboards;
+    for (const QString &sysName : list(QStringLiteral("ListPointers"))) {
+        pointers[sysName] = name(sysName);
+    }
+    for (const QString &sysName : list(QStringLiteral("ListKeyboards"))) {
+        if (!pointers.contains(sysName)) {
+            keyboards << name(sysName);
+        }
+    }
+    return keyboardParts(pointers, keyboards);
+}
+
+static""")
+swap("""        if (relevantDevice) {
+            addDevice(sysName);""", """        if (relevantDevice && !(kind == Kind::Pointers && partsOfKeyboards().contains(sysName))) {
+            addDevice(sysName);""")
+swap("""        if (!deviceIface.pointer()) {
+            return;
+        }""", """        if (!deviceIface.pointer() || partsOfKeyboards().contains(sysName)) {
+            return;
+        }""")
+open(path, "w").write(text)
 PY
 }
 

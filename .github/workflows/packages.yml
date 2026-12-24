@@ -20,6 +20,7 @@ on:
       - 'tools/build-packages.sh'
       - 'tools/publish-packages.sh'
       - 'tools/icon-audit.py'
+      - 'tools/icon-own-apps.py'
       - 'CREDITS.md'
       - 'VERSION'
       - '.github/workflows/packages.yml'

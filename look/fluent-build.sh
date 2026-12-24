@@ -62,6 +62,9 @@ for t in "${std}" "${dark}"; do
   done
 done
 
+# Apps show their own icons, not Fluent's drawings of them (Fluent-dark shares the folder).
+python3 -I "${here}/../tools/icon-own-apps.py" "${std}" "${here}/fluent-system-icons.txt"
+
 # No Microsoft product logos, no Windows or Apple logo (Fluent's own links into removed icons go too).
 python3 -I "${here}/../tools/icon-audit.py" strip "${std}" "${here}/assets/floppaos-start.svg"
 python3 -I "${here}/../tools/icon-audit.py" strip "${dark}" "${here}/assets/floppaos-start.svg"

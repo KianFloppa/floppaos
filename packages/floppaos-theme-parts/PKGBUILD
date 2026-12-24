@@ -6,7 +6,7 @@
 #  - Window decoration (Willow Dark Blur), cursors (WinSur Dark) and Plasma style (Utterly-Round, with FloppaOS
 #    Black as its colours): look/parts-build.sh.
 pkgname=floppaos-theme-parts
-pkgver=0.5
+pkgver=0.6
 pkgrel=1
 _fluent=c8a244f571ef8fb47812bdc9dbce76546cedce69    # 2026-08-31, reviewed 2026-11-22
 _willow=59b4e62ec63a6948e0f2fbc78a5d951b36a7f584    # branch plasma-6, 2024-04-03, reviewed 2026-11-22
