@@ -23,30 +23,45 @@
 <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/bricolage.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=6">
+<link rel="stylesheet" href="/assets/site.css?v=10">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://floppaos.pages.dev/#website","url":"https://floppaos.pages.dev/","name":"FloppaOS","inLanguage":"en","publisher":{"@id":"https://kianfloppa.pages.dev/#kian"}},{"@context":"https://schema.org","@type":"Person","@id":"https://kianfloppa.pages.dev/#kian","name":"KianFloppa","url":"https://kianfloppa.pages.dev/home/"},{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FloppaOS","url":"https://floppaos.pages.dev/","description":"A free, open-source gaming Linux based on Arch Linux, with a Windows 11-style desktop on pure black.","applicationCategory":"Operating system","operatingSystem":"Linux","isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","image":"https://floppaos.pages.dev/assets/start-menu.jpg","author":{"@id":"https://kianfloppa.pages.dev/#kian"}}]</script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
 
+<nav class="taskbar" aria-label="Sections">
+  <a class="start" href="#top"><img src="/assets/logo.svg" alt="FloppaOS, back to the top" width="28" height="28"></a>
+  <a href="#features">Features</a>
+  <a href="#try">Try it</a>
+  <a href="#download">Download</a>
+  <a href="/changelog/">Patch notes</a>
+  <a href="https://github.com/KianFloppa/floppaos">Source</a>
+  <span class="tray"><span>0.1.4</span><span>preview</span></span>
+</nav>
+
+
 <main id="main">
-  <header class="hero">
+  <header class="hero center">
     <img class="hero-logo" src="/assets/logo.svg" alt="" width="88" height="88">
     <h1>FloppaOS</h1>
-    <p class="lede">A free gaming Linux with the desktop you know from Windows&nbsp;11: a start button, a start menu with search, a taskbar and the same keyboard shortcuts. Everything is pure black, made for OLED screens.</p>
-    <p class="status"><span class="dot" aria-hidden="true"></span>Version 0.1.4 preview. <strong>Currently only for AMD graphics cards.</strong></p>
+    <p class="lede">A free gaming Linux with the desktop you know from Windows&nbsp;11. Pure black, made for OLED screens.</p>
     <p class="actions">
-      <a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Install from Windows, no USB stick</a>
+      <a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.10.exe" download>Install from Windows</a>
       <a class="button" href="#iso">Download the ISO</a>
-      <a class="button" href="#try">Try the Setup Pack</a>
+      <a class="button" href="https://github.com/KianFloppa/floppaos"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source code on GitHub</a>
     </p>
-    <p class="hint">FloppaOS Dual Boot is a small Windows app that puts FloppaOS next to Windows. Back up your files first. <a href="#download">How it works</a></p>
+    <p class="status"><strong>Preview. AMD graphics cards only, for now.</strong></p>
   </header>
 
-  <figure class="screen">
-    <img src="/assets/start-menu.jpg" width="1280" height="800" alt="The FloppaOS desktop on pure black with FloppaOS Start open: a search box, twelve pinned apps and recent documents, above the taskbar with the caracal start button at the bottom left.">
-    <figcaption>FloppaOS Start, the start menu, in a test build from November 2026.</figcaption>
-  </figure>
+  <div class="below"><p class="hint">No USB stick needed. Back up your files first. <a href="#download">How it works</a> &middot; <a href="#try">Already on CachyOS? Try the Setup Pack</a></p><p class="ver">Download 0.1.4 preview, updates to 0.1.6.</p></div>
+
+  <ul class="trust">
+    <li><b>Open source</b><span>All FloppaOS code is public. Check it, build it yourself or send fixes.</span></li>
+    <li><b>Free</b><span>No price, no licence key. Based on Arch Linux.</span></li>
+    <li><b>Next to Windows</b><span>Keep Windows and pick at every start.</span></li>
+  </ul>
+
+  <aside class="news"><h2>What's new</h2><ul><li><b>0.1.6</b> Streaming and THE FINALS apps are now optional</li><li><b>0.1.6</b> Floppa Browser opens PDF files; Okular is gone</li><li><b>0.1.5</b> More space: make FloppaOS bigger without reinstalling</li><li><b>0.1.5</b> Apps window to install, update and uninstall</li></ul><a href="/changelog/">All patch notes</a></aside>
 
   <section id="features" aria-labelledby="features-h">
     <h2 id="features-h">What you get</h2>
@@ -147,13 +162,5 @@ cd floppaos
   <p>FloppaOS is not affiliated with Microsoft, Arch Linux or CachyOS. Windows is a trademark of Microsoft Corporation.</p>
 </footer>
 
-<nav class="taskbar" aria-label="Sections">
-  <a class="start" href="#top"><img src="/assets/logo.svg" alt="FloppaOS, back to the top" width="28" height="28"></a>
-  <a href="#features">Features</a>
-  <a href="#try">Try it</a>
-  <a href="#download">Download</a>
-  <a href="https://github.com/KianFloppa/floppaos">Source</a>
-  <span class="tray"><span>0.1.4</span><span>preview</span></span>
-</nav>
 </body>
 </html>

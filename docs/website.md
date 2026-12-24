@@ -21,6 +21,11 @@ deploy.
 - `assets/`: styles, the font Bricolage Grotesque (SIL Open Font License, licence file next to it), the logo,
   the link preview picture and a screenshot. The logo and artwork are not under the GPL (`TRADEMARKS.md`).
 
+**2026-12-24:** the menu moved from the bottom to the top. The first screen holds only logo, name, one line, three
+buttons and the AMD note (no glow or orange borders, KianFloppa's wish). `changelog/` is the patch notes page, a
+hand-made copy of `CHANGELOG.md`: add new releases there and to "What's new" on the front page. The old start menu
+screenshot is off the page (it showed Firefox); a new one from a real FloppaOS PC is still wanted.
+
 Changing the page: keep it free of scripts and of files from other addresses, update `lastmod` in `sitemap.xml`,
 bump `?v=` on `site.css` and the font when they change, and check it with `tools/seo_check.py` and
 `tools/csp_check.py` from KianFloppa's site repository. When the ISO download is public, the "Download" section
