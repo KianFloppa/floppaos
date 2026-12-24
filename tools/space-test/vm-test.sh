@@ -106,9 +106,12 @@ check "files are complete" same
 vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
 
 say "3b. Power cut while the start menu is switched"
+# a fresh drive: after an undo Windows has to check its drive once before the next change, and the tool insists on it
+off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
+up threea; ready
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
 vm 'cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
-vm 'sync; systemctl reboot' || true; cut_at three "grub-install|floppaos-secureboot update"
+vm 'sync; systemctl reboot' || true; cut_at threea "grub-install|floppaos-secureboot update"
 up threeb; ready; where="$(root)"; echo "starts from ${where}, $(stage)"
 check "files are complete" same
 if [ "${where}" = /dev/nvme0n1p5 ]; then vm /usr/lib/floppaos/space undo; else vm /usr/lib/floppaos/space finish; fi || { vm cat /run/floppaos-space.log; exit 1; }
