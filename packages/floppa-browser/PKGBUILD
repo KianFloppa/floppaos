@@ -18,6 +18,4 @@ sha256sums=('0af047ad73723a446688cb9322b835eee99a648d2e4c392b600583c5d3f30b90')
 
 package() {
   cp -a --no-preserve=ownership "${srcdir}/opt" "${srcdir}/usr" "${pkgdir}/"
-  # The release still has its debugging data inside (about 190 MB on disk, 25 MB of download): take it out.
-  strip --strip-unneeded "${pkgdir}/opt/floppa-browser/chrome" "${pkgdir}/opt/floppa-browser/chrome_crashpad_handler"
 }
