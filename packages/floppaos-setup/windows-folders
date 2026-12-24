@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Lets the user delete and rename in their own folders on a Windows drive.
+
+Windows marks Downloads, Documents and so on "read-only", only so that Explorer shows their special icon and name; for
+folders it means nothing else there. Linux takes it literally: nothing inside can be deleted. "System" keeps icon and
+name in Windows just the same and forbids nothing here, so it takes the place of "read-only". Only folders inside
+Users are touched, never Windows, Program Files or ProgramData. Runs as the user whenever a drive is opened."""
+import os
+import sys
+import time
+
+READONLY, SYSTEM = 1, 4
+SKIP = {"appdata", "application data", "local settings"}
+
+
+def drives(base):
+    """Folders below /run/media/USER where a Windows drive is mounted for writing."""
+    with open("/proc/self/mounts") as f:
+        for line in f:
+            _, where, kind, options = line.split()[:4]
+            where = where.encode().decode("unicode_escape").encode("latin-1").decode("utf-8", "replace")
+            if kind == "ntfs3" and where.startswith(base + "/") and "rw" in options.split(","):
+                yield where
+
+
+def open_up(folder, depth):
+    try:
+        entries = [e for e in os.scandir(folder) if e.is_dir(follow_symlinks=False) and e.name.lower() not in SKIP]
+    except OSError:
+        return
+    for e in entries:
+        try:
+            old = os.getxattr(e.path, "system.dos_attrib")[0]
+            if old & READONLY:
+                os.setxattr(e.path, "system.dos_attrib", bytes([old & ~READONLY | SYSTEM]))
+                print("opened", e.path)
+        except (OSError, IndexError):
+            continue
+        if depth > 1:
+            open_up(e.path, depth - 1)
+
+
+def main():
+    base = f"/run/media/{os.environ.get('USER') or os.getlogin()}"
+    # the folder appears a moment before the drive is in it
+    for wait in (0.7, 2):
+        time.sleep(wait)
+        for where in sys.argv[1:] or drives(base):
+            open_up(os.path.join(where, "Users"), 3)
+
+
+if __name__ == "__main__":
+    main()

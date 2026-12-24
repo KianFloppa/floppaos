@@ -40,6 +40,12 @@ package() {
   install -Dm644 "${startdir}/org.floppaos.installapp.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.installapp.policy"
   install -Dm644 "${startdir}/org.floppaos.removeapp.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.removeapp.policy"
   install -Dm644 "${startdir}/90-floppaos-drives.rules" "${pkgdir}/usr/lib/udev/rules.d/90-floppaos-drives.rules"
+  # Downloads, Documents and so on of a Windows drive can be changed
+  install -Dm755 "${startdir}/windows-folders" "${pkgdir}/usr/lib/floppaos/windows-folders"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-windows-folders.{service,path}
+  install -d "${pkgdir}/usr/lib/systemd/user/default.target.wants"
+  ln -s ../floppaos-windows-folders.path "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.path"
+  ln -s ../floppaos-windows-folders.service "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"

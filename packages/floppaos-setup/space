@@ -257,6 +257,14 @@ def on_battery():
     return "Battery" in kinds and "1" not in kinds.get("Mains", []) + kinds.get("USB", [])
 
 
+def hold(part):
+    """Keeps everybody else (file manager, media app) from opening the drive while it changes: mounting it fails then."""
+    try:
+        return os.open(part["node"], os.O_RDONLY | os.O_EXCL | os.O_CLOEXEC)
+    except OSError:
+        raise Stop("The Windows drive is in use. Close all windows and programs that use it (also Steam) and try again.")
+
+
 def start(gb):
     if load() and status()["stage"] != "none":
         raise Stop("A change is already under way. Finish or undo it first.")
@@ -277,6 +285,7 @@ def start(gb):
             run("umount", where, check=False)
         if mounted(setup["node"]):
             raise Stop("The old installer drive (FLOPPASETUP) is in use. Close the file manager and try again.")
+    lock = hold(win)
     wused, wmin = windows_size(win)
     used, _ = root_used()
     align = MIB // sector
@@ -299,6 +308,7 @@ def start(gb):
     follow(base, r"([\d.]+) percent completed", 5, 30)
     sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
     reread(disk, "--update", "--nr", win["number"])
+    os.close(lock)
     if setup:   # our own installer partition, not needed any more
         sfdisk(disk, "--delete", disk, setup["number"])
         reread(disk, "--delete", "--nr", setup["number"])
@@ -524,7 +534,9 @@ def undo():
     sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={here['start'] - win['start']}\n")
     reread(disk, "--update", "--nr", win["number"])
     STATE.unlink(missing_ok=True)
+    lock = hold(win)
     run("ntfsresize", "--force", "--force", win["node"])
+    os.close(lock)
     run("grub-mkconfig", "-o", "/boot/grub/grub.cfg", check=False)
     step("Done", 100)
 

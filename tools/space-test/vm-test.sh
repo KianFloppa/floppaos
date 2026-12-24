@@ -37,7 +37,7 @@ printf '[Match]\nName=en*\n[Network]\nDHCP=yes\n' > /r/etc/systemd/network/a.net
 arch-chroot /r systemctl enable -q sshd systemd-networkd
 install -Dm600 /w/key.pub /r/root/.ssh/authorized_keys
 p=/repo/packages/floppaos-setup
-install -Dm755 $p/space /r/usr/lib/floppaos/space
+install -Dm755 $p/space /r/usr/lib/floppaos/space; install -Dm755 $p/windows-folders /r/usr/lib/floppaos/windows-folders
 install -Dm644 $p/floppaos-space.service /r/usr/lib/systemd/system/floppaos-space.service
 mkdir -p /r/usr/lib/systemd/system/system-update.target.wants
 ln -s ../floppaos-space.service /r/usr/lib/systemd/system/system-update.target.wants/
@@ -84,8 +84,30 @@ gb="$(vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.lo
 check "too much is refused" bash -c "! ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 /usr/lib/floppaos/space start 9999"
 check "Windows drive in use is refused" vm 'mkdir -p /w; mount -t ntfs3 /dev/nvme0n1p3 /w; cd /w; ! /usr/lib/floppaos/space start 5; cd /; umount /w 2>/dev/null; true'
 
+say "1b. Personal folders on the Windows drive"
+vm 'mkdir -p /run/media/kian/W; mount -t ntfs3 -o uid=1000,gid=1000 /dev/nvme0n1p3 /run/media/kian/W; chown 1000 /run/media/kian'
+as_user() { vm "setpriv --reuid 1000 --regid 1000 --clear-groups env USER=kian HOME=/tmp $1"; }
+check "Downloads is locked at first (what the user saw)" bash -c '! ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 "setpriv --reuid 1000 --regid 1000 --clear-groups rm /run/media/kian/W/Users/kian/Downloads/one.txt 2>/dev/null"'
+as_user /usr/lib/floppaos/windows-folders
+check "a file in Downloads can be deleted" as_user "rm /run/media/kian/W/Users/kian/Downloads/one.txt"
+check "a file in Downloads can go to the trash folder" as_user "mv /run/media/kian/W/Users/kian/Downloads/two.txt /run/media/kian/W/"
+check "Program Files is left alone" vm '[ $(($(getfattr --only-values -n system.dos_attrib "/run/media/kian/W/Program Files" | od -An -tu1) & 1)) = 1 ]'
+vm umount /run/media/kian/W
+
 say "2. Make room (${gb} GB), then undo"
+cat > opener.sh <<'O'
+# tries to open the Windows drive all the time while it is made smaller
+mkdir -p /t; L=/run/floppaos-space.log
+until grep -q "^STEP Making Windows smaller" $L 2>/dev/null; do sleep 0.05; done
+while ! grep -q "^STEP Making the new space" $L && ! grep -q "^ERROR" $L; do
+  echo try >> /root/tries
+  if mount -t ntfs3 /dev/nvme0n1p3 /t 2>/dev/null; then echo OPENED > /root/opened; umount /t; fi
+done
+O
+scp -q -i key -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null opener.sh root@127.0.0.1:/root/
+vm 'rm -f /run/floppaos-space.log; systemd-run -q --unit=opener bash /root/opener.sh'
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
+check "nobody can open the Windows drive meanwhile" vm 'test ! -e /root/opened && test -s /root/tries && wc -l < /root/tries'
 vm 'grep -E "^(STEP|ERROR)" /run/floppaos-space.log'; check "waits for the restart" test "$(stage)" = "copied  "
 vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
 check "undo leaves no trace" vm 'test ! -e /system-update -a ! -e /var/lib/floppaos/space.json'

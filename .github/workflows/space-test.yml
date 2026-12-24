@@ -19,7 +19,9 @@ jobs:
           $ErrorActionPreference='Stop'
           "create vdisk file=D:\w.vhd maximum=32768 type=expandable`nselect vdisk file=D:\w.vhd`nattach vdisk`nconvert gpt noerr`ncreate partition primary`nformat fs=ntfs label=Windows quick`nassign letter=W" | Set-Content d.txt
           diskpart /s d.txt
-          mkdir W:\small,W:\big,W:\packed,W:\Windows | Out-Null
+          mkdir W:\small,W:\big,W:\packed,W:\Windows,W:\Users\kian\Downloads,"W:\Program Files" | Out-Null
+          'a' | Set-Content W:\Users\kian\Downloads\one.txt; 'b' | Set-Content W:\Users\kian\Downloads\two.txt
+          attrib +r W:\Users\kian\Downloads; attrib +r "W:\Program Files"
           $r=[Random]::new(7); $b=[byte[]]::new(64MB); $r.NextBytes($b); $h=[byte[]]::new(1MB); $z=[byte[]]::new(64MB)
           # fill, then delete most, so that files lie at the end of the drive
           1..180 | ForEach-Object { if($_ % 9){ [IO.File]::WriteAllBytes("W:\big\$_.bin",$z) } else { $r.NextBytes($h); $h.CopyTo($b,0); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) } }

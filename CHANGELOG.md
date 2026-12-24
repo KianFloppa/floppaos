@@ -13,6 +13,8 @@ The system's version now moves with updates, not only with new images: raise `VE
 `packages/floppaos-common/news.txt`, and "Update FloppaOS" shows both.
 
 - File manager: the installer's leftover drive FLOPPASETUP is hidden (More space deletes it), and Windows' drive is called "Windows drive".
+- Windows drives: files in Downloads, Documents and other personal folders can be deleted and moved (Linux took Windows' "read-only" mark on these folders literally).
+- More space locks the Windows drive while it works, so nothing can open it in between.
 - More space shows its steps, a moving light, the running time and what the disk does; shutdown, restart and sleep are blocked while drives change.
 - More space checks that the leftover drive is free before it changes anything; Settings lists it as "Partition size".
 - **Update FloppaOS** shows readable names instead of package names, and what is new.

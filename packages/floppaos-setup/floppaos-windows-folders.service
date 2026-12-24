@@ -1,0 +1,6 @@
+[Unit]
+Description=Personal folders on Windows drives can be changed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/windows-folders
