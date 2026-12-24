@@ -118,6 +118,8 @@ check "undo leaves no trace" vm 'test ! -e /system-update -a ! -e /var/lib/flopp
 check "undo: Windows has all space up to FloppaOS" vm 'sfdisk -J /dev/nvme0n1 | python3 -c "import json,sys; p={int(x[\"node\"][-1]):x for x in json.load(sys.stdin)[\"partitiontable\"][\"partitions\"]}; assert p[3][\"start\"]+p[3][\"size\"]==p[5][\"start\"]"'
 check "undo: starts" reboot_vm
 vm ntfsresize --info --force --no-progress-bar /dev/nvme0n1p3 | tail -3
+check "a second change right after that, without starting Windows" vm "/usr/lib/floppaos/space start ${gb} && /usr/lib/floppaos/space undo"
+vm 'grep -E "^(STEP|ERROR)" /run/floppaos-space.log'
 off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 
 say "3. Power cut while moving"
@@ -132,7 +134,6 @@ check "files are complete" same
 vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
 
 say "3b. Power cut while the start menu is switched"
-# a fresh drive: after an undo Windows has to check its drive once before the next change, and the tool insists on it
 off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 up threea; ready
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
@@ -169,6 +170,9 @@ say "4. The whole way"
 up four; ready; before="$(vm sfdisk -J /dev/nvme0n1)"
 vm 'mkdir -p /s; mount /dev/nvme0n1p4 /s'   # the file manager opens the leftover installer drive by itself
 check "installer drive in use is refused before any change" vm 'cd /s; ! /usr/lib/floppaos/space start 6 && grep -q FLOPPASETUP /run/floppaos-space.log && ! grep -q "Making Windows smaller" /run/floppaos-space.log'
+# there, back and there again without Windows in between; a real Windows checks this drive at the end (space-test.yml)
+vm "/usr/lib/floppaos/space start ${gb} && /usr/lib/floppaos/space undo" || { vm cat /run/floppaos-space.log; exit 1; }
+before="$(vm sfdisk -J /dev/nvme0n1)"
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
 vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
 vm 'sync; systemctl reboot' || true; sleep 25; ready
