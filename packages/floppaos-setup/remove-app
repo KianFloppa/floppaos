@@ -5,9 +5,10 @@ export LC_ALL=C
 pkg=$1
 case "$pkg" in
   ''|-*|*[!a-z0-9@._+-]*) echo "Not a package name."; exit 2 ;;
-  floppaos-task-manager|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-launcher|floppaos-chat|floppaos-streamchat|floppaos-finals-data) ;;
+  floppaos-task-manager|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-launcher|floppaos-chat|floppaos-streamchat|floppaos-finals-data|floppaos-epic) ;;
   floppaos-*|plasma-*|kwin|systemsettings|dolphin|pacman|linux|linux-*|base|sudo|systemd|grub) echo "$pkg is part of the system and stays."; exit 3 ;;
 esac
+[ "$pkg" != lact ] || systemctl disable --now lactd.service
 pacman -Rns --noconfirm --noprogressbar --color never "$pkg" || exit 1
 mkdir -p /var/lib/floppaos
 echo "$pkg" >>/var/lib/floppaos/apps-done

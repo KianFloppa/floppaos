@@ -4,8 +4,11 @@
 export LC_ALL=C
 case "$1" in
   steam) set -- vulkan-radeon lib32-vulkan-radeon steam ;;
-  discord|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager) set -- "$1" ;;
+  discord|lact|floppaos-epic|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager) set -- "$1" ;;
   *) echo "Not an app from the list."; exit 2 ;;
 esac
 # a full update with it: Arch-based systems must not install on top of an outdated package list
-exec pacman -Syu --needed --noconfirm --noprogressbar --color never "$@"
+pacman -Syu --needed --noconfirm --noprogressbar --color never "$@" || exit
+# LACT's service applies the graphics card settings, also after each start of the PC. Updates never touch its settings
+# (/etc/lact), and it switches off power-profiles-daemon's own graphics card rule by itself.
+[ "$1" != lact ] || systemctl enable --now lactd.service

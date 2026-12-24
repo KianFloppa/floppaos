@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Epic Games** in "Apps" (optional): Epic's own launcher, their Linux preview, fetched from Epic at the first start (`floppaos-epic`).
+- **GPU settings (LACT)** in "Apps" (optional): fan curve, clocks, voltage and power limit; stays as set after updates.
 - Fixed: **Task Manager** on right-click was missing on most of the empty taskbar (KDE's app icons filled it, `floppaos-setup` 2.1-7).
 - The taskbar's own menu says "Pin to taskbar" / "Unpin from taskbar" (`floppaos-look` 0.18).
 - System Settings, Mouse: finds the mouse more reliably, and says why when DPI and polling rate are not available (`floppaos-mouse`).
