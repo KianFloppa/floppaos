@@ -1,11 +1,10 @@
 # Handoff, 24 December 2026, evening
 
-Open work, in this order. Remove a point when it is done.
+Everything planned is released (FloppaOS 0.4.3, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.5.1).
+Not seen on a real PC yet, ask Kian or look at it in `install-test.yml` (`only=MEASURE`, after building a private image):
 
-1. **Check Floppa Shot 1.2.2 in the installed system** (released, in FloppaOS 0.4.2): its clipboard and popup were tested in
-   sway, not yet in KWin with the whole app. `install-test.yml`, `only=MEASURE` presses Print and takes pictures; it installs the
-   newest test image, so build one first (`iso.yml`, release empty).
-4. **AMD graphics: list of games** with the FSR they come with and whether the newest one is used, and for native Linux games a
-   button "Use the Windows version" (Steam's own choice per game; native games' built-in FSR cannot be exchanged).
-5. **FINALS DATA, lobby ranks slow on Linux**: the board itself loads in under a second; next suspect is tesseract
-   (`src/scan.rs`, `read_screen`), one start per reading. Measure first. The site already has the newest game update (12.8.0).
+- Floppa Shot in KWin: picture still in the clipboard 10 seconds after the screenshot, popup at the bottom right.
+- AMD graphics: THE FINALS in the list, and the FSR text in the corner of the game says 4.x (RX 9060 XT).
+- FINALS DATA: how long lobby ranks take now; the app's log has "lobby ranks: ... ms" for every reading.
+
+THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.

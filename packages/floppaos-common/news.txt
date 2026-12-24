@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.3
+AMD graphics: a list of your games shows which ones get the newest FSR, with a button for those that do not
+FINALS DATA: lobby ranks show up faster
 0.4.2
 Screenshots stay in the clipboard, and their notification is at the bottom right
 More space for FloppaOS: works as often as you like, without starting Windows in between

@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.3 (2026-12-24)
+
+- AMD graphics: list of the installed Steam games with the FSR they come with (by file names) and whether they get the newest one. Buttons: use the newest FSR for a game with its own Proton, and the Windows version for native Linux games, whose built-in FSR cannot be exchanged.
+- FINALS DATA 1.5.1: the ranked board is loaded when the game starts, and the scoreboard is read in three strips at once.
+
 ## 0.4.2 (2026-12-24)
 
 - Floppa Shot 1.2.2: a copied picture stays in the clipboard after the app closes, and the popup sits at the bottom right.

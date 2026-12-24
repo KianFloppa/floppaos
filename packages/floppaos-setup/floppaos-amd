@@ -268,6 +268,87 @@ def is_on():
     return ENV.exists() and bool(installed())
 
 
+# ---------- the games ----------
+
+# the files games bring FSR in. Only the first two can be raised to the newest FSR 4, by the driver file GE-Proton brings.
+FSR_FILES = [(re.compile(p), k) for p, k in ((r"amd_fidelityfx_(loader|upscaler)_dx12\.dll", "4"), (r"amd_fidelityfx_dx12\.dll", "3.1"),
+                                            (r"amd_fidelityfx_vk\.dll", "3.1 for Vulkan"), (r"(lib)?ffx_fsr3.*\.(dll|so)", "3.0"),
+                                            (r"(lib)?ffx_fsr2.*\.(dll|so)", "2"))]
+NEW = ("4", "3.1")
+NOT_GAMES = re.compile(r"^(Proton|Steam Linux Runtime|Steamworks|SteamVR)", re.I)
+
+
+def libraries():
+    root = steam()
+    if not root:
+        return []
+    try:
+        more = re.findall(r'"path"\s+"([^"]+)"', (root / "steamapps/libraryfolders.vdf").read_text(errors="replace"))
+    except OSError:
+        more = []
+    seen = []
+    for p in [root, *map(Path, more)]:
+        p = p.resolve()
+        if p not in seen and (p / "steamapps").is_dir():
+            seen.append(p)
+    return seen
+
+
+def look(folder):
+    """(FSR it comes with or "", has a Windows program): file names only, nothing is opened"""
+    best, windows = len(FSR_FILES), False
+    for _, _, names in os.walk(folder):
+        for n in names:
+            n = n.lower()
+            windows = windows or n.endswith(".exe")
+            if "ffx" in n or "fidelityfx" in n:
+                best = min([best] + [i for i, (p, _) in enumerate(FSR_FILES) if p.fullmatch(n)])
+    return (FSR_FILES[best][1] if best < len(FSR_FILES) else ""), windows
+
+
+def games():
+    """[{id, name, text, good, act}] for installed Steam games, THE FINALS first. act: words for a button that gives this game
+    our Proton, or """""
+    on, chosen, rows = is_on(), choices(), []
+    for lib in libraries():
+        for f in (lib / "steamapps").glob("appmanifest_*.acf"):
+            try:
+                text = f.read_text(errors="replace")
+                app, name, folder = (re.search(rf'"{k}"\s+"([^"]*)"', text)[1] for k in ("appid", "name", "installdir"))
+            except (OSError, TypeError):
+                continue
+            if NOT_GAMES.match(name):
+                continue
+            fsr, exe = look(lib / "steamapps/common" / folder)
+            prefix = lib / "steamapps/compatdata" / app / "pfx/drive_c/windows/system32"
+            tool = chosen.get(app) or chosen.get("0", "")
+            row = {"id": app, "name": name, "good": None, "act": ""}
+            if not exe and not prefix.exists():
+                if tool == TOOL and chosen.get(app) == TOOL:
+                    row["text"] = "Steam gets the Windows version, for the newest FSR"
+                else:
+                    row["text"] = "Linux version: the FSR inside can't be exchanged"
+                    row["act"] = "Use the Windows version" if on else ""
+            elif fsr in NEW:
+                if on and tool == TOOL:
+                    row["good"] = True
+                    row["text"] = "Newest FSR 4 is in place" if (prefix / "amdxcffx64.dll").exists() else "Gets the newest FSR 4 at its next start"
+                elif on:
+                    row.update(good=False, text=f"Stays on its own FSR {fsr}: it has another Proton chosen in Steam", act="Use the newest FSR")
+                else:
+                    row.update(good=False, text=f"Comes with FSR {fsr}. Turn on the switch above for the newest FSR 4")
+            elif fsr:
+                row["text"] = f"Only has FSR {fsr}, which can't be raised to FSR 4"
+            elif app == FINALS:
+                row["text"] = "Its FSR is not a file of its own. The text in the corner shows what runs"
+                if on and tool != TOOL:
+                    row.update(good=False, text="Has another Proton chosen in Steam, so it keeps its own FSR", act="Use the newest FSR")
+            else:
+                row["text"] = ""
+            rows.append(row)
+    return sorted(rows, key=lambda g: (g["id"] != FINALS, not g["text"], g["name"].lower()))
+
+
 def show_mark():
     try:
         return "PROTON_FSR4_INDICATOR=1" in ENV.read_text()
@@ -339,6 +420,8 @@ def main():
         if arg == "--status":
             for title, text, _ in facts():
                 print(f"{title}: {text}")
+            for g in games():
+                print(f"  {g['name']}: {g['text'] or 'no FSR found'}")
         elif arg == "--on":
             turn_on(say)
         elif arg == "--off":
@@ -358,7 +441,7 @@ def window():
     from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                                 QVBoxLayout, QWidget)
+                                 QScrollArea, QVBoxLayout, QWidget)
 
     class Work(QThread):
         step = pyqtSignal(str, int)
@@ -385,7 +468,7 @@ def window():
         def __init__(self):
             super().__init__()
             self.setWindowTitle("AMD graphics")
-            self.setMinimumWidth(640)
+            self.setMinimumWidth(720)
             self.work = None
             box = QVBoxLayout(self)
             box.setContentsMargins(24, 24, 24, 20)
@@ -414,40 +497,50 @@ def window():
             self.mark = QCheckBox("Show in the game which FSR is running (small text in the corner)")
             self.mark.clicked.connect(lambda on: (write_env(on), self.note("Counts after you sign in again.")))
             box.addWidget(self.mark)
-            self.own = QLabel()
-            self.own.setWordWrap(True)
-            self.own_button = QPushButton("Use it for these too")
-            self.own_button.clicked.connect(lambda: self.start(lambda say: choose({g: TOOL for g in self.others()}), "Done."))
-            box.addWidget(self.own)
-            row = QHBoxLayout()
-            row.addWidget(self.own_button)
-            row.addStretch()
-            box.addLayout(row)
+            self.head = QLabel("<b>Your games</b>")
+            box.addWidget(self.head)
+            self.list = QScrollArea(widgetResizable=True)
+            self.list.setFrameShape(QFrame.Shape.NoFrame)
+            self.list.setMinimumHeight(190)
+            box.addWidget(self.list, 1)
             self.bar = QProgressBar()
             self.text = QLabel()
             self.text.setWordWrap(True)
             box.addWidget(self.bar)
             box.addWidget(self.text)
-            box.addStretch()
             self.bar.hide()
             self.fill()
 
-        def others(self):
-            return [g for g, t in choices().items() if g != "0" and t and t != TOOL]
-
-        def game(self, app):
-            for lib in {steam()} | {Path(p) for p in re.findall(r'"path"\s+"([^"]+)"', self.libs())}:
-                try:
-                    return re.search(r'"name"\s+"([^"]+)"', (lib / f"steamapps/appmanifest_{app}.acf").read_text(errors="replace"))[1]
-                except (OSError, TypeError):
-                    pass
-            return "THE FINALS" if app == FINALS else None
-
-        def libs(self):
-            try:
-                return (steam() / "steamapps/libraryfolders.vdf").read_text(errors="replace")
-            except (OSError, TypeError):
-                return ""
+        def show_games(self, rows):
+            inner = QWidget()
+            grid = QGridLayout(inner)
+            grid.setContentsMargins(0, 0, 8, 0)
+            grid.setHorizontalSpacing(18)
+            grid.setVerticalSpacing(8)
+            grid.setColumnStretch(1, 1)
+            for i, g in enumerate(g for g in rows if g["text"]):
+                a, b = QLabel(g["name"]), QLabel(g["text"])
+                a.setTextFormat(Qt.TextFormat.PlainText)
+                for w in (a, b):
+                    w.setWordWrap(True)
+                a.setFixedWidth(190)
+                if g["good"] is not None:
+                    b.setStyleSheet("color: #3ddc84" if g["good"] else "color: #ff9a2e")
+                grid.addWidget(a, i, 0)
+                grid.addWidget(b, i, 1)
+                if g["act"]:
+                    act = QPushButton(g["act"])
+                    act.clicked.connect(lambda _, g=g: self.start(lambda say: choose({g["id"]: TOOL}), f"Done. Start Steam, then {g['name']}."))
+                    grid.addWidget(act, i, 2)
+            left = sum(not g["text"] for g in rows)
+            if left:
+                more = QLabel(f"{left} more without FSR files")
+                more.setEnabled(False)
+                grid.addWidget(more, grid.rowCount(), 0, 1, 3)
+            grid.setRowStretch(grid.rowCount(), 1)
+            self.list.setWidget(inner)
+            self.head.setVisible(bool(rows))
+            self.list.setVisible(bool(rows))
 
         def fill(self):
             while self.grid.count():
@@ -466,16 +559,13 @@ def window():
             self.fsr.setChecked(on)
             self.mark.setVisible(can and on)
             self.mark.setChecked(show_mark())
-            names = [n for n in map(self.game, self.others()) if n] if on else []
-            self.own.setVisible(bool(names))
-            self.own_button.setVisible(bool(names))
-            self.own.setText("These games have their own Proton chosen in Steam and keep it: " + ", ".join(sorted(names)))
+            self.show_games(games() if can else [])
 
         def note(self, text):
             self.text.setText(text)
 
         def start(self, job, done):
-            for w in (self.fsr, self.mark, self.own_button):
+            for w in (self.fsr, self.mark, self.list):
                 w.setEnabled(False)
             self.bar.setRange(0, 0)
             self.bar.show()
@@ -489,7 +579,7 @@ def window():
             self.work.wait()
             self.work = None
             self.bar.hide()
-            for w in (self.fsr, self.mark, self.own_button):
+            for w in (self.fsr, self.mark, self.list):
                 w.setEnabled(True)
             self.fill()
             self.note(error or done)

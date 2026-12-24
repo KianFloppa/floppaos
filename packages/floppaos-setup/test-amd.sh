@@ -10,7 +10,7 @@ if [ "${1:-}" != real ]; then   # a small stand-in for GE-Proton
   mkdir -p "$HOME/w/GE-Proton99-1"; printf '"compatibilitytools"\n{\n  "compat_tools"\n  {\n    "GE-Proton99-1" // name\n    {\n      "install_path" "."\n      "display_name" "GE-Proton99-1"\n      "from_oslist"  "windows"\n      "to_oslist"    "linux"\n    }\n  }\n}\n' > "$HOME/w/GE-Proton99-1/compatibilitytool.vdf"; echo x > "$HOME/w/GE-Proton99-1/proton"
   tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum)
   printf '{"tag_name":"GE-Proton99-1","assets":[{"name":"GE-Proton99-1.tar.gz","browser_download_url":"file://%s/GE-Proton99-1.tar.gz"},{"name":"GE-Proton99-1.sha512sum","browser_download_url":"file://%s/GE-Proton99-1.sha512sum"}]}' "$HOME" "$HOME" > "$HOME/api"
-  sed "s|^API = .*|API = \"file://$HOME/api\"|" "$app" > "$HOME/app"; app="$HOME/app"
+  sed "s|^API = .*|API = \"file://$HOME/api\"|; s|^SPACE = .*|SPACE = 0|" "$app" > "$HOME/app"; app="$HOME/app"
 fi
 run() { python3 "$app" "$@"; }
 run --status; run --on | grep -v Downloading; run --status
@@ -30,3 +30,13 @@ l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.m
 s = lambda f: sorted(map(str, a.mapping(a.vdf_read(open(f).read())))); assert s(sys.argv[2]) == s(sys.argv[3]); line = lambda f: next(l.strip() for l in open(f) if "path" in l); assert line(sys.argv[2]) == line(sys.argv[3]); print("ok Steam's file is as before")
 P
 test ! -e "$T" && test ! -e "$HOME/.config/environment.d/60-floppaos-fsr.conf" && echo "ok all gone again"
+# the list of games
+G="$S/steamapps"; mk() { mkdir -p "$G/common/$2" ; printf '"AppState"\n{\n"appid" "%s"\n"name" "%s"\n"installdir" "%s"\n}\n' "$1" "$2" "$2" > "$G/appmanifest_$1.acf"; shift 2; for f in "$@"; do touch "$G/common/$n/$f"; done; }
+n="THE FINALS"; mk 2073850 "$n" Discovery.exe amd_fidelityfx_dx12.dll; n="Old One"; mk 11 "$n" a.exe ffx_fsr2_api_x64.dll; n="Tux Racer"; mk 12 "$n" tux.x86_64; n="No Scaler"; mk 13 "$n" b.exe; n="Four"; mk 14 "$n" c.exe amd_fidelityfx_upscaler_dx12.dll; n="Proton 11.0"; mk 15 "$n" x.exe
+has() { run --status | grep -qF "$1" && echo "ok $1" || { echo "FAIL $1"; run --status; exit 1; }; }
+has "THE FINALS: Comes with FSR 3.1. Turn on"; has "Old One: Only has FSR 2"; has "Tux Racer: Linux version"; has "No Scaler: no FSR found"; run --status | grep -q "Proton 11.0:" && { echo "FAIL tool listed"; exit 1; }
+if [ "${1:-}" != real ]; then
+  sed -i 's/99-2"/99-1"/' "$HOME/api"; tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum); run --on >/dev/null
+  has "THE FINALS: Stays on its own FSR 3.1"; has "Four: Gets the newest FSR 4"
+  P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Newest FSR 4 is in place"
+fi
