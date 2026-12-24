@@ -11,6 +11,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 - **More space: the rehearsal no longer stops at files in very many pieces** ("Could not map attribute 0x80"): a false alarm of `ntfsresize --no-action`. The rehearsal is now the real move on a throwaway copy of the file system's tables.
 - More space: its own icon instead of the icon theme's hard drive; the bar says that it counts all steps; no time estimate when the end of a step takes longer than it looked like.
+- Floppa Browser 1.0.4: update button, Settings without Google leftovers, centred new tab page, full-size icon.
 - Floppa Browser 1.0.3: about 290 MB smaller, Chrome import without Python.
 - The installer shows FloppaOS's real version (it still said 0.1.4). It now comes from the file `VERSION`.
 - **Installer: the ticks on the pages "Floppa games" and "Secure Boot" work again.** They were lost on the way to the installation, so the defaults were used (launcher yes, Wine no, Secure Boot no, no optional apps).

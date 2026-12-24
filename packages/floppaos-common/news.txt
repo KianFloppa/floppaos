@@ -3,7 +3,7 @@
 0.1.7-preview
 More space: its own icon, and it no longer promises a time that isn't true
 More space: no more false alarm about files that "can't be moved" (long recordings, for example)
-Floppa Browser 1.0.3: 290 MB smaller
+Floppa Browser 1.0.4: update button, cleaner settings and 290 MB smaller
 0.1.6-preview
 Windows drives: files in Downloads, Documents and your other folders can be deleted and moved
 More space: shows its steps, the time left and that it is working; the Windows drive is locked meanwhile
