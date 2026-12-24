@@ -10,6 +10,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Floppa Browser 1.0.3: about 290 MB smaller, Chrome import without Python.
 - Floppa Browser without its debugging data: about 190 MB less on disk, and a download of 197 MB instead of 222 MB.
 - The installer shows FloppaOS's real version (it still said 0.1.4). It now comes from the file `VERSION`.
+- **Installer: the ticks on the pages "Floppa games" and "Secure Boot" work again.** They were lost on the way to the installation, so the defaults were used (launcher yes, Wine no, Secure Boot no, no optional apps).
 - `install-test.yml`: a whole installation of a private test image next to Windows, by hand before a release.
 
 ## 0.1.6-preview (2026-12-24, update)

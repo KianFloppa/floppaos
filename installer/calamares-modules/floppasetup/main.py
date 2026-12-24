@@ -3,13 +3,14 @@
 """FloppaOS installer step "floppasetup": saves the "Floppa games" page's tick boxes into the new system.
 
 The page (/etc/calamares/branding/floppaos/floppa-games.qml) stores its choices in GlobalStorage as
-"floppaos_setup" = {"launcher": bool, "pin": bool, "wine": bool}. This step writes them, together with the
+"floppaos_setup" = JSON text {"launcher": bool, "pin": bool, "wine": bool}. This step writes them, together with the
 new user's login name, to /etc/floppaos/setup-choices.conf on the new system. At that user's first login,
 Floppa Setup (setup/floppa-setup.py) does what is set to yes, once. Nothing is downloaded here.
 
 This step never stops the installation: if something is missing it logs a warning, and Floppa Setup then
 simply asks at the first login, as it does without the installer.
 """
+import json
 import os
 import re
 
@@ -31,6 +32,17 @@ def pretty_name():
 
 def _yes(value):
     return value is True or str(value).strip().lower() in ("true", "yes", "1")
+
+
+def _stored(gs, key):
+    """What a page stored under key: JSON text (or a dict), as a dict; None if there is nothing usable."""
+    value = gs.value(key) if gs.contains(key) else None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    return value if isinstance(value, dict) else None
 
 
 def choices_text(choices, user):
@@ -64,7 +76,7 @@ def run():
     if not root or not os.path.isdir(root):
         libcalamares.utils.warning("floppasetup: no target system mounted, choices not saved")
         return None
-    choices = gs.value("floppaos_setup") if gs.contains("floppaos_setup") else None
+    choices = _stored(gs, "floppaos_setup")
     if not isinstance(choices, dict):
         libcalamares.utils.warning("floppasetup: the Floppa games page stored nothing, saving its defaults")
     user = gs.value("username") if gs.contains("username") else ""
@@ -75,7 +87,7 @@ def run():
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         os.chmod(path, 0o644)
-        apps = apps_text(gs.value("floppaos_apps") if gs.contains("floppaos_apps") else None)
+        apps = apps_text(_stored(gs, "floppaos_apps"))
         if apps:
             with open(os.path.join(root, APPS_FILE), "w", encoding="utf-8") as f:
                 f.write(apps)

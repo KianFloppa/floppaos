@@ -28,7 +28,8 @@ Pane {
     }
 
     function save() {
-        Global.insert("floppaos_secureboot", { "enabled": secureBoot.checked, "code": page.code })
+        // As JSON text: with newer Qt versions Calamares gives a JavaScript object to the Python steps as nothing.
+        Global.insert("floppaos_secureboot", JSON.stringify({ "enabled": secureBoot.checked, "code": page.code }))
     }
     // The page is loaded when the installer starts, so the default (off) is stored even before it is shown.
     Component.onCompleted: save()

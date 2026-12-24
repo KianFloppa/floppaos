@@ -12,6 +12,7 @@ This step never stops the installation: if the setup fails, FloppaOS still start
 plain GRUB from the boot loader step stays usable) and the log says why; `sudo floppaos-secureboot setup` can be
 run later. The code is passed in a root-only file that is deleted right after, and is never written to the log.
 """
+import json
 import os
 import re
 import subprocess
@@ -30,6 +31,17 @@ def _yes(value):
     return value is True or str(value).strip().lower() in ("true", "yes", "1")
 
 
+def _stored(gs, key):
+    """What a page stored under key: JSON text (or a dict), as a dict; None if there is nothing usable."""
+    value = gs.value(key) if gs.contains(key) else None
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    return value if isinstance(value, dict) else None
+
+
 def wanted(choice):
     """(enabled, code) from what the page stored; enabled only with a valid code."""
     if not isinstance(choice, dict) or not _yes(choice.get("enabled", False)):
@@ -40,8 +52,10 @@ def wanted(choice):
 
 def _run():
     gs = libcalamares.globalstorage
-    choice = gs.value("floppaos_secureboot") if gs.contains("floppaos_secureboot") else None
+    choice = _stored(gs, "floppaos_secureboot")
     enabled, code = wanted(choice)
+    if choice is None:
+        libcalamares.utils.warning("floppasecureboot: the Secure Boot page stored nothing")
     if not enabled:
         if isinstance(choice, dict) and _yes(choice.get("enabled", False)):
             libcalamares.utils.warning("floppasecureboot: the page stored no valid code, Secure Boot not set up")

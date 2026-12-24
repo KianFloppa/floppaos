@@ -4,7 +4,7 @@
  * pin it to the taskbar, install Wine. Nothing is downloaded during the installation; Floppa Setup does it
  * after the first start, when the PC is online.
  *
- * The choices go into Calamares' GlobalStorage as "floppaos_setup" (a map of three true/false values).
+ * The choices go into Calamares' GlobalStorage as "floppaos_setup" (JSON text with three true/false values).
  * The floppasetup step (installer/calamares-modules/floppasetup) writes them into the new system as
  * /etc/floppaos/setup-choices.conf, which setup/floppa-setup.py reads. See installer/README.md.
  *
@@ -19,16 +19,17 @@ Pane {
     id: page
 
     function save() {
-        Global.insert("floppaos_setup", {
+        // As JSON text: with newer Qt versions Calamares gives a JavaScript object to the Python steps as nothing.
+        Global.insert("floppaos_setup", JSON.stringify({
             "launcher": launcher.checked,
             "pin": launcher.checked && pin.checked,
             "wine": wine.checked
-        })
+        }))
         var apps = {}
         for (var i = 0; i < optional.count; i++) {
             apps[optional.itemAt(i).pkg] = optional.itemAt(i).checked
         }
-        Global.insert("floppaos_apps", apps)
+        Global.insert("floppaos_apps", JSON.stringify(apps))
     }
     // The page is loaded when the installer starts, so the defaults are stored even before it is shown.
     Component.onCompleted: save()

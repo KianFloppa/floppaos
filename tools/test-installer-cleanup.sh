@@ -110,13 +110,15 @@ import importlib.util, sys
 sys.path.insert(0, sys.argv[1]); import libcalamares
 root = sys.argv[2]
 libcalamares.globalstorage = libcalamares._GS({"rootMountPoint": root, "username": "tester",
-                                               "floppaos_setup": {"launcher": True, "pin": False, "wine": True}})
+                                               "floppaos_setup": '{"launcher":true,"pin":false,"wine":true}',
+                                               "floppaos_apps": '{"lact":true,"discord":false,"evil":true}'})
 spec = importlib.util.spec_from_file_location("m", root + "/usr/lib/floppaos-installer/calamares-modules/floppasetup/main.py")
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sys.exit(0 if m.run() is None else 1)
 PY
   rm -rf "${d}"
-  [ "$(grep -v '^#' "${T}/etc/floppaos/setup-choices.conf" | tr '\n' ' ')" = "user=tester launcher=yes pin=no wine=yes " ]
+  [ "$(grep -v '^#' "${T}/etc/floppaos/setup-choices.conf" | tr '\n' ' ')" = "user=tester launcher=yes pin=no wine=yes " ] && [ "$(cat "${T}/etc/floppaos/chosen-apps")" = lact ]
+  local ok=$?; rm -f "${T}/etc/floppaos/chosen-apps"; return "${ok}"
 }
 floppaflush_step_test() {  # the "floppaflush" step with a stand-in for Calamares' API: the right mount points from a
   # sample mountinfo, and run() returns None also when fsfreeze cannot freeze (here: a folder that is no mount)

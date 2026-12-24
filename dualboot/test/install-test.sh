@@ -3,6 +3,7 @@
 # partition on the PC's own disk, UEFI entry used once through BootNext. Clicks through the installer, then checks
 # that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
 # APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
+# SECUREBOOT=1 ticks Secure Boot, checks the files and ends before the first start.
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
@@ -62,6 +63,7 @@ vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 cli
 vm $N sleep 4; shot 05-apps
 [ -z "${APPS:-}" ] || { vm click 342,393 click 342,439 sleep 1; shot 05-apps-ticked; }  # FINALS DATA and LACT
 vm $N sleep 4; shot 06-secureboot
+[ -z "${SECUREBOOT:-}" ] || { vm click 341,179 sleep 1; shot 06-secureboot-ticked; }
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
 vm click 746,448; began=$(date +%s)
@@ -88,8 +90,17 @@ check "the boot menu lists Windows" grep -q "Windows Boot Manager" m/boot/grub/g
 check "nothing from the dual-boot live system was copied" test ! -e m/etc/xdg/autostart/floppaos-dualboot.desktop
 check "the user exists, the live user does not" bash -c "grep -q ^tester: m/etc/passwd && ! grep -q ^floppa: m/etc/passwd"
 check "file capabilities were kept" bash -c "getcap m/usr/bin/newuidmap | grep -q setuid"
+if [ -n "${APPS:-}" ]; then
+  check "the ticks for apps were saved" test "$(sort m/etc/floppaos/chosen-apps 2>/dev/null | tr '\n' ' ')" = "floppaos-finals-data lact "
+fi
+if [ -n "${SECUREBOOT:-}" ]; then
+  check "Secure Boot was set up (shim and signed start files)" bash -c "test -s e/EFI/FloppaOS/shimx64.efi && test -s e/EFI/FloppaOS/mmx64.efi && test -d m/var/lib/floppaos-secureboot"
+  check "the code file is gone" test ! -e m/root/.floppaos-secureboot-code
+fi
 cat m/etc/fstab; du -shx m; cp m/var/log/floppaos-install.log . 2>/dev/null || true
 umount e m; losetup -d "${loop}"
+
+[ -z "${SECUREBOOT:-}" ] || exit "${bad}"  # its first start waits for the code on the blue screen
 
 say "First starts"
 # "up" stays on the first entry (FloppaOS) and stops the menu's countdown
