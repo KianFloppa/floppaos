@@ -43,7 +43,7 @@ class Bar(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         total, x = sum(s for _, s, _, _ in self.parts) or 1, 0.0
         for name, size, used, colour in self.parts:
-            w = self.width() * size / total
+            w = 100 + (self.width() - 100 * len(self.parts)) * size / total   # wide enough for the name
             light, solid = QColor(colour), QColor(colour)
             light.setAlpha(70)
             p.setPen(Qt.PenStyle.NoPen)

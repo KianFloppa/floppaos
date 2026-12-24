@@ -187,13 +187,16 @@ pub fn format_live(disk: u32, part: &Part) -> Result<String> {
     Ok(path)
 }
 
-/// Deletes one of our own partitions. Fine if it is already gone.
+/// Deletes one of our own partitions. Fine if it is already gone. "More space for FloppaOS" (docs/more-space.md)
+/// makes FloppaOS's partition start earlier; its id and its end stay the same.
 pub fn delete(disk: u32, part: &Part) -> Result<()> {
     powershell(&format!(
-        "$p=@(Get-Partition -DiskNumber {disk} | Where-Object {{ $_.Guid -eq '{}' }}); if($p.Count -eq 0){{ exit 0 }}; $p=$p[0]\n\
-         if($p.Offset -ne {} -or $p.Size -ne {} -or $p.IsBoot -or $p.IsSystem){{ throw 'The partition is not the one this app made. It was not deleted.' }}\n\
+        "$p=@(Get-Partition -DiskNumber {disk} | Where-Object {{ $_.Guid -eq '{3}' }}); if($p.Count -eq 0){{ exit 0 }}; $p=$p[0]\n\
+         $same=($p.Offset -eq {0} -and $p.Size -eq {1})\n\
+         $grown=($p.Offset -lt {0} -and $p.Offset+$p.Size -eq {2} -and $p.GptType -eq '{{0fc63daf-8483-4772-8e79-3d69d8477de4}}')\n\
+         if(-not ($same -or $grown) -or $p.IsBoot -or $p.IsSystem){{ throw 'The partition is not the one this app made. It was not deleted.' }}\n\
          Remove-Partition -InputObject $p -Confirm:$false",
-        safe(&part.guid)?, part.offset, part.size
+        part.offset, part.size, part.offset + part.size, safe(&part.guid)?
     ))?;
     Ok(())
 }

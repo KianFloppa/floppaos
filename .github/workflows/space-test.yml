@@ -5,6 +5,7 @@ on:
   push:
     paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
   workflow_dispatch:
+concurrency: {group: "space-test-${{ github.ref }}", cancel-in-progress: true}
 permissions:
   contents: read
 jobs:
@@ -19,19 +20,19 @@ jobs:
           "create vdisk file=D:\w.vhd maximum=32768 type=expandable`nselect vdisk file=D:\w.vhd`nattach vdisk`nconvert gpt noerr`ncreate partition primary`nformat fs=ntfs label=Windows quick`nassign letter=W" | Set-Content d.txt
           diskpart /s d.txt
           mkdir W:\small,W:\big,W:\packed,W:\Windows | Out-Null
-          $r=[Random]::new(7); $b=[byte[]]::new(64MB)
+          $r=[Random]::new(7); $b=[byte[]]::new(64MB); $r.NextBytes($b); $h=[byte[]]::new(1MB)
           # fill, then delete most, so that files lie at the end of the drive
-          1..180 | ForEach-Object { $r.NextBytes($b); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
+          1..180 | ForEach-Object { $r.NextBytes($h); $h.CopyTo($b,0); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
           fsutil file createnew W:\pagefile.sys 6442450944 | Out-Null
-          181..320 | ForEach-Object { $r.NextBytes($b); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
+          181..320 | ForEach-Object { $r.NextBytes($h); $h.CopyTo($b,0); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
           1..320 | Where-Object { $_ % 9 } | ForEach-Object { Remove-Item "W:\big\$_.bin" }
           1..15000 | ForEach-Object { [IO.File]::WriteAllText("W:\small\ä file $_.txt", ("line $_ " * ($_ % 400 + 1))) }
-          Copy-Item C:\Windows\System32\*.dll W:\packed -ErrorAction SilentlyContinue
+          Get-ChildItem C:\Windows\System32\*.dll | Select-Object -First 250 | Copy-Item -Destination W:\packed -ErrorAction SilentlyContinue
           compact /c /s:W:\packed /i /q | Out-Null
           Set-Content W:\small\streams.txt 'main'; Set-Content W:\small\streams.txt -Stream hidden -Value 'second stream'
           fsutil usn createjournal m=33554432 a=4194304 W: | Out-Null
           Get-ChildItem W:\big,W:\small,W:\packed -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } | Sort-Object | Set-Content sums.txt -Encoding utf8
-          Get-Volume W; (Get-PartitionSupportedSize -DriveLetter W).SizeMin/1GB
+          Get-Date; Get-Volume W; (Get-PartitionSupportedSize -DriveLetter W).SizeMin/1GB
           "select vdisk file=D:\w.vhd`ndetach vdisk" | Set-Content d.txt; diskpart /s d.txt
           Move-Item D:\w.vhd .
       - uses: actions/upload-artifact@v6

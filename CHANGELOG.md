@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **More space for FloppaOS** (start menu, System Settings): makes FloppaOS bigger and Windows smaller without reinstalling, and opens the Windows drive to delete files there (`floppaos-setup` 2.2, docs/more-space.md).
 - Dual boot: Windows no longer shows the wrong time after FloppaOS ran (the hardware clock stays in local time).
 - The FloppaOS logo on black while the desktop loads; faster animations; kwallet-pam and plasma-browser-integration removed (both unused).
 - System Settings, Mouse: DPI and polling rate (with the maximum) for Logitech mice, on KDE's own page (new package floppaos-mouse, uses Solaar).
