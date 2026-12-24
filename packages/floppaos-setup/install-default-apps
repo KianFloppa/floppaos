@@ -36,6 +36,12 @@ if [ ! -e /var/lib/floppaos/removed-apps-2 ] && pacman -Qq floppaos-task-manager
     : >/var/lib/floppaos/removed-apps-2
   fi
 fi
+# Once: Floppad replaces KWrite and Kate (one package). Whoever installs Kate again later keeps it.
+if [ ! -e /var/lib/floppaos/removed-kate ] && pacman -Qq floppaos-notepad >/dev/null 2>&1; then
+  if ! pacman -Qq kate >/dev/null 2>&1 || pacman -Rns --noconfirm kate; then
+    : >/var/lib/floppaos/removed-kate
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then
