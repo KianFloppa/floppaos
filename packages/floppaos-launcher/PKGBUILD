@@ -16,7 +16,7 @@ _field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" <<<"$2" | head -
 _linux() { tr -d '\n' < "${srcdir}/info.json" | sed -E 's/.*"linux"[[:space:]]*:[[:space:]]*\{//'; }
 
 pkgver() {
-  local u; u="$(_field launcher_url "$(_linux)")"; u="${u##*FloppaLauncher-}"; echo "${u%-linux.zip}"
+  local u; u="$(_field launcher_url "$(_linux)")"; u="${u##*FloppaLauncher-}"; echo "${u%-linux.zip}.1"  # .1: our icon changed, so installed PCs take the package again
 }
 
 prepare() {
