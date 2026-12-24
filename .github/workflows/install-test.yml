@@ -40,7 +40,7 @@ jobs:
           rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
           echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
       - name: Install and start both systems
-        run: sudo APPS=1 APPS_CLICK="$(cat dualboot/test/apps-click 2>/dev/null)" bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/test
+        run: sudo APPS=1 bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/test
       - name: Collect
         if: always()
         run: sudo mkdir -p /tmp/shots && sudo cp -r /mnt/test/shots /mnt/test/*.log /mnt/test/*.txt /tmp/shots/ || true; sudo chmod -R a+rX /tmp/shots

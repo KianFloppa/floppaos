@@ -2,7 +2,7 @@
 # Installs FloppaOS next to a stand-in Windows in a virtual PC, the way the Windows app starts it: installer
 # partition on the PC's own disk, UEFI entry used once through BootNext. Clicks through the installer, then checks
 # that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
-# APPS=1 also ticks an optional app and checks, with internet, that the first start installs it (images from 0.1.6 on).
+# APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
@@ -60,7 +60,7 @@ vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
 vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4; shot 05-apps
-[ -z "${APPS:-}" ] || { vm ${APPS_CLICK:+click ${APPS_CLICK}} sleep 1; shot 05-apps-ticked; }
+[ -z "${APPS:-}" ] || { vm click 342,393 click 342,439 sleep 1; shot 05-apps-ticked; }  # FINALS DATA and LACT
 vm $N sleep 4; shot 06-secureboot
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
@@ -98,12 +98,12 @@ start floppaos; menu; shot 11-menu; vm key ret sleep 60; shot 12-login
 vm type testtest1 key ret sleep 40; shot 13-desktop; stop
 start windows; menu; vm key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
 if [ -n "${APPS:-}" ]; then
-  say "Start with internet: the ticked app"
+  say "Start with internet: the ticked apps"
   nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 150; shot 16-online; stop
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
   has() { compgen -G "m/var/lib/pacman/local/$1-[0-9]*" >/dev/null; }
-  check "the ticked app is installed" has lact
-  check "its service is switched on" test -L m/etc/systemd/system/multi-user.target.wants/lactd.service
+  check "the ticked apps are installed" eval "has lact && has floppaos-finals-data"
+  check "LACT's service is switched on" test -L m/etc/systemd/system/multi-user.target.wants/lactd.service
   check "the list of ticked apps is empty again" test ! -s m/etc/floppaos/chosen-apps
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"
