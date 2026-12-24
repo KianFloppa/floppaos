@@ -69,6 +69,9 @@ up() {
 vm() { ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=4 root@127.0.0.1 "$@"; }
 ready() { for _ in $(seq 1 90); do vm true 2>/dev/null && return 0; sleep 2; done; echo "The virtual PC does not answer"; tr '\r' '\n' < "$(ls -t serial-*.log | head -1)" | grep -av 'start job is running' | tail -40; return 1; }
 off() { vm systemctl poweroff || true; wait "${pid}" || true; }
+cut_at() {  # <log> <text>: pull the plug the moment the text appears
+  for _ in $(seq 1 2400); do grep -aqE "$2" "serial-$1.log" && break; sleep 0.05; done; kill_power
+}
 kill_power() { kill -9 "${pid}"; wait "${pid}" 2>/dev/null || true; }
 stage() { vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("stage"), d.get("error",""), d.get("problem",""))'; }
 root() { vm findmnt -nvo SOURCE /; }
@@ -95,12 +98,21 @@ say "3. Power cut while moving"
 up two; ready; vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
 vm 'echo changed after the first copy > /home/kian/late; rm /home/kian/acl; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
 cp files.sum files-late.sum; vm 'sync; systemctl reboot' || true
-for _ in $(seq 1 120); do grep -aq "rsync -aHAXS.*--checksum" serial-two.log && break; sleep 0.5; done; sleep 2; kill_power
-check "the power was cut in the middle" bash -c '! grep -aq "^moved" serial-two.log'
+cut_at two "rsync -aHAXS.*--checksum"
+check "the power was cut in the middle" bash -c '! grep -aq " moved" serial-two.log'
 up three; ready
 check "still runs from the old place" test "$(root)" = /dev/nvme0n1p5; echo "$(stage)"
 check "files are complete" same
 vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
+
+say "3b. Power cut while the start menu is switched"
+vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
+vm 'cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
+vm 'sync; systemctl reboot' || true; cut_at three "grub-install|floppaos-secureboot update"
+up threeb; ready; where="$(root)"; echo "starts from ${where}, $(stage)"
+check "files are complete" same
+if [ "${where}" = /dev/nvme0n1p5 ]; then vm /usr/lib/floppaos/space undo; else vm /usr/lib/floppaos/space finish; fi || { vm cat /run/floppaos-space.log; exit 1; }
+check "goes on from there, starts again" reboot_vm; check "files are complete" same
 off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 (loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" r; cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img > ../../../files.sum; cd ../../..; umount r; losetup -d "${loop}")
 
