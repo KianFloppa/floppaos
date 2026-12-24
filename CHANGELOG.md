@@ -11,6 +11,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 - **More space is much faster on full Windows drives:** its own build of `ntfsresize` (`packages/floppa-ntfsresize`) looks for free space 64 clusters at a time and copies up to 1 MiB at once. On a 300 GB test drive the search took 1.4 instead of 49 seconds; the result is byte for byte the same.
 - **Apps show their own icons.** The Fluent icon theme redraws thousands of apps in its own style (Discord with a shadow around it); only its system icons stay (`tools/icon-own-apps.py`, `look/fluent-system-icons.txt`).
+- Epic Games shows its logo in the taskbar instead of Wayland's: the start file is named like the window.
 - Mouse settings: parts of a keyboard that count as a pointer (Wooting and others) are not listed any more (`packages/floppaos-mouse/keyboardparts.h`). Receivers of wireless mice stay.
 - System Settings: the theme and the splash screen called FloppaOS have their own preview pictures, and choosing FloppaOS again also brings its splash screen back.
 - More space: the start screen shows a percentage and the time left while FloppaOS moves. The window's bar no longer fills up while files are only counted.

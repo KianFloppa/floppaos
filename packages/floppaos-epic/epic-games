@@ -30,6 +30,9 @@ if [ -n "$new" ] && [ "$new" != "$have" ] && flock -n 9 && ! pgrep -u "$(id -u)"
       size=$(basename "$(dirname "$(dirname "$icon")")")
       install -Dm644 "$icon" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/$size/apps/EpicGamesLauncher.png"
     done
+    # the taskbar and the start menu are running already and look for new icons only when told
+    touch "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+    dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 2>/dev/null
     [ -z "$have" ] || [ "$have" = "$new" ] || mv "$home/$have" "$tmp/old"
   fi
   case "$tmp" in "$home"/new.??????) rm -r -- "$tmp" ;; esac

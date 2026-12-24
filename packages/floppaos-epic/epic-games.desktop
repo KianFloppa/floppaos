@@ -1,12 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Epic Games
-GenericName=Epic Games Launcher
-Comment=Get and play games from the Epic Games Store
-Keywords=epic;egs;launcher;store;games;
+Comment=For pins from before the start file was named like Epic's window
 Exec=epic-games %u
 Icon=EpicGamesLauncher
 Terminal=false
-Categories=Game;
-StartupWMClass=EpicGamesLauncher
-MimeType=x-scheme-handler/com.epicgames.launcher;
+NoDisplay=true
