@@ -3,6 +3,8 @@
 0.1.6-preview
 Windows drives: files in Downloads, Documents and your other folders can be deleted and moved
 More space: shows its steps, the time left and that it is working; the Windows drive is locked meanwhile
+More space: uses free space that Windows made itself, without touching Windows
+The version is shown in every FloppaOS window
 Update FloppaOS waits while More space is working
 File manager: "Windows drive" instead of "Basic data partition", and the installer's leftover drive is hidden
 System Settings: More space is listed as "Partition size"

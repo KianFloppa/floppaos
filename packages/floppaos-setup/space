@@ -270,6 +270,20 @@ def hold(part):
         raise Stop("The Windows drive is in use. Close all windows and programs that use it (also Steam) and try again.")
 
 
+def rehearsal_says(text, node):
+    """The rehearsal failed, nothing was changed: which file is in the way, and the other way to do it."""
+    log(text)
+    m = re.search(r"in inode (\d+)", text)
+    name = ""
+    if m:
+        names = re.findall(r"^\s*Filename:\s*'(.+)'\s*$", out("ntfsinfo", "--force", "--inode", m.group(1), node), re.M)
+        name = names[-1] if names else f"file number {m.group(1)}"
+    return ("The rehearsal found a file that can't be moved" + (f" ({name})" if name else "") + ". Nothing was changed.\n\n"
+            "Windows can make itself smaller instead: start Windows, right-click the Start button, Disk Management, "
+            "right-click C:, Shrink Volume. Leave the free space as it is, restart into FloppaOS and open this window "
+            "again. It takes the free space without touching Windows.")
+
+
 def start(gb):
     if load() and status()["stage"] != "none":
         raise Stop("A change is already under way. Finish or undo it first.")
@@ -291,29 +305,34 @@ def start(gb):
         if mounted(setup["node"]):
             raise Stop("The old installer drive (FLOPPASETUP) is in use. Close the file manager and try again.")
     lock = hold(win)
-    wused, wmin = windows_size(win)
+    wmin = windows_size(win)[1] if gb else 0
     used, _ = root_used()
     align = MIB // sector
-    new_win = (win["size"] - gb * GIB // sector) // align * align
+    new_win = (win["size"] - gb * GIB // sector) // align * align if gb else win["size"]   # 0: only the space that is free already
     new_start = win["start"] + new_win
     new_start = -(-new_start // align) * align
-    new_win = new_start - win["start"]
+    if gb:
+        new_win = new_start - win["start"]
     new_size = me["start"] - new_start
-    if new_win * sector < wmin + WINDOWS_FREE or new_win >= win["size"]:
+    if gb and (new_win * sector < wmin + WINDOWS_FREE or new_win >= win["size"]):
         raise Stop("Windows needs more space than that would leave. Choose less or delete more files.")
     if new_size * sector < used + SPARE:
         raise Stop("FloppaOS's files don't fit in the new space. Choose more.")
-    size = str(new_win * sector)
-    base = ["ntfsresize", "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
-    step("Rehearsing the move", 3)   # reads everything that has to move, writes nothing
-    follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 3, 20)
     backup = out("sfdisk", "--dump", disk)
     Path("/var/lib/floppaos").mkdir(parents=True, exist_ok=True)
     Path("/var/lib/floppaos/partitions-before.txt").write_text(backup + "\n")
-    step("Making Windows smaller", 20)
-    follow(base, r"([\d.]+) percent completed", 20, 65)
-    sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
-    reread(disk, "--update", "--nr", win["number"])
+    if gb:
+        size = str(new_win * sector)
+        base = ["ntfsresize", "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
+        step("Rehearsing the move", 3)   # reads everything that has to move, writes nothing
+        try:
+            follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 3, 20)
+        except Stop as e:
+            raise Stop(rehearsal_says(str(e), win["node"]))
+        step("Making Windows smaller", 20)
+        follow(base, r"([\d.]+) percent completed", 20, 65)
+        sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
+        reread(disk, "--update", "--nr", win["number"])
     os.close(lock)
     if setup:   # our own installer partition, not needed any more
         sfdisk(disk, "--delete", disk, setup["number"])
@@ -321,7 +340,7 @@ def start(gb):
     step("Making the new space for FloppaOS", 66)
     number = next(n for n in range(1, 129) if n not in [p["number"] for p in parts])
     keep = lambda p: {k: p[k] for k in ("uuid", "start", "size", "number")}
-    s = {"stage": "making", "disk": disk, "old": keep(me), "windows": dict(keep(win), size=new_win),
+    s = {"stage": "making", "disk": disk, "old": keep(me), "windows": dict(keep(win), size=new_win), "touched": bool(gb),
          "new": {"uuid": str(uuid.uuid4()).upper(), "start": new_start, "size": new_size, "number": number}}
     save(s)   # before the partition exists, so that undo knows it after a power cut
     sfdisk(disk, "-N", number, disk, text=f"start={new_start}, size={new_size}, type={LINUX}, uuid={s['new']['uuid']}, name=\"FloppaOS\"\n")
@@ -329,7 +348,7 @@ def start(gb):
     _, after = table(disk)
     new = by_uuid(after, s["new"]["uuid"])
     check = by_uuid(after, win["uuid"])
-    if (new["start"], new["end"], check["end"]) != (new_start, me["start"], new_start) or by_uuid(after, me["uuid"])["start"] != me["start"]:
+    if (new["start"], new["end"], check["end"]) != (new_start, me["start"], win["start"] + new_win) or by_uuid(after, me["uuid"])["start"] != me["start"]:
         raise Stop("The partitions are not as planned. FloppaOS and Windows still start as before.")
     s["copy"] = copy_id(new["node"])
     save(s)
@@ -525,7 +544,8 @@ def undo():
     if s.get("stage") not in ("copied", "moved", "making") or here["uuid"] != s["old"]["uuid"]:
         raise Stop("FloppaOS runs from the new place already, so this can't be undone here.")
     new, win = by_uuid(parts, s["new"]["uuid"]), by_uuid(parts, s["windows"]["uuid"])
-    if (new["start"], new["end"], win["end"]) != (s["new"]["start"], here["start"], new["start"]):
+    if (new["start"], new["end"]) != (s["new"]["start"], here["start"]) or win["end"] > new["start"] \
+            or any(win["end"] <= p["start"] < new["start"] for p in parts):
         raise Stop("The partitions are not as expected. Nothing was changed.")
     if TRIGGER.is_symlink() and os.readlink(TRIGGER) == str(STATE):
         TRIGGER.unlink()
@@ -534,15 +554,17 @@ def undo():
         run("umount", where)
     if s["stage"] != "making":
         boot_from(Path("/"))
-    step("Giving the space back to Windows", 50)
+    step("Giving the space back", 50)
     sfdisk(disk, "--delete", disk, new["number"])
     reread(disk, "--delete", "--nr", new["number"])
-    sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={here['start'] - win['start']}\n")
-    reread(disk, "--update", "--nr", win["number"])
+    if s.get("touched", True):   # otherwise the space was free before, and Windows is left alone
+        sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={here['start'] - win['start']}\n")
+        reread(disk, "--update", "--nr", win["number"])
     STATE.unlink(missing_ok=True)
-    lock = hold(win)
-    run("ntfsresize", "--force", "--force", win["node"])
-    os.close(lock)
+    if s.get("touched", True):
+        lock = hold(win)
+        run("ntfsresize", "--force", "--force", win["node"])
+        os.close(lock)
     run("grub-mkconfig", "-o", "/boot/grub/grub.cfg", check=False)
     step("Done", 100)
 
@@ -596,7 +618,7 @@ def main():
         else:
             sys.exit("usage: space status | start GB | move | finish | undo | empty-trash")
     except Stop as e:
-        log(f"ERROR {windows_says(str(e)) or e}")
+        log("ERROR " + str(windows_says(str(e)) or e).replace("\n", "\\n"))   # one line for the window
         sys.exit(1)
     except Exception as e:  # noqa: BLE001
         log(f"ERROR Something unexpected went wrong: {e}")

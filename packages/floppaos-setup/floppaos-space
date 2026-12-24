@@ -154,6 +154,12 @@ class Window(QWidget):
         self.go = QPushButton()
         self.go.setDefault(True)
         self.go.clicked.connect(self.act)
+        try:
+            version = Path("/usr/share/floppaos/version").read_text().strip()
+        except OSError:
+            version = ""
+        self.version = QLabel(f"FloppaOS {version}")
+        self.version.setEnabled(False)
         buttons = QHBoxLayout()
         for b in (self.open, self.trash, self.again):
             buttons.addWidget(b)
@@ -168,6 +174,7 @@ class Window(QWidget):
             box.addWidget(w)
         box.addStretch()
         box.addLayout(buttons)
+        box.addWidget(self.version)
         self.timer = QTimer(self, interval=300, timeout=self.follow)
         self.read()
 
@@ -236,7 +243,10 @@ class Window(QWidget):
     def choose(self):
         d = self.data
         w, me = d["windows"], d["floppaos"]
-        low, high = -(-d["min"] // GIB) or 1, d["max"] // GIB
+        # 0: Windows was made smaller by itself, and that free space is enough
+        low, high = -(-d["min"] // GIB), max(0, d["max"] // GIB)
+        if not low and d["gap"] < GIB:
+            low = 1
         self.bar.show_parts(("Windows", w["size"], w["used"], WINDOWS), ("FloppaOS", me["size"], me["used"], FLOPPAOS))
         tip = ("Delete what you don't need on the Windows drive first: games, videos, downloads. Deleted files go to the "
                "trash and only free space once you empty it. Leave the folders Windows, Program Files and ProgramData "
@@ -248,7 +258,7 @@ class Window(QWidget):
                       f"For that, about {need} GB more have to be free on the Windows drive.\n\n{tip}", files=True)
             return
         self.slider.setRange(low, high)
-        self.slider.setValue(min(high, max(low, 100)))
+        self.slider.setValue(low if d["gap"] > 8 * GIB else min(high, max(low, 100)))
         self.page("How much more space should FloppaOS get?", tip, "Start", choose=True, files=True)
         self.moved()
 
@@ -258,7 +268,9 @@ class Window(QWidget):
         g, d = self.slider.value() * GIB, self.data
         self.bar.show_parts(("Windows", d["windows"]["size"] - g, d["windows"]["used"], WINDOWS),
                             ("FloppaOS", d["floppaos"]["size"] + d["gap"] + g, d["floppaos"]["used"], FLOPPAOS))
-        self.choice.setText(f"{self.slider.value()} GB more: FloppaOS {gb(d['floppaos']['size'] + d['gap'] + g)}, "
+        more = d["gap"] / GIB + self.slider.value()
+        how = "Uses the free space, Windows is not touched. " if not self.slider.value() else ""
+        self.choice.setText(f"{how}{more:.0f} GB more: FloppaOS {gb(d['floppaos']['size'] + d['gap'] + g)}, "
                             f"Windows {gb(d['windows']['size'] - g)}")
 
     # ---- actions ----
@@ -334,22 +346,24 @@ class Window(QWidget):
         if code and not text:
             QMessageBox.information(self, self.windowTitle(), "Nothing was changed. The password was not accepted.")
         elif code:
-            QMessageBox.warning(self, self.windowTitle(), why[-1] if why else "It stopped with an error (/run/floppaos-space.log).")
+            QMessageBox.warning(self, self.windowTitle(), why[-1].replace("\\n", "\n") if why else "It stopped with an error (/run/floppaos-space.log).")
         self.read()
 
     def act(self):
         stage = self.data.get("stage")
         if stage == "none":
             n = self.slider.value()
-            ask = (f"Windows becomes {n} GB smaller, FloppaOS {n} GB bigger.\n\nFirst Windows makes room and FloppaOS is copied. "
-                   "Then you restart and it moves over. Keep the PC on, and plugged in if it is a laptop.\n\n"
-                   "The next time you start Windows it checks its drive once. That is normal.")
+            more = f"{self.data['gap'] / GIB + n:.0f}"
+            ask = ((f"Windows becomes {n} GB smaller, FloppaOS {more} GB bigger.\n\nFirst Windows makes room and FloppaOS is "
+                    "copied. " if n else f"FloppaOS becomes {more} GB bigger. Windows is not touched.\n\nFirst FloppaOS is copied. ")
+                   + "Then you restart and it moves over. Keep the PC on, and plugged in if it is a laptop."
+                   + ("\n\nThe next time you start Windows it checks its drive once. That is normal." if n else ""))
             b = QMessageBox(QMessageBox.Icon.Question, "Start?", ask, parent=self)
             yes = b.addButton("Start", QMessageBox.ButtonRole.AcceptRole)
             b.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
             b.exec()
             if b.clickedButton() is yes:
-                self.work("Making room", ["start", str(n)], self.worked)
+                self.work(f"Making room: {more} GB more for FloppaOS", ["start", str(n)], self.worked)
         elif stage == "new":
             self.work("Finishing", ["finish"], self.finished)
         else:

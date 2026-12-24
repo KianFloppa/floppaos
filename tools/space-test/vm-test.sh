@@ -141,6 +141,26 @@ check "goes on from there, starts again" reboot_vm; check "files are complete" s
 off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 (loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" r; cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img > ../../../files.sum; cd ../../..; umount r; losetup -d "${loop}")
 
+say "3c. Windows made itself smaller: only the free space is used"
+up free; ready
+vm 'umount /dev/nvme0n1p3 2>/dev/null; echo y | ntfsresize --force --size 20G /dev/nvme0n1p3 >/dev/null; S=$(sfdisk -J /dev/nvme0n1 | python3 -c "import json,sys; print([p[\"start\"] for p in json.load(sys.stdin)[\"partitiontable\"][\"partitions\"] if p[\"node\"][-2:]==\"p3\"][0])"); echo "start=$S, size=41953281" | sfdisk -q --no-reread --force -N 3 /dev/nvme0n1; partx -u --nr 3 /dev/nvme0n1; sync'   # an odd size on purpose
+sum3() { vm 'blockdev --flushbufs /dev/nvme0n1p3; sha256sum < /dev/nvme0n1p3; blockdev --getsize64 /dev/nvme0n1p3'; }
+win3="$(sum3)"
+vm /usr/lib/floppaos/space start 0 || { vm cat /run/floppaos-space.log; exit 1; }
+check "Windows is not touched" test "$(sum3)" = "${win3}"
+vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
+check "undo leaves Windows alone too" test "$(sum3)" = "${win3}"
+vm /usr/lib/floppaos/space start 0 || { vm cat /run/floppaos-space.log; exit 1; }
+vm 'cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
+vm 'sync; systemctl reboot' || true; sleep 25; ready
+check "runs from the new place" bash -c "[ '$(root)' != /dev/nvme0n1p5 ]"
+vm /usr/lib/floppaos/space finish || { vm cat /run/floppaos-space.log; exit 1; }
+check "FloppaOS has the free space" vm "[ \$(df --output=size -BG / | tail -1 | tr -dc 0-9) -ge 20 ]"
+check "files are complete" same; check "Windows is still the same" test "$(sum3)" = "${win3}"
+check "starts again" reboot_vm
+off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
+(loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" r; cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img > ../../../files.sum; cd ../../..; umount r; losetup -d "${loop}")
+
 say "4. The whole way"
 up four; ready; before="$(vm sfdisk -J /dev/nvme0n1)"
 vm 'mkdir -p /s; mount /dev/nvme0n1p4 /s'   # the file manager opens the leftover installer drive by itself

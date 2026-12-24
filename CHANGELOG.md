@@ -9,6 +9,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.1.6-preview (2026-12-24, update)
 
+- More space can use free space next to the Windows drive alone (Windows' own Shrink Volume), without touching Windows. It names the file when the rehearsal finds one that `ntfsresize` can't move.
+- The version is shown in More space and Apps too.
 - File manager: the installer's leftover drive FLOPPASETUP is hidden (More space deletes it), and Windows' drive is called "Windows drive".
 - Windows drives: files in Downloads, Documents and other personal folders can be deleted and moved (Linux took Windows' "read-only" mark on these folders literally).
 - More space locks the Windows drive while it works, so nothing can open it in between.

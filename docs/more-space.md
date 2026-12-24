@@ -16,6 +16,13 @@ Makes FloppaOS bigger and Windows smaller **without reinstalling**, on a PC with
 
 FloppaOS has to grow by at least about as much as it uses, because a full copy of it stands next to the old one for a while.
 
+## When it says a file can't be moved
+
+Some files are split into so many pieces that `ntfsresize` can't handle them ("Could not map attribute 0x80", "Numerical
+result out of range"). The rehearsal finds that before anything is changed. Let Windows make itself smaller instead: right-click
+the Start button, **Disk Management**, right-click C:, **Shrink Volume**. Leave the free space empty, choose **Restart**, pick
+FloppaOS and open More space again: it uses the free space and does not touch Windows.
+
 ## Why it is done this way
 
 The disk is `[Windows] [FloppaOS]`. A Linux file system can only grow at its end, so the free space in front of it is no
