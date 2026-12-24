@@ -8,6 +8,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
@@ -20,6 +21,26 @@ STATUS = os.environ.get("FLOPPAOS_SPACE_STATUS", "/usr/lib/floppaos/space-status
 LOG = Path(os.environ.get("FLOPPAOS_SPACE_LOG", "/run/floppaos-space.log"))
 GIB = 1 << 30
 WINDOWS, FLOPPAOS = "#3b82c4", "#e8883a"
+# What the user sees of the helper's STEP lines: (start of the line, name, how long it takes)
+STAGES = [("Checking the Windows drive", "Check the Windows drive",
+           "Reads the whole Windows drive. Nothing is changed yet. With many files this takes several minutes."),
+          ("Making Windows smaller", "Make Windows smaller",
+           "Moves files away from the end of the Windows drive. This can take from a minute to an hour. The PC has to stay on."),
+          ("Making the new space", "Prepare the new space", "This takes a few seconds."),
+          ("Copying FloppaOS", "Copy FloppaOS", "You can keep using the PC. This usually takes 5 to 20 minutes.")]
+
+
+def moved_bytes(node):
+    """Bytes read and written on the disk of a partition since the PC started: proof that something is happening."""
+    disk = re.sub(r"(?<=\d)p\d+$|(?<=[a-z])\d+$", "", os.path.basename(node))
+    try:
+        for line in Path("/proc/diskstats").read_text().splitlines():
+            f = line.split()
+            if f[2] == disk:
+                return (int(f[5]) + int(f[9])) * 512
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
 
 
 def gb(n):
@@ -56,6 +77,36 @@ class Bar(QWidget):
             x += w
 
 
+class Pulse(QWidget):
+    """A light that keeps running from left to right: the window is alive."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(4)
+        self.at = 0.0
+        self.timer = QTimer(self, interval=33, timeout=self.tick)
+
+    def tick(self):
+        self.at = (self.at + 0.012) % 1.3
+        self.update()
+
+    def showEvent(self, _):
+        self.timer.start()
+
+    def hideEvent(self, _):
+        self.timer.stop()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setPen(Qt.PenStyle.NoPen)
+        dim = QColor(FLOPPAOS)
+        dim.setAlpha(45)
+        p.setBrush(dim)
+        p.drawRoundedRect(self.rect(), 2, 2)
+        p.setBrush(QColor(FLOPPAOS))
+        p.drawRoundedRect(int((self.at - 0.3) * self.width()), 0, int(self.width() * 0.3), self.height(), 2, 2)
+
+
 class Window(QWidget):
     def __init__(self, login):
         super().__init__()
@@ -83,6 +134,10 @@ class Window(QWidget):
         self.backup = QCheckBox("I have a backup of my important files")
         self.backup.toggled.connect(lambda on: self.go.setEnabled(on))
         self.progress = QProgressBar()
+        self.pulse = Pulse()
+        self.alive = QLabel()
+        self.alive.setWordWrap(True)
+        self.node, self.since, self.seen = "", 0.0, (0.0, None)
 
         self.trash = QPushButton("Empty trash")
         self.trash.clicked.connect(self.empty_trash)
@@ -105,7 +160,7 @@ class Window(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(24, 24, 24, 20)
         box.setSpacing(12)
-        for w in (self.title, self.bar, self.text, self.slider, self.choice, self.backup, self.progress):
+        for w in (self.title, self.bar, self.text, self.slider, self.choice, self.backup, self.progress, self.pulse, self.alive):
             box.addWidget(w)
         box.addStretch()
         box.addLayout(buttons)
@@ -130,7 +185,8 @@ class Window(QWidget):
             w.setVisible(files)
         self.trash.setVisible(files and self.data.get("trash", 0) > 1 << 20)
         self.trash.setText(f"Empty trash ({self.data.get('trash', 0) / GIB:.1f} GB)")
-        self.progress.setVisible(self.busy)
+        for w in (self.progress, self.pulse, self.alive):
+            w.setVisible(self.busy)
 
     def read(self):
         self.page("Reading the drive...")
@@ -142,6 +198,7 @@ class Window(QWidget):
         except (ValueError, IndexError):
             d = {"stage": "none", "error": "The drive could not be read."}
         self.data = d
+        self.node = d.get("windows", {}).get("node") or self.node
         stage = d.get("stage")
         if self.login:
             if stage not in ("new", "old", "failed"):
@@ -213,6 +270,8 @@ class Window(QWidget):
         self.busy = True
         self.page(title, "Type your password in the window that opens.")
         self.progress.setRange(0, 0)
+        self.alive.setText("")
+        self.since, self.seen = 0.0, (0.0, None)
         try:
             self.old_log = LOG.stat().st_mtime_ns
         except OSError:
@@ -229,11 +288,36 @@ class Window(QWidget):
     def follow(self):
         text = self.new_log()
         steps, percent = re.findall(r"^STEP (.*)$", text, re.M), re.findall(r"^PCT (\d+)$", text, re.M)
-        if steps:
+        if not steps:
+            return
+        now = next((i for i, st in enumerate(STAGES) if steps[-1].startswith(st[0])), None)
+        if now is None:
             self.text.setText(steps[-1] + ". Do not turn off the PC.")
+        else:
+            rows = "".join(f"<p style='margin:3px 0; color:{'gray' if i > now else FLOPPAOS if i == now else 'palette(text)'}'>"
+                           + (f"<b>{i + 1}. {name}</b>" if i == now else f"{i + 1}. {name}{': done' if i < now else ''}") + "</p>"
+                           for i, (_, name, _) in enumerate(STAGES))
+            self.text.setText(rows + f"<p>{STAGES[now][2]}</p>")
         if percent:
             self.progress.setRange(0, 100)
             self.progress.setValue(int(percent[-1]))
+        self.show_alive()
+
+    def show_alive(self):
+        """Running time and what the disk does, twice a second at most."""
+        t = time.monotonic()
+        self.since = self.since or t
+        then, before = self.seen
+        if t - then < 1:
+            return
+        total = moved_bytes(self.node) if self.node else None
+        rate = None if total is None or before is None else max(0, total - before) / (t - then)
+        self.seen = (t, total)
+        m, sec = divmod(int(t - self.since), 60)
+        disk = "" if rate is None else (f" The disk is working: {rate / 1e6:.0f} MB per second." if rate > 5e5
+                                         else " The processor is working, the disk is quiet.")
+        self.alive.setText(f"Running for {m}:{sec:02d}.{disk}\nDo not turn off the PC. Closing this window only hides it, "
+                           "the work goes on.")
 
     def worked(self, code, out):
         self.timer.stop()

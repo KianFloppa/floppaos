@@ -13,6 +13,7 @@ The system's version now moves with updates, not only with new images: raise `VE
 `packages/floppaos-common/news.txt`, and "Update FloppaOS" shows both.
 
 - File manager: the installer's leftover drive FLOPPASETUP is hidden (More space deletes it), and Windows' drive is called "Windows drive".
+- More space shows its steps, a moving light, the running time and what the disk does; shutdown, restart and sleep are blocked while drives change.
 - More space checks that the leftover drive is free before it changes anything; Settings lists it as "Partition size".
 - **Update FloppaOS** shows readable names instead of package names, and what is new.
 - **Claude** in "Apps" (optional): the official desktop app (Linux beta), fetched from Anthropic with its signature checked, and kept up to date (`floppaos-claude`).

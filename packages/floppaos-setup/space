@@ -541,6 +541,12 @@ def main():
     if os.geteuid() != 0:
         sys.exit("run as root")
     what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what in ("start", "finish", "undo") and "FLOPPAOS_AWAKE" not in os.environ and shutil.which("systemd-inhibit"):
+        # no shutdown, restart or sleep from the menu while partitions change
+        os.environ["FLOPPAOS_AWAKE"] = "1"
+        os.execvp("systemd-inhibit", ["systemd-inhibit", "--what=shutdown:sleep:idle", "--who=More space for FloppaOS",
+                                      "--why=The size of your drives is being changed", "--mode=block",
+                                      sys.executable, os.path.abspath(__file__), *sys.argv[1:]])
     if what in ("", "status"):   # also the password-free helper space-status
         try:
             print(json.dumps(status()))
