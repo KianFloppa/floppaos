@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.2 (2026-12-24)
+
+- Floppa Shot 1.2.2: a copied picture stays in the clipboard after the app closes, and the popup sits at the bottom right.
+- More space for FloppaOS: no Windows start needed between two changes. "Scheduled for check" is only a mark that every change sets; the app now reads all tables of the drive itself and stops only at real errors or a Windows that is asleep. New button: Restart into Windows. Tested with several changes in a row, then checked by a real Windows.
+
 ## 0.4.1 (2026-12-24)
 
 - AMD graphics: the card is recognised by its name (RX 9060 XT was "can't run FSR 4" because the driver calls its chip GFX1200). A card it does not know gets the switch too.

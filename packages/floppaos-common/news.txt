@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.2
+Screenshots stay in the clipboard, and their notification is at the bottom right
+More space for FloppaOS: works as often as you like, without starting Windows in between
 0.4.1
 AMD graphics: RX 9000 cards are recognised, so the switch for the newest FSR 4 is there
 0.4.0
