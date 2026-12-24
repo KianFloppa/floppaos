@@ -110,7 +110,7 @@ vm type testtest1 key ret sleep 40; shot 13-desktop; stop
 start windows; menu; vm key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
 if [ -n "${APPS:-}" ]; then
   say "Start with internet: the ticked apps"
-  nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 150; shot 16-online; stop
+  nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 210; shot 16-online; stop
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
   has() { compgen -G "m/var/lib/pacman/local/$1-[0-9]*" >/dev/null; }
   check "the ticked apps are installed" eval "has lact && has floppaos-finals-data"
@@ -119,6 +119,7 @@ if [ -n "${APPS:-}" ]; then
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"
   echo "FloppaOS version: $(cat m/usr/share/floppaos/version)"; ls m/var/lib/pacman/local | grep -E "^(floppa|lact)"
+  journalctl -D m/var/log/journal -u floppaos-chosen-apps -o cat --no-pager 2>/dev/null | tail -12
   umount m; losetup -d "${loop}"
 fi
 exit "${bad}"

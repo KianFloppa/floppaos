@@ -18,4 +18,6 @@ done
 pacman -Syu --needed --noconfirm --noprogressbar --color never $list || exit
 # LACT's service applies the graphics card settings, also after each start of the PC. Updates never touch its settings
 # (/etc/lact), and it switches off power-profiles-daemon's own graphics card rule by itself.
-[ -z "$lact" ] || systemctl enable --now lactd.service
+# Without an AMD card it may not start; LACT is installed all the same.
+if [ -n "$lact" ]; then systemctl enable lactd.service; systemctl start --no-block lactd.service; fi
+exit 0
