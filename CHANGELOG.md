@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Floppa Browser without its debugging data: about 190 MB less on disk, and a download of about 160 MB instead of 222 MB.
+
 ## 0.1.6-preview (2026-12-24, update)
 
 - **Optional instead of preinstalled** (new installs): Floppa Studio, Floppa StreamChat, FINALS DATA. PCs that have them keep them. Tick boxes for them, Discord, Epic Games, Claude and LACT in the installer (installed at the first start with internet, `floppaos-chosen-apps.service`) and in "Apps".
