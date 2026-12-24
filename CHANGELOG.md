@@ -7,7 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
-- Floppa Browser without its debugging data: about 190 MB less on disk, and a download of about 160 MB instead of 222 MB.
+- Floppa Browser without its debugging data: about 190 MB less on disk, and a download of 197 MB instead of 222 MB.
 
 ## 0.1.6-preview (2026-12-24, update)
 

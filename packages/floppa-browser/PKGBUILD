@@ -18,7 +18,7 @@ sha256sums=('c456612bec8876081e90b8f668a5cbc188129b72d108ec4d9bfed0ee7b58b383')
 
 package() {
   cp -a --no-preserve=ownership "${srcdir}/opt" "${srcdir}/usr" "${pkgdir}/"
-  # The release still has its debugging data inside (about 190 MB on disk, 60 MB of download): take it out.
+  # The release still has its debugging data inside (about 190 MB on disk, 25 MB of download): take it out.
   strip --strip-unneeded "${pkgdir}/opt/floppa-browser/chrome" "${pkgdir}/opt/floppa-browser/chrome_crashpad_handler"
   # The launcher with the ad blocker fix (linux/floppa-browser in the browser's repo); drop with the next release.
   install -Dm755 "${startdir}/floppa-browser.sh" "${pkgdir}/usr/bin/floppa-browser"
