@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit, 
 
 VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
 LOG = Path(os.environ.get("FLOPPAOS_UPDATE_LOG", "/run/floppaos-update.log"))
+RESTART = Path(os.environ.get("FLOPPAOS_RESTART_NEEDED", "/run/floppaos-restart-needed"))   # written by restart-needed
 BYTES = Path(os.environ.get("FLOPPAOS_UPDATE_BYTES", "/run/floppaos-update.bytes"))
 NEWS = Path(os.environ.get("FLOPPAOS_NEWS", "/usr/share/floppaos/news.txt"))
 HELPER = os.environ.get("FLOPPAOS_UPDATE_HELPER", "/usr/lib/floppaos/update-system")
@@ -158,6 +159,11 @@ class Window(QWidget):
         buttons.addStretch()
         buttons.addWidget(self.check)
         buttons.addWidget(self.go)
+        self.again = QPushButton("Restart now")
+        self.again.clicked.connect(lambda: QProcess.startDetached(
+            "gdbus", ["call", "--session", "--dest", "org.kde.Shutdown", "--object-path", "/Shutdown", "--method", "org.kde.Shutdown.logoutAndReboot"]))
+        self.again.hide()
+        buttons.addWidget(self.again)
 
         box = QVBoxLayout(self)
         box.setContentsMargins(24, 24, 24, 20)
@@ -186,10 +192,18 @@ class Window(QWidget):
         self.spacer.setVisible(not on)
         self.more.setText("Hide details" if on else "Show details")
 
-    def state(self, status, detail="", update=False, busy=False):
+    def shorten(self, detail):
+        """At most five news lines, so nothing is cut off at the bottom of the window."""
+        items = re.findall(r"<li>.*?</li>", detail, re.S)
+        for i in items[5:]:
+            detail = detail.replace(i, "", 1)
+        return detail.replace("</ul>", "<li>All patch notes: floppaos.pages.dev/changelog</li></ul>", 1) if len(items) > 5 else detail
+
+    def state(self, status, detail="", update=False, busy=False, restart=False):
         self.status.setText(status)
-        self.detail.setText(detail)
+        self.detail.setText(self.shorten(detail))
         self.go.setVisible(update)
+        self.again.setVisible(restart)
         self.check.setEnabled(not busy)
 
     def run(self, program, args, done):
@@ -222,7 +236,8 @@ class Window(QWidget):
             return self.state("The update servers did not answer.", "Nothing is wrong with your PC. Press Check for updates to try again.")
         if code == 2:
             fresh = news(None)
-            self.state("Your system is up to date.", f"<b>New in {html.escape(version())}</b><ul>{fresh}</ul>" if fresh else "")
+            wait = RESTART.exists()
+            self.state("Your system is up to date." + (" Restart the PC to finish the last update." if wait else ""), restart=wait, detail=f"<b>New in {html.escape(version())}</b><ul>{fresh}</ul>" if fresh else "")
         elif code == 0 and names:
             self.state("Updates available", readable(names), update=True)
         else:
@@ -278,8 +293,11 @@ class Window(QWidget):
         if code == 0:
             now = version()
             fresh = news(self.before) if now != self.before else ""
-            self.state("Done. Restart the PC to finish.",
-                       f"<b>New in {html.escape(now)}</b><ul>{fresh}</ul>" if fresh else "")
+            wait = RESTART.exists()
+            detail = f"<b>New in {html.escape(now)}</b><ul>{fresh}</ul>" if fresh else ""
+            if not wait and re.search(r"^upgrading floppaos-(look|theme-parts)\.\.\.", self.new_log(), re.M):
+                detail += "<p>The start menu and the desktop show their changes after you sign in again.</p>"
+            self.state("Done. Restart the PC to finish." if wait else "Done. No restart needed.", detail, restart=wait)
         elif code in (126, 127) and not self.new_log():
             self.state("Nothing was changed.", out.strip() or "The password was not accepted.", update=True)
         else:

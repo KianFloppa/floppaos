@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.2.0 (2026-12-24)
+
+- Update FloppaOS asks for a restart only when a core part was updated (kernel, firmware, systemd, glibc, D-Bus, KWin, Plasma, Qt, Xwayland, PipeWire; list in `floppaos-restart-needed.hook`), and has a "Restart now" button then. Works for updates in a console too.
+- Start menu: an orange dot on Restart until the PC has restarted.
+- Update FloppaOS shows at most five news lines, so none is cut off.
+
 ## 0.1.9 (2026-12-24)
 
 - System Settings: KDE's "User Feedback" page is left out (it would send usage data to KDE and was off). The library behind it stays, Plasma and Dolphin need it.

@@ -19,8 +19,10 @@ import org.kde.plasma.components as PlasmaComponents3
 
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.sessions
+import org.kde.plasma.plasma5support as Plasma5Support
 
 RowLayout{
+    id: footer
 
     spacing: Kirigami.Units.largeSpacing
 
@@ -131,15 +133,40 @@ RowLayout{
         onClicked: sessionManager.suspend()
     }
 
+    // an update that needs a restart leaves this note until the PC has restarted (floppaos-setup, restart-needed)
+    property bool restartNeeded: false
+    Plasma5Support.DataSource {
+        id: restartNote
+        engine: "executable"
+        connectedSources: []
+        function look() { connectSource("test -e /run/floppaos-restart-needed") }
+        onNewData: (source, data) => {
+            footer.restartNeeded = data["exit code"] === 0
+            disconnectSource(source)
+        }
+        Component.onCompleted: look()
+    }
+    Connections {
+        target: kicker
+        function onExpandedChanged() { if (kicker.expanded) restartNote.look() }
+    }
+
     PlasmaComponents3.ToolButton {
         icon.width: 24
         icon.height: 24
         icon.name:  "system-reboot"
+        Rectangle {
+            visible: footer.restartNeeded
+            width: 10; height: 10; radius: 5
+            anchors { top: parent.top; right: parent.right; margins: 2 }
+            color: "#ff9a2e"
+            border { width: 1; color: Kirigami.Theme.backgroundColor }
+        }
         Layout.rightMargin: 10
         PlasmaComponents3.ToolTip.delay: 1000
         PlasmaComponents3.ToolTip.timeout: 1000
         PlasmaComponents3.ToolTip.visible: hovered
-        PlasmaComponents3.ToolTip.text: i18n("Restart")
+        PlasmaComponents3.ToolTip.text: footer.restartNeeded ? i18n("Restart to finish the update") : i18n("Restart")
         
         onClicked: sessionManager.requestReboot()
     }

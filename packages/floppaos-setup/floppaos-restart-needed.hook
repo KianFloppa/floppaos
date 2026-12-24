@@ -1,0 +1,36 @@
+# Only these parts keep running in their old version until the PC restarts. Everything else (apps, games, tools,
+# libraries that apps load when they start) is new the next time it is opened. A package that is only installed for the
+# first time never needs a restart.
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux
+Target = linux-lts
+Target = linux-zen
+Target = linux-cachyos*
+Target = linux-firmware*
+Target = amd-ucode
+Target = intel-ucode
+Target = systemd
+Target = systemd-libs
+Target = glibc
+Target = dbus
+Target = dbus-broker*
+Target = kwin
+Target = libplasma
+Target = plasma-workspace
+Target = plasma-desktop
+Target = plasma-login-manager
+Target = qt6-base
+Target = qt6-declarative
+Target = qt6-wayland
+Target = kirigami
+Target = xorg-xwayland
+Target = pipewire
+Target = wireplumber
+
+[Action]
+Description = Remembering that a restart is needed...
+When = PostTransaction
+Exec = /usr/lib/floppaos/restart-needed
+NeedsTargets

@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Called by floppaos-restart-needed.hook with the names of the updated core parts. /run is emptied by every restart, so the
+# note goes away by itself. Read by "Update FloppaOS" and by the dot on Restart in the start menu.
+[ -d /run/systemd/system ] || exit 0   # not while an image is built
+umask 022
+cat >>/run/floppaos-restart-needed

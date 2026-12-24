@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.2.0
+Updates only ask for a restart when one is really needed
+Start menu: a dot on Restart while an update is waiting for it
 0.1.9
 Profile pictures: only colors with your letter, a new simple person, or your own picture
 The User Feedback page is gone from System Settings
