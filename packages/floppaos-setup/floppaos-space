@@ -23,9 +23,13 @@ GIB = 1 << 30
 WINDOWS, FLOPPAOS = "#3b82c4", "#e8883a"
 # What the user sees of the helper's STEP lines: (start of the line, name, how long it takes)
 STAGES = [("Checking the Windows drive", "Check the Windows drive",
-           "Reads the whole Windows drive. Nothing is changed yet. With many files this takes several minutes."),
+           "Reads the list of all files on the Windows drive. Nothing is changed yet."),
+          ("Rehearsing the move", "Rehearse the move",
+           "Reads every file that has to move, to be sure that it works. Nothing is changed yet. The fuller the Windows "
+           "drive is, the longer this takes: 10 minutes or more are normal."),
           ("Making Windows smaller", "Make Windows smaller",
-           "Moves files away from the end of the Windows drive. This can take from a minute to an hour. The PC has to stay on."),
+           "Moves files away from the end of the Windows drive, for real now. This takes longer than the rehearsal. The PC "
+           "has to stay on."),
           ("Making the new space", "Prepare the new space", "This takes a few seconds."),
           ("Copying FloppaOS", "Copy FloppaOS", "You can keep using the PC. This usually takes 5 to 20 minutes.")]
 
@@ -301,9 +305,10 @@ class Window(QWidget):
         if percent:
             self.progress.setRange(0, 100)
             self.progress.setValue(int(percent[-1]))
-        self.show_alive()
+        left = re.findall(r"^LEFT (\d+)$", text[text.rfind("STEP "):], re.M)
+        self.show_alive(int(left[-1]) if left else None)
 
-    def show_alive(self):
+    def show_alive(self, left):
         """Running time and what the disk does, twice a second at most."""
         t = time.monotonic()
         self.since = self.since or t
@@ -316,7 +321,9 @@ class Window(QWidget):
         m, sec = divmod(int(t - self.since), 60)
         disk = "" if rate is None else (f" The disk is working: {rate / 1e6:.0f} MB per second." if rate > 5e5
                                          else " The processor is working, the disk is quiet.")
-        self.alive.setText(f"Running for {m}:{sec:02d}.{disk}\nDo not turn off the PC. Closing this window only hides it, "
+        wait = "" if left is None else (" This step: less than a minute left." if left < 60 else
+                                         f" This step: about {round(left / 60)} minute{'s' if left >= 90 else ''} left.")
+        self.alive.setText(f"Running for {m}:{sec:02d}.{wait}{disk}\nDo not turn off the PC. Closing this window only hides it, "
                            "the work goes on.")
 
     def worked(self, code, out):

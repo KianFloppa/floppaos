@@ -66,12 +66,17 @@ def follow(cmd, pattern, frm, to, ok=(0,)):
     log("$ " + " ".join(map(str, cmd)))
     p = subprocess.Popen(list(map(str, cmd)), env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT)
-    text, last = b"", -1
+    text, last, began, told = b"", -1, time.monotonic(), 0.0
     while chunk := os.read(p.stdout.fileno(), 65536):
         text = (text + chunk)[-8000:]
         found = re.findall(pattern, text.decode(errors="replace"))
         if found:
-            now = int(frm + (to - frm) * min(100.0, float(found[-1])) / 100)
+            part = min(100.0, float(found[-1])) / 100
+            now = int(frm + (to - frm) * part)
+            t = time.monotonic()
+            if part > 0.02 and t - began > 15 and t - told > 5:   # how long this step still takes at this speed
+                told = t
+                log(f"LEFT {int((t - began) * (1 - part) / part)}")
             if now != last:
                 last = now
                 log(f"PCT {now}")
@@ -300,19 +305,20 @@ def start(gb):
         raise Stop("FloppaOS's files don't fit in the new space. Choose more.")
     size = str(new_win * sector)
     base = ["ntfsresize", "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
-    follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 1, 5)
+    step("Rehearsing the move", 3)   # reads everything that has to move, writes nothing
+    follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 3, 20)
     backup = out("sfdisk", "--dump", disk)
     Path("/var/lib/floppaos").mkdir(parents=True, exist_ok=True)
     Path("/var/lib/floppaos/partitions-before.txt").write_text(backup + "\n")
-    step("Making Windows smaller", 5)
-    follow(base, r"([\d.]+) percent completed", 5, 30)
+    step("Making Windows smaller", 20)
+    follow(base, r"([\d.]+) percent completed", 20, 65)
     sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
     reread(disk, "--update", "--nr", win["number"])
     os.close(lock)
     if setup:   # our own installer partition, not needed any more
         sfdisk(disk, "--delete", disk, setup["number"])
         reread(disk, "--delete", "--nr", setup["number"])
-    step("Making the new space for FloppaOS", 31)
+    step("Making the new space for FloppaOS", 66)
     number = next(n for n in range(1, 129) if n not in [p["number"] for p in parts])
     keep = lambda p: {k: p[k] for k in ("uuid", "start", "size", "number")}
     s = {"stage": "making", "disk": disk, "old": keep(me), "windows": dict(keep(win), size=new_win),
@@ -327,10 +333,10 @@ def start(gb):
         raise Stop("The partitions are not as planned. FloppaOS and Windows still start as before.")
     s["copy"] = copy_id(new["node"])
     save(s)
-    step("Copying FloppaOS (you can keep using the PC)", 33)
+    step("Copying FloppaOS (you can keep using the PC)", 67)
     mount(new["node"])
     try:
-        copy(33, 98, ok=(0, 24))   # 24: files that went away meanwhile; the second copy fixes everything
+        copy(67, 98, ok=(0, 24))   # 24: files that went away meanwhile; the second copy fixes everything
         run("sync")
     finally:
         unmount()
