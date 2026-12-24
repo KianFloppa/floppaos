@@ -1,8 +1,8 @@
 # FloppaOS: Floppa Shot as a system package. The released Linux build of github.com/KianFloppa/floppa-shot,
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-shot
-pkgver=1.2.0
-pkgrel=2
+pkgver=1.2.1
+pkgrel=1
 pkgdesc="Floppa Shot: screenshots (Print Screen, Win+Shift+S)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-shot"
@@ -10,11 +10,11 @@ license=('MIT')
 depends=('spectacle' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
 options=('!strip' '!debug')
 install=floppaos-shot.install
-_commit=8379357563a407a0d2e0f2412f89c442e6517cd2
+_commit=565c24fd509b8c50c0d011456780512a0a5d76d2
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-shot/${_commit}"
 source=("floppa-shot::${_raw}/site/floppa-shot-linux-x86_64" "floppa-shot.png::${_raw}/assets/icon256.png")
-sha256sums=('fa08ada7c103ee1215eea9dc6c2c488e8dfc2f1c345ad056ec06f834c18e13a7'
-            'e8bd9669affee212f43b46b52c469ee0f94c8644258847cd3e74cf1952059840')
+sha256sums=('625c22292f3fd7676e23facbbc4fd1413b0920191c1b3cb7c2cc5957ebfb84fa'
+            'ee1750af9ba52d08ebea7674fa2397b18cb37b9f539cafa8995d26eeec2c8ec5')
 
 package() {
   install -Dm755 "${srcdir}/floppa-shot" "${pkgdir}/usr/bin/floppa-shot"

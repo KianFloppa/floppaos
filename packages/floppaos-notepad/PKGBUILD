@@ -1,8 +1,8 @@
 # FloppaOS: Floppad (Floppa Notepad) as a system package. The released Linux build of github.com/KianFloppa/floppa-notepad,
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-notepad
-pkgver=1.1.0
-pkgrel=4
+pkgver=1.1.1
+pkgrel=1
 pkgdesc="Floppad (Floppa Notepad): the FloppaOS text editor"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-notepad"
@@ -10,11 +10,11 @@ license=('MIT')
 depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils')
 backup=('etc/xdg/mimeapps.list')
 options=('!strip' '!debug')
-_commit=c92110fe20040781a6164586573d4daa8cb3ac7f
+_commit=10899d088a91f0cf036a0c0f8a58b2523d774258
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-notepad/${_commit}"
 source=("floppa-notepad::${_raw}/site/floppa-notepad-linux-x86_64" "floppa-notepad.png::${_raw}/assets/icon256.png")
-sha256sums=('a2adcd53b09b69382b6ec33ce8a7912b66249a6d764cc22fbc01cdbfb7d6f2ab'
-            'b91ae2f620739b64ac66b5847f89fc873c5a90699a5a4cf3d73413d3e91dd691')
+sha256sums=('9d66df8e8b4d736c831812c657b706e4402899ee85263f31ed25358a1effe5a7'
+            'da9dbf7b277f3aa36aef79e6178461a14cf0b8bc2200e673f4b199ae3f385a3e')
 
 package() {
   install -Dm755 "${srcdir}/floppa-notepad" "${pkgdir}/usr/bin/floppa-notepad"

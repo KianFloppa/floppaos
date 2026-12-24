@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Floppa Shot 1.2.1, Floppad 1.1.1, Floppa Media 1.0.3, Task Manager 0.1.2: full-size taskbar icons.
+
 ## 0.1.7-preview (2026-12-24, update)
 
 - **More space: the rehearsal no longer stops at files in very many pieces** ("Could not map attribute 0x80"): a false alarm of `ntfsresize --no-action`. The rehearsal is now the real move on a throwaway copy of the file system's tables.

@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Media as a system package. The released Linux build of github.com/KianFloppa/floppa-media,
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-media
-pkgver=1.0.2
+pkgver=1.0.3
 pkgrel=1
 pkgdesc="Floppa Media: the FloppaOS picture viewer and video/music player"
 arch=('x86_64')
@@ -9,11 +9,11 @@ url="https://github.com/KianFloppa/floppa-media"
 license=('MIT')
 depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'xdg-utils' 'mpv' 'curl')
 options=('!strip' '!debug')
-_commit=d428c58c85af677def77d3c82b55f6cbac708feb
+_commit=d877310b5a094269fb68850e88601df41dbd278e
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-media/${_commit}"
 source=("floppa-media::${_raw}/site/floppa-media-linux-x86_64" "floppa-media.png::${_raw}/assets/icon256.png")
-sha256sums=('d3b8d35c494dc1082ce8bc65e3b800ffb0b24c011d3c6c99ae974869274c8dc8'
-            '154e7bdb897d1483b9461a0b2610e16563cdb507b65a0b7dbe3019a06baa858a')
+sha256sums=('39d5622c99af749d0e0755790f338cdb84dea0756c359cf6ffcc07bd9100ce65'
+            'c3aa9a3a73a8a67e1dc18abb2c1918de8aa59aecb02a8b090267965b9492f124')
 
 package() {
   install -Dm755 "${srcdir}/floppa-media" "${pkgdir}/usr/bin/floppa-media"
