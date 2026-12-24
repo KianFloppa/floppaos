@@ -5,7 +5,7 @@
 The disk is [Windows C:] [FloppaOS] (dualboot/README.md). A Linux file system can only grow at its end, and moving one
 to the left in place is lost if the power goes in the middle. So nothing is moved in place:
 
-  start GB   1. Windows' file system is made smaller (ntfsresize, first as a dry run), then its partition
+  start GB   1. Windows' file system is made smaller (ntfsresize, first on a copy of its tables), then its partition
              2. a new partition fills the space between Windows and FloppaOS; FloppaOS is copied into it while running
   move       3. at the next start, before the desktop (systemd's offline update mode): copy what changed, compare
                 every file's content, then point the start menu at the new copy. The old one is still complete.
@@ -30,6 +30,7 @@ STATE = Path("/var/lib/floppaos/space.json")
 LOG = Path("/run/floppaos-space.log")
 NEW, OLD = Path("/run/floppaos-space/new"), Path("/run/floppaos-space/old")
 TRIGGER = Path("/system-update")
+REHEARSAL = Path(os.environ.get("FLOPPAOS_REHEARSAL", "/usr/lib/floppaos/rehearsal.so"))
 GIB, MIB = 1 << 30, 1 << 20
 WINDOWS_FREE = 15 * GIB   # stays free on C:
 SPARE = 3 * GIB           # the new partition holds FloppaOS's files plus this
@@ -61,12 +62,12 @@ def out(*cmd):
                           errors="replace").stdout.strip()
 
 
-def follow(cmd, pattern, frm, to, ok=(0,)):
+def follow(cmd, pattern, frm, to, ok=(0,), env=ENV):
     """Runs a long command and turns its own percentage into PCT lines between frm and to."""
     log("$ " + " ".join(map(str, cmd)))
-    p = subprocess.Popen(list(map(str, cmd)), env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    p = subprocess.Popen(list(map(str, cmd)), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT)
-    text, last, began, told = b"", -1, time.monotonic(), 0.0
+    text, last, began, told, high = b"", -1, time.monotonic(), 0.0, 0.0
     while chunk := os.read(p.stdout.fileno(), 65536):
         text = (text + chunk)[-8000:]
         found = re.findall(pattern, text.decode(errors="replace"))
@@ -74,10 +75,13 @@ def follow(cmd, pattern, frm, to, ok=(0,)):
             part = min(100.0, float(found[-1])) / 100
             now = int(frm + (to - frm) * part)
             t = time.monotonic()
+            if part < high - 0.5:   # the next pass (ntfsresize first counts, then moves): time it on its own
+                began, high = t, 0.0
+            high = max(high, part)
             if part > 0.02 and t - began > 15 and t - told > 5:   # how long this step still takes at this speed
                 told = t
                 log(f"LEFT {int((t - began) * (1 - part) / part)}")
-            if now != last:
+            if now > last:
                 last = now
                 log(f"PCT {now}")
     if p.wait() not in ok:
@@ -284,6 +288,30 @@ def rehearsal_says(text, node):
             "again. It takes the free space without touching Windows.")
 
 
+def rehearse(node, size):
+    """The real move, on a throwaway copy of the Windows drive that only has the file system's own tables (every file's
+    contents are holes). ntfsresize's own dry run is not enough: it forgets its changes to the tables between two steps and
+    then stops at files in very many pieces ("Numerical result out of range"), which the real move handles."""
+    table = max(map(int, re.findall(r"Allocated size:\s+(\d+)", out("ntfsinfo", "--force", "--inode", "0", node))), default=0)
+    need = 3 * table + GIB
+    memory = int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) * 1024
+    places = [p for p, free in (("/var/tmp", shutil.disk_usage("/var/tmp").free - GIB),
+                                ("/dev/shm", min(shutil.disk_usage("/dev/shm").free, memory // 2))) if free > need]
+    if not places or not table or not REHEARSAL.exists():
+        log(f"No room for the copy ({need // MIB} MB), using ntfsresize's dry run")
+        follow(["ntfsresize", "--no-action", "--force", "--size", size, node], r"([\d.]+) percent completed", 3, 20)
+        return
+    copy = Path(places[0]) / "floppaos-rehearsal.img"
+    copy.unlink(missing_ok=True)
+    try:
+        follow(["ntfsclone", "--metadata", "--force", "--output", copy, node], r"([\d.]+) percent completed", 3, 6)
+        follow(["ntfsresize", "--force", "--size", size, copy], r"([\d.]+) percent completed", 6, 19,
+               env=dict(ENV, LD_PRELOAD=str(REHEARSAL)))
+        follow(["ntfsresize", "--info", "--force", copy], r"([\d.]+) percent completed", 19, 20)   # checks all tables again
+    finally:
+        copy.unlink(missing_ok=True)
+
+
 def start(gb):
     if load() and status()["stage"] != "none":
         raise Stop("A change is already under way. Finish or undo it first.")
@@ -324,9 +352,9 @@ def start(gb):
     if gb:
         size = str(new_win * sector)
         base = ["ntfsresize", "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
-        step("Rehearsing the move", 3)   # reads everything that has to move, writes nothing
+        step("Rehearsing the move", 3)   # writes nothing to the drive
         try:
-            follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 3, 20)
+            rehearse(win["node"], size)
         except Stop as e:
             raise Stop(rehearsal_says(str(e), win["node"]))
         step("Making Windows smaller", 20)

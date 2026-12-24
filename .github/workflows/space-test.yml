@@ -3,12 +3,20 @@
 name: space-test
 on:
   push:
-    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
+    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/rehearsal.c', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
   workflow_dispatch:
 concurrency: {group: "space-test-${{ github.ref }}", cancel-in-progress: true}
 permissions:
   contents: read
 jobs:
+  scattered:   # a video and free space in thousands of pieces
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          docker run --rm --privileged -v "$PWD:/repo:ro" archlinux:base-devel bash -c 'pacman -Syu --noconfirm --needed ntfs-3g ntfsprogs python >/dev/null 2>&1; mkdir /w; bash /repo/tools/space-test/scattered.sh /w' | grep -v '^PCT'
+        shell: bash
   make:
     runs-on: windows-latest
     timeout-minutes: 25

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- More space for FloppaOS: a drive with FloppaOS's orange part growing into the grey one. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <rect x="9" y="15" width="13" height="34" rx="4" fill="#6d6d75"/>
+  <rect x="25" y="15" width="30" height="34" rx="4" fill="url(#o)"/>
+  <path d="M40.500 25.500 L34 32 L40.500 38.500 M34.500 32 H46" fill="none" stroke="#1d1d20" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,10 +1,10 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=2.4
+pkgver=2.5
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
-arch=('any')
+arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
@@ -15,6 +15,10 @@ optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
             'libnotify: the short "setting up" notification at the first login (notify-send)'
             'konsole: the optional Wine install runs in a terminal window')
+
+build() {
+  gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
+}
 
 package() {
   local root="${startdir}/../.."
@@ -56,10 +60,12 @@ package() {
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"
   install -Dm644 "${startdir}/default-apps" "${pkgdir}/usr/share/floppaos/default-apps"
   # "More space for FloppaOS": FloppaOS bigger, Windows smaller, without reinstalling (docs/more-space.md)
+  install -Dm755 "${srcdir}/rehearsal.so" "${pkgdir}/usr/lib/floppaos/rehearsal.so"
   install -Dm755 "${startdir}/floppaos-space" "${pkgdir}/usr/bin/floppaos-space"
   install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
   install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
   install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
+  install -Dm644 "${startdir}/floppaos-space.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-space.svg"
   install -Dm644 "${startdir}/floppaos-space.desktop" "${pkgdir}/usr/share/applications/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space-autostart.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-space.desktop"

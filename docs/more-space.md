@@ -18,10 +18,12 @@ FloppaOS has to grow by at least about as much as it uses, because a full copy o
 
 ## When it says a file can't be moved
 
-Some files are split into so many pieces that `ntfsresize` can't handle them ("Could not map attribute 0x80", "Numerical
-result out of range"). The rehearsal finds that before anything is changed. Let Windows make itself smaller instead: right-click
-the Start button, **Disk Management**, right-click C:, **Shrink Volume**. Leave the free space empty, choose **Restart**, pick
-FloppaOS and open More space again: it uses the free space and does not touch Windows.
+The rehearsal tries the whole move on a throwaway copy of the Windows drive's file list before anything is changed. (Until
+0.1.6 it stopped at files in very many pieces, such as long recordings: "Could not map attribute 0x80", "Numerical result out
+of range". That was a false alarm of `ntfsresize`'s own dry run; the real move handles them, `tools/space-test/scattered.sh`.)
+If it still names a file, delete it or move it off the Windows drive, or let Windows make itself smaller: right-click the Start
+button, **Disk Management**, right-click C:, **Shrink Volume**. Leave the free space empty, choose **Restart**, pick FloppaOS and
+open More space again: it uses the free space and does not touch Windows.
 
 ## Why it is done this way
 

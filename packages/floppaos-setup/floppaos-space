@@ -25,8 +25,8 @@ WINDOWS, FLOPPAOS = "#3b82c4", "#e8883a"
 STAGES = [("Checking the Windows drive", "Check the Windows drive",
            "Reads the list of all files on the Windows drive. Nothing is changed yet."),
           ("Rehearsing the move", "Rehearse the move",
-           "Reads every file that has to move, to be sure that it works. Nothing is changed yet. The fuller the Windows "
-           "drive is, the longer this takes: 10 minutes or more are normal."),
+           "Tries the whole move on a copy of the Windows drive's file list, to be sure that it works. Nothing is changed yet. "
+           "The fuller the Windows drive is, the longer this takes: 10 minutes or more are normal."),
           ("Making Windows smaller", "Make Windows smaller",
            "Moves files away from the end of the Windows drive, for real now. This takes longer than the rehearsal. The PC "
            "has to stay on."),
@@ -115,8 +115,9 @@ class Window(QWidget):
     def __init__(self, login):
         super().__init__()
         self.login, self.busy, self.data = login, False, {}
+        self.told = (None, 0.0)
         self.setWindowTitle("More space for FloppaOS")
-        self.setWindowIcon(QIcon.fromTheme("drive-harddisk"))
+        self.setWindowIcon(QIcon.fromTheme("floppaos-space"))
         self.resize(620, 440)
 
         self.title = QLabel("Reading the drive...")
@@ -138,6 +139,7 @@ class Window(QWidget):
         self.backup = QCheckBox("I have a backup of my important files")
         self.backup.toggled.connect(lambda on: self.go.setEnabled(on))
         self.progress = QProgressBar()
+        self.progress.setFormat("%p% in total")   # of all steps, not of this one
         self.pulse = Pulse()
         self.alive = QLabel()
         self.alive.setWordWrap(True)
@@ -318,7 +320,10 @@ class Window(QWidget):
             self.progress.setRange(0, 100)
             self.progress.setValue(int(percent[-1]))
         left = re.findall(r"^LEFT (\d+)$", text[text.rfind("STEP "):], re.M)
-        self.show_alive(int(left[-1]) if left else None)
+        if left and (len(left), left[-1]) != self.told[0]:
+            self.told = ((len(left), left[-1]), time.monotonic())
+        # The end of a step can take far longer than its start promised: without a new estimate for 20 seconds, say so
+        self.show_alive(None if not left else -1 if time.monotonic() - self.told[1] > 20 else int(left[-1]))
 
     def show_alive(self, left):
         """Running time and what the disk does, twice a second at most."""
@@ -333,7 +338,7 @@ class Window(QWidget):
         m, sec = divmod(int(t - self.since), 60)
         disk = "" if rate is None else (f" The disk is working: {rate / 1e6:.0f} MB per second." if rate > 5e5
                                          else " The processor is working, the disk is quiet.")
-        wait = "" if left is None else (" This step: less than a minute left." if left < 60 else
+        wait = "" if left is None else " The last part of this step has no time estimate." if left < 0 else (" This step: less than a minute left." if left < 60 else
                                          f" This step: about {round(left / 60)} minute{'s' if left >= 90 else ''} left.")
         self.alive.setText(f"Running for {m}:{sec:02d}.{wait}{disk}\nDo not turn off the PC. Closing this window only hides it, "
                            "the work goes on.")

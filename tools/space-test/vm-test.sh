@@ -38,6 +38,7 @@ arch-chroot /r systemctl enable -q sshd systemd-networkd
 install -Dm600 /w/key.pub /r/root/.ssh/authorized_keys
 p=/repo/packages/floppaos-setup
 install -Dm755 $p/space /r/usr/lib/floppaos/space; install -Dm755 $p/windows-folders /r/usr/lib/floppaos/windows-folders
+gcc -O2 -shared -fPIC -o /r/usr/lib/floppaos/rehearsal.so $p/rehearsal.c -ldl
 install -Dm644 $p/floppaos-space.service /r/usr/lib/systemd/system/floppaos-space.service
 mkdir -p /r/usr/lib/systemd/system/system-update.target.wants
 ln -s ../floppaos-space.service /r/usr/lib/systemd/system/system-update.target.wants/
