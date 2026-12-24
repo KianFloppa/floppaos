@@ -121,6 +121,8 @@ off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 
 say "4. The whole way"
 up four; ready; before="$(vm sfdisk -J /dev/nvme0n1)"
+vm 'mkdir -p /s; mount /dev/nvme0n1p4 /s'   # the file manager opens the leftover installer drive by itself
+check "installer drive in use is refused before any change" vm 'cd /s; ! /usr/lib/floppaos/space start 6 && grep -q FLOPPASETUP /run/floppaos-space.log && ! grep -q "Making Windows smaller" /run/floppaos-space.log'
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
 vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
 vm 'sync; systemctl reboot' || true; sleep 25; ready

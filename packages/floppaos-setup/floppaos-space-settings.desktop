@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=More space for FloppaOS
+Name=Partition size (more space)
 Comment=Make FloppaOS bigger and Windows smaller
 Exec=floppaos-space
 Icon=drive-harddisk

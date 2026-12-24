@@ -1,0 +1,4 @@
+# File manager: the installer's leftover drive is not shown, and Windows' drives without a name are called that way
+# instead of "Basic data partition" (Windows' own name for every partition).
+SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="FLOPPASETUP", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", ENV{ID_FS_TYPE}=="ntfs", ENV{ID_FS_LABEL}=="", ENV{UDISKS_NAME}="Windows drive"

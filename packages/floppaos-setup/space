@@ -272,6 +272,11 @@ def start(gb):
         run("umount", where, check=False)
     if mounted(win["node"]):
         raise Stop("The Windows drive is in use. Close all windows and programs that use it (also Steam) and try again.")
+    if setup:   # before anything is changed: it is deleted further down
+        for where in mounted(setup["node"]):
+            run("umount", where, check=False)
+        if mounted(setup["node"]):
+            raise Stop("The old installer drive (FLOPPASETUP) is in use. Close the file manager and try again.")
     wused, wmin = windows_size(win)
     used, _ = root_used()
     align = MIB // sector
@@ -295,8 +300,6 @@ def start(gb):
     sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
     reread(disk, "--update", "--nr", win["number"])
     if setup:   # our own installer partition, not needed any more
-        for where in mounted(setup["node"]):
-            run("umount", where)
         sfdisk(disk, "--delete", disk, setup["number"])
         reread(disk, "--delete", "--nr", setup["number"])
     step("Making the new space for FloppaOS", 31)
