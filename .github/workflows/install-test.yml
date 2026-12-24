@@ -1,0 +1,49 @@
+# Installs a private test image (iso.yml without "release") next to a stand-in Windows in a virtual PC, clicks through
+# the installer, starts both systems and checks an optional app (dualboot/test/install-test.sh). By hand, before a release.
+name: install-test
+on:
+  workflow_dispatch:
+    inputs:
+      image: {description: 'File name in the private folder iso/ (empty: the newest)', required: false, default: ''}
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone qemu-system-x86 ovmf gdisk dosfstools ntfs-3g libarchive-tools imagemagick libcap2-bin >/dev/null
+          sudo pip install --break-system-packages virt-firmware
+      - name: Build the helper
+        working-directory: dualboot/app
+        run: cargo build --example payload --locked
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          [ -n "${IMAGE}" ] || IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
+          echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
+      - name: Install and start both systems
+        run: sudo APPS=1 APPS_CLICK="$(cat dualboot/test/apps-click 2>/dev/null)" bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/test
+      - name: Collect
+        if: always()
+        run: sudo mkdir -p /tmp/shots && sudo cp -r /mnt/test/shots /mnt/test/*.log /mnt/test/*.txt /tmp/shots/ || true; sudo chmod -R a+rX /tmp/shots
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: install-test, path: /tmp/shots/}

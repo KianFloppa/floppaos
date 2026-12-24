@@ -5,8 +5,8 @@
 # the copied live system into a normal installed system. Live ISO only: the installer removes this package and Calamares from what it installs.
 # Sources: installer/ (see installer/README.md).
 pkgname=floppaos-installer
-pkgver=0.17
-pkgrel=2
+pkgver=0.18
+pkgrel=1
 pkgdesc="FloppaOS installer: Calamares settings, branding and helpers (live ISO only)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
@@ -19,6 +19,9 @@ package() {
   local root="${startdir}/../.."
   install -d "${pkgdir}/etc/calamares"
   cp -r "${root}/installer/calamares/." "${pkgdir}/etc/calamares/"
+  # The version it shows is FloppaOS's own (file VERSION)
+  local v; v="$(cat "${root}/VERSION")"
+  sed -i -e "s/@VERSION@/${v//-/ }/" -e "s/@SHORT@/${v%%-*}/" "${pkgdir}/etc/calamares/branding/floppaos/branding.desc"
   find "${pkgdir}/etc/calamares" -type d -exec chmod 755 {} +
   find "${pkgdir}/etc/calamares" -type f -exec chmod 644 {} +
   install -Dm755 "${root}/installer/target-cleanup.sh" "${pkgdir}/usr/lib/floppaos-installer/target-cleanup"
