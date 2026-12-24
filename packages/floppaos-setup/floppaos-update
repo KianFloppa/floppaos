@@ -4,6 +4,7 @@
 
 Shows the installed FloppaOS version and what is new in it, looks for updates (checkupdates, no password) and installs them with
 pacman -Syu through pkexec, so the desktop asks for the password in its own dialog. No terminal."""
+import fcntl
 import html
 import os
 import re
@@ -73,6 +74,18 @@ def news(since):
     return "".join(f"<li>{html.escape(l)}</li>" for l in out)
 
 
+def drives_change():
+    """Is "More space for FloppaOS" at work? It holds this lock while it does something."""
+    try:
+        with open("/run/floppaos-space.lock") as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
 def progress(log):
     """(percent, what is happening) from pacman's output."""
     total = re.search(r"^Packages \((\d+)\)", log, re.M)
@@ -124,7 +137,7 @@ class Window(QWidget):
         self.more = QPushButton("Show details", checkable=True)
         self.more.toggled.connect(self.show_details)
         self.check = QPushButton("Check for updates")
-        self.check.clicked.connect(self.check_updates)
+        self.check.clicked.connect(lambda: self.check_updates())
         self.go = QPushButton("Update now")
         self.go.setDefault(True)
         self.go.clicked.connect(self.install)
@@ -174,10 +187,14 @@ class Window(QWidget):
         p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and done(127, f"{program} is missing"))
         p.start(program, args)
 
-    def check_updates(self):
+    def check_updates(self, tries=3):
+        if drives_change():
+            self.bar.hide()
+            return self.state("More space for FloppaOS is still working.", "Updates have to wait until it is done.")
         self.state("Looking for updates...", busy=True)
         self.bar.setRange(0, 0)
         self.bar.show()
+        self.tries = tries - 1
         self.run("checkupdates", ["--nocolor"], self.checked)
 
     def checked(self, code, out):
@@ -190,10 +207,17 @@ class Window(QWidget):
         elif code == 0 and names:
             self.state("Updates available", readable(names), update=True)
         else:
-            why = (out.strip().splitlines() or ["No reason was given."])[-1]
-            self.state("Could not look for updates.", why)
+            if getattr(self, "tries", 0) > 0:   # for a few seconds after a new update the list is being swapped
+                self.state("Looking for updates...", "The update server is not ready. Trying again in a moment.", busy=True)
+                self.bar.show()
+                left = self.tries
+                return QTimer.singleShot(8000, lambda: self.check_updates(left))
+            self.state("Could not look for updates.", "Check the internet connection, then press Check for updates. "
+                       "Show details has the reason.")
 
     def install(self):
+        if drives_change():
+            return self.check_updates()
         self.installing = True
         self.state("Updating FloppaOS", "Type your password in the window that opens.", busy=True)
         self.bar.setRange(0, 0)

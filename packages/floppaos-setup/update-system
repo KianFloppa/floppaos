@@ -5,6 +5,11 @@
 umask 022
 exec >/run/floppaos-update.log 2>&1
 export LC_ALL=C
+# never while "More space for FloppaOS" changes the drives
+if [ -e /run/floppaos-space.lock ] && ! flock -n -s /run/floppaos-space.lock true; then
+  echo "error: More space for FloppaOS is still working"
+  exit 1
+fi
 pacman -Syu --noconfirm --noprogressbar --color never || exit
 # Once, after Floppa Media arrived: remove the picture viewer and video player it replaces.
 done_file=/var/lib/floppaos/removed-apps-1

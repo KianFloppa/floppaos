@@ -1,5 +1,11 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.1.6-preview
+Windows drives: files in Downloads, Documents and your other folders can be deleted and moved
+More space: shows its steps, the time left and that it is working; the Windows drive is locked meanwhile
+Update FloppaOS waits while More space is working
+File manager: "Windows drive" instead of "Basic data partition", and the installer's leftover drive is hidden
+System Settings: More space is listed as "Partition size"
 0.1.5-preview
 New app: More space for FloppaOS (bigger FloppaOS, smaller Windows, no reinstall)
 Apps: Claude, Epic Games and GPU settings (LACT) can be installed with one click
