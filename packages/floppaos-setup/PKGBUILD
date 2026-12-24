@@ -65,6 +65,7 @@ package() {
   install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
   install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
   install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg"
   install -Dm644 "${startdir}/floppaos-space.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-space.svg"
   install -Dm644 "${startdir}/floppaos-space.desktop" "${pkgdir}/usr/share/applications/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-space.desktop"

@@ -70,7 +70,8 @@ jobs:
   publish:
     # Separate from the build, so only this short job (our own script) may write releases.
     needs: build
-    if: github.ref == 'refs/heads/main'
+    # beta: only when started by hand there (docs/beta.md); it goes to a channel of its own, which no PC uses by itself
+    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: archlinux:base-devel
@@ -79,6 +80,7 @@ jobs:
     env:
       PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
       GH_TOKEN: ${{ github.token }}
+      CHANNEL: ${{ github.ref == 'refs/heads/beta' && 'beta' || 'stable' }}
     steps:
       - uses: actions/checkout@v6
       - name: Signing key there?

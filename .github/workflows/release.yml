@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Release version to publish, e.g. 0.1.0-preview'
+        description: 'Release version to publish, e.g. 0.1.8'
         required: true
       accept_failed:
         description: 'Publish even though sources-<version> has a FAILED.txt (the notes must list those packages)'

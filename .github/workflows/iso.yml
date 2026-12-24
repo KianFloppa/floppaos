@@ -5,7 +5,7 @@
 # (iso/README.md "Downloads"). This repository's runs are public, so the summary shows no download link. Only
 # the newest 3 test images are kept, so the bucket stays inside R2's free 10 GB.
 #
-# Release build ("release" = the version in the file VERSION, e.g. 0.1.0-preview): the ISO is named
+# Release build ("release" = the version in the file VERSION, e.g. 0.1.8): the ISO is named
 # floppaos-<version>-x86_64.iso and goes to the folder release/ of the bucket, which floppaos.pages.dev/download/
 # serves to everyone (functions/download/). The run also makes the draft GitHub release v<version> (checksum and
 # package lists) and the release sources-<version>, and then archives the source code of every copyleft package
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Release version (must match the file VERSION, e.g. 0.1.0-preview). Empty: a private test build.'
+        description: 'Release version (must match the file VERSION, e.g. 0.1.8). Empty: a private test build.'
         required: false
         default: ''
 

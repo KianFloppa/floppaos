@@ -8,12 +8,16 @@ pkgdesc="FloppaOS look for KDE Plasma 6: global theme with a Windows-style taskb
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later' 'GPL-2.0-or-later' 'LGPL-2.0-or-later')  # start menu: GPL-2.0+, colours: LGPL-2.0+ (Breeze Dark)
-depends=('bash' 'python' 'kconfig' 'glib2' 'plasma-workspace' 'plasma-desktop' 'plasma5support' 'kwin' 'qt6-tools' 'floppaos-common' 'floppaos-theme-parts')
+depends=('bash' 'python' 'kconfig' 'glib2' 'plasma-workspace' 'plasma-desktop' 'plasma5support' 'kwin' 'qt6-tools' 'floppaos-common' 'floppaos-theme-parts'
+         'libksysguard' 'ksystemstats' 'adwaita-fonts')
 
 package() {
   local root="${startdir}/../.."
   install -d "${pkgdir}/usr/share/plasma/look-and-feel"
   cp -r "${root}/look/global-theme/org.floppaos.desktop" "${pkgdir}/usr/share/plasma/look-and-feel/"
+  # "Living desktop": time and PC numbers on the black desktop (System Settings, Wallpaper)
+  install -d "${pkgdir}/usr/share/plasma/wallpapers"
+  cp -r "${root}/look/living-desktop/org.floppaos.living" "${pkgdir}/usr/share/plasma/wallpapers/"
   # FloppaOS Start, the Windows 11 style start menu (look/start-menu)
   install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.startmenu"
   cp -r "${root}/look/start-menu/metadata.json" "${root}/look/start-menu/contents" \

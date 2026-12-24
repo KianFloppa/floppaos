@@ -1,0 +1,185 @@
+// The living desktop itself: used on the desktop with the real numbers and in the settings as a small preview.
+// Made for OLED screens: black, few and soft pixels, and nothing stays in one place.
+// SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+
+Rectangle {
+    id: view
+    color: "black"
+    clip: true
+
+    property string look: "corner"      // clock, corner, wander, outline
+    property int place: 0               // corner: 0 bottom left, 1 bottom right, 2 top left, 3 top right
+    property color accent: "#f58220"
+    property real size: 1
+    property real brightness: 0.75
+    property bool showTime: true
+    property bool showDate: true
+    property var numbers: []
+    property bool move: true
+    property bool running: true         // false: covered by a window
+    property bool still: false          // a preview
+    property rect free: Qt.rect(0, 0, width, height)   // without the taskbar
+    property date now: new Date()
+
+    readonly property real u: Math.min(free.width, free.height * 1.7) / 100 * size
+    readonly property real s: still ? u * 2.5 : Math.max(12, u * 1.2)
+    readonly property color ink: Qt.rgba(brightness, brightness * 0.98, brightness * 0.95, 1)
+    readonly property color dim: Qt.rgba(brightness * 0.58, brightness * 0.565, brightness * 0.545, 1)
+    readonly property color line: Qt.rgba(accent.r * (0.25 + brightness * 0.75), accent.g * (0.25 + brightness * 0.75), accent.b * (0.25 + brightness * 0.75), 1)
+    readonly property string family: "Adwaita Sans"
+    readonly property string time: Qt.formatTime(now, "hh:mm")
+    readonly property string day: Qt.locale().toString(now, Qt.locale().name.startsWith("de") ? "dddd, d. MMMM" : "dddd d MMMM")
+
+    // once a minute everything glides to a slightly different place
+    property point off: Qt.point(0, 0)
+    Timer {
+        running: view.move && view.running && !view.still
+        interval: 60000
+        repeat: true
+        onTriggered: view.off = Qt.point((Math.random() * 2 - 1) * view.free.width * 0.02, (Math.random() * 2 - 1) * view.free.height * 0.02)
+    }
+
+    component Time: Digits {
+        text: view.time
+        color: view.ink
+        font.family: view.family
+        font.features: ({ "tnum": 1 })
+        still: view.still
+    }
+    component Day: Text {
+        text: view.day
+        visible: view.showDate
+        color: view.dim
+        font.family: view.family
+        font.pixelSize: view.s
+    }
+    component List: Numbers {
+        list: view.numbers
+        unit: view.s
+        accent: view.line
+        ink: view.ink
+        dim: view.dim
+        still: view.still
+        family: view.family
+    }
+
+    Item {
+        id: area
+        x: Math.round(view.free.x + (view.move ? view.off.x : 0))
+        y: Math.round(view.free.y + (view.move ? view.off.y : 0))
+        width: view.free.width
+        height: view.free.height
+        Behavior on x { NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
+        Behavior on y { NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
+
+        Loader {
+            active: view.look === "clock"
+            anchors.centerIn: parent
+            sourceComponent: Column {
+                spacing: view.u * 1.2
+                Time {
+                    visible: view.showTime
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    font.pixelSize: view.u * 16
+                    font.weight: Font.ExtraLight
+                }
+                Day { anchors.horizontalCenter: parent.horizontalCenter }
+                Item { width: 1; height: view.u * 3 }
+                List {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    columnWidth: unit * 11
+                    spacing: unit * 2.2
+                    width: Math.min(area.width * 0.9, Math.min(4, Math.max(1, list.length)) * (columnWidth + spacing) - spacing + 1)
+                }
+            }
+        }
+
+        Loader {
+            id: corner
+            active: view.look === "corner"
+            readonly property real edge: view.u * 3.4
+            readonly property bool atRight: view.place % 2 === 1
+            readonly property bool atTop: view.place > 1
+            x: Math.round(atRight ? area.width - width - edge : edge)
+            y: Math.round(atTop ? edge : area.height - height - edge)
+            sourceComponent: Column {
+                spacing: Math.round(view.s * 1.3)
+                Row {
+                    visible: view.showTime || view.showDate
+                    spacing: view.s * 0.8
+                    Time {
+                        id: smallTime
+                        visible: view.showTime
+                        font.pixelSize: Math.round(view.s * 3.2)
+                        font.weight: Font.Light
+                    }
+                    Day { y: view.showTime ? smallTime.height * 0.8 - height * 0.8 : 0 }
+                }
+                List {
+                    width: columnWidth
+                    spacing: Math.round(unit * 0.7)
+                }
+            }
+        }
+
+        Loader {
+            id: wander
+            active: view.look === "wander"
+            x: area.width * 0.58
+            y: Math.round(area.height * 0.24)
+            sourceComponent: Column {
+                spacing: Math.round(view.s * 0.9)
+                Time {
+                    visible: view.showTime
+                    font.pixelSize: Math.round(view.s * 4.4)
+                    font.weight: Font.Light
+                }
+                Day {}
+                List {
+                    width: columnWidth
+                    spacing: Math.round(unit * 0.7)
+                }
+            }
+            Timer {
+                running: wander.active && view.move && view.running && !view.still
+                interval: 60000
+                repeat: true
+                onTriggered: goElsewhere.start()
+            }
+            SequentialAnimation {
+                id: goElsewhere
+                NumberAnimation { target: wander; property: "opacity"; to: 0; duration: 1300; easing.type: Easing.InOutSine }
+                ScriptAction {
+                    script: {
+                        wander.x = area.width * 0.04 + Math.random() * Math.max(0, area.width * 0.92 - wander.width)
+                        wander.y = Math.round(area.height * 0.05 + Math.random() * Math.max(0, area.height * 0.9 - wander.height))
+                    }
+                }
+                NumberAnimation { target: wander; property: "opacity"; to: 1; duration: 1300; easing.type: Easing.InOutSine }
+            }
+        }
+
+        Loader {
+            active: view.look === "outline"
+            anchors.centerIn: parent
+            sourceComponent: Column {
+                spacing: view.u * 1.5
+                Time {
+                    visible: view.showTime
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    font.pixelSize: view.u * 24
+                    font.weight: Font.Medium
+                    outline: Math.max(view.still ? 0.6 : 1, view.u * 0.1)
+                }
+                Day { anchors.horizontalCenter: parent.horizontalCenter }
+                List {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    bars: false
+                    spacing: unit * 2
+                    width: Math.min(area.width * 0.9, rowWidth)
+                }
+            }
+        }
+    }
+}

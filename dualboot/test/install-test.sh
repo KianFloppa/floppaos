@@ -110,7 +110,17 @@ vm type testtest1 key ret sleep 40; shot 13-desktop; stop
 start windows; menu; vm key down key down sleep 1; shot 14-menu-windows; vm key ret sleep 8; shot 15-windows; stop
 if [ -n "${APPS:-}" ]; then
   say "Start with internet: the ticked apps"
-  nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 210; shot 16-online; stop
+  # the living desktop on a real Plasma, and its settings
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; mkdir -p m/home/tester/.config/autostart
+  cat > m/home/tester/living.sh <<'L'
+#!/bin/bash
+sleep 45
+gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript 'for (const d of desktops()) { d.wallpaperPlugin = "org.floppaos.living" }' > ~/living.log 2>&1
+sleep 40; systemsettings kcm_wallpaper
+L
+  printf '[Desktop Entry]\nType=Application\nName=t\nExec=bash /home/tester/living.sh\n' > m/home/tester/.config/autostart/t.desktop
+  chown -R 1000:1000 m/home/tester/living.sh m/home/tester/.config; umount m; losetup -d "${loop}"
+  nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 75; shot 17-living; sleep 60; shot 18-living-settings; sleep 85; shot 16-online; stop
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
   has() { compgen -G "m/var/lib/pacman/local/$1-[0-9]*" >/dev/null; }
   check "the ticked apps are installed" eval "has lact && has floppaos-finals-data"
@@ -119,6 +129,7 @@ if [ -n "${APPS:-}" ]; then
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"
   echo "FloppaOS version: $(cat m/usr/share/floppaos/version)"; ls m/var/lib/pacman/local | grep -E "^(floppa|lact)"
+  journalctl -D m/var/log/journal --user-unit "plasma-plasmashell*" -o cat --no-pager 2>/dev/null | grep -iE "floppaos.living|Numbers.qml|Digits.qml|View.qml" | sort | uniq -c | head; cat m/home/tester/living.log 2>/dev/null
   journalctl -D m/var/log/journal -u floppaos-chosen-apps -o cat --no-pager 2>/dev/null | tail -12
   umount m; losetup -d "${loop}"
 fi

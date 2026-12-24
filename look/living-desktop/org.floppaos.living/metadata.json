@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Description": "Time and PC numbers on a black desktop, gentle on OLED screens",
+        "Icon": "floppaos",
+        "Id": "org.floppaos.living",
+        "License": "GPL-3.0-or-later",
+        "Name": "Living desktop",
+        "Website": "https://floppaos.pages.dev"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

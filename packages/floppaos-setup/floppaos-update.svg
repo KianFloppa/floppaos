@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Update FloppaOS: an arrow going round. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <path d="M48.500 25.500 A18 18 0 1 0 50 32" fill="none" stroke="url(#o)" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M51.500 12.500 V27.500 H36.500 Z" fill="#ffab4a" stroke="#ffab4a" stroke-width="3" stroke-linejoin="round"/>
+</svg>

@@ -9,6 +9,7 @@ import html
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
@@ -66,7 +67,7 @@ def news(since):
         if not line or line.startswith("#"):
             continue
         if re.fullmatch(r"\d+\.\d+\.\d+(-\w+)?", line):
-            if line == since or (found and since is None):
+            if line.split("-")[0] == (since or "").split("-")[0] or (found and since is None):
                 break
             found = True
         else:
@@ -104,7 +105,7 @@ class Window(QWidget):
         super().__init__()
         self.installing = False
         self.setWindowTitle("Update FloppaOS")
-        self.setWindowIcon(QIcon.fromTheme("system-software-update"))
+        self.setWindowIcon(QIcon.fromTheme("floppaos-update"))
         self.resize(560, 420)
 
         icon = QLabel()
@@ -195,12 +196,19 @@ class Window(QWidget):
         self.bar.setRange(0, 0)
         self.bar.show()
         self.tries = tries - 1
-        self.run("checkupdates", ["--nocolor"], self.checked)
+        self.asked = time.monotonic()
+        QTimer.singleShot(8000, lambda asked=self.asked: self.asked == asked and not self.check.isEnabled() and self.detail.setText(
+            "The update servers answer slowly. This stops by itself after 45 seconds."))
+        # with an end: a server that does not answer kept this window searching for minutes
+        self.run("timeout", ["--kill-after=5", "45", "checkupdates", "--nocolor"], self.checked)
 
     def checked(self, code, out):
+        self.asked = 0
         self.bar.hide()
         self.log.setPlainText(out)
         names = [l.split()[0] for l in out.splitlines() if " -> " in l]
+        if code in (124, 137):
+            return self.state("The update servers did not answer.", "Nothing is wrong with your PC. Press Check for updates to try again.")
         if code == 2:
             fresh = news(None)
             self.state("Your system is up to date.", f"<b>New in {html.escape(version())}</b><ul>{fresh}</ul>" if fresh else "")

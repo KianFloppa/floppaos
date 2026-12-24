@@ -1,16 +1,18 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
-0.1.8-preview
+0.1.8
+Living desktop: time and PC numbers on the black desktop (System Settings, Wallpaper, Wallpaper type)
+Update FloppaOS stops searching when a server does not answer, and has its own icon
 Epic Games shows its logo in the taskbar
 Discord, Steam and other apps show their own icons (no more redrawn ones with a glow)
 Mouse settings: keyboards such as Wooting are no longer listed as a mouse
 More space: much faster on full Windows drives
 More space: the start screen shows how far the move is and how long it still takes
-0.1.7-preview
+0.1.7
 More space: its own icon, and it no longer promises a time that isn't true
 More space: no more false alarm about files that "can't be moved" (long recordings, for example)
 Floppa Browser 1.0.4: update button, cleaner settings and 290 MB smaller
-0.1.6-preview
+0.1.6
 Windows drives: files in Downloads, Documents and your other folders can be deleted and moved
 More space: shows its steps, the time left and that it is working; the Windows drive is locked meanwhile
 More space: uses free space that Windows made itself, without touching Windows
@@ -20,7 +22,7 @@ PDF files open in Floppa Browser, Okular is gone (Floppa Browser can't open EPUB
 Update FloppaOS waits while More space is working
 File manager: "Windows drive" instead of "Basic data partition", and the installer's leftover drive is hidden
 System Settings: More space is listed as "Partition size"
-0.1.5-preview
+0.1.5
 New app: More space for FloppaOS (bigger FloppaOS, smaller Windows, no reinstall)
 Apps: Claude, Epic Games and GPU settings (LACT) can be installed with one click
 Taskbar: Task Manager when you right-click the empty part, and "Pin to taskbar"
@@ -28,5 +30,5 @@ Task Manager: movable columns, a clear sort arrow, startup apps apart from syste
 Mouse settings: DPI and polling rate, or the reason why they are missing
 KWrite is gone, Floppad opens text files
 This window shows readable names, and what is new
-0.1.4-preview
+0.1.4
 Floppa Task Manager, Floppa Media, Floppad and Floppa Shot replace KDE's own apps

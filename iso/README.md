@@ -40,7 +40,7 @@ Write on that one bucket). Without them the workflow still builds and tests the 
 
 ## Releases
 
-1. Set the file `VERSION` to the release version (for example `0.1.0-preview`), and note the release
+1. Set the file `VERSION` to the release version (for example `0.1.8`), and note the release
    in `CHANGELOG.md`. The installer takes its version from that file. Build a private image first (`release` empty) and
    run Actions → `install-test`, which installs it in a virtual PC.
 2. Actions → `iso` → Run workflow with `release` = that version. The run builds and tests the image, uploads it to

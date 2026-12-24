@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Release version, e.g. 0.1.0-preview (its release sources-<version> must hold sources.tsv)'
+        description: 'Release version, e.g. 0.1.8 (its release sources-<version> must hold sources.tsv)'
         required: true
       only:
         description: 'Optional: only these source packages, separated by spaces (e.g. the ones in FAILED.txt)'

@@ -14,7 +14,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IN="$(cd "${1:?folder with the built packages}" && pwd)"
-TAG="packages-x86_64"
+case "${CHANNEL:-stable}" in stable) TAG="packages-x86_64" ;; beta) TAG="packages-beta-x86_64" ;; *) echo "Unknown channel"; exit 1 ;; esac
 REPO="${GITHUB_REPOSITORY:-KianFloppa/floppaos}"
 : "${PACKAGE_SIGNING_KEY:?the signing key is missing (PACKAGE_SIGNING_KEY)}"
 [ -s "${ROOT}/keyring/floppaos.gpg" ] || { echo "keyring/floppaos.gpg is missing: nothing to publish."; exit 1; }

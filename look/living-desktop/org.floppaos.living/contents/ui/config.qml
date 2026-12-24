@@ -1,0 +1,157 @@
+// Settings of the living desktop, in System Settings, Wallpaper. SPDX-License-Identifier: GPL-3.0-or-later
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kquickcontrols as KQuickControls
+
+ColumnLayout {
+    id: root
+    property var parentLayout
+    property string cfg_Style
+    property int cfg_Place
+    property alias cfg_Color: other.color
+    property int cfg_Size
+    property int cfg_Brightness
+    property alias cfg_ShowTime: timeBox.checked
+    property alias cfg_ShowDate: dateBox.checked
+    property alias cfg_ShowCpu: cpu.checked
+    property alias cfg_ShowGpu: gpu.checked
+    property alias cfg_ShowRam: ram.checked
+    property alias cfg_ShowVram: vram.checked
+    property alias cfg_ShowCpuTemp: cpuTemp.checked
+    property alias cfg_ShowGpuTemp: gpuTemp.checked
+    property alias cfg_ShowNet: net.checked
+    property alias cfg_Move: move.checked
+    property alias cfg_Pause: pause.checked
+    spacing: Kirigami.Units.largeSpacing
+
+    readonly property var example: [[cpu, "Processor", "24 %", 0.24], [gpu, "Graphics", "61 %", 0.61], [ram, "Memory", "12.6 GB", 0.4], [vram, "Video memory", "5.1 GB", 0.32],
+        [cpuTemp, "Processor heat", "48 °C", 0.33], [gpuTemp, "Graphics heat", "57 °C", 0.46], [net, "Download", "3.2 MB/s", 0.13]]
+        .filter(n => n[0].checked).map(n => ({ label: n[1], text: n[2], part: n[3] }))
+
+    GridLayout {
+        Layout.alignment: Qt.AlignHCenter
+        columns: root.width > 760 ? 4 : 2
+        columnSpacing: Kirigami.Units.largeSpacing
+        rowSpacing: Kirigami.Units.largeSpacing
+        Repeater {
+            model: [["clock", "Clock"], ["corner", "Corner"], ["wander", "Wander"], ["outline", "Outline"]]
+            QQC2.AbstractButton {
+                id: pick
+                required property var modelData
+                readonly property bool chosen: root.cfg_Style === modelData[0]
+                Layout.preferredWidth: 176
+                Layout.preferredHeight: 99 + name.implicitHeight + 8
+                Accessible.name: modelData[1]
+                onClicked: root.cfg_Style = modelData[0]
+                contentItem: Item {
+                    View {
+                        width: parent.width
+                        height: 99
+                        look: pick.modelData[0]
+                        still: true
+                        move: false
+                        place: root.cfg_Place
+                        accent: root.cfg_Color
+                        brightness: 0.45 + root.cfg_Brightness / 100 * 0.5
+                        showTime: timeBox.checked
+                        showDate: dateBox.checked
+                        numbers: root.example
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: 99
+                        color: "transparent"
+                        radius: 4
+                        border.width: pick.chosen || pick.activeFocus ? 2 : 1
+                        border.color: pick.chosen ? Kirigami.Theme.highlightColor : pick.hovered || pick.activeFocus ? Kirigami.Theme.hoverColor : Qt.alpha(Kirigami.Theme.textColor, 0.25)
+                    }
+                    QQC2.Label {
+                        id: name
+                        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                        text: pick.modelData[1]
+                        font.bold: pick.chosen
+                    }
+                }
+            }
+        }
+    }
+
+    Kirigami.FormLayout {
+        Layout.fillWidth: true
+        twinFormLayouts: root.parentLayout ?? []
+
+        QQC2.ComboBox {
+            Kirigami.FormData.label: "Place:"
+            visible: root.cfg_Style === "corner"
+            model: ["Bottom left", "Bottom right", "Top left", "Top right"]
+            currentIndex: root.cfg_Place
+            onActivated: i => root.cfg_Place = i
+        }
+        RowLayout {
+            Kirigami.FormData.label: "Color:"
+            Repeater {
+                model: ["#f58220", "#eceae7", "#5aa9ff", "#3ecfae", "#ff5d6c", "#b58cff"]
+                QQC2.AbstractButton {
+                    id: swatch
+                    required property string modelData
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    Accessible.name: "Color " + modelData
+                    onClicked: root.cfg_Color = modelData
+                    contentItem: Rectangle {
+                        radius: width / 2
+                        color: swatch.modelData
+                        border.width: Qt.colorEqual(root.cfg_Color, swatch.modelData) ? 3 : 0
+                        border.color: Kirigami.Theme.highlightColor
+                    }
+                }
+            }
+            KQuickControls.ColorButton {
+                id: other
+                dialogTitle: "Your own color"
+            }
+        }
+        QQC2.Slider {
+            Kirigami.FormData.label: "Size:"
+            from: 60; to: 160; stepSize: 10
+            value: root.cfg_Size
+            onMoved: root.cfg_Size = value
+        }
+        QQC2.Slider {
+            Kirigami.FormData.label: "Brightness:"
+            from: 20; to: 100; stepSize: 5
+            value: root.cfg_Brightness
+            onMoved: root.cfg_Brightness = value
+        }
+
+        Item { Kirigami.FormData.isSection: true }
+        GridLayout {
+            Kirigami.FormData.label: "Show:"
+            columns: 2
+            columnSpacing: Kirigami.Units.gridUnit * 1.5
+            QQC2.CheckBox { id: timeBox; text: "Time" }
+            QQC2.CheckBox { id: dateBox; text: "Date" }
+            QQC2.CheckBox { id: cpu; text: "Processor" }
+            QQC2.CheckBox { id: cpuTemp; text: "Processor heat" }
+            QQC2.CheckBox { id: gpu; text: "Graphics" }
+            QQC2.CheckBox { id: gpuTemp; text: "Graphics heat" }
+            QQC2.CheckBox { id: ram; text: "Memory" }
+            QQC2.CheckBox { id: vram; text: "Video memory" }
+            QQC2.CheckBox { id: net; text: "Download" }
+        }
+
+        Item { Kirigami.FormData.isSection: true }
+        QQC2.CheckBox {
+            id: move
+            Kirigami.FormData.label: "OLED screens:"
+            text: "Move a little every minute, so nothing burns in"
+        }
+        QQC2.CheckBox {
+            id: pause
+            Kirigami.FormData.label: "Gaming:"
+            text: "Stop while a game or a maximized window covers it"
+        }
+    }
+}
