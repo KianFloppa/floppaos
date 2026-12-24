@@ -1,0 +1,11 @@
+# "Newest FSR" of the AMD graphics page with the real GE-Proton download and a stand-in Steam folder. By hand.
+name: amd-test
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  amd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash packages/floppaos-setup/test-amd.sh real
