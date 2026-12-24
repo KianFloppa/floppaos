@@ -163,10 +163,10 @@ def neighbours():
 def windows_says(text):
     low = text.lower()
     if "hibernat" in low or "fast restart" in low or "fast startup" in low:
-        return ("Windows is only asleep, not shut down. Start Windows, choose Restart (not Shut down), pick FloppaOS "
-                "in the menu and try again.")
+        return ("Windows is only asleep: its \"Shut down\" keeps part of it for a faster start. Start Windows, choose Restart "
+                "(not Shut down) and pick FloppaOS in the menu.")
     if any(w in low for w in ("chkdsk", "inconsisten", "unclean", "dirty", "corrupt", "scheduled for check")):
-        return ("Windows has to check its drive first. Start Windows once, let it finish, choose Restart and pick "
+        return ("The Windows drive has errors. Start Windows, let it check the drive, choose Restart (not Shut down) and pick "
                 "FloppaOS in the menu.")
     if "bad sector" in low:
         return "The Windows drive has bad sectors. It is not safe to change its size."
@@ -180,9 +180,16 @@ def windows_size(win):
         s = os.statvfs(where[0])
         used = (s.f_blocks - s.f_bfree) * s.f_frsize
         return used, used + GIB
-    text = subprocess.run([RESIZE, "--info", "--no-progress-bar", win["node"]], env=ENV, capture_output=True,
-                          stdin=subprocess.DEVNULL, text=True, errors="replace")
-    text = text.stdout + text.stderr
+    def info(*more):
+        p = subprocess.run([RESIZE, "--info", *more, "--no-progress-bar", win["node"]], env=ENV, capture_output=True,
+                           stdin=subprocess.DEVNULL, text=True, errors="replace")
+        return p.stdout + p.stderr
+    text = info()
+    # "Scheduled for check" is only a mark on the drive. Every size change sets it (undo too), so waiting for Windows to take
+    # it away would allow one change per Windows start. With --force the same command still reads all tables and stops at
+    # any real error; a Windows that is only asleep is refused with and without it.
+    if "scheduled for check" in text.lower():
+        text = info("--force")
     m = re.search(r"You might resize at (\d+) bytes", text)
     if not m:
         raise Stop(windows_says(text) or "The Windows drive can't be read: " + (text.strip().splitlines() or ["?"])[-1])
@@ -305,13 +312,13 @@ def rehearse(node, size):
                                 ("/dev/shm", min(shutil.disk_usage("/dev/shm").free, memory // 2))) if free > need]
     if not places or not table or not REHEARSAL.exists():
         log(f"No room for the copy ({need // MIB} MB), using ntfsresize's dry run")
-        follow([RESIZE, "--no-action", "--force", "--size", size, node], r"([\d.]+) percent completed", 3, 20)
+        follow([RESIZE, "--no-action", "--force", "--force", "--size", size, node], r"([\d.]+) percent completed", 3, 20)
         return
     copy = Path(places[0]) / "floppaos-rehearsal.img"
     copy.unlink(missing_ok=True)
     try:
         follow(["ntfsclone", "--metadata", "--force", "--output", copy, node], r"([\d.]+) percent completed", 3, 6)
-        follow([RESIZE, "--force", "--size", size, copy], r"([\d.]+) percent completed", 6, 19, count=0.1,
+        follow([RESIZE, "--force", "--force", "--size", size, copy], r"([\d.]+) percent completed", 6, 19, count=0.1,
                env=dict(ENV, LD_PRELOAD=str(REHEARSAL)))
         follow([RESIZE, "--info", "--force", copy], r"([\d.]+) percent completed", 19, 20)   # checks all tables again
     finally:
@@ -357,7 +364,7 @@ def start(gb):
     Path("/var/lib/floppaos/partitions-before.txt").write_text(backup + "\n")
     if gb:
         size = str(new_win * sector)
-        base = [RESIZE, "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
+        base = [RESIZE, "--force", "--force", "--size", size, win["node"]]   # skips the mark (windows_size) and "are you sure?"
         step("Rehearsing the move", 3)   # writes nothing to the drive
         try:
             rehearse(win["node"], size)

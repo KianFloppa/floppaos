@@ -151,6 +151,8 @@ class Window(QWidget):
         self.open.clicked.connect(self.open_windows)
         self.again = QPushButton("Read again")
         self.again.clicked.connect(self.read)
+        self.windows = QPushButton("Restart into Windows")
+        self.windows.clicked.connect(self.into_windows)
         self.back = QPushButton("Undo")
         self.back.clicked.connect(self.undo)
         self.go = QPushButton()
@@ -163,7 +165,7 @@ class Window(QWidget):
         self.version = QLabel(f"FloppaOS {version}")
         self.version.setEnabled(False)
         buttons = QHBoxLayout()
-        for b in (self.open, self.trash, self.again):
+        for b in (self.open, self.trash, self.again, self.windows):
             buttons.addWidget(b)
         buttons.addStretch()
         buttons.addWidget(self.back)
@@ -196,6 +198,7 @@ class Window(QWidget):
             w.setVisible(choose)
         for w in (self.open, self.again):
             w.setVisible(files)
+        self.windows.hide()
         self.trash.setVisible(files and self.data.get("trash", 0) > 1 << 20)
         self.trash.setText(f"Empty trash ({self.data.get('trash', 0) / GIB:.1f} GB)")
         for w in (self.progress, self.pulse, self.alive):
@@ -239,6 +242,7 @@ class Window(QWidget):
         elif d.get("error"):
             self.page("Not possible right now", d["error"], files=False)
             self.again.show()
+            self.windows.setVisible("Start Windows" in d["error"] and Path("/usr/lib/floppaos/restart-into").exists())
         else:
             self.choose()
 
@@ -381,6 +385,10 @@ class Window(QWidget):
         self.busy = False
         self.bar.parts = []
         self.page("Done", f"FloppaOS now has {gb(self.data['after'])}.")
+
+    def into_windows(self):
+        self.run("sh", ["-c", "pkexec /usr/lib/floppaos/restart-into windows && gdbus call --session --dest org.kde.Shutdown "
+                        "--object-path /Shutdown --method org.kde.Shutdown.logoutAndReboot"], lambda *_: None)
 
     def undo(self):
         self.work("Going back", ["undo"], self.worked)
