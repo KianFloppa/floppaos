@@ -1,0 +1,51 @@
+# FINALS DATA inside a private test image's real desktop: pop-ups above a fullscreen window, scoreboard reader
+# (dualboot/test/app-test.sh, app-test-run.sh). By hand.
+name: app-test
+on:
+  workflow_dispatch:
+    inputs:
+      image: {description: 'File name in the private folder iso/ (empty: the newest)', required: false, default: ''}
+      ref: {description: 'Branch of finals-data-app', required: false, default: 'main'}
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with: {repository: KianFloppa/finals-data-app, ref: '${{ inputs.ref }}', path: app, persist-credentials: false}
+      - name: Tools
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes libwebkit2gtk-4.1-dev >/dev/null
+      - name: Build the app
+        run: cd app && cargo build --locked && strip target/debug/FinalsData && mkdir -p /tmp/files && cp target/debug/FinalsData ../dualboot/test/app-test-run.sh /tmp/files/ && mv /tmp/files/app-test-run.sh /tmp/files/run.sh
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          [ -n "${IMAGE}" ] || IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
+          echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
+      - name: Run it
+        run: sudo bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test
+      - name: Collect
+        if: always()
+        run: sudo mkdir -p /tmp/shots && sudo cp -r /mnt/test/shots /mnt/test/*.log /mnt/test/*.txt /tmp/shots/ || true; sudo chmod -R a+rX /tmp/shots
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: app-test, path: /tmp/shots/}
