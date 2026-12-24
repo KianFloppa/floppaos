@@ -1,0 +1,22 @@
+# FloppaOS: the official Claude desktop app (Anthropic's Linux beta), optional in "Apps". Only a starter: the app itself
+# may not be passed on, so claude-desktop fetches it from Anthropic, checks the signature and keeps it up to date.
+# anthropic.asc: https://downloads.claude.ai/claude-desktop/key.asc, checked 2026-12-24 against the fingerprint on
+# https://code.claude.com/docs/en/desktop-linux: 31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE
+pkgname=floppaos-claude
+pkgver=1.0
+pkgrel=1
+pkgdesc="Claude desktop app, fetched from Anthropic at the first start"
+arch=('any')
+url="https://claude.com/download"
+license=('GPL-3.0-or-later')
+depends=('floppaos-setup' 'bash' 'curl' 'gnupg' 'libarchive' 'procps-ng' 'util-linux' 'kdialog' 'gnome-keyring' 'libsecret' 'gtk3' 'nss'
+         'alsa-lib' 'libnotify' 'libxtst' 'at-spi2-core' 'libdrm' 'mesa' 'libpipewire' 'xdg-utils' 'xdg-desktop-portal' 'kde-cli-tools'
+         'libayatana-appindicator' 'bubblewrap' 'socat' 'hicolor-icon-theme')
+conflicts=('claude-desktop' 'claude-desktop-bin')
+
+package() {
+  install -Dm755 "${startdir}/claude-desktop" "${pkgdir}/usr/bin/claude-desktop"
+  install -Dm644 "${startdir}/claude-desktop.desktop" "${pkgdir}/usr/share/applications/claude-desktop.desktop"
+  install -d "${pkgdir}/usr/share/floppaos/claude"
+  sed -e '1,/^$/d' -e '/^=/,$d' "${startdir}/anthropic.asc" | base64 -d > "${pkgdir}/usr/share/floppaos/claude/anthropic.gpg"
+}

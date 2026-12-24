@@ -19,6 +19,7 @@ INSTALLER = "/usr/lib/floppaos/install-app"
 # apps that can be added with one button; install-app accepts exactly these packages
 CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
              ("GPU settings (LACT: fan, clocks, power limit)", "lact", "io.github.ilya_zlobintsev.LACT"),
+             ("Claude", "floppaos-claude", "applications-internet"),
              ("Discord", "discord", "discord"),
              ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
              ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"),
@@ -28,7 +29,7 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
 OURS = {"floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
-        "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic"}
+        "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude"}
 SYSTEM = ("floppaos-", "plasma-", "linux")
 KEEP = {"kwin", "systemsettings", "dolphin", "pacman", "base", "sudo", "systemd", "grub"}
 

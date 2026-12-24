@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# A place for apps to remember a sign-in (Secret Service), for the starters of apps that insist on one. KDE Wallet is
+# off on FloppaOS because of its password window; this one never asks. Its file is readable by the user only, not
+# encrypted. Does nothing when a password store is already running.
+busctl --user --quiet status org.freedesktop.secrets >/dev/null 2>&1 && exit 0
+command -v gnome-keyring-daemon >/dev/null || exit 0
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/keyrings"
+if [ ! -e "$dir/default" ] && [ ! -e "$dir/login.keyring" ]; then
+  umask 077
+  mkdir -p "$dir"
+  printf '[keyring]\ndisplay-name=FloppaOS\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' >"$dir/FloppaOS.keyring"
+  printf FloppaOS >"$dir/default"
+fi
+exec gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1

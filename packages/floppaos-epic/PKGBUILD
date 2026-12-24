@@ -2,12 +2,12 @@
 # itself may not be passed on, so epic-games fetches it from Epic at the first start and renews it from there.
 pkgname=floppaos-epic
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Epic Games Launcher, fetched from Epic at the first start"
 arch=('any')
 url="https://launcher.epicgames.com/"
 license=('GPL-3.0-or-later')
-depends=('bash' 'curl' 'libarchive' 'procps-ng' 'util-linux' 'kdialog' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'libayatana-appindicator'
+depends=('floppaos-setup' 'gnome-keyring' 'bash' 'curl' 'libarchive' 'procps-ng' 'util-linux' 'kdialog' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'libayatana-appindicator'
          'gst-plugins-good' 'libsecret' 'xdg-utils' 'hicolor-icon-theme')
 conflicts=('epic-games-launcher' 'epic-games-launcher-bin')
 

@@ -38,5 +38,6 @@ exec 9>&-
 
 app="$home/current/usr/bin/EpicGamesLauncher"
 [ -x "$app" ] || fail "The launcher could not be fetched from Epic. Check the internet connection and try again."
+/usr/lib/floppaos/app-keyring
 export EGL_DISABLE_SELF_UPDATE=1   # step 2 does that
 exec "$app" "$@"

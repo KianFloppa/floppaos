@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS: starts the official Claude desktop app (Anthropic's Linux beta). It comes from Anthropic's own package source
+# into the user's folder, and only after Anthropic's signature on it was checked. A new version is fetched while the
+# app runs and used from the next start on.
+set -u
+site=https://downloads.claude.ai/claude-desktop/apt/stable
+key=/usr/share/floppaos/claude/anthropic.gpg
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+home="$data/floppaos-claude"
+mkdir -p "$home"
+get() { curl -sfL --proto '=https' --proto-redir '=https' --retry 2 "$@"; }
+sum() { sha256sum "$1" | cut -d' ' -f1; }
+
+fetch() (
+  exec 9>"$home/lock"; flock -n 9 || exit 1
+  tmp=$(mktemp -d "$home/new.XXXXXX") || exit 1
+  trap 'case "$tmp" in "$home"/new.??????) rm -r -- "$tmp" ;; esac' EXIT
+  cd "$tmp" || exit 1
+  # signed list -> list of packages -> package: each names the checksum of the next
+  # (Release with its own signature file: the combined InRelease does not verify, seen 2026-12-24)
+  get --max-time 20 -o Release "$site/dists/stable/Release" && get --max-time 20 -o Release.gpg "$site/dists/stable/Release.gpg" &&
+    gpgv --quiet --keyring "$key" Release.gpg Release 2>/dev/null || exit 1
+  until=$(sed -n 's/^Valid-Until: //p' Release)
+  [ -z "$until" ] || [ "$(date -d "$until" +%s)" -gt "$(date +%s)" ] || exit 1
+  get --max-time 30 -o Packages "$site/dists/stable/main/binary-amd64/Packages" || exit 1
+  [ "$(sum Packages)" = "$(awk '/^SHA256:/{s=1;next} /^[^ ]/{s=0} s && $3=="main/binary-amd64/Packages"{print $1}' Release)" ] || exit 1
+  read -r new file sha < <(awk 'BEGIN{RS="";FS="\n"} {p=v=f=s=""; for(i=1;i<=NF;i++){split($i,a,": "); if(a[1]=="Package")p=a[2]; if(a[1]=="Version")v=a[2]; if(a[1]=="Filename")f=a[2]; if(a[1]=="SHA256")s=a[2]} if(p=="claude-desktop")print v,f,s}' Packages | sort -V | tail -n 1)
+  [[ $new =~ ^[0-9][0-9A-Za-z.+~-]*$ && $file == pool/* && $file != *..* && $sha =~ ^[0-9a-f]{64}$ ]] || exit 1
+  [ "$new" != "$(readlink "$home/current" 2>/dev/null)" ] || exit 0
+  get -o app.deb "$site/$file" && [ "$(sum app.deb)" = "$sha" ] || exit 1
+  bsdtar -xf app.deb && mkdir app && bsdtar -xf data.tar.* -C app && [ -x app/usr/lib/claude-desktop/claude-desktop ] || exit 1
+  for icon in app/usr/share/icons/hicolor/*/apps/claude-desktop.png; do
+    [ ! -e "$icon" ] || install -Dm644 "$icon" "$data/icons/${icon#app/usr/share/icons/}"
+  done
+  [ ! -e "$home/$new" ] || mv "$home/$new" before
+  mv app "$home/$new" && ln -sfn "$new" "$home/current"
+)
+
+running() { pgrep -u "$(id -u)" -f "^$home/[^ ]*/claude-desktop" >/dev/null; }
+
+if [ ! -x "$home/current/usr/lib/claude-desktop/claude-desktop" ]; then
+  kdialog --title Claude --passivepopup "Getting Claude from Anthropic (about 180 MB). It opens by itself when it is ready." 30 2>/dev/null &
+  fetch || { kdialog --title Claude --error "Claude could not be fetched from Anthropic. Check the internet connection and try again." 2>/dev/null; exit 1; }
+elif ! running; then
+  # clear away what the version before left, then look for a new one in the background
+  now=$(readlink "$home/current")
+  for old in "$home"/[0-9]*; do [ "$old" = "$home/$now" ] || [ ! -d "$old/usr/lib/claude-desktop" ] || rm -r -- "$old"; done
+  fetch >/dev/null 2>&1 &
+fi
+/usr/lib/floppaos/app-keyring
+exec "$home/$(readlink "$home/current")/usr/lib/claude-desktop/claude-desktop" --password-store=gnome-libsecret "$@"

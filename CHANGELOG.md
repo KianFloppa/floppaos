@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **Claude** in "Apps" (optional): the official desktop app (Linux beta), fetched from Anthropic with its signature checked, and kept up to date (`floppaos-claude`).
+- Claude and Epic Games remember the sign-in: a password store that never asks for a password, started only with these apps.
 - **KWrite and Kate are removed** by the update; Floppad is the text editor (`floppaos-setup` 2.2-2).
 - **More space for FloppaOS** (start menu, System Settings): makes FloppaOS bigger and Windows smaller without reinstalling, and opens the Windows drive to delete files there (`floppaos-setup` 2.2, docs/more-space.md).
 - **Epic Games** in "Apps" (optional): Epic's own launcher, their Linux preview, fetched from Epic at the first start (`floppaos-epic`).

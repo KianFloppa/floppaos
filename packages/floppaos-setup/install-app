@@ -4,7 +4,7 @@
 export LC_ALL=C
 case "$1" in
   steam) set -- vulkan-radeon lib32-vulkan-radeon steam ;;
-  discord|lact|floppaos-epic|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager) set -- "$1" ;;
+  discord|lact|floppaos-epic|floppaos-claude|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager) set -- "$1" ;;
   *) echo "Not an app from the list."; exit 2 ;;
 esac
 # a full update with it: Arch-based systems must not install on top of an outdated package list
