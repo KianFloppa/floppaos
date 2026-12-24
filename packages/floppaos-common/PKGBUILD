@@ -1,8 +1,8 @@
 # FloppaOS: files shared by the other FloppaOS packages (for now: the FloppaOS mark as an icon).
 pkgname=floppaos-common
-# FloppaOS's own version (file VERSION), so raising that file is enough for PCs to learn it.
-epoch=1
-pkgver=$(sed 's/-.*//' "${startdir:-.}/../../VERSION")
+# "1." and FloppaOS's own version (file VERSION), so raising that file is enough for PCs to learn it. (The "1." keeps it
+# above the old 0.4; an epoch would put a colon into the file name, which GitHub refuses.)
+pkgver=1.$(sed 's/-.*//' "${startdir:-.}/../../VERSION")
 pkgrel=1
 pkgdesc="FloppaOS: its version and shared files"
 arch=('any')
