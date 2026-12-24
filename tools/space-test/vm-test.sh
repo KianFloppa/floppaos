@@ -46,8 +46,11 @@ ln -s ../floppaos-space.service /r/usr/lib/systemd/system/system-update.target.w
 mkdir -p /r/home/kian; cd /r/home/kian
 head -c 1200M /dev/urandom > big.bin; ln big.bin hard.bin; ln -s big.bin soft; truncate -s 3G sparse.img
 echo hi > acl; setfacl -m u:33:r acl; setfattr -n user.note -v floppa acl; chown 1000:1000 acl
+useradd -m b; cp -r /repo /home/b/repo; chown -R b /home/b
+pacman -S --noconfirm --needed libgcrypt util-linux >/dev/null
+(cd /home/b/repo/packages/floppa-ntfsresize && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1; pacman --root /r -Udd --noconfirm ./*.pkg.tar.zst)
+ls -la /r/usr/lib/floppaos/ntfsresize
 if [ "$sb" = yes ]; then
-  useradd -m b; cp -r /repo /home/b/repo; chown -R b /home/b
   for n in floppaos-shim floppaos-secureboot; do (cd /home/b/repo/packages/$n && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1; cp ./*.pkg.tar.zst /r/root/); done
   pacman --root /r -Udd --noconfirm /r/root/*.pkg.tar.zst
 fi

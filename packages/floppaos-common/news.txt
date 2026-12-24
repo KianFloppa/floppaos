@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.1.8-preview
+More space: much faster on full Windows drives
+More space: the start screen shows how far the move is and how long it still takes
 0.1.7-preview
 More space: its own icon, and it no longer promises a time that isn't true
 More space: no more false alarm about files that "can't be moved" (long recordings, for example)

@@ -3,7 +3,7 @@
 name: space-test
 on:
   push:
-    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/rehearsal.c', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
+    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/rehearsal.c', 'packages/floppa-ntfsresize/**', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
   workflow_dispatch:
 concurrency: {group: "space-test-${{ github.ref }}", cancel-in-progress: true}
 permissions:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: |
-          docker run --rm --privileged -v "$PWD:/repo:ro" archlinux:base-devel bash -c 'pacman -Syu --noconfirm --needed ntfs-3g ntfsprogs python >/dev/null 2>&1; mkdir /w; bash /repo/tools/space-test/scattered.sh /w' | grep -v '^PCT'
+          docker run --rm --privileged -v "$PWD:/repo:ro" archlinux:base-devel bash -c 'pacman -Syu --noconfirm --needed ntfs-3g ntfsprogs python >/dev/null 2>&1; useradd -m b; cp -r /repo/packages/floppa-ntfsresize /home/b/p; chown -R b /home/b; (cd /home/b/p && pacman -S --noconfirm --needed libgcrypt util-linux >/dev/null && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1); pacman -U --noconfirm /home/b/p/*.pkg.tar.zst >/dev/null; ls -la /usr/lib/floppaos/ntfsresize; mkdir /w; bash /repo/tools/space-test/scattered.sh /w' | grep -v '^PCT'
         shell: bash
   make:
     runs-on: windows-latest

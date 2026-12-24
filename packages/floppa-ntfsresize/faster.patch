@@ -1,0 +1,96 @@
+ntfsresize: search for free clusters 64 at a time, copy up to 1 MiB at once
+
+find_free_cluster() tested one bit after the other. When the free space is in pieces of many different sizes, it goes through
+the whole bitmap once for each size, which took half an hour on a full 900 GB drive. Clusters were copied one by one.
+The result is the same, byte for byte (tools/space-test/scattered.sh compares it with the original).
+
+diff --git a/ntfsprogs/ntfsresize.c b/ntfsprogs/ntfsresize.c
+
+--- a/ntfsprogs/ntfsresize.c	2026-12-24 15:33:08.368380015 +0100
++++ b/ntfsprogs/ntfsresize.c	2026-12-24 15:33:08.377449885 +0100
+@@ -1744,6 +1744,29 @@
+ 	i = pos;
+ 
+ 	do {
++		/*
++		 * Go through 64 clusters at once while they are all in use or
++		 * all free, up to the place where the search ends or wraps.
++		 * The result is the same as from testing them one by one.
++		 */
++		while (!(i & 63) && (i + 64 < nr_vol_clusters)
++		    && ((i >= pos) || (i + 64 < pos))) {
++			u64 word;
++
++			memcpy(&word, bm->bm + (i >> 3), sizeof(word));
++			if (!word && (free_zone + 64 < items))
++				free_zone += 64;
++			else if (!~word) {
++				set_max_free_zone(free_zone, i, rle);
++				free_zone = 0;
++				if (rle->length == max_free_cluster_range)
++					break;
++			} else
++				break;
++			i += 64;
++		}
++		if (rle->length == max_free_cluster_range)
++			break;
+ 		if (!ntfs_bit_get(bm->bm, i)) {
+ 			if (++free_zone == items) {
+ 				set_max_free_zone(free_zone, i + 1, rle);
+@@ -1905,19 +1928,30 @@
+ 
+ static void copy_clusters(ntfs_resize_t *resize, s64 dest, s64 src, s64 len)
+ {
+-	s64 i;
++	s64 i, n, max, bytes;
+ 	char *buff;
+ 	ntfs_volume *vol = resize->vol;
+ 
+-	buff = (char*)ntfs_malloc(vol->cluster_size);
++	/* up to 1 MiB at once; source and destination never overlap */
++	max = (1 << 20) / vol->cluster_size;
++	if (max < 1)
++		max = 1;
++	if (max > len)
++		max = len;
++	buff = (char*)ntfs_malloc(max * vol->cluster_size);
+ 	if (!buff)
+ 		perr_exit("ntfs_malloc");
+ 
+-	for (i = 0; i < len; i++) {
++	for (i = 0; i < len; i += n) {
++
++		n = len - i;
++		if (n > max)
++			n = max;
++		bytes = n * vol->cluster_size;
+ 
+ 		lseek_to_cluster(vol, src + i);
+ 
+-		if (read_all(vol->dev, buff, vol->cluster_size) == -1) {
++		if (read_all(vol->dev, buff, bytes) == -1) {
+ 			perr_printf("Failed to read from the disk");
+ 			if (errno == EIO)
+ 				printf("%s", bad_sectors_warning_msg);
+@@ -1926,15 +1960,17 @@
+ 
+ 		lseek_to_cluster(vol, dest + i);
+ 
+-		if (write_all(vol->dev, buff, vol->cluster_size) == -1) {
++		if (write_all(vol->dev, buff, bytes) == -1) {
+ 			perr_printf("Failed to write to the disk");
+ 			if (errno == EIO)
+ 				printf("%s", bad_sectors_warning_msg);
+ 			exit(1);
+ 		}
+ 
+-		resize->relocations++;
+-		progress_update(&resize->progress, resize->relocations);
++		for (bytes = n; bytes; bytes--) {
++			resize->relocations++;
++			progress_update(&resize->progress, resize->relocations);
++		}
+ 	}
+ 	free(buff);
+ }

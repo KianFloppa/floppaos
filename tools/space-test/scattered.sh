@@ -34,6 +34,16 @@ for l, n in at.items():
 P
 (cd m; find . -type f -print0 | sort -z | xargs -0 sha256sum) > sums; umount m
 before="$(sha256sum < w.img)"; bad=0
+# FloppaOS's quicker ntfsresize must do exactly what the original does
+fast=/usr/lib/floppaos/ntfsresize
+if [ -x "${fast}" ]; then
+  for size in 270000000 280000000 300000000 350000000; do
+    cp --sparse=always w.img one.img; cp --sparse=always w.img two.img
+    "$(command -v ntfsresize)" --force --no-progress-bar --size $size one.img < /dev/null >/dev/null; "${fast}" --force --no-progress-bar --size $size two.img < /dev/null >/dev/null
+    if cmp one.img two.img; then echo "ok    the quicker ntfsresize gives the same drive at ${size}"; else echo "FAIL  different at ${size}"; bad=1; fi
+  done
+  rm one.img two.img
+fi
 # the throwaway copy must not store the contents of moved files (here 90 MB, on a real drive maybe 90 GB)
 ntfsclone --metadata --force --output meta.img w.img >/dev/null 2>&1; small=$(du -m meta.img | cut -f1)
 LD_PRELOAD="$PWD/rehearsal.so" ntfsresize --force --no-progress-bar --size 280000000 meta.img < /dev/null >/dev/null 2>&1

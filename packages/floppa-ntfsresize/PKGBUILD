@@ -1,0 +1,32 @@
+# FloppaOS: ntfsresize (ntfs-3g) with a quicker search for free space (faster.patch), for "More space for FloppaOS". Next to
+# Arch's own, not in its place: only the program itself, in /usr/lib/floppaos, with its library built in.
+pkgname=floppa-ntfsresize
+pkgver=2026.11.30
+pkgrel=1
+pkgdesc="ntfsresize that finds free space faster, for More space for FloppaOS"
+arch=('x86_64')
+url="https://github.com/tuxera/ntfs-3g"
+license=('GPL-2.0-or-later')
+depends=('glibc')
+makedepends=('libgcrypt' 'util-linux')
+options=('!debug')
+source=("ntfs-3g-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz" 'faster.patch')
+sha256sums=('3a86ffaac5a10aa7f432de43b30be25777c233ec3108d1b2787ca004f7a467d3' '19fee0f9f1f7218ffd17621f5422fd7bb22f73b250106f2ff01111cbc6a8b39c')
+
+prepare() {
+  cd "ntfs-3g-${pkgver}"
+  patch -p1 -i ../faster.patch
+  ./autogen.sh
+}
+
+build() {
+  cd "ntfs-3g-${pkgver}"
+  ./configure --prefix=/usr --disable-shared --enable-static --disable-ntfs-3g --disable-library-install
+  make -C include
+  make -C libntfs-3g
+  make -C ntfsprogs ntfsresize
+}
+
+package() {
+  install -Dm755 "ntfs-3g-${pkgver}/ntfsprogs/ntfsresize" "${pkgdir}/usr/lib/floppaos/ntfsresize"
+}
