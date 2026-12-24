@@ -153,10 +153,17 @@ if [ -n "${MEASURE:-}" ]; then
   printf '[Unit]\nAfter=graphical.target\n[Service]\nType=simple\nExecStart=/usr/local/bin/measure.sh\n' > m/etc/systemd/system/measure.service
   printf '[Timer]\nOnBootSec=20\n[Install]\nWantedBy=timers.target\n' > m/etc/systemd/system/measure.timer
   mkdir -p m/etc/systemd/system/timers.target.wants; ln -s /etc/systemd/system/measure.timer m/etc/systemd/system/timers.target.wants/
+  # what is in the clipboard, and whether Floppa Shot itself is still open, every 5 seconds
+  cat > m/home/tester/clip.sh <<'L'
+#!/bin/bash
+while sleep 5; do echo "$(date +%T) open=$(pgrep -fc 'floppa-shot --capture') $(floppa-shot --save-clipboard /home/tester/clip.png)"; sync; done > ~/clip.log 2>&1
+L
+  printf '[Desktop Entry]\nType=Application\nName=t\nExec=bash /home/tester/clip.sh\n' > m/home/tester/.config/autostart/t.desktop
+  chown -R 1000:1000 m/home/tester/clip.sh m/home/tester/.config
   umount m; losetup -d "${loop}"
   # the first login sets things up, so it does not count; the second one is measured
-  for n in 1 2; do nic=user,model=virtio-net-pci start "idle$n"; vm sleep 60 type testtest1 key ret sleep "$([ $n = 1 ] && echo 60 || echo 270)"; shot "30-idle$n"; vm key print sleep 5; shot "31-print$n"; vm drag 300,200 900,600 sleep 4; shot "32-area$n"; stop; done
-  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; cp m/var/log/measure-*.txt .; cat "$(ls m/var/log/measure-*.txt | tail -1)"
+  for n in 1 2; do nic=user,model=virtio-net-pci start "idle$n"; vm sleep 60 type testtest1 key ret sleep "$([ $n = 1 ] && echo 60 || echo 270)"; shot "30-idle$n"; vm key print sleep 5; shot "31-print$n"; vm drag 300,200 900,600 sleep 4; shot "32-area$n"; vm sleep 25; stop; done
+  loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m; cp m/var/log/measure-*.txt .; cat "$(ls m/var/log/measure-*.txt | tail -1)"; tail -12 m/home/tester/clip.log; cp m/home/tester/clip.png shots/ || true
   umount m; losetup -d "${loop}"; exit "${bad}"
 fi
 start floppaos; menu; shot 11-menu; vm key ret sleep 60; shot 12-login
