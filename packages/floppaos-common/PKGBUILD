@@ -1,17 +1,19 @@
 # FloppaOS: files shared by the other FloppaOS packages (for now: the FloppaOS mark as an icon).
 pkgname=floppaos-common
-pkgver=0.4
-pkgrel=2
-pkgdesc="FloppaOS: shared files (the FloppaOS icon)"
+# FloppaOS's own version (file VERSION), so raising that file is enough for PCs to learn it.
+epoch=1
+pkgver=$(sed 's/-.*//' "${startdir:-.}/../../VERSION")
+pkgrel=1
+pkgdesc="FloppaOS: its version and shared files"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
 install=floppaos-common.install
-# Carries FloppaOS's version (file VERSION): raise pkgrel or pkgver with every release, or PCs do not learn it.
 
 package() {
   local root="${startdir}/../.."
   install -Dm644 "${root}/look/assets/floppaos-start.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos.svg"
   install -Dm644 "${startdir}/50-floppaos-audio.conf" "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/50-floppaos-audio.conf"
   install -Dm644 "${root}/VERSION" "${pkgdir}/usr/share/floppaos/version"
+  install -Dm644 "${startdir}/news.txt" "${pkgdir}/usr/share/floppaos/news.txt"
 }

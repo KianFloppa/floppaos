@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """FloppaOS Update: the window behind "Update FloppaOS" (start menu and System Settings).
 
-Shows the installed FloppaOS version, looks for updates (checkupdates, no password) and installs them with
+Shows the installed FloppaOS version and what is new in it, looks for updates (checkupdates, no password) and installs them with
 pacman -Syu through pkexec, so the desktop asks for the password in its own dialog. No terminal."""
+import html
 import os
 import re
 import sys
@@ -16,6 +17,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit, 
 
 VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
 LOG = Path(os.environ.get("FLOPPAOS_UPDATE_LOG", "/run/floppaos-update.log"))
+NEWS = Path(os.environ.get("FLOPPAOS_NEWS", "/usr/share/floppaos/news.txt"))
 HELPER = os.environ.get("FLOPPAOS_UPDATE_HELPER", "/usr/lib/floppaos/update-system")
 
 
@@ -24,6 +26,51 @@ def version():
         return VERSION_FILE.read_text().strip()
     except OSError:
         return "unknown"
+
+
+SYSTEM = "FloppaOS system"
+NAMES = {"floppaos-task-manager": "Task Manager", "floppaos-mouse": "Mouse settings", "floppaos-look": "Taskbar and look",
+         "floppaos-theme-parts": "Taskbar and look", "floppaos-shot": "Floppa Shot", "floppaos-notepad": "Floppad",
+         "floppaos-media": "Floppa Media", "floppaos-launcher": "Floppa Launcher", "floppaos-chat": "FloppaChat",
+         "floppaos-streamchat": "Floppa StreamChat", "floppaos-finals-data": "FINALS DATA", "floppa-studio": "Floppa Studio",
+         "floppa-browser": "Floppa Browser", "floppaos-epic": "Epic Games", "floppaos-claude": "Claude", "lact": "GPU settings (LACT)",
+         "steam": "Steam", "discord": "Discord", "mesa": "Graphics driver", "vulkan-radeon": "Graphics driver",
+         "plasma-desktop": "Desktop", "plasma-workspace": "Desktop", "kwin": "Desktop"}
+
+
+def readable(packages):
+    """What the user knows by name first; the rest is only counted."""
+    names, rest = [], 0
+    for p in packages:
+        name = NAMES.get(p) or (SYSTEM if p.startswith("floppaos-") else "Linux kernel" if p.split("-")[0] == "linux"
+                                and "firmware" not in p and "headers" not in p else None)
+        if name is None:
+            rest += 1
+        elif name not in names:
+            names.append(name)
+    names.sort(key=lambda n: n != SYSTEM)
+    if rest:
+        names.append(f"{rest} other system part{'s' if rest != 1 else ''}" if names else f"{rest} system part{'s' if rest != 1 else ''}")
+    return ", ".join(names)
+
+
+def news(since):
+    """The lines of news.txt for every version above `since` (all of the newest one when `since` is unknown)."""
+    out, found = [], False
+    try:
+        lines = NEWS.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        if not line or line.startswith("#"):
+            continue
+        if re.fullmatch(r"\d+\.\d+\.\d+(-\w+)?", line):
+            if line == since or (found and since is None):
+                break
+            found = True
+        else:
+            out.append(line)
+    return "".join(f"<li>{html.escape(l)}</li>" for l in out)
 
 
 def progress(log):
@@ -138,10 +185,10 @@ class Window(QWidget):
         self.log.setPlainText(out)
         names = [l.split()[0] for l in out.splitlines() if " -> " in l]
         if code == 2:
-            self.state("Your system is up to date.")
+            fresh = news(None)
+            self.state("Your system is up to date.", f"<b>New in {html.escape(version())}</b><ul>{fresh}</ul>" if fresh else "")
         elif code == 0 and names:
-            shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
-            self.state(f"{len(names)} update{'s' if len(names) != 1 else ''} available", shown, update=True)
+            self.state("Updates available", readable(names), update=True)
         else:
             why = (out.strip().splitlines() or ["No reason was given."])[-1]
             self.state("Could not look for updates.", why)
@@ -187,9 +234,9 @@ class Window(QWidget):
         self.refresh_version()
         if code == 0:
             now = version()
-            self.state("Your system is up to date.",
-                       (f"FloppaOS {self.before} is now {now}. " if now != self.before else "")
-                       + "Restart the PC to finish.")
+            fresh = news(self.before) if now != self.before else ""
+            self.state("Done. Restart the PC to finish.",
+                       f"<b>New in {html.escape(now)}</b><ul>{fresh}</ul>" if fresh else "")
         elif code in (126, 127) and not self.new_log():
             self.state("Nothing was changed.", out.strip() or "The password was not accepted.", update=True)
         else:

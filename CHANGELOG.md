@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.1.5-preview (2026-12-24, update)
+
+The system's version now moves with updates, not only with new images: raise `VERSION` and add lines to
+`packages/floppaos-common/news.txt`, and "Update FloppaOS" shows both.
+
+- **Update FloppaOS** shows readable names instead of package names, and what is new.
 - **Claude** in "Apps" (optional): the official desktop app (Linux beta), fetched from Anthropic with its signature checked, and kept up to date (`floppaos-claude`).
 - Claude and Epic Games remember the sign-in: a password store that never asks for a password, started only with these apps.
 - **KWrite and Kate are removed** by the update; Floppad is the text editor (`floppaos-setup` 2.2-2).

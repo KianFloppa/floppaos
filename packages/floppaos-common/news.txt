@@ -1,0 +1,12 @@
+# What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
+# Raise the file VERSION with every update that adds something here.
+0.1.5-preview
+New app: More space for FloppaOS (bigger FloppaOS, smaller Windows, no reinstall)
+Apps: Claude, Epic Games and GPU settings (LACT) can be installed with one click
+Taskbar: Task Manager when you right-click the empty part, and "Pin to taskbar"
+Task Manager: movable columns, a clear sort arrow, startup apps apart from system parts
+Mouse settings: DPI and polling rate, or the reason why they are missing
+KWrite is gone, Floppad opens text files
+This window shows readable names, and what is new
+0.1.4-preview
+Floppa Task Manager, Floppa Media, Floppad and Floppa Shot replace KDE's own apps
