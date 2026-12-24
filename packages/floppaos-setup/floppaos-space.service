@@ -1,0 +1,16 @@
+# Moves FloppaOS to its new place at the start after "More space for FloppaOS" (systemd's offline update mode: only
+# when /system-update exists, and before anything else runs). It restarts the PC itself when it is done.
+[Unit]
+Description=Moving FloppaOS to its new place
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target system-update-pre.target
+Before=system-update.target
+ConditionPathExists=/var/lib/floppaos/space.json
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/space move
+StandardOutput=journal+console
+TimeoutStartSec=infinity

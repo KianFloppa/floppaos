@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Tests "More space for FloppaOS" (packages/floppaos-setup/space) in a virtual PC with real restarts, on a Windows drive
+# that a real Windows made. Usage (root, /dev/kvm): vm-test.sh <ntfs partition image> <folder> <secureboot: yes|no>
+# Leaves <folder>/windows.img (the smaller Windows drive) for a real Windows to check.
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+ntfs="$(realpath "$1")" repo="$(cd "$(dirname "$0")/../.." && pwd)" sb="$3"
+mkdir -p "$2"; cd "$2"
+say() { echo; echo "== $*"; }
+bad=0; check() { local t="$1"; shift; if "$@"; then echo "ok    $t"; else echo "FAIL  $t"; bad=1; fi; }
+winsize=$(stat -c %s "${ntfs}")
+[ -f key ] || ssh-keygen -q -t ed25519 -N '' -f key
+
+say "Disk: EFI, reserved, Windows, installer, FloppaOS, recovery"
+truncate -s $((winsize + 14 * 1024 * 1024 * 1024)) disk.raw
+sgdisk -n1:1MiB:+100MiB -t1:ef00 -n2:0:+16MiB -t2:0c01 -n3:0:+$((winsize / 1024))KiB -t3:0700 -n4:0:+512MiB -t4:0700 \
+  -n5:0:+10GiB -t5:8300 -c5:FloppaOS -n6:0:+500MiB -t6:2700 disk.raw >/dev/null
+loop="$(losetup -Pf --show disk.raw)"
+mkfs.fat -F32 "${loop}p1" >/dev/null; mkfs.fat -F32 -n FLOPPASETUP "${loop}p4" >/dev/null; mkntfs -q -Q -L Recovery "${loop}p6"
+dd if="${ntfs}" of="${loop}p3" bs=4M conv=sparse status=none
+mkfs.ext4 -q -L FloppaOS "${loop}p5"
+sha256sum < "${loop}p6" > recovery.sum
+mkdir -p r; mount "${loop}p5" r; mkdir -p r/boot/efi; mount "${loop}p1" r/boot/efi
+cat > setup.sh <<'S'
+set -euo pipefail
+sb="$1"
+pacman -Syu --noconfirm --needed arch-install-scripts base-devel >/dev/null
+extra=(); [ "$sb" = no ] || extra=(sbsigntools mokutil openssl)
+pacstrap -c /r base linux mkinitcpio grub efibootmgr os-prober openssh rsync ntfs-3g python udisks2 sudo "${extra[@]}" >/dev/null 2>&1
+genfstab -U /r | grep -v swap > /r/etc/fstab
+echo floppa > /r/etc/hostname; echo 'NAME="FloppaOS"
+PRETTY_NAME="FloppaOS"
+ID=floppaos
+ID_LIKE=arch' > /r/etc/os-release
+printf 'GRUB_DISABLE_OS_PROBER=false\nGRUB_TIMEOUT=3\nGRUB_CMDLINE_LINUX_DEFAULT="console=ttyS0"\nGRUB_TERMINAL="serial console"\nGRUB_SERIAL_COMMAND="serial"\nGRUB_DISTRIBUTOR=FloppaOS\nGRUB_DEFAULT=0\n' > /r/etc/default/grub
+printf '[Match]\nName=en*\n[Network]\nDHCP=yes\n' > /r/etc/systemd/network/a.network
+arch-chroot /r systemctl enable -q sshd systemd-networkd
+install -Dm600 /w/key.pub /r/root/.ssh/authorized_keys
+p=/repo/packages/floppaos-setup
+install -Dm755 $p/space /r/usr/lib/floppaos/space
+install -Dm644 $p/floppaos-space.service /r/usr/lib/systemd/system/floppaos-space.service
+mkdir -p /r/usr/lib/systemd/system/system-update.target.wants
+ln -s ../floppaos-space.service /r/usr/lib/systemd/system/system-update.target.wants/
+# things a plain copy could get wrong
+mkdir -p /r/home/kian; cd /r/home/kian
+head -c 1200M /dev/urandom > big.bin; ln big.bin hard.bin; ln -s big.bin soft; truncate -s 3G sparse.img
+echo hi > acl; setfacl -m u:33:r acl; setfattr -n user.note -v floppa acl; chown 1000:1000 acl
+if [ "$sb" = yes ]; then
+  useradd -m b; cp -r /repo /home/b/repo; chown -R b /home/b
+  for n in floppaos-shim floppaos-secureboot; do (cd /home/b/repo/packages/$n && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1; cp ./*.pkg.tar.zst /r/root/); done
+  arch-chroot /r bash -c 'pacman -Udd --noconfirm /root/*.pkg.tar.zst'
+fi
+arch-chroot /r grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=FloppaOS --no-nvram --force
+mkdir -p /r/boot/efi/EFI/BOOT; cp /r/boot/efi/EFI/FloppaOS/grubx64.efi /r/boot/efi/EFI/BOOT/BOOTX64.EFI
+arch-chroot /r grub-mkconfig -o /boot/grub/grub.cfg 2>&1 | tail -4
+[ "$sb" = no ] || arch-chroot /r bash -c 'echo 12345678 > /c; floppaos-secureboot setup --code-file /c || true; ls -la /var/lib/floppaos-secureboot /boot/efi/EFI/*'
+S
+docker run --rm --privileged -v /dev:/dev -v "$PWD/r:/r:rshared" -v "$PWD:/w" -v "${repo}:/repo:ro" archlinux:base-devel bash /w/setup.sh "${sb}"
+if [ "${sb}" = yes ]; then cp r/boot/efi/EFI/FloppaOS/shimx64.efi r/boot/efi/EFI/BOOT/BOOTX64.EFI 2>/dev/null || true; cp r/boot/efi/EFI/FloppaOS/grubx64.efi r/boot/efi/EFI/BOOT/ || true; fi
+(cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img) > files.sum
+umount -R r; losetup -d "${loop}"
+cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd; cp --sparse=always disk.raw first.raw
+
+up() {
+  qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 4096 -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive if=pflash,format=raw,file=vars.fd -drive file=disk.raw,format=raw,if=none,id=d,discard=unmap -device nvme,drive=d,serial=floppa \
+    -display none -serial "file:serial-$1.log" -monitor unix:mon.sock,server,nowait -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22 & pid=$!
+}
+vm() { ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=4 root@127.0.0.1 "$@"; }
+ready() { for _ in $(seq 1 90); do vm true 2>/dev/null && return 0; sleep 2; done; echo "The virtual PC does not answer"; tail -c 3000 serial-*.log; return 1; }
+off() { vm systemctl poweroff || true; wait "${pid}" || true; }
+kill_power() { kill -9 "${pid}"; wait "${pid}" 2>/dev/null || true; }
+stage() { vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("stage"), d.get("error",""), d.get("problem",""))'; }
+root() { vm findmnt -nvo SOURCE /; }
+reboot_vm() { vm 'sync; systemctl reboot' || true; sleep 8; ready; }
+same() { vm 'cd /home/kian && sha256sum -c -' < files.sum >/dev/null; }
+
+say "1. Sizes"
+up one; ready; vm /usr/lib/floppaos/space status; vm lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTUUID
+gb="$(vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.load(sys.stdin); g=1<<30; print(-(-d["min"]//g)+1)')"
+check "too much is refused" bash -c "! ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 /usr/lib/floppaos/space start 9999"
+check "Windows drive in use is refused" vm 'mkdir -p /w; mount -t ntfs3 /dev/nvme0n1p3 /w; cd /w; ! /usr/lib/floppaos/space start 5; cd /; umount /w 2>/dev/null; true'
+
+say "2. Make room (${gb} GB), then undo"
+vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
+vm 'grep -E "^(STEP|ERROR)" /run/floppaos-space.log'; check "waits for the restart" test "$(stage)" = "copied  "
+vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
+check "undo leaves no trace" vm 'test ! -e /system-update -a ! -e /var/lib/floppaos/space.json'
+check "undo: Windows has all space up to FloppaOS" vm 'sfdisk -J /dev/nvme0n1 | python3 -c "import json,sys; p={int(x[\"node\"][-1]):x for x in json.load(sys.stdin)[\"partitiontable\"][\"partitions\"]}; assert p[3][\"start\"]+p[3][\"size\"]==p[5][\"start\"]"'
+check "undo: starts" reboot_vm
+vm ntfsresize --info --force --no-progress-bar /dev/nvme0n1p3 | tail -3
+off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
+
+say "3. Power cut while moving"
+up two; ready; vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
+vm 'echo changed after the first copy > /home/kian/late; rm /home/kian/acl; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
+cp files.sum files-late.sum; vm 'sync; systemctl reboot' || true
+for _ in $(seq 1 120); do grep -aq "rsync -aHAXS.*--checksum" serial-two.log && break; sleep 0.5; done; sleep 2; kill_power
+check "the power was cut in the middle" bash -c '! grep -aq "^moved" serial-two.log'
+up three; ready
+check "still runs from the old place" test "$(root)" = /dev/nvme0n1p5; echo "$(stage)"
+check "files are complete" same
+vm /usr/lib/floppaos/space undo || { vm cat /run/floppaos-space.log; exit 1; }
+off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
+(loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" r; cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img > ../../../files.sum; cd ../../..; umount r; losetup -d "${loop}")
+
+say "4. The whole way"
+up four; ready; before="$(vm sfdisk -J /dev/nvme0n1)"
+vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
+vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
+vm 'sync; systemctl reboot' || true; sleep 25; ready
+tail -c 2500 serial-four.log
+check "runs from the new place" test "$(root)" = /dev/nvme0n1p7; echo "$(stage)"
+check "files are complete" same
+check "changes made after the first copy are there" vm 'grep -q changed /home/kian/late'
+check "hard links, sparse files, ACLs, attributes and owners" vm 'cd /home/kian; [ $(stat -c %i big.bin) = $(stat -c %i hard.bin) ] && [ $(stat -c %b sparse.img) -lt 100 ] && getfacl -p acl | grep -q "user:33:r" && getfattr -n user.note acl | grep -q floppa && [ $(stat -c %u acl) = 1000 ]'
+check "capabilities" vm 'getcap /usr/bin/newuidmap | grep -q setuid'
+check "the menu still offers the old copy" vm 'grep -q "on /dev/nvme0n1p5" /boot/grub/grub.cfg'
+vm /usr/lib/floppaos/space finish || { vm cat /run/floppaos-space.log; exit 1; }
+after="$(vm sfdisk -J /dev/nvme0n1)"; vm lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTUUID; vm df -h /
+check "partitions as planned" python3 - "${before}" "${after}" "${gb}" <<'P'
+import json, sys
+b, a = ({int(p["node"].rsplit("p", 1)[1]): p for p in json.loads(x)["partitiontable"]["partitions"]} for x in sys.argv[1:3])
+end = lambda p: p["start"] + p["size"]
+assert sorted(a) == [1, 2, 3, 6, 7], sorted(a)
+assert all(a[n] == b[n] for n in (1, 2, 6)), "another partition changed"
+assert a[3]["start"] == b[3]["start"] and end(a[3]) == a[7]["start"] and end(a[7]) == end(b[5])
+assert abs(b[3]["size"] - a[3]["size"] - int(sys.argv[3]) * 2097152) <= 2048
+assert a[7]["uuid"] == b[5]["uuid"], "the Windows app would not find FloppaOS"
+assert a[3]["uuid"] == b[3]["uuid"]
+P
+check "FloppaOS has the space" vm "[ \$(df --output=size -BG / | tail -1 | tr -dc 0-9) -ge $((9 + gb)) ]"
+check "starts again" reboot_vm; check "from the new place" test "$(root)" = /dev/nvme0n1p7
+check "files are complete" same; vm journalctl -b -p err --no-pager | tail -5; echo "$(stage)"
+off
+loop="$(losetup -Pf --show disk.raw)"
+check "FloppaOS's file system has no errors" e2fsck -fn "${loop}p7"
+check "the recovery partition is unchanged" bash -c "[ \"\$(sha256sum < ${loop}p6)\" = \"\$(cat recovery.sum)\" ]"
+dd if="${loop}p3" of=windows.img bs=4M conv=sparse status=none; losetup -d "${loop}"
+exit "${bad}"

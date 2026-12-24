@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Gives FloppaOS more of the disk and Windows less, without reinstalling. Root helper of the window floppaos-space.
+
+The disk is [Windows C:] [FloppaOS] (dualboot/README.md). A Linux file system can only grow at its end, and moving one
+to the left in place is lost if the power goes in the middle. So nothing is moved in place:
+
+  start GB   1. Windows' file system is made smaller (ntfsresize, first as a dry run), then its partition
+             2. a new partition fills the space between Windows and FloppaOS; FloppaOS is copied into it while running
+  move       3. at the next start, before the desktop (systemd's offline update mode): copy what changed, compare
+                every file's content, then point the start menu at the new copy. The old one is still complete.
+  finish     4. running from the new copy: delete the old partition, grow the new one over its place (online)
+  undo          running from the old copy: use it again, delete the new one, give the space back to Windows
+
+The new partition ends up with the old one's unique id and the same end, so the Windows app still knows it.
+Every step checks that the partitions are exactly the ones it expects and stops without writing otherwise.
+"""
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+STATE = Path("/var/lib/floppaos/space.json")
+LOG = Path("/run/floppaos-space.log")
+NEW, OLD = Path("/run/floppaos-space/new"), Path("/run/floppaos-space/old")
+TRIGGER = Path("/system-update")
+GIB, MIB = 1 << 30, 1 << 20
+WINDOWS_FREE = 15 * GIB   # stays free on C:
+SPARE = 3 * GIB           # the new partition holds FloppaOS's files plus this
+LINUX, BASIC = "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+ENV = dict(os.environ, LC_ALL="C", PATH="/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/sbin:/bin")
+
+
+class Stop(Exception):
+    """Something is not as expected; the text is shown to the user."""
+
+
+def log(text):
+    print(text, flush=True)
+
+
+def run(*cmd, check=True, ok=(0,)):
+    log("$ " + " ".join(map(str, cmd)))
+    p = subprocess.run(list(map(str, cmd)), env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True, errors="replace")
+    if p.stdout.strip():
+        log(p.stdout.strip()[-4000:])
+    if check and p.returncode not in ok:
+        raise Stop(f"{cmd[0]} stopped with an error: {(p.stdout.strip().splitlines() or ['no reason given'])[-1]}")
+    return p.stdout
+
+
+def out(*cmd):
+    return subprocess.run(list(map(str, cmd)), env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          errors="replace").stdout.strip()
+
+
+def follow(cmd, pattern, frm, to, ok=(0,)):
+    """Runs a long command and turns its own percentage into PCT lines between frm and to."""
+    log("$ " + " ".join(map(str, cmd)))
+    p = subprocess.Popen(list(map(str, cmd)), env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT)
+    text, last = b"", -1
+    while chunk := os.read(p.stdout.fileno(), 65536):
+        text = (text + chunk)[-8000:]
+        found = re.findall(pattern, text.decode(errors="replace"))
+        if found:
+            now = int(frm + (to - frm) * min(100.0, float(found[-1])) / 100)
+            if now != last:
+                last = now
+                log(f"PCT {now}")
+    if p.wait() not in ok:
+        lines = [l for l in re.split(r"[\r\n]+", text.decode(errors="replace")) if l.strip() and not re.search(pattern, l)]
+        log("\n".join(lines[-25:]))
+        raise Stop(f"{cmd[0]} stopped with an error: {(lines or ['no reason given'])[-1].strip()}")
+    return text.decode(errors="replace")
+
+
+def step(text, pct):
+    log(f"STEP {text}")
+    log(f"PCT {pct}")
+
+
+# ---- the disk ----
+
+def table(disk):
+    t = json.loads(out("sfdisk", "--json", disk) or "{}").get("partitiontable") or {}
+    if t.get("label") != "gpt":
+        raise Stop("This only works on a disk with a GPT partition table.")
+    parts = sorted(t["partitions"], key=lambda p: p["start"])
+    for p in parts:
+        p["number"] = int(re.search(r"(\d+)$", p["node"]).group(1))
+        p["end"] = p["start"] + p["size"]      # first sector after it
+        p["uuid"], p["type"] = p["uuid"].upper(), p["type"].upper()
+    return int(t.get("sectorsize", 512)), parts
+
+
+def by_uuid(parts, wanted):
+    found = [p for p in parts if p["uuid"] == wanted.upper()]
+    if len(found) != 1:
+        raise Stop("A partition is not where it was. Nothing was changed.")
+    return found[0]
+
+
+def blkid(node, tag):
+    return out("blkid", "-p", "-o", "value", "-s", tag, node)
+
+
+def mounted(node):
+    return [l for l in out("findmnt", "-rn", "-o", "TARGET", "-S", node).splitlines() if l]
+
+
+def root_part():
+    """(disk, the partition FloppaOS runs from)"""
+    node, fs = out("findmnt", "-nvo", "SOURCE", "/"), out("findmnt", "-no", "FSTYPE", "/")
+    if fs != "ext4" or out("lsblk", "-ndo", "TYPE", node) != "part":
+        raise Stop("FloppaOS is not on a plain ext4 partition here, so its size can't be changed with this.")
+    if not Path("/sys/firmware/efi").is_dir():
+        raise Stop("This needs a PC that starts with UEFI.")
+    return "/dev/" + out("lsblk", "-ndo", "PKNAME", node), node
+
+
+def neighbours():
+    """The disk, sector size, all partitions, FloppaOS's own, Windows' and the installer's (None once it is deleted)."""
+    disk, node = root_part()
+    sector, parts = table(disk)
+    me = next(p for p in parts if p["node"] == node)
+    if me["type"] != LINUX:
+        raise Stop("FloppaOS's partition has an unexpected type.")
+    left = [p for p in parts if p["end"] <= me["start"]]
+    setup = None
+    if left and blkid(left[-1]["node"], "LABEL") == "FLOPPASETUP" and blkid(left[-1]["node"], "TYPE") == "vfat":
+        setup = left.pop()
+    win = left[-1] if left else None
+    if not win or win["type"] != BASIC or blkid(win["node"], "TYPE") not in ("ntfs", "BitLocker"):
+        raise Stop("There is no Windows drive directly in front of FloppaOS on this disk.")
+    if blkid(win["node"], "TYPE") == "BitLocker":
+        raise Stop("The Windows drive is encrypted with BitLocker. Turn BitLocker off in Windows first.")
+    return disk, sector, parts, me, win, setup
+
+
+def windows_says(text):
+    low = text.lower()
+    if "hibernat" in low or "fast restart" in low or "fast startup" in low:
+        return ("Windows is only asleep, not shut down. Start Windows, choose Restart (not Shut down), pick FloppaOS "
+                "in the menu and try again.")
+    if any(w in low for w in ("chkdsk", "inconsisten", "unclean", "dirty", "corrupt", "scheduled for check")):
+        return ("Windows has to check its drive first. Start Windows once, let it finish, choose Restart and pick "
+                "FloppaOS in the menu.")
+    if "bad sector" in low:
+        return "The Windows drive has bad sectors. It is not safe to change its size."
+    return None
+
+
+def windows_size(win):
+    """(bytes used on C:, smallest size C: could have, in which way it was found)"""
+    where = mounted(win["node"])
+    if where:
+        s = os.statvfs(where[0])
+        used = (s.f_blocks - s.f_bfree) * s.f_frsize
+        return used, used + GIB
+    text = subprocess.run(["ntfsresize", "--info", "--no-progress-bar", win["node"]], env=ENV, capture_output=True,
+                          stdin=subprocess.DEVNULL, text=True, errors="replace")
+    text = text.stdout + text.stderr
+    m = re.search(r"You might resize at (\d+) bytes", text)
+    if not m:
+        raise Stop(windows_says(text) or "The Windows drive can't be read: " + (text.strip().splitlines() or ["?"])[-1])
+    return int(m.group(1)), int(m.group(1))
+
+
+def load():
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save(s, at=Path("/")):
+    f = at / STATE.relative_to("/")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    with open(tmp, "w") as h:
+        json.dump(s, h)
+        h.flush()
+        os.fsync(h.fileno())
+    tmp.chmod(0o644)
+    tmp.replace(f)
+
+
+def root_used():
+    s = os.statvfs("/")
+    return (s.f_blocks - s.f_bfree) * s.f_frsize, s.f_bavail * s.f_frsize
+
+
+def status():
+    s = load()
+    disk, node = root_part()
+    sector, parts = table(disk)
+    here = next(p for p in parts if p["node"] == node)
+    used, free = root_used()
+    r = {"stage": "none", "floppaos": {"size": here["size"] * sector, "used": used, "free": free}}
+    if s and (here["start"] == s["new"]["start"] or s["new"]["uuid"] in [p["uuid"] for p in parts]):
+        # new: runs from the new copy. old: could, but runs from the old one. copied: waits for the restart.
+        # making: stopped halfway (power cut), the copy is not usable.
+        r["stage"] = "new" if here["start"] == s["new"]["start"] else "old" if s["stage"] == "moved" else s["stage"]
+        if r["stage"] == "copied" and not TRIGGER.is_symlink():
+            r["stage"] = "failed"
+        r["problem"] = s.get("problem", "")
+        r["after"] = (s["old"]["size"] + s["new"]["size"]) * sector
+        return r
+    disk, sector, parts, me, win, setup = neighbours()
+    wused, wmin = windows_size(win)
+    gap = (me["start"] - win["end"]) * sector
+    wsize = win["size"] * sector
+    r["windows"] = {"size": wsize, "used": wused, "node": win["node"], "mounted": mounted(win["node"])}
+    r["min"] = max(0, used + SPARE - gap)              # the copy has to fit in the new space
+    r["max"] = max(0, wsize - wmin - WINDOWS_FREE)
+    r["gap"] = gap
+    trash = 0
+    for where in r["windows"]["mounted"]:
+        for t in Path(where).glob(".Trash-*"):
+            trash += int((out("du", "-sb", t) or "0").split()[0])
+    r["trash"] = trash
+    return r
+
+
+def reread(disk, *change):
+    """Tells the kernel about one changed partition while others on the disk are in use."""
+    run("partx", *change, disk, check=False)
+    run("udevadm", "settle")
+
+
+def sfdisk(disk, *args, text=None):
+    cmd = ["sfdisk", "--no-reread", "--no-tell-kernel", "--force", "--lock", *map(str, args)]
+    log("$ " + " ".join(cmd) + (f"   <- {text}" if text else ""))
+    p = subprocess.run(cmd, env=ENV, input=text or "", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    log(p.stdout.strip()[-2000:])
+    if p.returncode:
+        raise Stop("The partition table could not be changed.")
+
+
+def on_battery():
+    kinds = {}
+    for d in Path("/sys/class/power_supply").glob("*"):
+        try:
+            if (d / "scope").exists() and (d / "scope").read_text().strip() == "Device":
+                continue   # a mouse or headset
+            kinds.setdefault((d / "type").read_text().strip(), []).append((d / "online").read_text().strip() if (d / "online").exists() else "")
+        except OSError:
+            pass
+    return "Battery" in kinds and "1" not in kinds.get("Mains", []) + kinds.get("USB", [])
+
+
+def start(gb):
+    if load() and status()["stage"] != "none":
+        raise Stop("A change is already under way. Finish or undo it first.")
+    if on_battery():
+        raise Stop("Plug in the charger first.")
+    if Path("/var/lib/pacman/db.lck").exists():
+        raise Stop("An update is running. Wait until it is done.")
+    if "casefold" in out("dumpe2fs", "-h", out("findmnt", "-nvo", "SOURCE", "/")):
+        raise Stop("FloppaOS's file system uses a feature this can't copy yet.")
+    step("Checking the Windows drive", 1)
+    disk, sector, parts, me, win, setup = neighbours()
+    for where in mounted(win["node"]):
+        run("umount", where, check=False)
+    if mounted(win["node"]):
+        raise Stop("The Windows drive is in use. Close all windows and programs that use it (also Steam) and try again.")
+    wused, wmin = windows_size(win)
+    used, _ = root_used()
+    align = MIB // sector
+    new_win = (win["size"] - gb * GIB // sector) // align * align
+    new_start = win["start"] + new_win
+    new_start = -(-new_start // align) * align
+    new_win = new_start - win["start"]
+    new_size = me["start"] - new_start
+    if new_win * sector < wmin + WINDOWS_FREE or new_win >= win["size"]:
+        raise Stop("Windows needs more space than that would leave. Choose less or delete more files.")
+    if new_size * sector < used + SPARE:
+        raise Stop("FloppaOS's files don't fit in the new space. Choose more.")
+    size = str(new_win * sector)
+    base = ["ntfsresize", "--force", "--size", size, win["node"]]   # --force only skips the "are you sure?"
+    follow([*base[:1], "--no-action", *base[1:]], r"([\d.]+) percent completed", 1, 5)
+    backup = out("sfdisk", "--dump", disk)
+    Path("/var/lib/floppaos").mkdir(parents=True, exist_ok=True)
+    Path("/var/lib/floppaos/partitions-before.txt").write_text(backup + "\n")
+    step("Making Windows smaller", 5)
+    follow(base, r"([\d.]+) percent completed", 5, 30)
+    sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={new_win}\n")
+    reread(disk, "--update", "--nr", win["number"])
+    if setup:   # our own installer partition, not needed any more
+        for where in mounted(setup["node"]):
+            run("umount", where)
+        sfdisk(disk, "--delete", disk, setup["number"])
+        reread(disk, "--delete", "--nr", setup["number"])
+    step("Making the new space for FloppaOS", 31)
+    number = next(n for n in range(1, 129) if n not in [p["number"] for p in parts])
+    keep = lambda p: {k: p[k] for k in ("uuid", "start", "size", "number")}
+    s = {"stage": "making", "disk": disk, "old": keep(me), "windows": dict(keep(win), size=new_win),
+         "new": {"uuid": str(uuid.uuid4()).upper(), "start": new_start, "size": new_size, "number": number}}
+    save(s)   # before the partition exists, so that undo knows it after a power cut
+    sfdisk(disk, "-N", number, disk, text=f"start={new_start}, size={new_size}, type={LINUX}, uuid={s['new']['uuid']}, name=\"FloppaOS\"\n")
+    reread(disk, "--add", "--nr", number)
+    _, after = table(disk)
+    new = by_uuid(after, s["new"]["uuid"])
+    check = by_uuid(after, win["uuid"])
+    if (new["start"], new["end"], check["end"]) != (new_start, me["start"], new_start) or by_uuid(after, me["uuid"])["start"] != me["start"]:
+        raise Stop("The partitions are not as planned. FloppaOS and Windows still start as before.")
+    s["copy"] = copy_id(new["node"])
+    save(s)
+    step("Copying FloppaOS (you can keep using the PC)", 33)
+    mount(new["node"])
+    try:
+        copy(33, 98, ok=(0, 24))   # 24: files that went away meanwhile; the second copy fixes everything
+        run("sync")
+    finally:
+        unmount()
+    s["stage"] = "copied"
+    save(s)
+    arm()
+    step("Ready. Restart the PC to finish.", 100)
+
+
+def copy_id(node):
+    run("wipefs", "--all", node)
+    run("mkfs.ext4", "-q", "-L", "FloppaOS", node)
+    fs = blkid(node, "UUID")
+    if not fs:
+        raise Stop("The new space could not be prepared.")
+    return fs
+
+
+def arm():
+    if TRIGGER.is_symlink() or TRIGGER.exists():
+        raise Stop("Another update is already waiting for a restart. Restart once and try again.")
+    TRIGGER.symlink_to(STATE)
+
+
+def mount(node):
+    for d in (NEW, OLD):
+        d.mkdir(parents=True, exist_ok=True)
+    run("mount", node, NEW)
+    run("mount", "--bind", "/", OLD)   # the root partition alone, also what lies under other mounts
+    run("mount", "--make-private", OLD)
+
+
+def unmount():
+    for d in (NEW, OLD):
+        if out("findmnt", "-rn", "-o", "TARGET", "-M", d):
+            run("umount", "--recursive", d)
+
+
+def copy(frm, to, *extra, ok=(0,)):
+    follow(["rsync", "-aHAXS", "--one-file-system", "--numeric-ids", "--delete", "--exclude=/lost+found",
+            "--exclude=/system-update", "--info=progress2", "--no-inc-recursive", *extra, f"{OLD}/", f"{NEW}/"],
+           r"(\d+)%", frm, to, ok)
+
+
+def splash(text):
+    if shutil.which("plymouth"):
+        subprocess.run(["plymouth", "display-message", "--text=" + text], check=False, stderr=subprocess.DEVNULL)
+
+
+def esp():
+    for p in ("/boot/efi", "/efi", "/boot"):
+        if out("findmnt", "-no", "FSTYPE", "-M", p) == "vfat":
+            return p
+    raise Stop("The EFI partition is not mounted.")
+
+
+def boot_from(root):
+    """Makes the PC's FloppaOS start entry load the system at root (/ or the mounted new copy)."""
+    efi = esp()
+    loader, fallback = Path(efi, "EFI/FloppaOS/grubx64.efi"), Path(efi, "EFI/BOOT/BOOTX64.EFI")
+    ours = fallback.exists() and loader.exists() and fallback.read_bytes() == loader.read_bytes()
+    pre = []
+    if root != Path("/"):
+        for d in ("dev", "proc", "sys", "run"):
+            run("mount", "--rbind", f"/{d}", root / d)
+            run("mount", "--make-rslave", root / d)
+        run("mount", "--bind", efi, str(root) + efi)
+        pre = ["chroot", root]
+    run(*pre, "grub-mkconfig", "-o", "/boot/grub/grub.cfg")
+    if (root / "var/lib/floppaos-secureboot/MOK.key").exists():
+        run(*pre, "floppaos-secureboot", "update")
+    else:
+        run(*pre, "grub-install", "--target=x86_64-efi", f"--efi-directory={efi}", "--bootloader-id=FloppaOS", "--force")
+    if ours:
+        shutil.copyfile(loader, fallback)
+    run("sync")
+
+
+def move():
+    """Runs instead of the desktop at the start after start(). Whatever goes wrong: the old copy still starts."""
+    if not TRIGGER.is_symlink() or os.readlink(TRIGGER) != str(STATE):
+        return                        # somebody else's update
+    TRIGGER.unlink()                  # first, so that a problem can't come back at every start
+    s = load()
+    try:
+        if s.get("stage") != "copied":
+            raise Stop("There is nothing to move.")
+        disk, node = root_part()
+        _, parts = table(disk)
+        new, old = by_uuid(parts, s["new"]["uuid"]), by_uuid(parts, s["old"]["uuid"])
+        if old["node"] != node or blkid(new["node"], "UUID") != s["copy"]:
+            raise Stop("FloppaOS did not start from the place that was copied.")
+        splash("Moving FloppaOS. Do not turn off the PC.")
+        mount(new["node"])
+        try:
+            copy(0, 100, "--checksum")   # compares the content of every file
+            left = out("rsync", "-aHAXn", "--one-file-system", "--numeric-ids", "--delete", "--exclude=/lost+found",
+                       "--exclude=/system-update", "--exclude=/var/log", "--exclude=/var/lib/systemd", "--exclude=/run",
+                       "--out-format=%i %n", f"{OLD}/", f"{NEW}/")
+            changed = [l for l in left.splitlines() if l.startswith((">f", "*deleting", "cL"))]
+            if changed:
+                raise Stop("The copy is not the same as the original: " + changed[0])
+            was, fstab = blkid(node, "UUID"), NEW / "etc/fstab"
+            text = fstab.read_text()
+            if len(re.findall(rf"^\s*UUID={re.escape(was)}\s+/\s", text, re.M)) != 1:
+                raise Stop("FloppaOS's list of drives (fstab) looks different than expected.")
+            fstab.write_text(text.replace(was, s["copy"]))
+            s["stage"] = "moved"
+            save(s, NEW)
+            save(s)
+            boot_from(NEW)
+        finally:
+            unmount()
+        log("moved")
+    except Exception as e:  # noqa: BLE001 - always leave a reason for the window
+        log(f"ERROR {e}")
+        s["stage"], s["problem"] = "copied", str(e)
+        save(s)
+        try:
+            boot_from(Path("/"))
+        except Exception as again:  # noqa: BLE001
+            log(f"ERROR start menu: {again}")
+    run("systemctl", "--no-block", "reboot", check=False)
+
+
+def finish():
+    s = load()
+    disk, node = root_part()
+    sector, parts = table(disk)
+    here = next(p for p in parts if p["node"] == node)
+    if not s or here["uuid"] != s["new"]["uuid"]:
+        raise Stop("FloppaOS does not run from the new place. Nothing was changed.")
+    old = by_uuid(parts, s["old"]["uuid"])
+    if [old[k] for k in ("start", "size", "number")] != [s["old"][k] for k in ("start", "size", "number")] \
+            or here["end"] != old["start"] or here["start"] != s["new"]["start"]:
+        raise Stop("The partitions are not as expected. Nothing was changed.")
+    for where in mounted(old["node"]):
+        run("umount", where)
+    step("Joining the old and the new space", 20)
+    sfdisk(disk, "--delete", disk, old["number"])
+    reread(disk, "--delete", "--nr", old["number"])
+    size = old["end"] - here["start"]
+    sfdisk(disk, "-N", here["number"], disk, text=f"start={here['start']}, size={size}\n")
+    reread(disk, "--update", "--nr", here["number"])
+    step("Growing FloppaOS", 50)
+    if int(out("blockdev", "--getsize64", node)) != size * sector:
+        raise Stop("The PC has not noticed the new size yet. Restart it and press Finish again.")
+    grow_last(s, disk, node, here["number"])
+
+
+def grow_last(s, disk, node, number):
+    run("resize2fs", node)
+    # the old partition's id: the Windows app finds FloppaOS by it
+    sfdisk(disk, "--part-uuid", disk, number, s["old"]["uuid"])
+    STATE.unlink(missing_ok=True)
+    step("Updating the start menu", 80)
+    run("grub-mkconfig", "-o", "/boot/grub/grub.cfg", check=False)
+    step("Done", 100)
+
+
+def resume_finish():
+    """finish() was cut off after the old partition was deleted: only the growing is left."""
+    s = load()
+    disk, node = root_part()
+    sector, parts = table(disk)
+    here = next(p for p in parts if p["node"] == node)
+    if not s or here["start"] != s["new"]["start"] or s["old"]["uuid"] in [p["uuid"] for p in parts if p is not here]:
+        return False
+    end = s["old"]["start"] + s["old"]["size"]
+    if any(here["end"] <= p["start"] < end for p in parts):
+        return False
+    step("Growing FloppaOS", 50)
+    if here["end"] != end:
+        sfdisk(disk, "-N", here["number"], disk, text=f"start={here['start']}, size={end - here['start']}\n")
+    reread(disk, "--update", "--nr", here["number"])
+    grow_last(s, disk, node, here["number"])
+    return True
+
+
+def undo():
+    s = load()
+    disk, node = root_part()
+    sector, parts = table(disk)
+    here = next(p for p in parts if p["node"] == node)
+    if s.get("stage") not in ("copied", "moved", "making") or here["uuid"] != s["old"]["uuid"]:
+        raise Stop("FloppaOS runs from the new place already, so this can't be undone here.")
+    new, win = by_uuid(parts, s["new"]["uuid"]), by_uuid(parts, s["windows"]["uuid"])
+    if (new["start"], new["end"], win["end"]) != (s["new"]["start"], here["start"], new["start"]):
+        raise Stop("The partitions are not as expected. Nothing was changed.")
+    if TRIGGER.is_symlink() and os.readlink(TRIGGER) == str(STATE):
+        TRIGGER.unlink()
+    step("Using the old place again", 10)
+    for where in mounted(new["node"]) + mounted(win["node"]):
+        run("umount", where)
+    if s["stage"] != "making":
+        boot_from(Path("/"))
+    step("Giving the space back to Windows", 50)
+    sfdisk(disk, "--delete", disk, new["number"])
+    reread(disk, "--delete", "--nr", new["number"])
+    sfdisk(disk, "-N", win["number"], disk, text=f"start={win['start']}, size={here['start'] - win['start']}\n")
+    reread(disk, "--update", "--nr", win["number"])
+    STATE.unlink(missing_ok=True)
+    run("ntfsresize", "--force", "--force", win["node"])
+    run("grub-mkconfig", "-o", "/boot/grub/grub.cfg", check=False)
+    step("Done", 100)
+
+
+def empty_trash():
+    _, _, _, _, win, _ = neighbours()
+    for where in mounted(win["node"]):
+        for t in Path(where).glob(".Trash-*"):
+            if t.is_dir() and not t.is_symlink():
+                run("rm", "-rf", "--one-file-system", "--", t)
+
+
+def main():
+    if os.geteuid() != 0:
+        sys.exit("run as root")
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what in ("", "status"):   # also the password-free helper space-status
+        try:
+            print(json.dumps(status()))
+        except Stop as e:
+            print(json.dumps({"stage": "none", "error": str(e)}))
+        return
+    lock = open("/run/floppaos-space.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("already running")
+    os.umask(0o022)
+    if what != "move":
+        fd = os.open(LOG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)   # the window reads this file
+        os.dup2(fd, 1)
+        os.dup2(fd, 2)
+    log(time.strftime("%F %T ") + " ".join(sys.argv[1:]))
+    try:
+        if what == "start" and len(sys.argv) == 3 and sys.argv[2].isdigit():
+            start(int(sys.argv[2]))
+        elif what == "move":
+            move()
+        elif what == "finish":
+            resume_finish() or finish()
+        elif what == "undo":
+            undo()
+        elif what == "empty-trash":
+            empty_trash()
+        else:
+            sys.exit("usage: space status | start GB | move | finish | undo | empty-trash")
+    except Stop as e:
+        log(f"ERROR {windows_says(str(e)) or e}")
+        sys.exit(1)
+    except Exception as e:  # noqa: BLE001
+        log(f"ERROR Something unexpected went wrong: {e}")
+        raise
+
+
+if __name__ == "__main__":
+    main()

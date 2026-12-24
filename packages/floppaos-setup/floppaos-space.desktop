@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=More space for FloppaOS
+Comment=Make FloppaOS bigger and Windows smaller, without reinstalling
+Exec=floppaos-space
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Settings;
+Keywords=partition;disk;space;resize;Windows;storage;Speicher;

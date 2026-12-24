@@ -1,14 +1,15 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=2.1
-pkgrel=6
+pkgver=2.2
+pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
-depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent')
+depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
+         'ntfs-3g' 'rsync' 'e2fsprogs' 'udisks2' 'grub')
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'vulkan-tools: PC check: Vulkan (vulkaninfo)'
@@ -41,6 +42,17 @@ package() {
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"
   install -Dm644 "${startdir}/default-apps" "${pkgdir}/usr/share/floppaos/default-apps"
+  # "More space for FloppaOS": FloppaOS bigger, Windows smaller, without reinstalling (docs/more-space.md)
+  install -Dm755 "${startdir}/floppaos-space" "${pkgdir}/usr/bin/floppaos-space"
+  install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
+  install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
+  install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
+  install -Dm644 "${startdir}/floppaos-space.desktop" "${pkgdir}/usr/share/applications/floppaos-space.desktop"
+  install -Dm644 "${startdir}/floppaos-space-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-space.desktop"
+  install -Dm644 "${startdir}/floppaos-space-autostart.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-space.desktop"
+  install -Dm644 "${startdir}/floppaos-space.service" "${pkgdir}/usr/lib/systemd/system/floppaos-space.service"
+  install -d "${pkgdir}/usr/lib/systemd/system/system-update.target.wants"
+  ln -s ../floppaos-space.service "${pkgdir}/usr/lib/systemd/system/system-update.target.wants/floppaos-space.service"
   # FloppaOS PC check: read-only hardware report (pc-check/), also on the live desktop of the ISO.
   install -Dm755 "${root}/pc-check/floppaos-pc-check.py" "${pkgdir}/usr/bin/floppaos-pc-check"
   install -Dm644 "${root}/pc-check/floppaos-pc-check.desktop" "${pkgdir}/usr/share/applications/floppaos-pc-check.desktop"

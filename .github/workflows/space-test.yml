@@ -1,0 +1,90 @@
+# Tests "More space for FloppaOS": a real Windows makes a drive, a virtual PC changes the sizes (with restarts and a
+# power cut), and a real Windows checks the drive and every file afterwards.
+name: space-test
+on:
+  push:
+    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: A Windows drive with files all over it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          "create vdisk file=D:\w.vhd maximum=32768 type=expandable`nselect vdisk file=D:\w.vhd`nattach vdisk`nconvert gpt noerr`ncreate partition primary`nformat fs=ntfs label=Windows quick`nassign letter=W" | Set-Content d.txt
+          diskpart /s d.txt
+          mkdir W:\small,W:\big,W:\packed,W:\Windows | Out-Null
+          $r=[Random]::new(7); $b=[byte[]]::new(64MB)
+          # fill, then delete most, so that files lie at the end of the drive
+          1..180 | ForEach-Object { $r.NextBytes($b); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
+          fsutil file createnew W:\pagefile.sys 6442450944 | Out-Null
+          181..320 | ForEach-Object { $r.NextBytes($b); [IO.File]::WriteAllBytes("W:\big\$_.bin",$b) }
+          1..320 | Where-Object { $_ % 9 } | ForEach-Object { Remove-Item "W:\big\$_.bin" }
+          1..15000 | ForEach-Object { [IO.File]::WriteAllText("W:\small\ä file $_.txt", ("line $_ " * ($_ % 400 + 1))) }
+          Copy-Item C:\Windows\System32\*.dll W:\packed -ErrorAction SilentlyContinue
+          compact /c /s:W:\packed /i /q | Out-Null
+          Set-Content W:\small\streams.txt 'main'; Set-Content W:\small\streams.txt -Stream hidden -Value 'second stream'
+          fsutil usn createjournal m=33554432 a=4194304 W: | Out-Null
+          Get-ChildItem W:\big,W:\small,W:\packed -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } | Sort-Object | Set-Content sums.txt -Encoding utf8
+          Get-Volume W; (Get-PartitionSupportedSize -DriveLetter W).SizeMin/1GB
+          "select vdisk file=D:\w.vhd`ndetach vdisk" | Set-Content d.txt; diskpart /s d.txt
+          Move-Item D:\w.vhd .
+      - uses: actions/upload-artifact@v6
+        with: {name: windows-drive, path: "w.vhd\nsums.txt", retention-days: 1, compression-level: 1}
+  change:
+    needs: make
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy: {fail-fast: false, matrix: {secureboot: ['no', 'yes']}}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with: {name: windows-drive, path: in}
+      - name: Change the sizes in a virtual PC
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf gdisk dosfstools ntfs-3g acl attr >/dev/null
+          qemu-img convert -f vpc -O raw in/w.vhd w.raw; rm in/w.vhd
+          read -r s n < <(sfdisk -J w.raw | python3 -c 'import json,sys; p=[x for x in json.load(sys.stdin)["partitiontable"]["partitions"] if x["type"].startswith("EBD0")][0]; print(p["start"],p["size"])')
+          dd if=w.raw of=ntfs.img bs=1M iflag=skip_bytes,count_bytes skip=$((s*512)) count=$((n*512)) conv=sparse status=none; rm w.raw
+          sudo bash tools/space-test/vm-test.sh ntfs.img work ${{ matrix.secureboot }}
+          sudo chown "$USER" work/windows.img
+          # back into a disk that Windows can attach
+          n=$(stat -c %s work/windows.img); truncate -s $((n + 34*1048576)) out.raw
+          sgdisk -n1:1MiB:+$((n/1024))KiB -t1:0700 out.raw >/dev/null
+          dd if=work/windows.img of=out.raw bs=1M seek=1 conv=notrunc,sparse status=none
+          qemu-img convert -f raw -O vpc -o subformat=dynamic,force_size=on out.raw out.vhd; ls -la out.vhd
+      - if: always()
+        run: sudo tail -c 6000 work/serial-*.log || true
+      - uses: actions/upload-artifact@v6
+        with: {name: "changed-${{ matrix.secureboot }}", path: out.vhd, retention-days: 1, compression-level: 1}
+  windows-check:
+    needs: change
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: windows-drive, path: in}
+      - uses: actions/download-artifact@v8
+        with: {name: changed-no, path: out}
+      - name: Windows checks its drive and every file
+        shell: pwsh
+        run: |
+          $f=(Resolve-Path out\out.vhd).Path
+          "select vdisk file=$f`nattach vdisk" | Set-Content d.txt; diskpart /s d.txt; Start-Sleep 5
+          $p=Get-Disk | Where-Object Location -like '*out.vhd*' | Get-Partition | Where-Object Type -eq 'Basic'
+          if(-not $p.DriveLetter -or $p.DriveLetter -eq [char]0){ $p | Add-PartitionAccessPath -AccessPath 'W:\' } elseif($p.DriveLetter -ne 'W'){ $p | Set-Partition -NewDriveLetter W }
+          Get-Volume W
+          chkdsk W: /f; "first check: $LASTEXITCODE"
+          chkdsk W:; if($LASTEXITCODE -ne 0){ throw "Windows still finds errors ($LASTEXITCODE)" }
+          Get-ChildItem W:\big,W:\small,W:\packed -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" } | Sort-Object | Set-Content now.txt -Encoding utf8
+          $a=Get-Content in\sums.txt; $b=Get-Content now.txt; "$($a.Count) files before, $($b.Count) after"
+          if(Compare-Object $a $b){ throw 'Files are different' }
+          if((Get-Content W:\small\streams.txt -Stream hidden) -ne 'second stream'){ throw 'The second stream is gone' }
+          "Every file is the same."
+          exit 0

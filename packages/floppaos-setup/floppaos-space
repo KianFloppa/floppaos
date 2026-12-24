@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""More space for FloppaOS: the window that makes FloppaOS bigger and Windows smaller, without reinstalling.
+
+It also opens the Windows drive, so files can be deleted there first. The work is done by /usr/lib/floppaos/space
+(pkexec); reading the sizes needs no password (space-status). --login: only opens when there is something to finish."""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QColor, QIcon, QPainter
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton,
+                             QSlider, QVBoxLayout, QWidget)
+
+HELPER = os.environ.get("FLOPPAOS_SPACE_HELPER", "/usr/lib/floppaos/space")
+STATUS = os.environ.get("FLOPPAOS_SPACE_STATUS", "/usr/lib/floppaos/space-status")
+LOG = Path(os.environ.get("FLOPPAOS_SPACE_LOG", "/run/floppaos-space.log"))
+GIB = 1 << 30
+WINDOWS, FLOPPAOS = "#3b82c4", "#e8883a"
+
+
+def gb(n):
+    return f"{n / GIB:.0f} GB"
+
+
+class Bar(QWidget):
+    """The two drives next to each other: used space solid, free space light."""
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumHeight(58)
+        self.parts = []
+
+    def show_parts(self, *parts):
+        self.parts = parts   # (name, size, used, colour)
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        total, x = sum(s for _, s, _, _ in self.parts) or 1, 0.0
+        for name, size, used, colour in self.parts:
+            w = self.width() * size / total
+            light, solid = QColor(colour), QColor(colour)
+            light.setAlpha(70)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(light)
+            p.drawRoundedRect(int(x), 0, int(w) - 4, self.height(), 6, 6)
+            p.setBrush(solid)
+            p.drawRoundedRect(int(x), 0, max(6, int((w - 4) * min(1, used / size))), self.height(), 6, 6)
+            p.setPen(self.palette().windowText().color())
+            p.drawText(int(x) + 10, 0, int(w) - 16, self.height(), Qt.AlignmentFlag.AlignVCenter, f"{name}\n{gb(size)}")
+            x += w
+
+
+class Window(QWidget):
+    def __init__(self, login):
+        super().__init__()
+        self.login, self.busy, self.data = login, False, {}
+        self.setWindowTitle("More space for FloppaOS")
+        self.setWindowIcon(QIcon.fromTheme("drive-harddisk"))
+        self.resize(620, 440)
+
+        self.title = QLabel("Reading the drive...")
+        f = self.title.font()
+        f.setPointSize(f.pointSize() + 6)
+        f.setBold(True)
+        self.title.setFont(f)
+        self.title.setWordWrap(True)
+        self.text = QLabel()
+        self.text.setWordWrap(True)
+        self.bar = Bar()
+        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider.valueChanged.connect(self.moved)
+        self.choice = QLabel()
+        f = self.choice.font()
+        f.setPointSize(f.pointSize() + 2)
+        self.choice.setFont(f)
+        self.choice.setWordWrap(True)
+        self.backup = QCheckBox("I have a backup of my important files")
+        self.backup.toggled.connect(lambda on: self.go.setEnabled(on))
+        self.progress = QProgressBar()
+
+        self.trash = QPushButton("Empty trash")
+        self.trash.clicked.connect(self.empty_trash)
+        self.open = QPushButton("Open Windows drive")
+        self.open.clicked.connect(self.open_windows)
+        self.again = QPushButton("Read again")
+        self.again.clicked.connect(self.read)
+        self.back = QPushButton("Undo")
+        self.back.clicked.connect(self.undo)
+        self.go = QPushButton()
+        self.go.setDefault(True)
+        self.go.clicked.connect(self.act)
+        buttons = QHBoxLayout()
+        for b in (self.open, self.trash, self.again):
+            buttons.addWidget(b)
+        buttons.addStretch()
+        buttons.addWidget(self.back)
+        buttons.addWidget(self.go)
+
+        box = QVBoxLayout(self)
+        box.setContentsMargins(24, 24, 24, 20)
+        box.setSpacing(12)
+        for w in (self.title, self.bar, self.text, self.slider, self.choice, self.backup, self.progress):
+            box.addWidget(w)
+        box.addStretch()
+        box.addLayout(buttons)
+        self.timer = QTimer(self, interval=300, timeout=self.follow)
+        self.read()
+
+    # ---- pages ----
+
+    def page(self, title, text="", go="", choose=False, back="", files=False):
+        self.title.setText(title)
+        self.text.setText(text)
+        self.text.setVisible(bool(text))
+        self.go.setText(go)
+        self.go.setVisible(bool(go))
+        self.go.setEnabled(bool(go) and (not choose or self.backup.isChecked()))
+        self.back.setText(back)
+        self.back.setVisible(bool(back))
+        self.bar.setVisible(bool(self.bar.parts) and not self.busy)
+        for w in (self.slider, self.choice, self.backup):
+            w.setVisible(choose)
+        for w in (self.open, self.again):
+            w.setVisible(files)
+        self.trash.setVisible(files and self.data.get("trash", 0) > 1 << 20)
+        self.trash.setText(f"Empty trash ({self.data.get('trash', 0) / GIB:.1f} GB)")
+        self.progress.setVisible(self.busy)
+
+    def read(self):
+        self.page("Reading the drive...")
+        self.run("pkexec", [STATUS], self.got)
+
+    def got(self, _, out):
+        try:
+            d = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            d = {"stage": "none", "error": "The drive could not be read."}
+        self.data = d
+        stage = d.get("stage")
+        if self.login:
+            if stage not in ("new", "old", "failed"):
+                return QApplication.quit()
+            self.login = False
+            self.show()
+        self.bar.parts = []
+        if stage == "new":
+            self.page("FloppaOS runs from its new place",
+                      "Look around for a moment: do your programs and files work? Then press Finish. It joins the old and "
+                      f"the new space, and FloppaOS has {gb(d['after'])}. This takes a few seconds and needs no restart.\n\n"
+                      "The old copy is deleted then. It is still complete now: restart and pick the second FloppaOS in "
+                      "the start menu if something is wrong.", "Finish")
+        elif stage == "old":
+            self.page("This is the old copy of FloppaOS",
+                      "The new one is ready: restart and pick the first FloppaOS in the start menu.\n\nIf the new one does "
+                      "not start, press Undo: FloppaOS stays here and Windows gets its space back.", "Restart", back="Undo")
+        elif stage == "copied":
+            self.page("Restart to finish",
+                      "FloppaOS is copied. At the next start it moves over by itself, which takes a few minutes. Then "
+                      "this window comes back.", "Restart", back="Undo")
+        elif stage in ("failed", "making"):
+            self.page("That did not work", (d.get("problem") or "It was interrupted.") + "\n\nFloppaOS and Windows are "
+                      "unharmed. Undo gives the space back to Windows, then you can try again.", back="Undo")
+        elif d.get("error"):
+            self.page("Not possible right now", d["error"], files=False)
+            self.again.show()
+        else:
+            self.choose()
+
+    def choose(self):
+        d = self.data
+        w, me = d["windows"], d["floppaos"]
+        low, high = -(-d["min"] // GIB) or 1, d["max"] // GIB
+        self.bar.show_parts(("Windows", w["size"], w["used"], WINDOWS), ("FloppaOS", me["size"], me["used"], FLOPPAOS))
+        tip = ("Delete what you don't need on the Windows drive first: games, videos, downloads. Deleted files go to the "
+               "trash and only free space once you empty it. Leave the folders Windows, Program Files and ProgramData "
+               "alone, or Windows and its programs stop working.")
+        if high < low:
+            need = max(1, low - high)
+            self.page("Windows needs more free space first",
+                      f"FloppaOS can grow by {low} GB or more, because a full copy of it has to fit next to the old one. "
+                      f"For that, about {need} GB more have to be free on the Windows drive.\n\n{tip}", files=True)
+            return
+        self.slider.setRange(low, high)
+        self.slider.setValue(min(high, max(low, 100)))
+        self.page("How much more space should FloppaOS get?", tip, "Start", choose=True, files=True)
+        self.moved()
+
+    def moved(self):
+        if "windows" not in self.data:
+            return
+        g, d = self.slider.value() * GIB, self.data
+        self.bar.show_parts(("Windows", d["windows"]["size"] - g, d["windows"]["used"], WINDOWS),
+                            ("FloppaOS", d["floppaos"]["size"] + d["gap"] + g, d["floppaos"]["used"], FLOPPAOS))
+        self.choice.setText(f"{self.slider.value()} GB more: FloppaOS {gb(d['floppaos']['size'] + d['gap'] + g)}, "
+                            f"Windows {gb(d['windows']['size'] - g)}")
+
+    # ---- actions ----
+
+    def run(self, program, args, done):
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        p.finished.connect(lambda code, _: done(code, bytes(p.readAll()).decode(errors="replace")))
+        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and done(127, f"{program} is missing"))
+        p.start(program, args)
+
+    def work(self, title, args, done):
+        self.busy = True
+        self.page(title, "Type your password in the window that opens.")
+        self.progress.setRange(0, 0)
+        try:
+            self.old_log = LOG.stat().st_mtime_ns
+        except OSError:
+            self.old_log = None
+        self.timer.start()
+        self.run("pkexec", [HELPER, *args], done)
+
+    def new_log(self):
+        try:
+            return "" if LOG.stat().st_mtime_ns == self.old_log else LOG.read_text(errors="replace")
+        except OSError:
+            return ""
+
+    def follow(self):
+        text = self.new_log()
+        steps, percent = re.findall(r"^STEP (.*)$", text, re.M), re.findall(r"^PCT (\d+)$", text, re.M)
+        if steps:
+            self.text.setText(steps[-1] + ". Do not turn off the PC.")
+        if percent:
+            self.progress.setRange(0, 100)
+            self.progress.setValue(int(percent[-1]))
+
+    def worked(self, code, out):
+        self.timer.stop()
+        self.busy = False
+        text = self.new_log()
+        why = re.findall(r"^ERROR (.*)$", text, re.M)
+        if code and not text:
+            QMessageBox.information(self, self.windowTitle(), "Nothing was changed. The password was not accepted.")
+        elif code:
+            QMessageBox.warning(self, self.windowTitle(), why[-1] if why else "It stopped with an error (/run/floppaos-space.log).")
+        self.read()
+
+    def act(self):
+        stage = self.data.get("stage")
+        if stage == "none":
+            n = self.slider.value()
+            ask = (f"Windows becomes {n} GB smaller, FloppaOS {n} GB bigger.\n\nFirst Windows makes room and FloppaOS is copied. "
+                   "Then you restart and it moves over. Keep the PC on, and plugged in if it is a laptop.\n\n"
+                   "The next time you start Windows it checks its drive once. That is normal.")
+            b = QMessageBox(QMessageBox.Icon.Question, "Start?", ask, parent=self)
+            yes = b.addButton("Start", QMessageBox.ButtonRole.AcceptRole)
+            b.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+            b.exec()
+            if b.clickedButton() is yes:
+                self.work("Making room", ["start", str(n)], self.worked)
+        elif stage == "new":
+            self.work("Finishing", ["finish"], self.finished)
+        else:
+            self.run("systemctl", ["reboot"], lambda *_: None)
+
+    def finished(self, code, out):
+        if code:
+            return self.worked(code, out)
+        self.timer.stop()
+        self.busy = False
+        self.bar.parts = []
+        self.page("Done", f"FloppaOS now has {gb(self.data['after'])}.")
+
+    def undo(self):
+        self.work("Going back", ["undo"], self.worked)
+
+    def empty_trash(self):
+        if QMessageBox.question(self, "Empty trash?", "The files in the trash of the Windows drive are deleted for "
+                                "good. This can't be undone.") == QMessageBox.StandardButton.Yes:
+            self.work("Emptying the trash", ["empty-trash"], self.worked)
+
+    def open_windows(self):
+        where = self.data["windows"]["mounted"]
+        if where:
+            return self.run("xdg-open", [where[0]], lambda *_: None)
+        self.run("udisksctl", ["mount", "-b", self.data["windows"]["node"]], self.opened)
+
+    def opened(self, code, out):
+        m = re.search(r" at (/.+?)\.?$", out.strip())
+        if code or not m:
+            why = out.strip().splitlines()[-1] if out.strip() else ""
+            QMessageBox.warning(self, self.windowTitle(), "The Windows drive could not be opened. If Windows was not "
+                                "shut down properly, start it once, choose Restart and pick FloppaOS in the menu.\n\n" + why)
+            return
+        self.data["windows"]["mounted"] = [m.group(1)]
+        self.run("xdg-open", [m.group(1)], lambda *_: None)
+
+    def closeEvent(self, event):
+        if self.busy:
+            event.ignore()
+            self.showMinimized()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("floppaos-space")
+    app.setDesktopFileName("floppaos-space")
+    app.setQuitOnLastWindowClosed(True)
+    login = "--login" in sys.argv
+    if login and not Path("/var/lib/floppaos/space.json").exists():
+        return 0
+    w = Window(login)
+    if not login:
+        w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

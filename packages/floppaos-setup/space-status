@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The sizes for the window "More space for FloppaOS": only reads, takes no arguments, so it asks for no password.
+exec /usr/lib/floppaos/space status
