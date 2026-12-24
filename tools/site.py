@@ -82,7 +82,7 @@ def build():
   <a href="{home}#download">Download</a>
   <a href="/changelog/"{'' if home != '/' else ' aria-current="page"'}>Patch notes</a>
   <a href="{repo}">Source</a>
-  <a class="version" href="/changelog/#v{version}" title="Newest version: what is new">Version {version}</a>
+  <a class="version" href="/changelog/#v{version}" title="Newest version: what is new"><span>Version&nbsp;</span>{version}</a>
 </nav>'''
 
     # ---- front page ----

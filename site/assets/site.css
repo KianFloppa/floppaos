@@ -346,7 +346,6 @@ html{scroll-padding-top:calc(var(--bar) + 1rem)}
 .below{text-align:center;margin-bottom:2rem}
 .below .hint{max-width:none;margin-inline:auto}
 .log{padding-top:32px}
-@media (max-width:600px){.taskbar a[href$="#try"],.taskbar a[href*="github.com"]{display:none}.taskbar{gap:0}.taskbar a{padding-inline:.45rem;font-size:.95rem}}
 
 /* the newest version, at the right end of the menu; leads to its patch notes */
 .taskbar .version{margin-left:auto;margin-right:.5rem;height:32px;padding:0 .8rem;border:1px solid var(--line);border-radius:999px;color:var(--ash);font-size:.875rem;font-variant-numeric:tabular-nums}
@@ -359,4 +358,18 @@ html{scroll-padding-top:calc(var(--bar) + 1rem)}
 .log .date{margin:0 0 .6rem;color:var(--ash);font-size:1rem}
 .log .new{padding:.2rem .6rem;border-radius:999px;background:var(--amber);color:var(--black);font-size:.8rem;font-weight:700;letter-spacing:0}
 .ver{color:var(--ash);font-size:1rem}
-@media (max-width:420px){.taskbar .version{padding-inline:.6rem;margin-right:.25rem;font-size:.8rem}}
+
+/* Phones: everything in the bar fits and is easy to tap. With very large text the last entry wraps into a second row, which
+   the fixed height hides, instead of hanging half outside the screen. The version shows its number only, or, on narrow
+   phones, just in the text under the buttons. Checked with tools/check_mobile.py. */
+@media (max-width:600px){
+  .taskbar{gap:0;padding-inline:.25rem;flex-wrap:wrap;overflow:hidden;justify-content:space-between;align-content:flex-start}
+  .taskbar a{height:var(--bar);padding-inline:.5rem;font-size:.95rem;-webkit-tap-highlight-color:var(--panel)}
+  .taskbar a[href$="#try"],.taskbar a[href*="github.com"],.taskbar .version span{display:none}
+  .taskbar .version{height:32px;margin:calc((var(--bar) - 32px)/2) .25rem 0 0;padding-inline:.7rem;position:relative;overflow:visible}
+  .taskbar .version::before{content:"";position:absolute;inset:-9px -4px}
+  footer a,.actions .button{min-height:44px}
+  footer a{display:inline-flex;align-items:center;min-width:44px}
+}
+@media (max-width:440px){.taskbar .version{display:none}.taskbar a{flex:1 1 auto;justify-content:center;padding-inline:.35rem}}
+@media (max-width:350px){.taskbar{padding-inline:0}.taskbar a{font-size:.85rem;padding-inline:.25rem}.taskbar .start{padding-inline:.25rem}}

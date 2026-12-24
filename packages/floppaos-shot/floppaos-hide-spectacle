@@ -1,8 +1,0 @@
-#!/bin/sh
-# Takes Spectacle out of the app list: a copy of its entry with NoDisplay in /usr/local/share, which wins over
-# /usr/share. A copy keeps KWin's permission line, without which Spectacle may not read the screen.
-src=/usr/share/applications/org.kde.spectacle.desktop
-[ -f "$src" ] || exit 0
-mkdir -p /usr/local/share/applications
-sed '0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$src" > /usr/local/share/applications/org.kde.spectacle.desktop
-chmod 644 /usr/local/share/applications/org.kde.spectacle.desktop
