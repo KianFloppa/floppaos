@@ -327,6 +327,41 @@ fn power(game: &str) -> Option<Bus> {
     r.map_err(|e| eprintln!("power profile: {e}")).ok()
 }
 
+// ---------------------------------------------------------------- the RAM's speed, for the page's speed check
+
+/// The modules in the mainboard's own list (SMBIOS, type 17): (kind, MT/s it can do, MT/s it runs at). Only root may read it.
+fn ram(table: &[u8]) -> Vec<(&'static str, u16, u16)> {
+    let mut out = vec![];
+    let mut t = table;
+    while t.len() >= 4 && (t[1] as usize) >= 4 && t.len() >= t[1] as usize {
+        let (kind, len) = (t[0], t[1] as usize);
+        let word = |i: usize| if i + 2 <= len { u16::from_le_bytes([t[i], t[i + 1]]) } else { 0 };
+        if kind == 17 && word(0x0c) != 0 && len > 0x12 {
+            let name = match t[0x12] {
+                0x1a => "DDR4",
+                0x1e => "LPDDR4",
+                0x22 => "DDR5",
+                0x23 => "LPDDR5",
+                _ => "",
+            };
+            out.push((name, word(0x15), word(0x20)));
+        }
+        if kind == 127 {
+            break;
+        }
+        // behind each entry: its texts, ended by two zero bytes
+        let Some(end) = t[len..].windows(2).position(|w| w == [0, 0]) else { break };
+        t = &t[len + end + 2..];
+    }
+    out
+}
+
+fn ram_text() -> String {
+    let all = ram(&fs::read(at("/sys/firmware/dmi/tables/DMI")).unwrap_or_default());
+    let each: Vec<String> = all.iter().map(|(k, can, now)| format!("[\"{k}\",{can},{now}]")).collect();
+    format!("[{}]", each.join(","))
+}
+
 // ---------------------------------------------------------------- the service
 
 fn quoted(s: &str) -> String {
@@ -334,11 +369,11 @@ fn quoted(s: &str) -> String {
     format!("\"{inner}\"")
 }
 
-fn tell(game: Option<&str>, done: [bool; 4]) {
+fn tell(game: Option<&str>, done: [bool; 4], ram: &str) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram}}}\n",
+        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram}}}\n",
         game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks())
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
@@ -348,7 +383,8 @@ fn tell(game: Option<&str>, done: [bool; 4]) {
 fn daemon() {
     let _ = fs::create_dir_all(at(RUN));
     restore(); // left over from a crash
-    tell(None, [false; 4]);
+    let ram = ram_text();
+    tell(None, [false; 4], &ram);
     let mut watch = Watch::default();
     loop {
         count_memory();
@@ -356,13 +392,13 @@ fn daemon() {
             let hold = power(&g.name);
             let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d()];
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
-            tell(Some(&g.name), done);
+            tell(Some(&g.name), done, &ram);
             while runs(&g) {
                 std::thread::sleep(EVERY);
             }
             drop(hold);
             restore();
-            tell(None, [false; 4]);
+            tell(None, [false; 4], &ram);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
         }
@@ -407,6 +443,22 @@ mod tests {
         assert_eq!(steam_game(&cmd(&["reaper", "SteamLaunch", "AppId=9", "--", "/x/game"])).as_deref(), Some("Steam game 9"));
         assert_eq!(steam_game(&cmd(&["/usr/bin/reaper", "--daemon"])), None);
         assert_eq!(steam_game(b""), None);
+    }
+    #[test]
+    fn reads_the_ram_modules() {
+        let module = |size: u16, can: u16, now: u16| {
+            let mut m = vec![0u8; 0x28];
+            (m[0], m[1], m[0x12]) = (17, 0x28, 0x22);
+            m[0x0c..0x0e].copy_from_slice(&size.to_le_bytes());
+            m[0x15..0x17].copy_from_slice(&can.to_le_bytes());
+            m[0x20..0x22].copy_from_slice(&now.to_le_bytes());
+            m.extend(b"DIMM 1\0Maker\0\0");
+            m
+        };
+        let bios = [vec![0, 4, 0, 0, 0, 0]].concat(); // an entry without texts
+        let t = [bios, module(16384, 6000, 4800), module(0, 0, 0), module(16384, 6000, 4800), vec![127, 4, 0, 0, 0, 0]].concat();
+        assert_eq!(ram(&t), [("DDR5", 6000, 4800), ("DDR5", 6000, 4800)]);
+        assert!(ram(b"").is_empty() && ram(&t[..30]).is_empty());
     }
     #[test]
     fn groups_from_the_top() {

@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.2 (2026-12-25)
+
+- **Speed check** on the Game Mode page: Resizable BAR, the lanes of the graphics card's slot, the RAM's speed and number of modules, each monitor's refresh rate, and ntsync. It only reads, and says where to change what is off. The RAM's data comes from the mainboard's list (SMBIOS), which only the Game Mode service may read.
+- **ntsync** is loaded at the start (`ntsync-autoload`). Arch only installs that with Wine, so FloppaOS did not have it; GE-Proton uses it by itself when it is there.
+
 ## 0.5.1 (2026-12-25)
 
 - **More space for FloppaOS**: the last check before the switch stopped with "The copy is not the same as the original" when a service's temporary folder had just disappeared (from the start; it depended on the timing). It now leaves such folders out, and brings over what changed meanwhile up to two times before it gives up. New: **Try again** after a move that did not work. It keeps the copy, so only the part at the restart runs again.

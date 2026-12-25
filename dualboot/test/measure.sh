@@ -31,7 +31,7 @@ ticks() { awk '{split($0, a, ") "); split(a[2], f, " "); t += f[12] + f[13]} END
   # may the service, with its limits, write what it has to? (this PC may have none of the four)
   systemd-run --quiet --wait --pipe -p CapabilityBoundingSet=CAP_DAC_OVERRIDE -p NoNewPrivileges=yes -p ProtectSystem=strict -p PrivateDevices=yes -p ProtectHome=yes \
     sh -c 'f=/proc/sys/kernel/panic; v=$(cat $f); echo "$v" >$f && echo "may write kernel settings"'
-  echo "--- numbers"; systemd-run --quiet --wait --pipe --user --machine="$u@.host" floppaos-numbers --text
+  ls -l /dev/ntsync; echo "--- numbers"; systemd-run --quiet --wait --pipe --user --machine="$u@.host" floppaos-numbers --text
   echo "--- settings pages"; find /usr/lib/qt6/plugins/plasma/kcms -name '*.so' -printf '%f ' | tr ' ' '\n' | grep -E 'touch|tablet|virtualk|activit|scripts' | tr '\n' ' '
   cat /home/$u/.config/kdeglobals | grep -A9 'Module Restrictions'; cat /home/$u/.local/state/floppaos/settings-scale /home/$u/.config/mimeapps.list
   systemd-run --quiet --wait --pipe --user --machine="$u@.host" sh -c 'command -v systemsettings; kwriteconfig6 --file /tmp/k --group a --key b false; kwriteconfig6 --file /tmp/k --group a --key b --delete; echo "delete: $? $(cat /tmp/k)"'

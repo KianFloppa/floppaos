@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Game Mode: the switch and what it is doing right now. The work is done by a small service (gamemode.rs)."""
+"""Game Mode: the switch and what it is doing right now, and the speed check: is something about this PC slower than it could be?
+The work is done by a small service (gamemode.rs)."""
 import json
 import os
 import subprocess
@@ -52,6 +53,77 @@ def rows(s):
     return out
 
 
+SYS = Path(os.environ.get("FLOPPAOS_GAMEMODE_SYS", "/sys"))
+
+
+def number(path):
+    try:
+        return int(path.read_text())
+    except (OSError, ValueError):
+        return 0
+
+
+def screens():
+    """[(name, Hz now, highest Hz at this size)]"""
+    try:
+        out = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=5).stdout
+        found = []
+        for o in json.loads(out).get("outputs", []):
+            modes = {m["id"]: m for m in o.get("modes", [])}
+            now = modes.get(o.get("currentModeId"))
+            if o.get("enabled") and now:
+                found.append((o.get("name", ""), now["refreshRate"], max(m["refreshRate"] for m in modes.values() if m["size"] == now["size"])))
+        return found
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return []
+
+
+def speed_check(s, screens):
+    """[(title, what, state, good)]: only what this PC tells for sure"""
+    out = []
+    cards = [c for c in SYS.glob("class/drm/card[0-9]*/device") if number(c / "mem_info_vram_total") >= 2 << 30]
+    if cards:
+        card = max(cards, key=lambda c: number(c / "mem_info_vram_total"))
+        if number(card / "mem_info_vis_vram_total") >= number(card / "mem_info_vram_total") * 0.9:
+            out.append(("Resizable BAR", "The processor reaches the whole video memory at once.", "On", True))
+        else:
+            out.append(("Resizable BAR", "Free FPS in many games. Turn on \"Above 4G Decoding\" and \"Resizable BAR\" (or \"Smart Access Memory\") "
+                        "in the BIOS.", "Off", False))
+        # AMD cards have a small switch of their own: the outermost AMD part is the one in the slot
+        slot = None
+        for p in [card.resolve(), *card.resolve().parents]:
+            try:
+                slot = p if (p / "vendor").read_text().strip() == "0x1002" and (p / "max_link_width").exists() else slot
+            except OSError:
+                continue
+        lanes = number(slot / "current_link_width") if slot else 0
+        if 0 < lanes < 8 <= number(slot / "max_link_width"):
+            out.append(("Graphics card slot", f"The card only has {lanes} lanes there. Put it into the top long slot and push it in fully.", "Slow", False))
+        elif lanes:
+            out.append(("Graphics card slot", f"Connected with {lanes} lanes.", "OK", True))
+    ram = [m for m in s.get("ram", []) if m[2]]
+    if ram:
+        kind, can, now = ram[0]
+        profile = "the RAM profile (\"EXPO\", \"XMP\" or \"DOCP\") in the BIOS"
+        if len(ram) == 1 and not kind.startswith("LP"):
+            out.append(("RAM", f"Only one module: {kind} at {now} MT/s. A second one of the same kind doubles its speed.", "Slow", False))
+        elif now < can * 0.97:
+            out.append(("RAM", f"Runs at {now} MT/s, but can do {can}. Turn on {profile}.", "Slow", False))
+        elif (kind == "DDR5" and now <= 5600) or (kind == "DDR4" and now <= 2666):
+            out.append(("RAM", f"Runs at {now} MT/s, a basic speed. If its box or sticker says more, turn on {profile}.", "Check", None))
+        else:
+            out.append(("RAM", f"{kind} at {now} MT/s." if kind else f"{now} MT/s.", "OK", True))
+    for name, now, best in screens:
+        if now < best * 0.95:
+            out.append((f"Monitor {name}", f"Shows {now:.0f} Hz, but can do {best:.0f}. System Settings, Display Configuration, Refresh rate.", "Slow", False))
+        else:
+            out.append((f"Monitor {name}", f"{now:.0f} Hz, the most it can do at this size.", "OK", True))
+    fast = Path("/dev/ntsync").exists()
+    out.append(("Windows timing (ntsync)", "Linux does the timing of Windows games itself." if fast else "Comes with an update. Restart the PC once.",
+                "On" if fast else "Off", fast))
+    return out
+
+
 class Window(QWidget):
     def __init__(self):
         super().__init__()
@@ -85,6 +157,21 @@ class Window(QWidget):
         self.grid.setVerticalSpacing(12)
         self.grid.setColumnStretch(0, 1)
         box.addLayout(self.grid)
+        head = QLabel("Speed check")
+        f = head.font()
+        f.setPointSize(f.pointSize() + 3)
+        f.setBold(True)
+        head.setFont(f)
+        box.addSpacing(8)
+        box.addWidget(head)
+        text = QLabel("Is something about this PC slower than it could be? Nothing here lowers the picture quality.")
+        text.setWordWrap(True)
+        box.addWidget(text)
+        self.check = QGridLayout()
+        self.check.setHorizontalSpacing(24)
+        self.check.setVerticalSpacing(12)
+        self.check.setColumnStretch(0, 1)
+        box.addLayout(self.check)
         box.addStretch(1)
         self.note = QLabel()
         self.note.setStyleSheet(ORANGE)
@@ -108,15 +195,20 @@ class Window(QWidget):
         self.switch.setChecked(on)
         self.now.setText("Off" if not on else f"On for {s['game']}" if s.get("game") else "Waiting for a game" if s else "Not running. Restart the PC once.")
         self.now.setStyleSheet(GREEN if on and s.get("game") else ORANGE if on and not s else "")
-        while self.grid.count():
-            self.grid.takeAt(0).widget().deleteLater()
-        for i, (name, what, state, good) in enumerate(rows(s) if on and s else []):
+        self.table(self.grid, rows(s) if on and s else [])
+        self.table(self.check, speed_check(s, screens()))
+
+    @staticmethod
+    def table(grid, lines):
+        while grid.count():
+            grid.takeAt(0).widget().deleteLater()
+        for i, (name, what, state, good) in enumerate(lines):
             a, b = QLabel(f"<b>{name}</b><br>{what}"), QLabel(state)
             a.setWordWrap(True)
             if good is not None:
                 b.setStyleSheet(GREEN if good else ORANGE)
-            self.grid.addWidget(a, i, 0)
-            self.grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+            grid.addWidget(a, i, 0)
+            grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
 
     def change(self, on):
         self.switch.setEnabled(False)
