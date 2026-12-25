@@ -1,0 +1,36 @@
+# What Windows Defender says about our Windows apps. By hand, or when this file changes.
+name: defender-check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/defender-check.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Scan
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureVersion, AMEngineVersion
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -ErrorAction Continue
+          Get-MpPreference | Format-List ExclusionPath, MAPSReporting, DisableRealtimeMonitoring, CloudBlockLevel
+          Remove-MpPreference -ExclusionPath 'C:\','D:\' -ErrorAction Continue
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate | Select-Object -Last 2
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -ValidateMapsConnection
+          mkdir C:\scan | Out-Null
+          foreach ($v in '0.1.10','0.1.11','0.1.12') { Invoke-WebRequest "https://floppaos.pages.dev/download/FloppaOS-Dual-Boot-$v.exe" -OutFile "C:\scan\dualboot-$v.exe" }
+          Invoke-WebRequest https://floppafilemanager.pages.dev/FloppaFiles.exe -OutFile C:\scan\FloppaFiles.exe
+          gh run download 51851651386 -R $env:GITHUB_REPOSITORY -n FloppaOS-Dual-Boot -D C:\scan\new
+          Get-ChildItem C:\scan -Recurse -File | ForEach-Object {
+            "== $($_.FullName) $($_.Length)"
+            & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File $_.FullName -DisableRemediation
+          }
+          Get-MpThreatDetection | Format-List ThreatID, Resources, ActionSuccess
+          Get-MpThreat | Format-List ThreatName, SeverityID
+          exit 0
