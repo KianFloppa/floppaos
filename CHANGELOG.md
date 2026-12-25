@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Floppa Files 0.1.1: F2 renames many files at once, and thousands of small files copy in half the time.
+
 ## 0.6.1 (2026-12-25)
 
 - AMD graphics: a switch for Anti-Lag 2 in THE FINALS. It changes one line in the file the game's own menu writes; during a match it waits until the game is closed. A file locked by FINALS DATA is left alone.
