@@ -21,5 +21,16 @@ ticks() { awk '{split($0, a, ") "); split(a[2], f, " "); t += f[12] + f[13]} END
   echo; echo "--- timers"; systemctl list-timers --all --no-legend --no-pager | awk '{print $(NF - 1)}' | tr '\n' ' '
   echo; echo "--- failed"; systemctl --failed --no-legend --plain
   echo "--- disk"; df -m / | tail -1
+  echo "--- Game Mode"; systemctl is-active floppaos-gamemode; systemctl show floppaos-gamemode -p MemoryCurrent -p CPUUsageNSec -p NRestarts | tr '\n' ' '; echo
+  /usr/lib/floppaos/gamemode status; grep -o 'dmem' /sys/fs/cgroup/cgroup.controllers; cat /sys/fs/cgroup/dmem.capacity
+  # a stand-in for Steam's helper, started like a program of the user
+  u=$(id -nu 1000); cp /usr/bin/bash /usr/local/bin/reaper
+  systemd-run --quiet --user --machine="$u@.host" --unit=app-game-test /usr/local/bin/reaper -c 'sleep 15; true' SteamLaunch AppId=1 -- '/x/steamapps/common/Test Game/a'
+  sleep 8; /usr/lib/floppaos/gamemode status; powerprofilesctl list-holds; sleep 16; /usr/lib/floppaos/gamemode status
+  /usr/lib/floppaos/gamemode off; echo "off: $(systemctl is-active floppaos-gamemode)"; /usr/lib/floppaos/gamemode on; echo "on: $(systemctl is-active floppaos-gamemode)"
+  # may the service, with its limits, write what it has to? (this PC may have none of the four)
+  systemd-run --quiet --wait --pipe -p CapabilityBoundingSet=CAP_DAC_OVERRIDE -p NoNewPrivileges=yes -p ProtectSystem=strict -p PrivateDevices=yes -p ProtectHome=yes \
+    sh -c 'f=/proc/sys/kernel/panic; v=$(cat $f); echo "$v" >$f && echo "may write kernel settings"'
+  journalctl -u floppaos-gamemode --no-pager -o cat | tail -15; systemctl is-active ModemManager; cat /usr/share/floppaos/updated
 } >/var/log/measure-$n.txt 2>&1
 sync
