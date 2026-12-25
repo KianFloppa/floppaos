@@ -42,7 +42,7 @@ Pane {
             wrapMode: Text.WordWrap
             font.bold: true
             text: "FloppaOS is made for AMD graphics cards (Radeon) and for NVIDIA from GTX 16 and RTX 20 on. NVIDIA "
-                + "support is new: the driver is installed by itself. With older NVIDIA cards or an Intel card "
+                + "support is new and not yet tested on a real card. The driver is installed by itself. With older NVIDIA cards or an Intel card "
                 + "games will not run well."
         }
         Label {
