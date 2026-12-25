@@ -1,0 +1,25 @@
+# Throwaway branch nvidia-facts: what Arch's NVIDIA packages bring.
+name: nvidia-check
+on: {push: {branches: [nvidia-facts]}}
+permissions: {contents: read}
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    steps:
+      - shell: bash
+        run: |
+          set +e
+          printf '[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+          pacman -Syu --noconfirm --needed linux linux-headers mkinitcpio nvidia-open nvidia-utils lib32-nvidia-utils libva-nvidia-driver >/dev/null 2>&1; echo "F install $?"
+          k=$(ls /usr/lib/modules | head -1)
+          for p in nvidia-utils nvidia-open; do pacman -Qlq $p | grep -E 'modprobe|modules-load|udev|systemd|libalpm|initcpio|environment|sleep|extramodules|install' | sed "s/^/F $p /"; done
+          for f in $(pacman -Qlq nvidia-utils | grep -E '(modprobe.d|modules-load.d|udev/rules.d|sysusers.d|system-preset|sleep)/.+'); do [ -f $f ] && { echo "F == $f"; sed 's/^/F    /' $f; }; done
+          for m in nvidia nvidia_drm nvidia_modeset nvidia_uvm; do echo "F $m alias: $(modinfo -k $k -F alias $m | grep pci | tr '\n' ' ') softdep: $(modinfo -k $k -F softdep $m) sig: $(modinfo -k $k -F signer $m)"; done
+          modinfo -k $k -p nvidia_drm | sed 's/^/F drm param /'; modinfo -k $k -p nvidia | grep -iE 'preserve|suspend' | sed 's/^/F param /'
+          for f in /usr/share/libalpm/hooks/*mkinitcpio*; do echo "F == $f"; sed 's/^/F    /' $f; done
+          grep -E 'LOCK_DOWN|LOCKDOWN|MODULE_SIG|SYSFB|SIMPLEDRM|DRM_NOUVEAU=|NOVA' /usr/lib/modules/$k/build/.config | sed 's/^/F kernel /'
+          systemctl list-unit-files 'nvidia*' --no-legend | sed 's/^/F unit /'
+          grep -vE '^#|^$' /etc/mkinitcpio.conf | sed 's/^/F mk /'
+          pacman -Si nvidia-open nvidia-utils lib32-nvidia-utils libva-nvidia-driver vulkan-nouveau nvidia-settings nvtop 2>/dev/null | grep -E '^(Name|Version|Download|Installed)' | paste - - - - | sed 's/^/F /'
