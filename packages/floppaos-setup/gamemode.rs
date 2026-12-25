@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! FloppaOS Game Mode. A small system service: while a Steam game runs it changes a few things of the PC that cost
+//! games performance, and puts every one of them back when the game ends. Only the standard library, nothing else.
+//!
+//!   gamemode daemon     the service (floppaos-gamemode.service)
+//!   gamemode status     what it does right now, as JSON (for the page in System Settings)
+//!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
+//!   gamemode on | off   the switch (as root, through polkit)
+//!
+//! What it changes:
+//!   1. Power profile "performance", held at power-profiles-daemon: it falls back by itself when this program ends, and
+//!      the user's own choice is never overwritten.
+//!   2. kernel.split_lock_mitigate=0: by default the kernel slows a program down on purpose when it uses a certain
+//!      kind of memory access that Windows games do use. Meant for shared servers.
+//!   3. Video memory: the game's memory is protected, so other programs are moved out first when the card is full
+//!      (the kernel's dmem cgroup controller).
+//!   4. Ryzen X3D processors with two halves: the half with the big cache first.
+//! It never touches the game: it reads the process list and writes settings of the system.
+use std::collections::HashMap;
+use std::fs;
+use std::io::{Read, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const EVERY: Duration = Duration::from_secs(4);
+const UNIT: &str = "floppaos-gamemode.service";
+const OFF: &str = "/etc/floppaos/gamemode-off";
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// Every path goes through here, so the tests can use a folder of their own.
+fn at(path: &str) -> PathBuf {
+    match std::env::var_os("FLOPPAOS_GAMEMODE_ROOT") {
+        Some(r) => Path::new(&r).join(path.trim_start_matches('/')),
+        None => PathBuf::from(path),
+    }
+}
+fn read(path: &str) -> Option<String> {
+    fs::read_to_string(at(path)).ok()
+}
+
+// ---------------------------------------------------------------- the game
+
+#[derive(Clone, PartialEq, Debug)]
+struct Game {
+    pid: u32,
+    /// start time of the process: a number that is used again later is not the same game
+    born: String,
+    name: String,
+}
+
+fn born(pid: u32) -> Option<String> {
+    // the name in the brackets may hold spaces and brackets itself
+    let s = read(&format!("/proc/{pid}/stat"))?;
+    s[s.rfind(')')? + 1..].split_whitespace().nth(19).map(String::from)
+}
+
+/// Steam starts every game through its helper "reaper": reaper SteamLaunch AppId=2073850 -- ... /common/THE FINALS/...
+fn steam_game(cmdline: &[u8]) -> Option<String> {
+    let args: Vec<String> = cmdline.split(|b| *b == 0).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
+    if !args.first()?.ends_with("reaper") || !args.iter().any(|a| a == "SteamLaunch") {
+        return None;
+    }
+    let id = args.iter().find_map(|a| a.strip_prefix("AppId="))?;
+    // the last path is the game's own, the ones before are Proton's
+    let folder = args.iter().rev().find_map(|a| a.split_once("/steamapps/common/").and_then(|(_, r)| r.split('/').next()));
+    let name = folder.filter(|f| !f.is_empty() && !f.starts_with("Proton") && !f.starts_with("SteamLinuxRuntime"));
+    Some(name.map(String::from).unwrap_or_else(|| format!("Steam game {id}")))
+}
+
+/// Looks at each process only twice: when it is new, and one round later (it may not have become itself yet).
+#[derive(Default)]
+struct Watch {
+    seen: HashMap<u32, u8>,
+}
+
+impl Watch {
+    fn look(&mut self) -> Option<Game> {
+        let mut now = HashMap::with_capacity(self.seen.len() + 16);
+        let mut found = None;
+        for e in fs::read_dir(at("/proc")).ok()?.flatten() {
+            let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+            let times = self.seen.get(&pid).copied().unwrap_or(0);
+            now.insert(pid, (times + 1).min(2));
+            if times >= 2 || found.is_some() || read(&format!("/proc/{pid}/comm")).is_none_or(|c| c.trim() != "reaper") {
+                continue;
+            }
+            let name = fs::read(at(&format!("/proc/{pid}/cmdline"))).ok().and_then(|c| steam_game(&c));
+            if let (Some(name), Some(born)) = (name, born(pid)) {
+                found = Some(Game { pid, born, name });
+            }
+        }
+        self.seen = now;
+        found
+    }
+}
+
+fn runs(g: &Game) -> bool {
+    born(g.pid).as_ref() == Some(&g.born)
+}
+
+// ---------------------------------------------------------------- settings that are files, with their old value kept
+
+const RUN: &str = "/run/floppaos-gamemode";
+
+/// The old values, one "path<tab>value" per line, written before anything is changed.
+fn kept() -> Vec<(String, String)> {
+    let t = read(&format!("{RUN}/restore")).unwrap_or_default();
+    t.lines().filter_map(|l| l.split_once('\t')).map(|(p, v)| (p.into(), v.into())).collect()
+}
+
+fn change(path: &str, value: &str, old: &str) -> bool {
+    let line = format!("{path}\t{old}\n");
+    let keep = fs::OpenOptions::new().create(true).append(true).open(at(&format!("{RUN}/restore")));
+    if keep.and_then(|mut f| f.write_all(line.as_bytes())).is_err() {
+        return false; // never change what can't be put back
+    }
+    match fs::write(at(path), value) {
+        Ok(()) => true,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            false
+        }
+    }
+}
+
+fn restore() {
+    // backwards, so the oldest value wins should a path be in there twice
+    for (path, old) in kept().into_iter().rev() {
+        if at(&path).exists()
+            && let Err(e) = fs::write(at(&path), &old)
+        {
+            eprintln!("{path}: {e}");
+        }
+    }
+    let _ = fs::remove_file(at(&format!("{RUN}/restore")));
+}
+
+const SPLIT_LOCK: &str = "/proc/sys/kernel/split_lock_mitigate";
+
+/// Can this processor notice split locks at all? If not, the kernel never slows anything down.
+fn notices_split_locks() -> bool {
+    read("/proc/cpuinfo").is_some_and(|c| {
+        c.lines().find(|l| l.starts_with("flags")).is_some_and(|f| f.split_whitespace().any(|w| w == "bus_lock_detect" || w == "split_lock_detect"))
+    })
+}
+
+fn split_lock() -> bool {
+    notices_split_locks() && read(SPLIT_LOCK).is_some_and(|v| v.trim() == "0" || change(SPLIT_LOCK, "0", v.trim()))
+}
+
+fn x3d() -> bool {
+    let dir = "/sys/bus/platform/drivers/amd_x3d_vcache";
+    let Ok(all) = fs::read_dir(at(dir)) else { return false };
+    let mut any = false;
+    for e in all.flatten() {
+        let path = format!("{dir}/{}/amd_x3d_mode", e.file_name().to_string_lossy());
+        if let Some(old) = read(&path) {
+            any |= old.trim() == "cache" || change(&path, "cache", old.trim());
+        }
+    }
+    any
+}
+
+// ---------------------------------------------------------------- video memory
+
+const CG: &str = "/sys/fs/cgroup";
+
+/// The cards' own memory: (name in the kernel, bytes)
+fn cards() -> Vec<(String, u64)> {
+    let t = read(&format!("{CG}/dmem.capacity")).unwrap_or_default();
+    t.lines().filter_map(|l| l.rsplit_once(' ')).filter(|(n, _)| n.contains("vram")).filter_map(|(n, b)| Some((n.into(), b.parse().ok()?))).collect()
+}
+
+/// A group and all groups above it (not the top one): /a/b/c -> /a, /a/b, /a/b/c
+fn chain(group: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut p = String::new();
+    for part in group.split('/').filter(|p| !p.is_empty() && *p != "..") {
+        p = format!("{p}/{part}");
+        out.push(p.clone());
+    }
+    out
+}
+
+/// Memory is only counted for programs that start after the counting was switched on. So this happens as soon as someone
+/// signs in, not when the game starts.
+fn count_memory() {
+    if cards().is_empty() {
+        return;
+    }
+    let on = |group: &str| {
+        let f = format!("{CG}{group}/cgroup.subtree_control");
+        if read(&f).is_some_and(|c| !c.split_whitespace().any(|w| w == "dmem")) {
+            let _ = fs::write(at(&f), "+dmem");
+        }
+    };
+    on("");
+    on("/user.slice");
+    for e in fs::read_dir(at(&format!("{CG}/user.slice"))).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().into_owned();
+        if let Some(uid) = n.strip_prefix("user-").and_then(|n| n.strip_suffix(".slice")) {
+            for g in [String::new(), format!("/user@{uid}.service"), format!("/user@{uid}.service/app.slice")] {
+                on(&format!("/user.slice/{n}{g}"));
+            }
+        }
+    }
+}
+
+fn protect_memory(g: &Game) -> bool {
+    let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else {
+        return false;
+    };
+    let groups = chain(&group);
+    // the last one is the game's own (with Steam in it). One without a file means: not counted, so no protection either.
+    let files: Vec<String> = groups.iter().map(|g| format!("{CG}{g}/dmem.low")).collect();
+    if files.is_empty() || !files.iter().all(|f| at(f).exists()) {
+        return false;
+    }
+    let mut ok = false;
+    for (card, bytes) in cards() {
+        let done = files.iter().all(|f| {
+            let old = read(f).and_then(|t| t.lines().find_map(|l| l.strip_prefix(&format!("{card} ")).map(String::from))).unwrap_or("0".into());
+            change(f, &format!("{card} {bytes}"), &format!("{card} {old}"))
+        });
+        ok |= done;
+    }
+    ok
+}
+
+// ---------------------------------------------------------------- the power profile: the few bytes of D-Bus it takes
+
+struct Bus(UnixStream);
+
+fn pad(b: &mut Vec<u8>, to: usize) {
+    while b.len() % to != 0 {
+        b.push(0);
+    }
+}
+fn text(b: &mut Vec<u8>, s: &str) {
+    pad(b, 4);
+    b.extend((s.len() as u32).to_le_bytes());
+    b.extend(s.as_bytes());
+    b.push(0);
+}
+
+/// One method call with only strings as arguments.
+fn message(serial: u32, dest: &str, path: &str, iface: &str, member: &str, args: &[&str]) -> Vec<u8> {
+    let mut body = vec![];
+    args.iter().for_each(|a| text(&mut body, a));
+    let mut fields = vec![];
+    for (code, kind, value) in [(1u8, b'o', path), (2, b's', iface), (3, b's', member), (6, b's', dest)] {
+        pad(&mut fields, 8);
+        fields.extend([code, 1, kind, 0]);
+        text(&mut fields, value);
+    }
+    if !args.is_empty() {
+        pad(&mut fields, 8);
+        fields.extend([8, 1, b'g', 0, args.len() as u8]);
+        fields.extend(std::iter::repeat_n(b's', args.len()));
+        fields.push(0);
+    }
+    let mut m = vec![b'l', 1, 0, 1];
+    m.extend((body.len() as u32).to_le_bytes());
+    m.extend(serial.to_le_bytes());
+    m.extend((fields.len() as u32).to_le_bytes());
+    m.extend(fields);
+    pad(&mut m, 8);
+    m.extend(body);
+    m
+}
+
+impl Bus {
+    fn open() -> Res<Bus> {
+        let path = std::env::var("FLOPPAOS_GAMEMODE_BUS").unwrap_or("/run/dbus/system_bus_socket".into());
+        let mut s = UnixStream::connect(path)?;
+        s.set_read_timeout(Some(Duration::from_secs(5)))?;
+        s.set_write_timeout(Some(Duration::from_secs(5)))?;
+        // the bus asks the kernel who we are, an empty name means "take that"
+        s.write_all(b"\0AUTH EXTERNAL\r\nDATA\r\nBEGIN\r\n")?;
+        let (mut line, mut b) = (String::new(), [0u8; 1]);
+        while !line.ends_with("\r\n") || !line.contains("OK ") {
+            s.read_exact(&mut b)?;
+            line.push(b[0] as char);
+            if line.contains("REJECTED") || line.len() > 500 {
+                return Err("the system bus refused us".into());
+            }
+        }
+        let mut bus = Bus(s);
+        bus.call(1, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", &[])?;
+        Ok(bus)
+    }
+    /// Sends and waits for the answer. Its contents don't matter here, only whether it is an error.
+    fn call(&mut self, serial: u32, dest: &str, path: &str, iface: &str, member: &str, args: &[&str]) -> Res<()> {
+        self.0.write_all(&message(serial, dest, path, iface, member, args))?;
+        for _ in 0..50 {
+            let mut h = [0u8; 16];
+            self.0.read_exact(&mut h)?;
+            let n = |i: usize| {
+                let b = [h[i], h[i + 1], h[i + 2], h[i + 3]];
+                (if h[0] == b'l' { u32::from_le_bytes(b) } else { u32::from_be_bytes(b) }) as usize
+            };
+            let (body, fields) = (n(4), n(12));
+            if body + fields > 1 << 20 {
+                return Err("an answer that makes no sense".into());
+            }
+            let mut rest = vec![0u8; fields.div_ceil(8) * 8 + body];
+            self.0.read_exact(&mut rest)?;
+            match h[1] {
+                2 => return Ok(()),
+                3 => {
+                    let words: String = rest.iter().map(|b| if (32..127).contains(b) { *b as char } else { ' ' }).collect();
+                    return Err(words.split_whitespace().collect::<Vec<_>>().join(" ").into());
+                }
+                _ => {} // a signal
+            }
+        }
+        Err("no answer".into())
+    }
+}
+
+/// Holds "performance" for as long as the connection lives.
+fn power(game: &str) -> Option<Bus> {
+    let name = "org.freedesktop.UPower.PowerProfiles";
+    let path = "/org/freedesktop/UPower/PowerProfiles";
+    let r = Bus::open().and_then(|mut b| b.call(2, name, path, name, "HoldProfile", &["performance", game, "floppaos-gamemode"]).map(|_| b));
+    r.map_err(|e| eprintln!("power profile: {e}")).ok()
+}
+
+// ---------------------------------------------------------------- the service
+
+fn quoted(s: &str) -> String {
+    let inner: String = s.chars().filter(|c| !c.is_control()).flat_map(|c| if matches!(c, '"' | '\\') { vec!['\\', c] } else { vec![c] }).collect();
+    format!("\"{inner}\"")
+}
+
+fn tell(game: Option<&str>, done: [bool; 4]) {
+    let b = |x: bool| if x { "true" } else { "false" };
+    let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
+    let t = format!(
+        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram}}}\n",
+        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks())
+    );
+    let _ = fs::write(at(&format!("{RUN}/status.new")), t);
+    let _ = fs::rename(at(&format!("{RUN}/status.new")), at(&format!("{RUN}/status")));
+}
+
+fn daemon() {
+    let _ = fs::create_dir_all(at(RUN));
+    restore(); // left over from a crash
+    tell(None, [false; 4]);
+    let mut watch = Watch::default();
+    loop {
+        count_memory();
+        if let Some(g) = watch.look() {
+            let hold = power(&g.name);
+            let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d()];
+            println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
+            tell(Some(&g.name), done);
+            while runs(&g) {
+                std::thread::sleep(EVERY);
+            }
+            drop(hold);
+            restore();
+            tell(None, [false; 4]);
+            println!("off: {}", g.name);
+            watch = Watch::default(); // a second game may have started meanwhile
+        }
+        std::thread::sleep(EVERY);
+    }
+}
+
+fn main() {
+    let arg = std::env::args().nth(1).unwrap_or_default();
+    match arg.as_str() {
+        "daemon" => daemon(),
+        "restore" => restore(),
+        "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
+        "on" | "off" => {
+            // the service itself checks for this file (ConditionPathExists), so "off" also holds after a restart and an update
+            let set = if arg == "off" { fs::create_dir_all(at("/etc/floppaos")).and_then(|_| fs::write(at(OFF), "")) } else { fs::remove_file(at(OFF)) };
+            let set = set.is_ok() || (arg == "on" && !at(OFF).exists());
+            let what = if arg == "on" { "start" } else { "stop" };
+            let ok = set && std::process::Command::new("/usr/bin/systemctl").args([what, UNIT]).status().is_ok_and(|s| s.success());
+            std::process::exit(if ok { 0 } else { 1 });
+        }
+        _ => {
+            eprintln!("gamemode daemon | status | restore | on | off");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn cmd(a: &[&str]) -> Vec<u8> {
+        a.join("\0").into_bytes()
+    }
+    #[test]
+    fn finds_the_game_in_steams_command() {
+        let s = "/home/k/.local/share/Steam";
+        let f = cmd(&[&format!("{s}/ubuntu12_32/reaper"), "SteamLaunch", "AppId=2073850", "--", &format!("{s}/ubuntu12_32/steam-launch-wrapper"), "--",
+            &format!("{s}/steamapps/common/SteamLinuxRuntime_4/_v2-entry-point"), "--", &format!("{s}/compatibilitytools.d/FloppaOS-GE-Proton/proton"), "waitforexitandrun",
+            "/mnt/games/steamapps/common/THE FINALS/Discovery.exe", "-steam"]);
+        assert_eq!(steam_game(&f).as_deref(), Some("THE FINALS"));
+        assert_eq!(steam_game(&cmd(&["reaper", "SteamLaunch", "AppId=9", "--", "/x/game"])).as_deref(), Some("Steam game 9"));
+        assert_eq!(steam_game(&cmd(&["/usr/bin/reaper", "--daemon"])), None);
+        assert_eq!(steam_game(b""), None);
+    }
+    #[test]
+    fn groups_from_the_top() {
+        assert_eq!(chain("/user.slice/a.scope"), ["/user.slice", "/user.slice/a.scope"]);
+        assert!(chain("/").is_empty());
+    }
+    #[test]
+    fn status_is_valid_json_text() {
+        assert_eq!(quoted("A \"B\" \\ C\n"), "\"A \\\"B\\\" \\\\ C\"");
+    }
+}

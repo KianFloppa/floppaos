@@ -4,4 +4,10 @@ _apps() {
   systemd-run --quiet --collect --unit="floppaos-default-apps-$$" /usr/lib/floppaos/install-default-apps || true
 }
 post_install() { _apps; }
-post_upgrade() { _apps; }
+# Game Mode: the new version runs at once, but never in the middle of a game (then it takes over at the next start of the PC)
+_gamemode() {
+  [ -d /run/systemd/system ] && [ ! -d /run/archiso ] || return 0
+  systemctl daemon-reload || true
+  grep -qs '"game":"' /run/floppaos-gamemode/status || systemctl restart floppaos-gamemode.service || true
+}
+post_upgrade() { _apps; _gamemode; }

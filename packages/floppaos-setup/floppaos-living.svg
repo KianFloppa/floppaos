@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Living desktop: a clock on a screen. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <rect x="9" y="14" width="46" height="31" rx="4" fill="#000" stroke="url(#o)" stroke-width="3.500"/>
+  <path d="M26 52h12" stroke="#ffab4a" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="29.500" r="9" fill="none" stroke="#ffab4a" stroke-width="2.500"/>
+  <path d="M32 24.500v5l3.500 2.500" fill="none" stroke="#ffab4a" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

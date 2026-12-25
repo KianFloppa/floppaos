@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Comment=Makes the PC faster while a game runs
+Exec=floppaos-gamemode
+Icon=floppaos-gamemode
+Terminal=false
+Categories=System;Settings;
+Keywords=game;gaming;gamemode;performance;FPS;stutter;boost;VRAM;

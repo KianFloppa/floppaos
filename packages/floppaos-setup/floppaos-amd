@@ -27,6 +27,13 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.append("/usr/lib/floppaos")
+try:
+    from floppaos_about import line as about
+except ImportError:
+    def about():
+        return ""
+
 HOME = Path.home()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 ENV = CONF / "environment.d/60-floppaos-fsr.conf"
@@ -568,6 +575,9 @@ def window():
             self.text.setWordWrap(True)
             box.addWidget(self.bar)
             box.addWidget(self.text)
+            foot = QLabel(about())
+            foot.setEnabled(False)
+            box.addWidget(foot)
             self.bar.hide()
             self.fill()
 

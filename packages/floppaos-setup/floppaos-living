@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# "Living desktop" in the start menu and in System Settings: switches it on (time and PC numbers on the black desktop,
+# look/living-desktop), then opens the page with its styles. Off again: another wallpaper type on that page.
+gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript \
+  'desktops().forEach(d => { if (d.wallpaperPlugin != "org.floppaos.living") d.wallpaperPlugin = "org.floppaos.living" })' >/dev/null
+exec systemsettings kcm_wallpaper

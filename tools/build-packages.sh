@@ -7,7 +7,7 @@
 # Two kinds of packages:
 #  - FloppaOS's own (packages/floppaos-*): small; built every time, without installing dependencies
 #    (they depend on each other, and pacman cannot install those from Arch's servers). Their few build
-#    tools (librsvg, plymouth, grub and noto-fonts for floppaos-defaults) are installed by the workflows' "Tools" step.
+#    tools (librsvg, plymouth, grub and noto-fonts for floppaos-defaults, rust for floppaos-setup) are installed by the workflows' "Tools" step.
 #    floppaos-theme-parts and floppaos-mouse take minutes and rarely change: they are kept in the cache as well.
 #  - Compiled third-party packages (every other folder, e.g. packages/calamares): their build dependencies
 #    are installed with pacman, and the built package is kept in the cache folder under a fingerprint of

@@ -1,0 +1,44 @@
+#!/bin/bash
+# Test of Game Mode with a pretend PC (a folder) and a pretend power-profiles-daemon on a bus of its own.
+# Needs rustc, dbus-daemon, python3-dbus and python3-gi. SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")"; T="$(mktemp -d)"; trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$T"' EXIT
+rustc --edition 2024 --test gamemode.rs -o "$T/unit"; "$T/unit" | grep 'test result'
+sed 's/^const EVERY: Duration = .*/const EVERY: Duration = Duration::from_millis(200);/' gamemode.rs > "$T/fast.rs"; rustc --edition 2024 -O "$T/fast.rs" -o "$T/gm"
+R="$T/root"; export FLOPPAOS_GAMEMODE_ROOT="$R" FLOPPAOS_GAMEMODE_BUS="$T/bus"
+C="$R/sys/fs/cgroup"; G=/user.slice/user-1000.slice/user@1000.service/app.slice; S="$G/app-steam@1.service"; card="drm/0000:03:00.0/vram0"
+mkdir -p "$R/proc/sys/kernel" "$R/proc/10" "$C$S" "$R/sys/bus/platform/drivers/amd_x3d_vcache/AMDI0101:00" "$R/run"
+echo 1 > "$R/proc/sys/kernel/split_lock_mitigate"; echo frequency > "$R/sys/bus/platform/drivers/amd_x3d_vcache/AMDI0101:00/amd_x3d_mode"
+printf 'flags\t\t: fpu bus_lock_detect sse\n' > "$R/proc/cpuinfo"; echo "$card 8573157376" > "$C/dmem.capacity"
+p=""; echo "cpu memory" > "$C/cgroup.subtree_control"
+IFS=/; for d in ${S#/}; do p="$p/$d"; echo "cpu memory" > "$C$p/cgroup.subtree_control"; echo "$card 0" > "$C$p/dmem.low"; done; unset IFS
+echo steam > "$R/proc/10/comm"
+cat > "$T/ppd.py" <<'P'
+import dbus, dbus.service, dbus.mainloop.glib, sys
+from gi.repository import GLib
+dbus.mainloop.glib.DBusGMainLoop(set_as_default=True); bus = dbus.bus.BusConnection(sys.argv[1]); N = "org.freedesktop.UPower.PowerProfiles"
+class P(dbus.service.Object):
+    @dbus.service.method(N, in_signature="sss", out_signature="u", sender_keyword="who")
+    def HoldProfile(self, p, r, a, who=None):
+        print("hold", p, r, a, flush=True); bus.watch_name_owner(who, lambda o: o or print("released", flush=True)); return 7
+n = dbus.service.BusName(N, bus); P(bus, "/org/freedesktop/UPower/PowerProfiles"); print("ready", flush=True); GLib.MainLoop().run()
+P
+dbus-daemon --session --nofork --address="unix:path=$T/bus" 2>/dev/null & sleep 0.5
+"${PYTHON:-python3}" "$T/ppd.py" "unix:path=$T/bus" > "$T/ppd" 2>&1 & sleep 1
+"$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1
+is() { if [ "$2" = "$3" ]; then echo "ok $1"; else echo "FAIL $1: '$2' instead of '$3'"; cat "$T/log" "$T/ppd"; exit 1; fi; }
+split() { cat "$R/proc/sys/kernel/split_lock_mitigate"; }; low() { cat "$C$S/dmem.low"; }; x3d() { cat "$R/sys/bus/platform/drivers/amd_x3d_vcache/"*/amd_x3d_mode; }
+is "nothing changed without a game" "$(split) $(x3d) $(grep -c hold "$T/ppd" || true)" "1 frequency 0"
+is "video memory is counted from sign-in on" "$(cat "$C$G/cgroup.subtree_control")" "+dmem"
+game() {
+  mkdir "$R/proc/$1"; printf '%s (reaper) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s 0 0\n' "$1" "$2" > "$R/proc/$1/stat"; echo "0::$S" > "$R/proc/$1/cgroup"
+  printf '/s/reaper\0SteamLaunch\0AppId=2073850\0--\0/s/steamapps/common/Proton 11/proton\0waitforexitandrun\0/s/steamapps/common/THE FINALS/Discovery.exe\0' > "$R/proc/$1/cmdline"; echo reaper > "$R/proc/$1/comm"; }
+game 77 5000; sleep 1.2
+is "game: split lock, x3d" "$(split) $(x3d)" "0 cache"
+is "game: its video memory is protected" "$(low)" "$card 8573157376"
+is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
+python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
+rm -r "$R/proc/77"; sleep 1
+is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd")" "1 frequency $card 0 1"
+game 78 6000; sleep 1.2; is "second game" "$(split)" 0
+kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"

@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.5
+pkgver=3.6
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -16,6 +16,7 @@ optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'konsole: the optional Wine install runs in a terminal window')
 
 build() {
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamemode" "${startdir}/gamemode.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -35,6 +36,27 @@ package() {
   install -Dm644 "${startdir}/floppaos-amd.desktop" "${pkgdir}/usr/share/applications/floppaos-amd.desktop"
   install -Dm644 "${startdir}/floppaos-amd-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-amd.desktop"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-amd.service" "${startdir}/floppaos-amd.timer"
+  # Game Mode: a small service that makes the PC faster while a Steam game runs (gamemode.rs), and its switch
+  install -Dm755 "${srcdir}/gamemode" "${pkgdir}/usr/lib/floppaos/gamemode"
+  install -Dm644 "${startdir}/floppaos-gamemode.service" "${pkgdir}/usr/lib/systemd/system/floppaos-gamemode.service"
+  install -Dm644 "${startdir}/org.floppaos.gamemode.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.gamemode.policy"
+  # "Living desktop": switches that wallpaper type on and opens its styles
+  local app
+  for app in floppaos-gamemode floppaos-living; do
+    install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
+    install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
+    install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"
+    install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
+  done
+  install -Dm644 "${startdir}/floppaos_about.py" "${pkgdir}/usr/lib/floppaos/floppaos_about.py"
+  # The service for mobile modems (SIM cards) only starts when there is one
+  install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/system/ModemManager.service.d/floppaos.conf" <<'CFG'
+[Unit]
+ConditionPathExistsGlob=|/sys/class/wwan/*
+ConditionPathExistsGlob=|/dev/cdc-wdm*
+ConditionPathExistsGlob=|/dev/ttyUSB*
+ConditionPathExistsGlob=|/dev/ttyACM*
+CFG
   install -Dm755 "${startdir}/restart-into" "${pkgdir}/usr/lib/floppaos/restart-into"
   install -Dm644 "${startdir}/org.floppaos.restartinto.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.restartinto.policy"
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"
@@ -62,6 +84,7 @@ package() {
   install -Dm755 "${startdir}/install-chosen-apps" "${pkgdir}/usr/lib/floppaos/install-chosen-apps"
   install -Dm644 "${startdir}/floppaos-chosen-apps.service" "${pkgdir}/usr/lib/systemd/system/floppaos-chosen-apps.service"
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../floppaos-gamemode.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-gamemode.service"
   ln -s ../floppaos-chosen-apps.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-chosen-apps.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"

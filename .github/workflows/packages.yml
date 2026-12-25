@@ -43,7 +43,7 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git python librsvg plymouth grub noto-fonts  # the last four: floppaos-defaults (boot screen, boot menu theme)
+        run: pacman -Syu --noconfirm --needed git python rust librsvg plymouth grub noto-fonts  # rust: Game Mode (floppaos-setup). The last four: floppaos-defaults (boot screen, boot menu theme)
       - uses: actions/checkout@v6
       # Compiled packages (Calamares) are kept between runs; tools/build-packages.sh only recompiles one
       # when its folder in packages/ changed.

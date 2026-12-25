@@ -7,6 +7,15 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.0 (2026-12-25)
+
+- **Game Mode** (`packages/floppaos-setup/gamemode.rs`, Rust, standard library only; System Settings, Game Mode): a small system service that notices Steam games by Steam's own helper process. While one runs: power profile "performance" held at power-profiles-daemon, `kernel.split_lock_mitigate=0` (only on processors that detect split locks), the game's video memory protected through the kernel's dmem cgroup controller, and the cache half first on Ryzen X3D processors with two halves. Everything is put back when the game ends, also after a crash. Idle cost: no measurable processor time, about 2 MB. Test: `test-gamemode.sh`.
+- Feral GameMode, which nothing on FloppaOS ever started, stays installed for people who have `gamemoderun` in their launch options.
+- Left out on purpose: another CPU scheduler (gains depend on the processor, can also cost FPS) and a page for FreeSync and tearing (KDE has both in Display Configuration).
+- Living desktop: an entry of its own in the start menu and in System Settings, which switches it on and opens its styles.
+- AMD graphics, Game Mode and Apps: a last line with maker, version and date.
+- ModemManager (mobile modems with a SIM card) only starts on PCs that have one.
+
 ## 0.4.5 (2026-12-25)
 
 - AMD graphics: the text on the screen is now called "Show the FSR version on screen" and says what to look for. It is switched in GE-Proton's own settings file (`user_settings.py`) instead of the session, so it works from the next start of the game. PCs that had it on in 0.4.4 need one last restart after turning it off.

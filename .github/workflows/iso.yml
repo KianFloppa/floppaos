@@ -50,7 +50,7 @@ jobs:
       options: --privileged
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git archiso python librsvg plymouth grub noto-fonts  # the last four: floppaos-defaults (boot screen, boot menu theme)
+        run: pacman -Syu --noconfirm --needed git archiso python rust librsvg plymouth grub noto-fonts  # rust: Game Mode (floppaos-setup). The last four: floppaos-defaults (boot screen, boot menu theme)
       - uses: actions/checkout@v6
       - name: Release or test build
         id: release

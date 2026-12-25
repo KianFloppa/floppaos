@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Game Mode: the switch and what it is doing right now. The work is done by a small service (gamemode.rs)."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QApplication, QCheckBox, QGridLayout, QLabel, QVBoxLayout, QWidget
+
+sys.path.append("/usr/lib/floppaos")
+try:
+    from floppaos_about import line as about
+except ImportError:
+    def about():
+        return ""
+
+TOOL = "/usr/lib/floppaos/gamemode"
+OFF = Path(os.environ.get("FLOPPAOS_GAMEMODE_OFF", "/etc/floppaos/gamemode-off"))
+STATUS = Path(os.environ.get("FLOPPAOS_GAMEMODE_STATUS", "/run/floppaos-gamemode/status"))
+GREEN, ORANGE = "color: #3ddc84", "color: #ff9a2e"
+
+
+def status():
+    try:
+        return json.loads(STATUS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def rows(s):
+    """[(title, what it does, state, good)]"""
+    game = bool(s.get("game"))
+
+    def state(key):
+        return ("On", True) if s.get(key) else ("Could not be switched on", False) if game else ("Ready", None)
+    gb = round(s.get("vram_bytes", 0) / 2 ** 30)
+    out = [("Full processor speed", "The processor stays fast between busy moments. Helps against short drops.", *state("power"))]
+    if s.get("cpu_notices_split_locks"):
+        out.append(("No kernel brake", "Linux slows some Windows games down on purpose, a protection meant for servers.", *state("split_lock")))
+    else:
+        out.append(("No kernel brake", "Some newer processors slow certain games down on purpose. Yours does not.", "Not needed", None))
+    if gb:
+        out.append(("Video memory for the game", f"When the {gb} GB are full, other programs make room, not the game.", *state("vram")))
+    else:
+        out.append(("Video memory for the game", "This graphics card or Linux version can't protect it.", "Not available", None))
+    if s.get("x3d"):
+        out.append(("X3D cache first", "The game runs on the half of the processor with the big cache.", "On", True))
+    return out
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Game Mode")
+        self.setMinimumWidth(720)
+        self.shown = None
+        box = QVBoxLayout(self)
+        box.setContentsMargins(24, 24, 24, 20)
+        box.setSpacing(12)
+        title = QLabel("Game Mode")
+        f = title.font()
+        f.setPointSize(f.pointSize() + 8)
+        f.setBold(True)
+        title.setFont(f)
+        box.addWidget(title)
+        self.switch = QCheckBox("Game Mode")
+        self.switch.clicked.connect(self.change)
+        box.addWidget(self.switch)
+        text = QLabel("Starts by itself with every Steam game and puts everything back when you quit. You notice it most as fewer short "
+                      "drops, not as a much higher FPS number. It never touches the game itself.")
+        text.setWordWrap(True)
+        box.addWidget(text)
+        self.now = QLabel()
+        self.now.setTextFormat(Qt.TextFormat.PlainText)
+        f = self.now.font()
+        f.setBold(True)
+        self.now.setFont(f)
+        box.addWidget(self.now)
+        self.grid = QGridLayout()
+        self.grid.setHorizontalSpacing(24)
+        self.grid.setVerticalSpacing(12)
+        self.grid.setColumnStretch(0, 1)
+        box.addLayout(self.grid)
+        box.addStretch(1)
+        self.note = QLabel()
+        self.note.setStyleSheet(ORANGE)
+        box.addWidget(self.note)
+        foot = QLabel(about())
+        foot.setEnabled(False)
+        box.addWidget(foot)
+        self.work = QProcess(self)
+        self.work.finished.connect(self.changed)
+        self.timer = QTimer(self, interval=2000, timeout=self.fill)
+        self.timer.start()
+        self.fill()
+
+    def fill(self):
+        if self.isMinimized() or self.work.state() != QProcess.ProcessState.NotRunning:
+            return
+        on, s = not OFF.exists(), status()
+        if (on, s) == self.shown:
+            return
+        self.shown = (on, s)
+        self.switch.setChecked(on)
+        self.now.setText("Off" if not on else f"On for {s['game']}" if s.get("game") else "Waiting for a game" if s else "Not running. Restart the PC once.")
+        self.now.setStyleSheet(GREEN if on and s.get("game") else ORANGE if on and not s else "")
+        while self.grid.count():
+            self.grid.takeAt(0).widget().deleteLater()
+        for i, (name, what, state, good) in enumerate(rows(s) if on and s else []):
+            a, b = QLabel(f"<b>{name}</b><br>{what}"), QLabel(state)
+            a.setWordWrap(True)
+            if good is not None:
+                b.setStyleSheet(GREEN if good else ORANGE)
+            self.grid.addWidget(a, i, 0)
+            self.grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+
+    def change(self, on):
+        self.switch.setEnabled(False)
+        self.note.setText("")
+        self.work.start("pkexec", [TOOL, "on" if on else "off"])
+        if not self.work.waitForStarted(3000):
+            self.changed(1)
+
+    def changed(self, code, *_):
+        self.switch.setEnabled(True)
+        self.note.setText("" if code == 0 else "Game Mode could not be switched.")
+        self.shown = None
+        QTimer.singleShot(400, self.fill)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--status"]:
+        sys.exit(subprocess.call([TOOL, "status"]))
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("floppaos-gamemode")
+    app.setDesktopFileName("floppaos-gamemode")
+    app.setWindowIcon(QIcon.fromTheme("floppaos-gamemode"))
+    w = Window()
+    w.show()
+    sys.exit(app.exec())

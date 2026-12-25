@@ -15,5 +15,9 @@ package() {
   install -Dm644 "${root}/look/assets/floppaos-start.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos.svg"
   install -Dm644 "${startdir}/50-floppaos-audio.conf" "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/50-floppaos-audio.conf"
   install -Dm644 "${root}/VERSION" "${pkgdir}/usr/share/floppaos/version"
+  # the date of this version, for the last line of FloppaOS's own windows
+  local day; day="$(sed -nE "s/^## $(cat "${root}/VERSION") \((.*)\)$/\1/p" "${root}/CHANGELOG.md")"
+  LC_ALL=C date -d "${day:?no date for this version in CHANGELOG.md}" '+%-d %B %Y' > "${pkgdir}/usr/share/floppaos/updated"
+  chmod 644 "${pkgdir}/usr/share/floppaos/updated"
   install -Dm644 "${startdir}/news.txt" "${pkgdir}/usr/share/floppaos/news.txt"
 }

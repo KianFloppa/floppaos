@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Comment=Makes the PC faster while a game runs
+Exec=floppaos-gamemode
+Icon=floppaos-gamemode
+Terminal=false
+X-KDE-System-Settings-Parent-Category=hardware
+X-KDE-Weight=89

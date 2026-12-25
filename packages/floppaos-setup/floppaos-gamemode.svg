@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Game Mode: a game controller. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <path d="M21 20h22c7 0 11 6 12 14l1 7c.6 5-5 7.500-8.500 4L41 39H23l-6.500 6C13 48.500 7.400 46 8 41l1-7c1-8 5-14 12-14z" fill="url(#o)"/>
+  <path d="M22 25v10M17 30h10" stroke="#1d1d20" stroke-width="3.500" stroke-linecap="round"/>
+  <g fill="#1d1d20"><circle cx="40" cy="33" r="2.700"/><circle cx="46" cy="27" r="2.700"/></g>
+</svg>

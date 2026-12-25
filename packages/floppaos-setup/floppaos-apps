@@ -107,11 +107,9 @@ class Window(QWidget):
         box.addWidget(self.area, 1)
         box.addWidget(self.get)
         box.addWidget(self.status)
-        try:
-            version = Path("/usr/share/floppaos/version").read_text().strip()
-        except OSError:
-            version = ""
-        self.version = QLabel(f"FloppaOS {version}")
+        sys.path.append("/usr/lib/floppaos")
+        from floppaos_about import line
+        self.version = QLabel(line())
         self.version.setEnabled(False)
         box.addWidget(self.version)
         self.fill()

@@ -1,0 +1,27 @@
+# FloppaOS Game Mode (gamemode.rs). Switched in System Settings, Game Mode.
+[Unit]
+Description=FloppaOS Game Mode
+ConditionPathExists=!/etc/floppaos/gamemode-off
+ConditionPathExists=!/run/archiso
+After=dbus.socket
+
+[Service]
+ExecStart=/usr/lib/floppaos/gamemode daemon
+ExecStopPost=/usr/lib/floppaos/gamemode restore
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=floppaos-gamemode
+RuntimeDirectoryPreserve=restart
+# it only writes a few settings files and talks to one local service
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=yes
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Living desktop
+Comment=Time and PC numbers on the black desktop, with styles and colors
+Exec=floppaos-living
+Icon=floppaos-living
+Terminal=false
+Categories=System;Settings;
+Keywords=wallpaper;clock;desktop;dynamic;widget;OLED;temperature;

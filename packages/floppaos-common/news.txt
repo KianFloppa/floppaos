@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.0
+Game Mode (System Settings and start menu): with every Steam game the PC switches to full speed by itself, and back when you quit
+Game Mode also keeps the graphics card's memory for the game when it gets full
+Living desktop now has its own entry in the start menu and in System Settings
+AMD graphics and Apps show who made them, the version and when it was last updated
 0.4.5
 AMD graphics: the switch for the FSR text on screen has a clearer name and works from the next start of the game, without restarting the PC
 0.4.4
