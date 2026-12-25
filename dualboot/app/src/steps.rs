@@ -2,7 +2,7 @@
 //! The plan (where each partition goes), the steps that carry it out, and the way back.
 //! Every step is written to a state file first, so a crash or power cut in between can still be undone.
 use crate::disk::{self, Drive, Part, Pc};
-use crate::{download, efi, pagefile, payload, GIB, MIB};
+use crate::{download, efi, mft, pagefile, payload, GIB, MIB};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -98,12 +98,21 @@ pub fn no_room(d: &Drive) -> String {
         "The Windows change journal (a log of file changes, not your files) is in the way. It can be deleted and Windows makes \
          a new one. By hand: open Terminal (Admin) and type fsutil usn deletejournal /d /n followed by the drive, like C:"
             .to_string()
+    } else if mft::is_mft(&file) {
+        "Windows' own list of all files ($Mft) is in the way. It can be moved to the front of the drive. Your files stay as they are."
+            .to_string()
     } else if file.is_empty() {
         "A file that Windows cannot move is in the way.".to_string()
     } else {
         format!("A file that Windows cannot move is in the way: {}", d.blocked_by)
     };
     format!("{start} {help}")
+}
+
+/// Moves the file list in front of everything FloppaOS could get. The drive is checked for errors first.
+pub fn move_file_list(d: &Drive) -> Result<u64> {
+    disk::check_filesystem(&d.letter)?;
+    mft::move_to_front(&d.letter, d.size.saturating_sub(d.free) + KEEP_FREE)
 }
 
 /// Reasons this PC cannot be set up yet, in plain words.

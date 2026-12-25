@@ -1,7 +1,7 @@
 //! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
 //! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
 #![cfg(windows)]
-use dualboot::{disk, efi, pagefile, steps, GIB, MIB};
+use dualboot::{disk, efi, mft, pagefile, steps, GIB, MIB};
 use std::path::Path;
 
 fn hash(file: &str) -> String {
@@ -15,6 +15,25 @@ fn virtual_disk() {
     // The normal search must never offer a virtual or USB disk
     assert!(disk::probe(None).unwrap().drives.iter().all(|x| x.disk != n));
     whole_way_and_back(n, "T");
+}
+
+/// The file list is put near the end of the drive, where Windows leaves it when shrinking, and moved away again.
+#[test]
+#[ignore]
+fn file_list_in_the_way() {
+    let n: u32 = std::env::var("FLOPPA_TEST_DISK").expect("FLOPPA_TEST_DISK").parse().unwrap();
+    let drive = || disk::probe(Some(n)).unwrap().drives.into_iter().find(|d| d.letter == "T").unwrap();
+    let before = hash("T:\\data.bin");
+    mft::move_to_end("T").unwrap();
+    let stuck = drive();
+    println!("{stuck:#?}\n{}", steps::no_room(&stuck));
+    assert!(steps::max_root(&stuck) == 0 && mft::is_mft(&stuck.blocked_by));
+    let moved = steps::move_file_list(&stuck).unwrap();
+    let free = drive();
+    println!("moved {moved} bytes: {free:#?}");
+    assert!(moved > 0 && steps::max_root(&free) > 0 && !mft::is_mft(&free.blocked_by));
+    assert_eq!(hash("T:\\data.bin"), before);
+    no_errors("T");
 }
 
 /// The same disk steps on the drive Windows is running from right now. Only on a throw-away PC (GitHub's). Its drive

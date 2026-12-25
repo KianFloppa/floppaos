@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, pagefile, progress, update, GIB, VERSION};
+use dualboot::{download, mft, pagefile, progress, update, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -23,6 +23,7 @@ enum Msg {
     Finished(Result<&'static str, String>),
     /// The app replaced itself and the new version is starting
     Updated,
+    Looked(update::Look),
 }
 
 impl Msg {
@@ -68,6 +69,7 @@ struct App {
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     demo: bool,
+    look: update::Look,
 }
 
 fn text<T>(r: anyhow::Result<T>) -> Result<T, String> {
@@ -122,7 +124,7 @@ impl App {
         let mut app = App {
             page: Page::Checking, pc: Pc::default(), state: None, installed: false, pick: 0, gb: 100, paused: vec![],
             backup: false, typed: String::new(), action: String::new(), progress: 0.0, since: std::time::Instant::now(), notice: None, tx, rx,
-            demo: demo.is_some(),
+            demo: demo.is_some(), look: Default::default(),
         };
         match demo {
             Some(page) => app.fill_demo(&page),
@@ -143,6 +145,11 @@ impl App {
         };
         if page == "pagefile" {
             self.pc.drives = vec![Drive { min: 928 * GIB, blocked_by: r"\pagefile.sys".into(), ..drive("C", "Example SSD", 930, 150) }];
+        }
+        self.look = update::Look::Newest;
+        if page == "mft" {
+            self.pc.gpus = vec!["NVIDIA GeForce RTX 4060".into()];
+            self.pc.drives = vec![Drive { min: 925 * GIB, blocked_by: r"\$Mft".into(), ..drive("C", "Example SSD", 930, 136) }];
         }
         if page == "journal" {
             self.pc.drives = vec![Drive { min: 914 * GIB, blocked_by: r"\$Extend\$UsnJrnl".into(), ..drive("C", "Example SSD", 930, 157) }];
@@ -185,11 +192,63 @@ impl App {
     /// Only at the start, before anything is looked at or changed. Any problem: go on with this version.
     fn update_then_check(&mut self, ctx: &egui::Context) {
         self.work(ctx, |tx| {
-            if update::run(&|a| drop(tx.send(Msg::Say(a.into(), 0.0)))).unwrap_or(false) && update::start_new().is_ok() {
-                return Msg::Updated;
-            }
+            let look = match update::run(&|a| drop(tx.send(Msg::Say(a.into(), 0.0)))) {
+                Ok(true) if update::start_new().is_ok() => return Msg::Updated,
+                Ok(true) => update::Look::Older,
+                Ok(false) => update::Look::Newest,
+                Err(_) => update::look().map_or(update::Look::NoAnswer, |m| if m.is_some() { update::Look::Older } else { update::Look::Newest }),
+            };
+            let _ = tx.send(Msg::Looked(look));
             let _ = tx.send(Msg::Say(String::new(), 0.0));
             look_at_pc()
+        });
+    }
+
+    /// The button: only looks. A newer version is put in place when it is safe, see `receive`.
+    fn look_for_update(&mut self, ctx: &egui::Context) {
+        self.look = update::Look::Looking;
+        self.work(ctx, |_| Msg::Looked(match update::look() {
+            Ok(Some(_)) => update::Look::Older,
+            Ok(None) => update::Look::Newest,
+            Err(_) => update::Look::NoAnswer,
+        }));
+    }
+
+    /// Version, whether it is the newest one, and the button.
+    fn version(&mut self, ui: &mut Ui) {
+        let free = !matches!(self.page, Page::Working | Page::Checking);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let (label, note, color) = match self.look {
+                update::Look::Looking => ("Check for updates", "looking for updates", DIM),
+                update::Look::Newest => ("Check for updates", "newest version", GREEN),
+                update::Look::Older => ("Update now", "a newer version is there", ORANGE),
+                update::Look::NoAnswer => ("Check for updates", "could not check, is the internet on?", ORANGE),
+            };
+            if ui.add_enabled(free && self.look != update::Look::Looking, egui::Button::new(label)).clicked() {
+                if self.look == update::Look::Older {
+                    self.page = Page::Checking;
+                    self.update_then_check(&ui.ctx().clone());
+                } else {
+                    self.look_for_update(&ui.ctx().clone());
+                }
+            }
+            ui.label(RichText::new(format!("v{VERSION}, {note}")).color(color));
+        });
+    }
+
+    /// Which card was found and what FloppaOS does with it. On every page, so nobody has to guess.
+    fn graphics(&self, ui: &mut Ui) {
+        let g = graphics_note(&self.pc.gpus);
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                let (place, _) = ui.allocate_exact_size(vec2(18.0, 18.0), egui::Sense::hover());
+                ui.painter().circle_filled(place.center() + vec2(0.0, 2.5), 7.0, g.color);
+                ui.label(RichText::new(g.title).size(20.0).color(g.color).strong());
+            });
+            for name in g.names {
+                ui.label(RichText::new(name).size(17.0));
+            }
+            ui.label(RichText::new(g.text).color(DIM));
         });
     }
 
@@ -213,6 +272,7 @@ impl App {
                     self.state = state;
                 }
                 Msg::Updated => std::process::exit(0),
+                Msg::Looked(look) => self.look = look,
                 Msg::Say(action, progress) => {
                     if action != self.action && (progress::step_of(&action).is_none() || progress::step_of(&action) != progress::step_of(&self.action)) {
                         self.since = std::time::Instant::now();
@@ -256,10 +316,16 @@ impl App {
             });
             let help = self.pc.drives.iter().any(|d| steps::max_root(d) == 0 && pagefile::can_help(&d.blocked_by, self.pc.ram));
             let journal = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && pagefile::is_journal(&d.blocked_by)).map(|d| d.letter.clone());
+            let list = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && mft::is_mft(&d.blocked_by)).cloned();
             let points = self.restore_point_drive().is_some();
             ui.horizontal(|ui| {
                 if points && button(ui, "Fix this for me", true, true) {
                     self.page = Page::ConfirmRestorePoints;
+                }
+                if let Some(drive) = list {
+                    if button(ui, "Fix this for me", true, !self.demo) {
+                        self.fix_file_list(&ui.ctx().clone(), drive);
+                    }
                 }
                 if let Some(letter) = journal {
                     if button(ui, "Fix this for me", true, !self.demo) {
@@ -327,12 +393,6 @@ impl App {
             card(ui, |ui| {
                 ui.label(RichText::new("BitLocker could not be checked").size(18.0).color(ORANGE));
                 ui.label("If Windows encrypts this PC, save your recovery key first (account.microsoft.com/devices/recoverykey).");
-            });
-        }
-        if let Some((title, text)) = graphics_note(&self.pc.gpus) {
-            card(ui, |ui| {
-                ui.label(RichText::new(title).size(18.0).color(ORANGE));
-                ui.label(text);
             });
         }
         if button(ui, "Next", true, ready) {
@@ -497,6 +557,18 @@ impl App {
         });
     }
 
+    /// Also without a restart: move the file list to the front, then look at the PC again.
+    fn fix_file_list(&mut self, ctx: &egui::Context, drive: Drive) {
+        (self.page, self.action) = (Page::Checking, "Checking the drive and moving the file list. This can take a few minutes. Keep the PC on.".into());
+        self.work(ctx, move |tx| match steps::move_file_list(&drive) {
+            Ok(_) => {
+                let _ = tx.send(Msg::Say(String::new(), 0.0));
+                look_at_pc()
+            }
+            Err(e) => Msg::Finished(Err(format!("{e:#}"))),
+        });
+    }
+
     fn restore_point_drive(&self) -> Option<String> {
         let d = self.pc.drives.iter().find(|d| steps::max_root(d) == 0 && pagefile::is_restore_points(&d.blocked_by));
         d.map(|d| d.letter.clone())
@@ -589,19 +661,31 @@ impl App {
     }
 }
 
-/// What to say about this PC's graphics cards, by the names Windows gives them. None: an AMD card, all is well.
-fn graphics_note(gpus: &[String]) -> Option<(&'static str, &'static str)> {
-    let nvidia: Vec<_> = gpus.iter().filter(|g| g.contains("NVIDIA") || g.contains("GeForce")).collect();
+struct Graphics {
+    title: &'static str,
+    /// The cards this is about, by the names Windows gives them
+    names: Vec<String>,
+    text: &'static str,
+    color: Color32,
+}
+
+fn graphics_note(gpus: &[String]) -> Graphics {
+    let nvidia: Vec<_> = gpus.iter().filter(|g| g.contains("NVIDIA") || g.contains("GeForce")).cloned().collect();
+    let amd: Vec<_> = gpus.iter().filter(|g| g.contains("AMD") || g.contains("Radeon")).cloned().collect();
     if nvidia.iter().any(|g| g.contains("RTX") || g.contains("GTX 16")) {
-        return Some(("NVIDIA support is new", "The installer puts NVIDIA's driver on FloppaOS by itself. Your card should work, but FloppaOS has not been tested on a real NVIDIA card yet."));
+        return Graphics { title: "NVIDIA card found: NVIDIA mode", names: nvidia, color: GREEN,
+            text: "The installer adds NVIDIA's own driver by itself. You do not have to choose anything. NVIDIA support is new: we have not tested it on a real NVIDIA card yet." };
     }
     if !nvidia.is_empty() {
-        return Some(("This NVIDIA card may be too old", "FloppaOS supports NVIDIA from GTX 16 and RTX 20 on. With older cards the desktop works, but games will not run well."));
+        return Graphics { title: "This NVIDIA card may be too old", names: nvidia, color: ORANGE,
+            text: "FloppaOS supports NVIDIA from GTX 16 and RTX 20 on. With older cards the desktop works, but games will not run well." };
     }
-    if !gpus.iter().any(|g| g.contains("AMD") || g.contains("Radeon")) {
-        return Some(("No AMD or NVIDIA graphics card found", "FloppaOS supports AMD Radeon cards, and NVIDIA from GTX 16 and RTX 20 on. Games will not run well on others."));
+    if !amd.is_empty() {
+        return Graphics { title: "AMD card found: AMD mode", names: amd, color: GREEN,
+            text: "The right driver is already in FloppaOS. You do not have to choose anything." };
     }
-    None
+    Graphics { title: "No AMD or NVIDIA graphics card found", names: gpus.to_vec(), color: RED,
+        text: "FloppaOS supports AMD Radeon cards, and NVIDIA from GTX 16 and RTX 20 on. Games will not run well on others." }
 }
 
 impl eframe::App for App {
@@ -618,12 +702,15 @@ impl eframe::App for App {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("FloppaOS").size(28.0).color(ORANGE).strong());
                 ui.label(RichText::new("Dual Boot").size(28.0));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(RichText::new(format!("v{VERSION}")).color(DIM)));
+                self.version(ui);
             });
             ui.add_space(8.0);
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if let Some(n) = &self.notice {
                     ui.label(RichText::new(n).color(RED));
+                }
+                if !matches!(self.page, Page::Checking | Page::Working) && !(self.pc.gpus.is_empty() && self.pc.ram == 0) {
+                    self.graphics(ui);
                 }
                 match &self.page {
                     Page::Checking => {
@@ -689,11 +776,13 @@ fn main() -> eframe::Result {
 mod graphics_tests {
     #[test]
     fn knows_the_cards() {
-        let title = |names: &[&str]| super::graphics_note(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>()).map(|n| n.0);
-        assert_eq!(title(&["AMD Radeon RX 9060 XT"]), None);
-        assert_eq!(title(&["AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 4060 Laptop GPU"]), Some("NVIDIA support is new"));
-        assert_eq!(title(&["NVIDIA GeForce GTX 1660 SUPER"]), Some("NVIDIA support is new"));
-        assert_eq!(title(&["NVIDIA GeForce GTX 1080 Ti"]), Some("This NVIDIA card may be too old"));
-        assert_eq!(title(&["Intel(R) UHD Graphics 770"]), Some("No AMD or NVIDIA graphics card found"));
+        let look = |names: &[&str]| super::graphics_note(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>());
+        let title = |names: &[&str]| look(names).title;
+        assert_eq!(title(&["AMD Radeon RX 9060 XT"]), "AMD card found: AMD mode");
+        let both = look(&["AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 4060 Laptop GPU"]);
+        assert_eq!((both.title, both.names.len()), ("NVIDIA card found: NVIDIA mode", 1));
+        assert_eq!(title(&["NVIDIA GeForce GTX 1660 SUPER"]), "NVIDIA card found: NVIDIA mode");
+        assert_eq!(title(&["NVIDIA GeForce GTX 1080 Ti"]), "This NVIDIA card may be too old");
+        assert_eq!(title(&["Intel(R) UHD Graphics 770"]), "No AMD or NVIDIA graphics card found");
     }
 }
