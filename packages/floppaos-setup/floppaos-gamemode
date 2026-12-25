@@ -38,7 +38,7 @@ def rows(s):
     def state(key):
         return ("On", True) if s.get(key) else ("Could not be switched on", False) if game else ("Ready", None)
     gb = round(s.get("vram_bytes", 0) / 2 ** 30)
-    out = [("Full processor speed", "The processor stays fast between busy moments. Helps against short drops.", *state("power"))]
+    out = [("Performance mode", "Asks Power Management for Performance while you play. After the game your own choice there is back.", *state("power"))]
     if s.get("cpu_notices_split_locks"):
         out.append(("No kernel brake", "Linux slows some Windows games down on purpose, a protection meant for servers.", *state("split_lock")))
     else:
