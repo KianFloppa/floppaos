@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.5 (2026-12-25)
+
+- **Fixed: Full speed slowed cards down** (0.5.2 to 0.5.4). It kept the chip's hottest spot under 90 °C, but that spot is always 15 to 30 °C warmer than the temperature people know and made for about 110 °C. A real RX 9060 XT was held at 117 W instead of 160 W. Now the edge stays under 90 °C and the hottest spot under 100 °C, the limit never goes below the card's normal one (a test tries every combination), and the fan's lowest speed goes up first (`fan_minimum_pwm`, up to 85 %).
+- Game Mode page: three parts side by side, larger text, no scrolling; shows both temperatures and the fan.
+- Video memory for the game: also works when Steam was started by another program, and the journal says what is missing.
+- AMD graphics: the switch for the FSR text wins over launch options and old session variables. The Anti-Lag 2 line shows what THE FINALS has set.
+
 ## 0.5.4 (2026-12-25)
 
 - Full speed also raises the clock limit by 200 MHz (cards with a clock offset, such as the RX 9000 series). After a hang voltage and clock go back together: 20 mV and 80 MHz. The page shows the value the card reports back. The video memory is left alone: reports about it on these cards range from "runs" to "crashes at once", and too much of it costs FPS without any crash.

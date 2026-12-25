@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.5
+Fixed: Full speed could make a graphics card slower. It never goes below the normal power limit any more, and the fan helps before anything else
+Game Mode shows everything side by side, without scrolling
+The switch for the FSR version on screen always works now, also with launch options in Steam
+AMD graphics shows if Anti-Lag 2 is on in THE FINALS
 0.5.4
 Full speed also lets the graphics card clock up to 200 MHz higher
 0.5.3

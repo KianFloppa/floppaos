@@ -9,9 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtCore import QProcess, QSize, Qt, QTimer
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                              QVBoxLayout, QWidget)
 
 sys.path.append("/usr/lib/floppaos")
@@ -141,8 +141,8 @@ def speed_check(s, screens):
     return out
 
 
-ABOUT_TUNE = ("The highest power limit the card allows 50 mV less voltage and a 200 MHz higher clock limit. Its hottest spot stays under 90 °C. Works from the "
-              "first game on, and only while a game runs. Should the card ever hang, it goes back two steps by itself.")
+ABOUT_TUNE = ("The highest power limit, 50 mV less voltage, 200 MHz more clock and a faster fan, for as long as a game runs. The chip stays under 90 °C. "
+              "If the card ever hangs, it goes back two steps by itself.")
 
 
 def the_card():
@@ -169,7 +169,7 @@ def tuning_rows(t):
             text = f"Normally {normal} W, in games up to {most} W ({100 * (most - normal) / normal:.0f} % more)."
         else:
             text = f"{normal} W is already the most this card allows."
-        state = (f"{cap} W now", cap > normal or most <= normal) if game and t["ready"] else ("Ready", None) if t["ready"] else ("After the next restart", None)
+        state = (f"{cap} W now", True if cap > normal or most <= normal else None) if game and t["ready"] else ("Ready", None) if t["ready"] else ("After the next restart", None)
         out.append(("Power limit", text, *state))
     if on:
         try:
@@ -190,11 +190,13 @@ def tuning_rows(t):
         if mhz:
             state = ("After the next restart", None) if not t["ready"] else (f"{int(mhz[1]):+d} MHz now", int(mhz[1]) > 0) if game else ("Ready", None)
             out.append(("Highest clock", f"In games it may go {t.get('next_mhz', 0)} MHz higher, when power and heat allow it.", *state))
-        out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", True) if t.get("clocks") else ("Not taken", False) if game else ("Ready", None))))
+        out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", True) if t.get("clocks") else ("Set by hand", None) if game else ("Ready", None))))
     clock = round(number(hw / "freq1_input") / 1e6)
     power = watt("power1_average") or watt("power1_input")
-    heat = round(max(number(hw / "temp1_input"), number(hw / "temp2_input")) / 1000)
-    out.append(("The card right now", f"{clock} MHz, {power} W, hottest spot {heat} °C", f"{number(card / 'gpu_busy_percent')} % busy", None))
+    heat, spot = (round(number(hw / f"temp{n}_input") / 1000) for n in (1, 2))
+    fan = number(hw / "fan1_input")
+    out.append(("The card right now", f"{clock} MHz, {power} W, {heat} °C" + (f" (hottest spot {spot} °C)" if spot else "") + (f", fan {fan} rpm" if fan else ""),
+                f"{number(card / 'gpu_busy_percent')} % busy", None))
     return out
 
 
@@ -212,87 +214,86 @@ def tuning_state(t):
     return ("On, for as long as the game runs.", True) if t.get("clocks") or t.get("watts") else ("Ready, starts with the next game.", None)
 
 
+def text_line(text):
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
+def heading(text, grow):
+    label = QLabel(text)
+    f = label.font()
+    f.setPointSize(f.pointSize() + grow)
+    f.setBold(True)
+    label.setFont(f)
+    return label
+
+
+class Card(QFrame):
+    """One of the three parts: a title, what it is, and a table."""
+    def __init__(self, title, *widgets):
+        super().__init__()
+        self.setObjectName("card")
+        self.setStyleSheet("#card { background: #141416; border: 1px solid #2a2a2d; border-radius: 10px }")
+        box = QVBoxLayout(self)
+        box.setContentsMargins(18, 14, 18, 14)
+        box.setSpacing(8)
+        box.addWidget(heading(title, 3))
+        for w in widgets:
+            box.addWidget(w)
+        self.grid = QGridLayout()
+        self.grid.setHorizontalSpacing(16)
+        self.grid.setVerticalSpacing(9)
+        self.grid.setColumnStretch(0, 1)
+        box.addLayout(self.grid)
+        box.addStretch(1)
+
+
 class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Game Mode")
-        self.setMinimumWidth(720)
-        self.shown = None
+        self.shown = self.shown_numbers = None
+        self.columns = 0
         box = QVBoxLayout(self)
-        box.setContentsMargins(24, 24, 24, 20)
+        box.setContentsMargins(24, 18, 24, 14)
         box.setSpacing(12)
-        title = QLabel("Game Mode")
-        f = title.font()
-        f.setPointSize(f.pointSize() + 8)
-        f.setBold(True)
-        title.setFont(f)
-        box.addWidget(title)
-        self.switch = QCheckBox("Game Mode")
+        top = QHBoxLayout()
+        top.setSpacing(24)
+        self.switch = QCheckBox("On with every Steam game")
         self.switch.clicked.connect(self.change)
-        box.addWidget(self.switch)
-        text = QLabel("Starts by itself with every Steam game and puts everything back when you quit. You notice it most as fewer short "
-                      "drops, not as a much higher FPS number. It never touches the game itself.")
-        text.setWordWrap(True)
-        box.addWidget(text)
-        self.now = QLabel()
+        self.now = heading("", 2)
         self.now.setTextFormat(Qt.TextFormat.PlainText)
-        f = self.now.font()
-        f.setBold(True)
-        self.now.setFont(f)
-        box.addWidget(self.now)
-        self.grid = QGridLayout()
-        self.grid.setHorizontalSpacing(24)
-        self.grid.setVerticalSpacing(12)
-        self.grid.setColumnStretch(0, 1)
-        box.addLayout(self.grid)
-        head = QLabel("Speed check")
-        f = head.font()
-        f.setPointSize(f.pointSize() + 3)
-        f.setBold(True)
-        head.setFont(f)
-        box.addSpacing(8)
-        box.addWidget(head)
-        text = QLabel("Is something about this PC slower than it could be? Nothing here lowers the picture quality.")
-        text.setWordWrap(True)
-        box.addWidget(text)
-        self.check = QGridLayout()
-        self.check.setHorizontalSpacing(24)
-        self.check.setVerticalSpacing(12)
-        self.check.setColumnStretch(0, 1)
-        box.addLayout(self.check)
-        self.tuning = QWidget()
-        part = QVBoxLayout(self.tuning)
-        part.setContentsMargins(0, 8, 0, 0)
-        head = QLabel("Graphics card tuning")
-        head.setFont(f)
-        part.addWidget(head)
-        line = QHBoxLayout()
+        top.addWidget(heading("Game Mode", 8))
+        top.addWidget(self.switch)
+        top.addStretch(1)
+        top.addWidget(self.now)
+        box.addLayout(top)
+
         self.tune = QCheckBox("Full speed")
         self.tune.clicked.connect(lambda on: self.root("tune", "power" if on else "off"))
         self.back = QPushButton("That was unstable: one step back")
         self.back.clicked.connect(lambda: self.root("tune", "back"))
-        line.addWidget(self.tune)
-        line.addWidget(self.back)
-        line.addStretch(1)
-        part.addLayout(line)
-        self.tune_about, self.tune_now = QLabel(), QLabel()
-        self.tune_about.setWordWrap(True)
-        part.addWidget(self.tune_about)
-        part.addWidget(self.tune_now)
-        self.numbers = QGridLayout()
-        self.numbers.setHorizontalSpacing(24)
-        self.numbers.setVerticalSpacing(12)
-        self.numbers.setColumnStretch(0, 1)
-        part.addLayout(self.numbers)
-        self.shown_numbers = None
-        box.addWidget(self.tuning)
-        box.addStretch(1)
+        self.tune_now = text_line("")
+        self.game = Card("While you play", text_line("Everything goes back to normal when you quit. It never touches the game itself."))
+        self.tuning = Card("Graphics card tuning", self.tune, text_line(ABOUT_TUNE), self.tune_now)
+        self.tuning.layout().addWidget(self.back, 0, Qt.AlignmentFlag.AlignLeft)
+        self.speed = Card("Speed check", text_line("Is something slower than it could be? Nothing here lowers the picture quality."))
+        self.grid, self.check, self.numbers = self.game.grid, self.speed.grid, self.tuning.grid
+        self.cards = QGridLayout()
+        self.cards.setSpacing(12)
+        box.addLayout(self.cards, 1)
+
         self.note = QLabel()
         self.note.setStyleSheet(ORANGE)
-        box.addWidget(self.note)
         foot = QLabel(about())
         foot.setEnabled(False)
-        box.addWidget(foot)
+        low = QHBoxLayout()
+        low.addWidget(foot)
+        low.addStretch(1)
+        low.addWidget(self.note)
+        box.addLayout(low)
+        self.place()
         self.work = QProcess(self)
         self.work.finished.connect(self.changed)
         self.timer = QTimer(self, interval=2000, timeout=self.fill)
@@ -317,15 +318,37 @@ class Window(QWidget):
         self.table(self.check, speed_check(s, screens()))
         t = s.get("tuning")
         self.tuning.setVisible(bool(t) and AMD.exists() and on)
+        self.place()
         if t:
             self.tune.setChecked(t["mode"] != "off")
             self.tune.setEnabled(not t["lact"])
             self.back.setVisible(t["mode"] != "off" and t["ready"] and t["next_mv"] > 0)
-            self.tune_about.setText(ABOUT_TUNE)
             text, good = tuning_state(t)
             self.tune_now.setText(text)
             self.tune_now.setVisible(bool(text))
             self.tune_now.setStyleSheet("" if good is None else GREEN if good else ORANGE)
+
+    def minimumSizeHint(self):
+        # the height the texts need at this width; Qt would plan for the narrowest one and scroll for nothing
+        return QSize(380, self.layout().totalHeightForWidth(max(380, self.width())))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.place()
+
+    def place(self):
+        """Side by side, as many as fit: nobody should have to scroll on a normal screen."""
+        cards = [c for c in (self.game, self.tuning, self.speed) if not c.isHidden() or c is not self.tuning]
+        n = max(1, min(len(cards), self.width() // 380))
+        if (n, len(cards)) == self.columns:
+            return
+        self.columns = (n, len(cards))
+        while self.cards.count():
+            self.cards.takeAt(0)
+        for i in range(3):
+            self.cards.setColumnStretch(i, 1 if i < n else 0)
+        for i, c in enumerate(cards):
+            self.cards.addWidget(c, i // n, i % n)
 
     @staticmethod
     def table(grid, lines):
@@ -366,11 +389,17 @@ if __name__ == "__main__":
     app.setApplicationName("floppaos-gamemode")
     app.setDesktopFileName("floppaos-gamemode")
     app.setWindowIcon(QIcon.fromTheme("floppaos-gamemode"))
+    room = app.primaryScreen().availableGeometry()
+    if room.width() >= 1400 and room.height() >= 900:   # easier to read where there is room
+        f = app.font()
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        app.setFont(f)
     w = Window()
-    area = QScrollArea(widgetResizable=True)   # it is a long page, and screens can be small
+    area = QScrollArea(widgetResizable=True)   # only scrolls on very small screens
     area.setFrameShape(QScrollArea.Shape.NoFrame)
     area.setWidget(w)
     area.setWindowTitle(w.windowTitle())
-    area.resize(800, min(960, app.primaryScreen().availableGeometry().height() - 60))
+    width = min(1760, room.width() - 40)
+    area.resize(width, min(w.layout().totalHeightForWidth(width) + 24, room.height() - 60))   # as high as the texts
     area.show()
     sys.exit(app.exec())

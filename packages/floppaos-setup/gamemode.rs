@@ -216,7 +216,19 @@ fn protect_memory(g: &Game) -> bool {
     let groups = chain(&group);
     // the last one is the game's own (with Steam in it). One without a file means: not counted, so no protection either.
     let files: Vec<String> = groups.iter().map(|g| format!("{CG}{g}/dmem.low")).collect();
-    if files.is_empty() || !files.iter().all(|f| at(f).exists()) {
+    // Steam may sit deeper than usual (started by another program): count there too
+    for (g, f) in std::iter::once("").chain(groups.iter().map(String::as_str)).zip(&files) {
+        if !at(f).exists()
+            && let Err(e) = fs::write(at(&format!("{CG}{g}/cgroup.subtree_control")), "+dmem")
+        {
+            eprintln!("video memory: {CG}{g}: {e}");
+        }
+    }
+    if let Some(f) = files.iter().find(|f| !at(f).exists()) {
+        eprintln!("video memory: no {f}");
+        return false;
+    }
+    if files.is_empty() {
         return false;
     }
     let mut ok = false;
@@ -382,9 +394,15 @@ const STEP_MV: i32 = 10;
 const STEP_MHZ: i32 = 40;
 /// 50 mV less: most cards run with that
 const STEPS: i32 = 5;
-/// The card's hottest spot stays under 90 degrees: from HOT on it gets less power, under COOL more again.
+/// The temperature people see (the chip's edge) stays under 90 degrees, and the hottest spot, which is always a good deal
+/// warmer and made for about 110, under 100: from HOT on it gets less power, under COOL more again. Never less than normal.
+const SPOT_MORE: u64 = 10;
+/// The fan goes up well before that, and only then the power down.
+const FAN_UP: u64 = 78;
+const FAN_DOWN: u64 = 70;
+const FAN_MOST: u64 = 85;
 const HOT: u64 = 87;
-const COOL: u64 = 82;
+const COOL: u64 = 85;
 
 fn mode() -> String {
     read(TUNE).map(|t| t.trim().to_string()).filter(|m| m != "off").map(|_| "power".into()).unwrap_or("off".into())
@@ -449,17 +467,20 @@ struct Tuned {
     most_w: u64,
     /// at the last look
     heat: u64,
+    fan: u64,
+    fan_normal: u64,
+    fan_most: u64,
     clocks: bool,
 }
 
-/// The next power limit in watts. Never under two thirds of the normal one: a card that is still too hot then has another
-/// problem, and protects itself.
+/// The next power limit in watts. Never under the normal one: whatever this does, the card must not get slower than without it.
 /// "before" is the heat at the last look: a card that warms up fast is braked before it gets there.
 fn steer(now: u64, normal: u64, most: u64, hottest: u64, before: u64) -> u64 {
-    let soon = hottest + 2 * hottest.saturating_sub(before);
+    // a jump while it is still cool is just a game starting
+    let soon = if hottest < COOL - 5 { hottest } else { hottest + 2 * hottest.saturating_sub(before) };
     if soon >= HOT {
         // the closer to 90, the harder
-        now.saturating_sub(if soon >= HOT + 2 { 15 } else { 5 }).max(normal * 2 / 3)
+        now.saturating_sub(if soon >= HOT + 2 { 15 } else { 5 }).max(normal)
     } else if soon < COOL {
         (now + 3).min(most)
     } else {
@@ -467,14 +488,53 @@ fn steer(now: u64, normal: u64, most: u64, hottest: u64, before: u64) -> u64 {
     }
 }
 
-/// While the game runs: as much power as the heat allows.
+/// The two temperatures as one number that has to stay under 90.
+fn heat(hw: &str) -> Option<u64> {
+    let t = |n: u8| num(&format!("{hw}/temp{n}_input")).map(|m| m / 1000);
+    t(1).into_iter().chain(t(2).map(|s| s.saturating_sub(SPOT_MORE))).max()
+}
+
+/// A file of the driver's fan settings: (the value now, the highest one allowed)
+/// "FAN_MINIMUM_PWM:\n20\nOD_RANGE:\nMINIMUM_PWM: 20 100"
+fn fan_file(text: &str) -> Option<(u64, u64)> {
+    let (now, range) = text.split_once("OD_RANGE")?;
+    let ints = |t: &str| t.split(|c: char| !c.is_ascii_digit()).filter_map(|w| w.parse::<u64>().ok()).last();
+    Some((ints(now)?, ints(range)?))
+}
+
+/// The slowest the fan may turn, in percent.
+fn steer_fan(now: u64, normal: u64, most: u64, heat: u64) -> u64 {
+    if heat >= FAN_UP {
+        (now + if heat >= FAN_UP + 5 { 10 } else { 5 }).min(most).max(normal)
+    } else if heat < FAN_DOWN {
+        now.saturating_sub(3).max(normal)
+    } else {
+        now
+    }
+}
+
+/// While the game runs: as much power as the heat allows, and the fan helps first.
 fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
     let (Some(temp), true) = (&load.gpu_temp, t.watts > 0) else { return false };
     let hw = temp.trim_end_matches("/temp1_input");
-    // temp2 is the hottest spot of the chip, temp1 its edge. Without an answer: no extra power.
-    let heat = [2, 1].iter().filter_map(|n| num(&format!("{hw}/temp{n}_input"))).max().map(|m| m / 1000);
-    let want = heat.map_or(t.normal_w, |h| steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }));
-    t.heat = heat.unwrap_or(0);
+    let now = heat(hw);
+    if let (Some(h), true) = (now, t.fan_most > 0) {
+        let want = steer_fan(t.fan, t.fan_normal, t.fan_most, h);
+        if want != t.fan {
+            let file = format!("{}/{FAN}", hw.split("/hwmon/").next().unwrap_or(hw));
+            let ok = fs::write(at(&file), format!("{want}\n")).is_ok() && fs::write(at(&file), "c\n").is_ok();
+            // a driver that does not take it: leave the fan alone from here on
+            if !ok || read(&file).as_deref().and_then(fan_file).is_none_or(|f| f.0 != want) {
+                let _ = fs::write(at(&file), "r\n");
+                eprintln!("fan: the driver did not take {want} %");
+                (t.fan, t.fan_most) = (t.fan_normal, 0);
+            } else {
+                t.fan = want;
+            }
+        }
+    }
+    let want = now.map_or(t.normal_w, |h| steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }));
+    t.heat = now.unwrap_or(0);
     if want == t.watts {
         return false;
     }
@@ -485,6 +545,8 @@ fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
     t.watts = want;
     true
 }
+
+const FAN: &str = "gpu_od/fan_ctrl/fan_minimum_pwm";
 
 fn keep(path: &str, old: &str) -> bool {
     let f = fs::OpenOptions::new().create(true).append(true).open(at(&format!("{RUN}/restore")));
@@ -568,6 +630,13 @@ fn tune(load: &Load) -> Tuned {
         t.watts = max.max(now) / 1_000_000;
         (t.normal_w, t.most_w) = (now / 1_000_000, t.watts);
     }
+    let fan = format!("{dir}/{FAN}");
+    if let Some((now, most)) = read(&fan).as_deref().and_then(fan_file)
+        && keep(&fan, "c")
+        && keep(&fan, "r")
+    {
+        (t.fan, t.fan_normal, t.fan_most) = (now, now, most.min(FAN_MOST));
+    }
     let od = format!("{dir}/pp_od_clk_voltage");
     if step > 0
         && let Some(table) = read(&od)
@@ -608,8 +677,8 @@ fn learn(t: Tuned, hung: bool) {
 
 fn tuning_text(t: Tuned) -> String {
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"held\":{},\"clocks\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, t.watts < t.most_w, t.clocks)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -872,28 +941,51 @@ mod tests {
     }
     #[test]
     fn stays_under_90_degrees() {
-        assert_eq!(steer(182, 160, 182, 70, 70), 182); // cool: all it may
-        assert_eq!(steer(182, 160, 182, 85, 85), 182); // in between: leave it
-        assert_eq!(steer(182, 160, 182, 87, 87), 177);
-        assert_eq!(steer(182, 160, 182, 89, 89), 167);
-        assert_eq!(steer(110, 160, 182, 95, 95), 106); // not lower than two thirds
-        assert_eq!(steer(150, 160, 182, 75, 80), 153); // back up slowly
-        assert_eq!(steer(182, 160, 182, 75, 68), 167); // 7 degrees more in 4 seconds: brake now
-        // pretend cards with good to bad coolers (degrees per watt) that warm up slowly or fast, in a warm case
-        for cooler in [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55] {
-            for speed in [0.03, 0.06, 0.12, 0.2] {
-                let (mut w, mut heat, mut before, mut most) = (182u64, 50.0f64, 50.0f64, 0.0f64);
-                for _ in 0..600 {
-                    heat += ((28.0 + w as f64 * cooler) - heat) * speed;
-                    most = most.max(heat);
-                    w = steer(w, 160, 182, heat as u64, before as u64);
-                    before = heat;
+        assert_eq!(steer(200, 160, 200, 70, 70), 200); // cool: all it may
+        assert_eq!(steer(190, 160, 200, 86, 86), 190); // in between: leave it
+        assert_eq!(steer(200, 160, 200, 87, 87), 195);
+        assert_eq!(steer(200, 160, 200, 89, 89), 185);
+        assert_eq!(steer(165, 160, 200, 95, 95), 160);
+        assert_eq!(steer(180, 160, 200, 75, 80), 183); // back up slowly
+        assert_eq!(steer(200, 160, 200, 78, 50), 200); // a game starts
+        assert_eq!(steer(200, 160, 200, 82, 77), 185); // 5 degrees more in 4 seconds: brake now
+    }
+    #[test]
+    fn never_slower_than_without_it() {
+        // 0.5.2 to 0.5.4 held a real card at 117 of its normal 160 W because its hottest spot had 88 degrees
+        for heat in 0..150 {
+            for before in 0..150 {
+                for now in 160..=200 {
+                    assert!(steer(now, 160, 200, heat, before) >= 160);
                 }
-                assert!(most < 90.0, "{cooler} {speed}: {most}");
-                // a well-cooled card gets everything
-                assert!(cooler > 0.3 || w == 182, "{cooler} {speed}: {w} W");
             }
         }
+        for heat in 0..150 {
+            assert!((20..=85).contains(&steer_fan(50, 20, 85, heat)) && steer_fan(20, 20, 85, heat) >= 20);
+        }
+    }
+    #[test]
+    fn pretend_cards_get_what_their_cooler_allows() {
+        // degrees per watt at a slow and at a fast fan; the hottest spot is 20 to 30 degrees above the edge
+        for (slow, spot) in [(0.25, 18.0), (0.3, 22.0), (0.35, 25.0), (0.4, 30.0)] {
+            let (mut w, mut fan, mut t, mut before) = (200u64, 20u64, 45.0f64, 0u64);
+            for _ in 0..900 {
+                let cooler = slow * (1.25 - fan as f64 / 170.0);
+                t += ((25.0 + w as f64 * cooler) - t) * 0.08;
+                let h = (t as u64).max((t + spot) as u64 - SPOT_MORE);
+                fan = steer_fan(fan, 20, 85, h);
+                w = steer(w, 160, 200, h, if before == 0 { h } else { before });
+                before = h;
+                assert!(w >= 160);
+            }
+            assert!(slow > 0.3 || w == 200, "{slow}: {w} W, fan {fan} %, {t}");
+            assert!(slow > 0.35 || w > 165, "{slow}: {w} W, fan {fan} %, {t}");
+        }
+    }
+    #[test]
+    fn reads_the_fan_file() {
+        assert_eq!(fan_file("FAN_MINIMUM_PWM:\n20\nOD_RANGE:\nMINIMUM_PWM: 20 100\n"), Some((20, 100)));
+        assert_eq!(fan_file("nothing"), None);
     }
     #[test]
     fn groups_from_the_top() {

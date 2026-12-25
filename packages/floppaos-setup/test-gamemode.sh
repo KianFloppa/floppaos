@@ -50,11 +50,13 @@ H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/powe
 printf 'OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET: -500Mhz 1000Mhz\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"
 next() { rm -r "$R/proc/$1"; sleep 1; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"; }; cap() { cat "$H/power1_cap"; }; F="$R/var/lib/floppaos-gamemode"
 echo auto > "$D/power_dpm_force_performance_level"; prof() { printf ' 0 BOOTUP_DEFAULT*:\n 1 3D_FULL_SCREEN :\n' > "$D/pp_power_profile_mode"; }; prof; pl() { echo "$(cat "$D/power_dpm_force_performance_level") $(head -1 "$D/pp_power_profile_mode")"; }
+X="$D/gpu_od/fan_ctrl/fan_minimum_pwm"; mkdir -p "${X%/*}"; printf 'FAN_MINIMUM_PWM:\n20\nOD_RANGE:\nMINIMUM_PWM: 20 100\n' > "$X"
 next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80
 "$T/gm" tune power; is "tuning needs the kernel's permission first" "$(grep -o 'ppfeaturemask=.*' "$R/etc/modprobe.d/floppaos-amdgpu.conf")" "ppfeaturemask=0xfff7ffff"
 game 81 8100; sleep 1.2; is "before a restart: no power change, but game clocks at once" "$(cap) $(pl)" "160000000 manual 1"; next 81; is "and normal clocks after the game" "$(pl)" "auto 0"; prof
 echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":50'
-echo 88000 > "$H/temp2_input"; sleep 0.5; [ "$(cap)" -lt 182000000 ] && echo "ok too hot: less power"; sleep 3; is "but never under two thirds" "$(cap)" 106000000
+echo 88000 > "$H/temp2_input"; sleep 1; is "a hottest spot of 88 degrees is normal: all the power stays" "$(cap)" 182000000
+echo 100000 > "$H/temp2_input"; sleep 4; is "too hot: back to the normal limit, never below" "$(cap)" 160000000
 echo 70000 > "$H/temp2_input"; sleep 6.5; is "cool again: all of it back" "$(cap)" 182000000
 rm -r "$R/proc/82"; sleep 1; is "normal again after the game" "$(cap) $(cat "$D/pp_od_clk_voltage") $(ls "$F" | grep -c running)" "160000000 c 0"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
 game 83 8300; sleep 1.2; mkdir "$R/sys/class/devcoredump/devcd1"; sleep 0.6; next 83; is "the card hung: two steps back" "$(cat "$F/tuning")" 3; rmdir "$R/sys/class/devcoredump/devcd1"

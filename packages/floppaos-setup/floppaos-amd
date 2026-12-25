@@ -383,11 +383,22 @@ def show_mark():
     return bool(state().get("mark", old_mark()))
 
 
+def settings_text(mark):
+    """GE-Proton's own settings file. It reads it as a program, and lets a variable that is already set win (launch options, an old
+    session). For the text on the screen the switch here has to win, so the file takes those away first."""
+    return ("# written by floppaos-amd (AMD graphics in System Settings)\n"
+            "import sys\n"
+            "try:\n"
+            "    for name in ('PROTON_FSR4_INDICATOR', 'FSR_WATERMARK', 'FSR_FG_WATERMARK'):\n"
+            "        sys.modules['__main__'].g_session.env.pop(name, None)\n"
+            "except Exception:\n"
+            "    pass\n"
+            f"user_settings = {{'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '{int(mark)}'}}\n")
+
+
 def write_settings(folder, mark):
-    """GE-Proton's own settings file. A variable that is already set (session, a game's launch options) wins over it."""
     new = folder / "user_settings.py.new"
-    new.write_text("# written by floppaos-amd (AMD graphics in System Settings)\n"
-                   f"user_settings = {{'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '{int(mark)}'}}\n")
+    new.write_text(settings_text(mark))
     new.replace(folder / "user_settings.py")
 
 
@@ -399,8 +410,14 @@ def set_mark(mark):
 
 
 def move_mark():
-    """After the update from 0.4.4 or older"""
-    if is_on() and (old_mark() or not (tools() / TOOL / "user_settings.py").exists()):
+    """After an update of this program: the file as this version writes it"""
+    if not is_on():
+        return
+    try:
+        now = (tools() / TOOL / "user_settings.py").read_text()
+    except OSError:
+        now = ""
+    if old_mark() or now != settings_text(show_mark()):
         set_mark(show_mark())
 
 
@@ -446,6 +463,26 @@ def turn_off():
     timer(False)
 
 
+def antilag():
+    """THE FINALS' own switch for Anti-Lag 2: True, False or None (not known). Only read here; FINALS DATA changes it."""
+    for lib in libraries():
+        f = lib / "steamapps/compatdata" / FINALS / "pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient/GameUserSettings.ini"
+        try:
+            m = re.search(r"^bAntiLag2Enabled=(\w+)", f.read_text(errors="replace"), re.M | re.I)
+        except OSError:
+            continue
+        if m:
+            return m[1].lower() == "true"
+    return None
+
+
+def antilag_text():
+    on = antilag()
+    if on is None:
+        return "Ready. Games that have it show the switch in their own settings"
+    return f"Ready. In THE FINALS it is {'on' if on else 'off'}. Switch: FINALS DATA, Game settings, Display, AMD Anti-Lag 2"
+
+
 def facts():
     """[(title, text, good)] for the window; good: True, False or None (just information)"""
     c = card()
@@ -453,7 +490,7 @@ def facts():
         return [("Graphics card", "No AMD graphics card found", False)]
     rows = [("Graphics card", c["name"], None),
             ("Driver", f"Mesa {c['mesa']}, the newest one comes with Update FloppaOS", None),
-            ("Anti-Lag 2", "Ready. Games that have it show the switch in their own settings" if c["antilag"]
+            ("Anti-Lag 2", antilag_text() if c["antilag"]
              else "Missing in this driver. Run Update FloppaOS", c["antilag"])]
     if c["series"] is not None and c["series"] < 2:   # an unknown card gets the switch
         rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older", False))
