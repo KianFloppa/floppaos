@@ -1,0 +1,25 @@
+# FloppaOS: Floppa Files, the file manager (github.com/KianFloppa/floppa-files, folder app). Released Linux build, pinned to
+# one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
+pkgname=floppaos-files
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Floppa Files: the FloppaOS file manager"
+arch=('x86_64')
+url="https://floppafilemanager.pages.dev"
+license=('MIT')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'libarchive' 'udisks2' 'util-linux' 'xdg-utils' 'shared-mime-info')
+optdepends=('ffmpeg: previews of videos' 'noto-fonts-cjk: Chinese, Japanese and Korean names')
+options=('!strip' '!debug')
+_commit=65f6966d912d0df0c13ab75380732d8349c4e1ff
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-files/${_commit}/app"
+source=("floppa-files-${pkgver}::${_raw}/site/floppa-files-linux-x86_64" "floppa-files.png::${_raw}/assets/icon256.png")
+sha256sums=('917719711ef8fbc6d8e48237ea8c97ff2067b085a9786e49ebd078af300dfcb0'
+            '966e6db7dce6a7ce90cdf64f1c769bf57b9d17f09f282ecb5bdaa479dbdd328c')
+
+package() {
+  install -Dm755 "${srcdir}/floppa-files-${pkgver}" "${pkgdir}/usr/bin/floppa-files"
+  install -Dm644 "${srcdir}/floppa-files.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-files.png"
+  install -Dm644 "${startdir}/floppa-files.desktop" "${pkgdir}/usr/share/applications/floppa-files.desktop"
+  # "Show in folder" of browsers and Steam. Dolphin has such a file too; the one in /usr/local/share is found first.
+  install -Dm644 "${startdir}/org.freedesktop.FileManager1.service" "${pkgdir}/usr/local/share/dbus-1/services/org.freedesktop.FileManager1.service"
+}

@@ -2,7 +2,7 @@
 # pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-notepad
 pkgver=1.1.1
-pkgrel=1
+pkgrel=2
 pkgdesc="Floppad (Floppa Notepad): the FloppaOS text editor"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppa-notepad"

@@ -1,4 +1,5 @@
 [Default Applications]
+inode/directory=floppa-files.desktop;org.kde.dolphin.desktop
 text/plain=floppa-notepad.desktop
 text/x-log=floppa-notepad.desktop
 text/markdown=floppa-notepad.desktop

@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.5.9, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
+Everything planned is released (FloppaOS 0.5.10, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether
@@ -15,6 +15,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
+- Floppa Files (0.5.10): `packages/floppaos-files`, source and website in the repo `floppa-files`, folder `app` (its README says how to release). Default for folders: `packages/floppaos-notepad/mimeapps.list`; taskbar and Win+E for existing users: `floppaos-user-defaults`, `files-1`.
 - NVIDIA, first step (0.5.9): `packages/floppaos-setup/nvidia-driver`, `floppaos-nvidia.service`, `floppaos-nvidia.conf`, and `modprobe.blacklist` in `iso/build.sh`.
   Tested: the image starts to the desktop in a virtual PC with its graphics driver kept out; the driver step with Arch's real packages
   and a made-up RTX 4060 (the driver fits the kernel). **No real NVIDIA card seen yet.** The public image 0.4.0 does NOT have it (a card may stay
