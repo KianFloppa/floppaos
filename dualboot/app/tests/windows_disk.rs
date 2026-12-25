@@ -31,7 +31,10 @@ fn file_list_in_the_way() {
     let moved = steps::move_file_list(&stuck).unwrap();
     let free = drive();
     println!("moved {moved} bytes: {free:#?}");
-    assert!(moved > 0 && steps::max_root(&free) > 0 && !mft::is_mft(&free.blocked_by));
+    // The very start of the list never moves, so on this empty drive it is still the last thing Windows names
+    assert!(moved > 0 && steps::max_root(&free) > 0 && free.min < stuck.min / 2);
+    // Nothing left to move: says so instead of pretending
+    assert!(steps::move_file_list(&free).is_err());
     assert_eq!(hash("T:\\data.bin"), before);
     no_errors("T");
 }
