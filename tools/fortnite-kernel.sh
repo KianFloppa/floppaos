@@ -23,7 +23,7 @@ k="${1:-$(newest kernel)}"; g="${2:-$(newest grub2)}"; g="${g:-$(sed -n 's/^_gru
 if [ "$old" = "$k $g" ] && ! grep -q SKIP PKGBUILD; then echo "Already the newest: $k, GRUB $g"; exit 0; fi
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 b=https://kojipkgs.fedoraproject.org/packages; sums=
-for u in "$b/kernel/${k%-*}/${k#*-}/x86_64/kernel-"{core,modules-core,modules}"-$k.x86_64.rpm" "$b/grub2/${g%-*}/${g#*-}/x86_64/grub2-efi-x64-$g.x86_64.rpm"; do
+for u in "$b/kernel/${k%-*}/${k#*-}/x86_64/kernel-"{core,modules-core,modules,modules-extra}"-$k.x86_64.rpm" "$b/grub2/${g%-*}/${g#*-}/x86_64/grub2-efi-x64-$g.x86_64.rpm"; do
   curl -fsSL --retry 5 --retry-delay 10 -o "$t/f" "$u"; sums="$sums$(sha512sum "$t/f" | cut -d' ' -f1) "
   case "$u" in *kernel-core* | *grub2*) mkdir -p "$t/x"; bsdtar -xf "$t/f" -C "$t/x" ;; esac
 done

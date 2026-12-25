@@ -18,8 +18,9 @@ _k="${_koji}/kernel/${_kernel%-*}/${_kernel#*-}/x86_64"
 source=("${_k}/kernel-core-${_kernel}.x86_64.rpm"
         "${_k}/kernel-modules-core-${_kernel}.x86_64.rpm"
         "${_k}/kernel-modules-${_kernel}.x86_64.rpm"
+        "${_k}/kernel-modules-extra-${_kernel}.x86_64.rpm"   # controllers
         "${_koji}/grub2/${_grub%-*}/${_grub#*-}/x86_64/grub2-efi-x64-${_grub}.x86_64.rpm")
-sha512sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha512sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
   local v="${_kernel}.x86_64" own="${pkgdir}/usr/lib/floppaos-fortnite" m g
@@ -33,7 +34,7 @@ package() {
   g="$(find "${srcdir}" -name grubx64.efi -type f | head -n 1)"
   install -m644 "${g}" "${own}/grubx64.efi"
   for g in ntsync uinput xpad hid-playstation btusb amdgpu; do
-    [ -n "$(find "${m}/kernel" -name "${g}.ko*" -print -quit)" ] || { echo "The module ${g} is missing"; return 1; }
+    [ -n "$(find "${m}/kernel" -name "${g}.ko*" -print -quit)" ] || grep -q "/${g}\.ko" "${m}/modules.builtin" || { echo "The module ${g} is missing"; return 1; }
   done
   install -Dm644 "${startdir}/96-floppaos-fortnite.hook" "${pkgdir}/usr/share/libalpm/hooks/96-floppaos-fortnite.hook"
   install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}" "${srcdir}"/usr/share/licenses/kernel-core/COPYING*

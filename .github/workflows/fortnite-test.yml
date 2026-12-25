@@ -26,7 +26,7 @@ jobs:
         if: ${{ !inputs.newest }}
         run: |
           if grep -q SKIP packages/floppaos-fortnite/PKGBUILD; then . <(grep -E '^_(kernel|grub)=' packages/floppaos-fortnite/PKGBUILD); bash tools/fortnite-kernel.sh "$_kernel" "$_grub"; fi
-          cat packages/floppaos-fortnite/PKGBUILD
+          grep -A5 "^sha512sums" packages/floppaos-fortnite/PKGBUILD | sed "s/^/SUM /"
       - name: Virtual PC
         run: sudo bash tools/fortnite-test/vm-test.sh /mnt/work
       - if: failure()
