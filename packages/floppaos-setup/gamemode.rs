@@ -397,10 +397,10 @@ const STEPS: i32 = 5;
 /// The temperature people see (the chip's edge) stays under 90 degrees, and the hottest spot, which is always a good deal
 /// warmer and made for about 110, under 100: from HOT on it gets less power, under COOL more again. Never less than normal.
 const SPOT_MORE: u64 = 10;
-/// The fan goes up well before that, and only then the power down.
-const FAN_UP: u64 = 78;
-const FAN_DOWN: u64 = 70;
-const FAN_MOST: u64 = 85;
+/// The fan goes up well before that, at once and as far as the heat asks for, and comes down slowly. Only then the power goes down.
+const FAN_FROM: u64 = 60;
+const FAN_FULL: u64 = 84;
+const FAN_MOST: u64 = 90;
 const HOT: u64 = 87;
 const COOL: u64 = 85;
 
@@ -502,15 +502,15 @@ fn fan_file(text: &str) -> Option<(u64, u64)> {
     Some((ints(now)?, ints(range)?))
 }
 
-/// The slowest the fan may turn, in percent.
+/// The slowest the fan may turn, in percent: 35 at FAN_FROM, the most at FAN_FULL.
 fn steer_fan(now: u64, normal: u64, most: u64, heat: u64) -> u64 {
-    if heat >= FAN_UP {
-        (now + if heat >= FAN_UP + 5 { 10 } else { 5 }).min(most).max(normal)
-    } else if heat < FAN_DOWN {
-        now.saturating_sub(3).max(normal)
-    } else {
-        now
-    }
+    let want = match heat {
+        h if h >= FAN_FULL => most,
+        h if h >= FAN_FROM => 35 + (most.max(35) - 35) * (h - FAN_FROM) / (FAN_FULL - FAN_FROM),
+        _ => normal,
+    };
+    // up at once; down 2 per look, so it does not go up and down all the time
+    (if want > now { want } else { want.max(now.saturating_sub(2)) }).clamp(normal, most.max(normal))
 }
 
 /// While the game runs: as much power as the heat allows, and the fan helps first.
@@ -825,7 +825,8 @@ fn daemon() {
                 std::thread::sleep(EVERY);
                 load.look();
                 hung |= !already && card_hung();
-                if mind_the_heat(&load, &mut tuned) {
+                let fan = tuned.fan;
+                if mind_the_heat(&load, &mut tuned) || tuned.fan != fan {
                     tell(Some(&g.name), done, &ram, &last, tuned);
                 }
                 if load.n % 30 == 0
@@ -961,7 +962,7 @@ mod tests {
             }
         }
         for heat in 0..150 {
-            assert!((20..=85).contains(&steer_fan(50, 20, 85, heat)) && steer_fan(20, 20, 85, heat) >= 20);
+            assert!((20..=90).contains(&steer_fan(50, 20, 90, heat)) && steer_fan(20, 20, 90, heat) >= 20);
         }
     }
     #[test]
@@ -973,7 +974,7 @@ mod tests {
                 let cooler = slow * (1.25 - fan as f64 / 170.0);
                 t += ((25.0 + w as f64 * cooler) - t) * 0.08;
                 let h = (t as u64).max((t + spot) as u64 - SPOT_MORE);
-                fan = steer_fan(fan, 20, 85, h);
+                fan = steer_fan(fan, 20, 90, h);
                 w = steer(w, 160, 200, h, if before == 0 { h } else { before });
                 before = h;
                 assert!(w >= 160);
@@ -981,6 +982,14 @@ mod tests {
             assert!(slow > 0.3 || w == 200, "{slow}: {w} W, fan {fan} %, {t}");
             assert!(slow > 0.35 || w > 165, "{slow}: {w} W, fan {fan} %, {t}");
         }
+    }
+    #[test]
+    fn the_fan_is_there_in_time() {
+        // 0.5.5 on a real card: 107 degrees at the hottest spot with the fan at 1163 rpm
+        assert_eq!(steer_fan(20, 20, 90, 97), 90); // at once, not in steps
+        assert_eq!(steer_fan(20, 20, 90, 72), 62);
+        assert_eq!(steer_fan(90, 20, 90, 60), 88); // slowly down
+        assert_eq!(steer_fan(20, 20, 90, 45), 20);
     }
     #[test]
     fn reads_the_fan_file() {

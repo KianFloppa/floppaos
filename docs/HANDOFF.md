@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.5.6, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
+Everything planned is released (FloppaOS 0.5.7, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether

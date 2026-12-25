@@ -141,7 +141,7 @@ def speed_check(s, screens):
     return out
 
 
-ABOUT_TUNE = ("The highest power limit, 50 mV less voltage, 200 MHz more clock and a faster fan, for as long as a game runs. The chip stays under 90 °C. "
+ABOUT_TUNE = ("The highest power limit, 50 mV less voltage, 200 MHz more clock and a faster fan, for as long as a game runs. The chip stays under 90 °C, its hottest spot under 100 °C. "
               "If the card ever hangs, it goes back two steps by itself.")
 
 
@@ -195,7 +195,7 @@ def tuning_rows(t):
     power = watt("power1_average") or watt("power1_input")
     heat, spot = (round(number(hw / f"temp{n}_input") / 1000) for n in (1, 2))
     fan = number(hw / "fan1_input")
-    out.append(("The card right now", f"{clock} MHz, {power} W, {heat} °C" + (f" (hottest spot {spot} °C)" if spot else "") + (f", fan {fan} rpm" if fan else ""),
+    out.append(("The card right now", f"{clock} MHz, {power} W, {heat} °C" + (f" (hottest spot {spot} °C)" if spot else "") + (f", fan {fan} rpm" if fan else "") + (f", at least {t['fan']} %" if t.get("fan") else ""),
                 f"{number(card / 'gpu_busy_percent')} % busy", None))
     return out
 

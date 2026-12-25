@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.7
+Full speed: the fan is there at once when the graphics card gets hot, so the card can keep its speed
 0.5.6
 Updates of Game Mode take over at once, also while a game runs
 0.5.5

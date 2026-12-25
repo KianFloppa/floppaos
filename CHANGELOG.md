@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.7 (2026-12-25)
+
+- Full speed: the fan follows the heat directly (35 % from 60 °C, 90 % at 84 °C or a hottest spot of 94 °C) instead of 5 to 10 % more every 4 seconds. On a real RX 9060 XT at 184 W and 3367 MHz the hottest spot had reached 107 °C with the fan at 1163 rpm. The page shows the fan's lowest speed.
+
 ## 0.5.6 (2026-12-25)
 
 - Game Mode: an update while a game runs replaces the service at once. Before, the old version went on until the next start of the PC, so the fix of 0.5.5 did not reach people who were playing.
