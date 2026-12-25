@@ -7,7 +7,7 @@
 # No other package may be faked like this: "provides" makes pacman believe the real one is there.
 pkgname=floppaos-no-online-accounts
 pkgver=0.1
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS: leaves out the sign-in window of KDE's Online Accounts and its web engine"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
@@ -19,5 +19,7 @@ package() {
   install -Dm644 /dev/stdin "${pkgdir}/etc/skel/.config/kdeglobals" <<'CFG'
 [KDE Control Module Restrictions]
 kcm_kaccounts=false
+kcm_activities=false
+kcm_kwin_scripts=false
 CFG
 }
