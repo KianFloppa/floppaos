@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.3
+Full speed shows its real numbers, read from the graphics card: watts before and after, voltage, and clock, power and heat live
+Graphics card tuning is one switch now: Full speed on or off
 0.5.2
 Graphics card tuning in Game Mode (AMD): Full speed at one click, always under 90 °C; off until you switch it on, and only while a game runs
 After a few minutes of play, Game Mode says what limits your FPS: the graphics card, the processor, or its heat

@@ -6,7 +6,7 @@
 //!   gamemode status     what it does right now, as JSON (for the page in System Settings)
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
-//!   gamemode tune off | power | find | back   graphics card tuning (as root, through polkit)
+//!   gamemode tune off | power | back   graphics card tuning (as root, through polkit)
 //!
 //! What it changes:
 //!   1. Power profile "performance", held at power-profiles-daemon: it falls back by itself when this program ends, and
@@ -367,8 +367,8 @@ fn ram_text() -> String {
 // ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
 //
 // "power" (on the page: Full speed): the power limit goes to the highest value the card itself allows, and 50 mV less voltage
-// lets it clock higher within that. At once, nothing to test. "find": from there 10 mV less after every clean session, until it
-// is too much. After a crash both go two steps back, for good.
+// lets it clock higher within that. It does not search for a card's limit: that differs from game to game. Should the card or
+// the PC hang, it goes two steps back, for good.
 // Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
 // starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
 
@@ -379,18 +379,14 @@ const FOUND: &str = "/var/lib/floppaos-gamemode/tuning";
 const RUNNING: &str = "/var/lib/floppaos-gamemode/tuning-running";
 const OVERDRIVE: u32 = 0x4000;
 const STEP_MV: i32 = 10;
-/// 100 mV less at most: beyond that hardly any card runs
-const MOST: i32 = 10;
-/// most cards run with 50 mV less
-const FIRST: i32 = 5;
-/// this many looks at a busy card (10 minutes) make a session that counts
-const LONG: u64 = 150;
+/// 50 mV less: most cards run with that
+const STEPS: i32 = 5;
 /// The card's hottest spot stays under 90 degrees: from HOT on it gets less power, under COOL more again.
 const HOT: u64 = 87;
 const COOL: u64 = 82;
 
 fn mode() -> String {
-    read(TUNE).map(|t| t.trim().to_string()).filter(|m| m == "power" || m == "find").unwrap_or("off".into())
+    read(TUNE).map(|t| t.trim().to_string()).filter(|m| m != "off").map(|_| "power".into()).unwrap_or("off".into())
 }
 
 fn mask() -> Option<u32> {
@@ -402,12 +398,9 @@ fn mask() -> Option<u32> {
     }
 }
 
-/// (the step to use next, the highest one allowed after a crash)
-fn found() -> (i32, i32) {
-    let t = read(FOUND).unwrap_or_default();
-    let mut n = t.split_whitespace().filter_map(|w| w.parse::<i32>().ok());
-    let (step, top) = (n.next().unwrap_or(FIRST), n.next().unwrap_or(MOST));
-    (step.clamp(0, top.clamp(0, MOST)), top.clamp(0, MOST))
+/// How many steps of 10 mV less: five, or fewer after a crash.
+fn steps() -> i32 {
+    read(FOUND).and_then(|t| t.split_whitespace().next()?.parse().ok()).unwrap_or(STEPS).clamp(0, STEPS)
 }
 
 /// On the drive at once: this has to survive the very crash it is about.
@@ -424,9 +417,9 @@ fn store(path: &str, text: &str) {
 }
 
 fn crashed(step: i32) {
-    let top = (step - 2).max(0);
-    println!("tuning: step {step} was too much, {top} from now on");
-    store(FOUND, &format!("{top} {top}\n"));
+    let left = (step - 2).max(0);
+    println!("tuning: {} mV less was too much, {} from now on", step * STEP_MV, left * STEP_MV);
+    store(FOUND, &format!("{left}\n"));
 }
 
 /// The PC went off or hung in the middle of a tuned game (a normal shutdown takes the note away).
@@ -552,8 +545,7 @@ fn tune(load: &Load) -> Tuned {
         println!("tuning: game clocks {}, the rest after the next restart", t.clocks);
         return t;
     }
-    let (next, top) = found();
-    let step = if mode == "find" { next } else { FIRST.min(top) };
+    let step = steps();
     store(RUNNING, &format!("{step}\n"));
     let cap = format!("{hw}/power1_cap");
     if let (Some(now), Some(max)) = (num(&cap), num(&format!("{hw}/power1_cap_max")))
@@ -579,25 +571,18 @@ fn tune(load: &Load) -> Tuned {
     t
 }
 
-/// The game is over: what did it teach? Only "find" goes further, a crash counts for both.
-fn learn(t: Tuned, hung: bool, looks: u64) {
+/// The game is over.
+fn learn(t: Tuned, hung: bool) {
     let _ = fs::remove_file(at(RUNNING));
-    if t.step == 0 {
-        return;
-    }
-    let (_, top) = found();
-    if hung {
+    if hung && t.step > 0 {
         crashed(t.step);
-    } else if mode() == "find" && looks >= LONG && t.step < top {
-        store(FOUND, &format!("{} {top}\n", t.step + 1));
     }
 }
 
 fn tuning_text(t: Tuned) -> String {
-    let (step, top) = found();
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{},\"held\":{},\"clocks\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, if mode() == "find" { step } else { FIRST.min(top) } * STEP_MV, top * STEP_MV, t.watts < t.most_w, t.clocks)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"held\":{},\"clocks\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, t.watts < t.most_w, t.clocks)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -605,18 +590,17 @@ fn set_tuning(what: &str) -> Res<()> {
     fs::create_dir_all(at("/etc/floppaos"))?;
     fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
     if what == "back" {
-        let (next, top) = found();
-        let next = (if mode() == "find" { next } else { FIRST.min(top) } - 1).max(0);
-        store(FOUND, &format!("{next} {next}\n"));
+        store(FOUND, &format!("{}\n", (steps() - 1).max(0)));
         return Ok(());
     }
-    fs::write(at(TUNE), format!("{what}\n"))?;
     let had = at(MODPROBE).exists();
     if what == "off" {
+        let _ = fs::remove_file(at(TUNE));
         let _ = fs::remove_file(at(MODPROBE));
         let _ = fs::remove_file(at(FOUND));
     } else {
         let now = mask().ok_or("no AMD graphics card")?;
+        fs::write(at(TUNE), "power\n")?;
         if now & OVERDRIVE == 0 {
             fs::create_dir_all(at("/etc/modprobe.d"))?;
             fs::write(at(MODPROBE), format!("# FloppaOS, Game Mode: graphics card tuning\noptions amdgpu ppfeaturemask={:#x}\n", now | OVERDRIVE))?;
@@ -759,7 +743,7 @@ fn daemon() {
             last = load.text(&g.name).unwrap_or(last);
             drop(hold);
             restore();
-            learn(tuned, hung, load.n);
+            learn(tuned, hung);
             tell(None, [false; 4], &ram, &last, idle);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
@@ -781,7 +765,7 @@ fn main() {
         }
         "tune" => {
             let what = std::env::args().nth(2).unwrap_or_default();
-            if !matches!(what.as_str(), "off" | "power" | "find" | "back") {
+            if !matches!(what.as_str(), "off" | "power" | "back") {
                 std::process::exit(2);
             }
             if let Err(e) = set_tuning(&what) {

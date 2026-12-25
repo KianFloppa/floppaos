@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.3 (2026-12-25)
+
+- Graphics card tuning shows what it really does, read back from the card and not from what was asked for: power limit before and after, voltage, game clocks, and live clock, watts, heat and load.
+- Graphics card tuning: "Find this card's limit" is gone. What a card can take differs from game to game, so a limit found in one says little about the next. Full speed is a simple switch now; who had the search on gets Full speed.
+- Switching it on without an AMD card no longer leaves a setting behind.
+- For developers: `tools/quick-test.sh` checks the system parts in a small booted system in about 1.5 minutes. The icon package is only rebuilt when icons change.
+
 ## 0.5.2 (2026-12-25)
 
 - **Graphics card tuning** for AMD cards on the Game Mode page, off by default. "Full speed" works from the first game on without any test: the highest power limit the card allows and 50 mV less voltage. Its hottest spot stays under 90 °C: every 4 seconds the service looks at the heat and at how fast it rises, and takes power back in time. "Find this card's limit" is optional and takes off 10 mV more after every 10 minutes of play, at most 100 mV. After a hang of the card or the PC both go back two steps and stay there. Only set while a game runs, gone after every restart. Works at once: the driver's game profile (3D_FULL_SCREEN, the card keeps its clocks up between frames) needs no restart. More power and less voltage join in after the next one, because they need the driver's overdrive bit (`/etc/modprobe.d/floppaos-amdgpu.conf`, written when switched on). It does nothing while LACT runs. Not tested on a real card yet, only on a pretend one (`test-gamemode.sh`).

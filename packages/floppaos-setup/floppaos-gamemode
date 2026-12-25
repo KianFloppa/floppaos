@@ -4,13 +4,14 @@
 The work is done by a small service (gamemode.rs)."""
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea,
                              QVBoxLayout, QWidget)
 
 sys.path.append("/usr/lib/floppaos")
@@ -140,14 +141,57 @@ def speed_check(s, screens):
     return out
 
 
-TUNE = [("off", "Off"), ("power", "Full speed"), ("find", "Find this card's limit")]
-ABOUT_TUNE = {
-    "off": "The graphics card runs as its maker set it.",
-    "power": "The highest power limit the card allows and 50 mV less voltage, so it clocks higher. Its hottest spot stays under 90 °C. Works from the "
-             "first game on, nothing to test. Should the card ever hang, it goes back two steps by itself.",
-    "find": "Optional, for the last bit: like Full speed, and 10 mV less voltage after every 10 minutes you play, until it is too much. "
-            "The game or the PC can crash while it looks for the limit, so better not in ranked.",
-}
+ABOUT_TUNE = ("The highest power limit the card allows and 50 mV less voltage, so it clocks higher. Its hottest spot stays under 90 °C. Works from the "
+              "first game on, and only while a game runs. Should the card ever hang, it goes back two steps by itself.")
+
+
+def the_card():
+    """The folder of the graphics card with the most memory, and of its sensors"""
+    cards = [c for c in SYS.glob("class/drm/card[0-9]*/device") if number(c / "mem_info_vram_total") >= 2 << 30]
+    if not cards:
+        return None, None
+    card = max(cards, key=lambda c: number(c / "mem_info_vram_total"))
+    return card, next(iter(card.glob("hwmon/hwmon*")), None)
+
+
+def tuning_rows(t):
+    """What Full speed changes, read from the card itself: [(title, text, state, good)]"""
+    card, hw = the_card()
+    if not hw or t.get("lact"):
+        return []
+    out = []
+    on, game = t["mode"] != "off", bool(t.get("clocks") or t.get("watts"))
+    watt = lambda name: round(number(hw / name) / 1e6)
+    cap, most = watt("power1_cap"), watt("power1_cap_max")
+    normal = watt("power1_cap_default") or cap
+    if normal and on:
+        if most > normal:
+            text = f"Normally {normal} W, in games up to {most} W ({100 * (most - normal) / normal:.0f} % more)."
+        else:
+            text = f"{normal} W is already the most this card allows."
+        state = (f"{cap} W now", cap > normal or most <= normal) if game and t["ready"] else ("Ready", None) if t["ready"] else ("After the next restart", None)
+        out.append(("Power limit", text, *state))
+    if on:
+        try:
+            table = (card / "pp_od_clk_voltage").read_text()
+            real = re.search(r"OD_VDDGFX_OFFSET:\s*(-?\d+)\s*mv", table, re.I)
+        except OSError:
+            real = None
+        real = int(real[1]) if real else None
+        text = f"In games {t['next_mv']} mV less, so there is more room for higher clocks."
+        if not t["ready"]:
+            state = ("After the next restart", None)
+        elif real is None:
+            text, state = "This card can't change it.", ("Not available", None)
+        else:
+            state = (f"{real} mV now", real < 0) if game else ("Ready", None)
+        out.append(("Voltage", text, *state))
+        out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", True) if t.get("clocks") else ("Not taken", False) if game else ("Ready", None))))
+    clock = round(number(hw / "freq1_input") / 1e6)
+    power = watt("power1_average") or watt("power1_input")
+    heat = round(max(number(hw / "temp1_input"), number(hw / "temp2_input")) / 1000)
+    out.append(("The card right now", f"{clock} MHz, {power} W, hottest spot {heat} °C", f"{number(card / 'gpu_busy_percent')} % busy", None))
+    return out
 
 
 def tuning_state(t):
@@ -159,12 +203,9 @@ def tuning_state(t):
     if not t.get("ready"):
         now = "Now: game clocks. " if t.get("clocks") else "Works from the next game on. "
         return now + "More power and less voltage join in after your next restart, whenever that is.", True if t.get("clocks") else None
-    if t.get("watts"):
+    if t.get("watts") and t.get("held"):
         return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else "") + (". Held back to stay under 90 °C" if t.get("held") else ""), True
-    more = f" Next: {t['next_mv']} mV less voltage." if t["mode"] == "find" else ""
-    if t["mode"] == "find" and t["next_mv"] >= t["top_mv"]:
-        more = f" This card's limit is found: {t['top_mv']} mV less voltage."
-    return "Ready, starts with the next game." + more, None
+    return ("On, for as long as the game runs.", True) if t.get("clocks") or t.get("watts") else ("Ready, starts with the next game.", None)
 
 
 class Window(QWidget):
@@ -222,10 +263,8 @@ class Window(QWidget):
         head.setFont(f)
         part.addWidget(head)
         line = QHBoxLayout()
-        self.tune = QComboBox()
-        for key, name in TUNE:
-            self.tune.addItem(name, key)
-        self.tune.activated.connect(self.set_tuning)
+        self.tune = QCheckBox("Full speed")
+        self.tune.clicked.connect(lambda on: self.root("tune", "power" if on else "off"))
         self.back = QPushButton("That was unstable: one step back")
         self.back.clicked.connect(lambda: self.root("tune", "back"))
         line.addWidget(self.tune)
@@ -236,6 +275,12 @@ class Window(QWidget):
         self.tune_about.setWordWrap(True)
         part.addWidget(self.tune_about)
         part.addWidget(self.tune_now)
+        self.numbers = QGridLayout()
+        self.numbers.setHorizontalSpacing(24)
+        self.numbers.setVerticalSpacing(12)
+        self.numbers.setColumnStretch(0, 1)
+        part.addLayout(self.numbers)
+        self.shown_numbers = None
         box.addWidget(self.tuning)
         box.addStretch(1)
         self.note = QLabel()
@@ -254,6 +299,10 @@ class Window(QWidget):
         if self.window().isMinimized() or self.work.state() != QProcess.ProcessState.NotRunning:
             return
         on, s = not OFF.exists(), status()
+        # live, so it is read every time, also when nothing else changed
+        if s.get("tuning") and (now := tuning_rows(s["tuning"])) != self.shown_numbers:
+            self.shown_numbers = now
+            self.table(self.numbers, now)
         if (on, s) == self.shown:
             return
         self.shown = (on, s)
@@ -265,24 +314,14 @@ class Window(QWidget):
         t = s.get("tuning")
         self.tuning.setVisible(bool(t) and AMD.exists() and on)
         if t:
-            self.tune.setCurrentIndex([k for k, _ in TUNE].index(t["mode"]))
+            self.tune.setChecked(t["mode"] != "off")
             self.tune.setEnabled(not t["lact"])
             self.back.setVisible(t["mode"] != "off" and t["ready"] and t["next_mv"] > 0)
-            self.tune_about.setText(ABOUT_TUNE[t["mode"]])
+            self.tune_about.setText(ABOUT_TUNE)
             text, good = tuning_state(t)
             self.tune_now.setText(text)
             self.tune_now.setVisible(bool(text))
             self.tune_now.setStyleSheet("" if good is None else GREEN if good else ORANGE)
-
-    def set_tuning(self, i):
-        mode = self.tune.itemData(i)
-        if mode == "find" and QMessageBox.question(
-                self, "Find this card's limit?", "While it looks for the limit, a game or the whole PC can crash. After a restart the card "
-                "always runs normally again, and Game Mode goes back two steps by itself.\n\nRunning a card outside of its maker's settings "
-                "can affect the warranty.") != QMessageBox.StandardButton.Yes:
-            self.shown = None
-            return self.fill()
-        self.root("tune", mode)
 
     @staticmethod
     def table(grid, lines):
