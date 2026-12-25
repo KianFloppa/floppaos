@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.4 (2026-12-25)
+
+- AMD graphics: compares the switches with what the running session has and says "Not active yet: restart the PC once" with a button. The game list says "installed" instead of "in place": only the text in the game (top left) shows that FSR 4 runs.
+
 ## 0.4.3 (2026-12-24)
 
 - AMD graphics: list of the installed Steam games with the FSR they come with (by file names) and whether they get the newest one. Buttons: use the newest FSR for a game with its own Proton, and the Windows version for native Linux games, whose built-in FSR cannot be exchanged.

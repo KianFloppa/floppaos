@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.4
+AMD graphics: says clearly when a restart is still needed for the newest FSR, with a button for it
 0.4.3
 AMD graphics: a list of your games shows which ones get the newest FSR, with a button for those that do not
 FINALS DATA: lobby ranks show up faster

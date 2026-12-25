@@ -38,5 +38,5 @@ has "THE FINALS: Comes with FSR 3.1. Turn on"; has "Old One: Only has FSR 2"; ha
 if [ "${1:-}" != real ]; then
   sed -i 's/99-2"/99-1"/' "$HOME/api"; tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum); run --on >/dev/null
   has "THE FINALS: Stays on its own FSR 3.1"; has "Four: Gets the newest FSR 4"
-  P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Newest FSR 4 is in place"
+  P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Newest FSR 4 is installed"
 fi

@@ -332,7 +332,7 @@ def games():
             elif fsr in NEW:
                 if on and tool == TOOL:
                     row["good"] = True
-                    row["text"] = "Newest FSR 4 is in place" if (prefix / "amdxcffx64.dll").exists() else "Gets the newest FSR 4 at its next start"
+                    row["text"] = "Newest FSR 4 is installed for it. The text in the game shows that it runs" if (prefix / "amdxcffx64.dll").exists() else "Gets the newest FSR 4 at its next start"
                 elif on:
                     row.update(good=False, text=f"Stays on its own FSR {fsr}: it has another Proton chosen in Steam", act="Use the newest FSR")
                 else:
@@ -354,6 +354,14 @@ def show_mark():
         return "PROTON_FSR4_INDICATOR=1" in ENV.read_text()
     except OSError:
         return False
+
+
+def waiting():
+    """Is something switched that Steam does not know yet? It gets these settings at sign-in, from the session."""
+    if not is_on():
+        return False
+    have = os.environ.get("PROTON_FSR4_INDICATOR") == "1"
+    return os.environ.get("PROTON_FSR4_UPGRADE") != "1" or have != show_mark()
 
 
 def write_env(mark):
@@ -494,9 +502,20 @@ def window():
                                 "newest FSR 4. Nothing is changed in the games' own folders.")
             self.about.setWordWrap(True)
             box.addWidget(self.about)
-            self.mark = QCheckBox("Show in the game which FSR is running (small text in the corner)")
-            self.mark.clicked.connect(lambda on: (write_env(on), self.note("Counts after you sign in again.")))
+            self.mark = QCheckBox("Show in the game that FSR 4 is running (small text, top left)")
+            self.mark.clicked.connect(lambda on: (write_env(on), self.fill()))
             box.addWidget(self.mark)
+            self.wait = QFrame()
+            line = QHBoxLayout(self.wait)
+            line.setContentsMargins(0, 0, 0, 0)
+            say = QLabel("Not active yet: restart the PC once.")
+            say.setStyleSheet("color: #ff9a2e; font-weight: bold")
+            line.addWidget(say, 1)
+            again = QPushButton("Restart now")
+            again.clicked.connect(lambda: subprocess.Popen(["gdbus", "call", "--session", "--dest", "org.kde.LogoutPrompt", "--object-path",
+                                                            "/LogoutPrompt", "--method", "org.kde.LogoutPrompt.promptReboot"]))
+            line.addWidget(again)
+            box.addWidget(self.wait)
             self.head = QLabel("<b>Your games</b>")
             box.addWidget(self.head)
             self.list = QScrollArea(widgetResizable=True)
@@ -559,6 +578,7 @@ def window():
             self.fsr.setChecked(on)
             self.mark.setVisible(can and on)
             self.mark.setChecked(show_mark())
+            self.wait.setVisible(can and waiting())
             self.show_games(games() if can else [])
 
         def note(self, text):
@@ -587,7 +607,7 @@ def window():
         def switch(self, on):
             self.fsr.setChecked(not on)   # changes when it is done
             if on:
-                self.start(turn_on, "On. Sign out and in again (or restart), then start Steam.")
+                self.start(turn_on, "On.")
             else:
                 self.start(lambda say: turn_off(), "Off. Steam uses its own Proton again after you sign in again.")
 
