@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{check, download, mft, pagefile, progress, update, GIB, VERSION};
+use dualboot::{check, download, mft, pagefile, progress, report, update, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -24,6 +24,8 @@ enum Msg {
     /// The app replaced itself and the new version is starting
     Updated,
     Looked(update::Look),
+    Report(String),
+    Sent(Result<String, String>),
 }
 
 impl Msg {
@@ -70,6 +72,19 @@ struct App {
     rx: Receiver<Msg>,
     demo: bool,
     look: update::Look,
+    report: Report,
+}
+
+/// The report to us: only what the window shows, and only after a click.
+#[derive(Default)]
+enum Report {
+    #[default]
+    Closed,
+    Collecting,
+    Shown(String),
+    Sending,
+    Sent(String),
+    Failed(String),
 }
 
 fn text<T>(r: anyhow::Result<T>) -> Result<T, String> {
@@ -124,7 +139,7 @@ impl App {
         let mut app = App {
             page: Page::Checking, pc: Pc::default(), state: None, installed: false, pick: 0, gb: 100, paused: vec![],
             backup: false, typed: String::new(), action: String::new(), progress: 0.0, since: std::time::Instant::now(), notice: None, tx, rx,
-            demo: demo.is_some(), look: Default::default(),
+            demo: demo.is_some(), look: Default::default(), report: Report::Closed,
         };
         match demo {
             Some(page) => app.fill_demo(&page),
@@ -171,6 +186,10 @@ impl App {
                 Page::Manage
             }
             "check" => Page::Failed("Windows could not check drive C: while it is running (The scan failed). Nothing was changed.".into()),
+            "report" => {
+                self.report = Report::Shown(report::text(&self.pc, "Windows could not check drive C: while it is running (The scan failed)."));
+                Page::Failed("Windows could not check drive C: while it is running (The scan failed). Nothing was changed.".into())
+            }
             "remove" => Page::ConfirmRemove,
             "fix" => Page::ConfirmPagefile,
             _ => Page::Setup,
@@ -237,6 +256,57 @@ impl App {
         });
     }
 
+    /// Under every problem. `problem` is what the page says.
+    fn report(&mut self, ui: &mut Ui, problem: &str) {
+        ui.add_space(6.0);
+        let ctx = ui.ctx().clone();
+        match &self.report {
+            Report::Closed => {
+                if ui.button("Report this problem to us").clicked() {
+                    self.report = Report::Collecting;
+                    let (pc, problem) = (self.pc.clone(), problem.to_string());
+                    self.work(&ctx, move |_| Msg::Report(report::text(&pc, &problem)));
+                }
+            }
+            Report::Collecting | Report::Sending => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(if matches!(self.report, Report::Sending) { "Sending" } else { "One moment" });
+                });
+            }
+            Report::Shown(t) => {
+                let t = t.clone();
+                card(ui, |ui| {
+                    ui.label(RichText::new("Send this report?").size(18.0));
+                    ui.label("This is everything that is sent. It helps us to fix the problem. No name and none of your files. It is deleted after 30 days.");
+                    ui.label(RichText::new(&t).monospace().size(12.5).color(DIM));
+                    ui.hyperlink_to("Privacy policy", "https://floppaos.pages.dev/datenschutz/");
+                });
+                ui.horizontal(|ui| {
+                    if button(ui, "Do not send", false, true) {
+                        self.report = Report::Closed;
+                    }
+                    if button(ui, "Send report", true, true) && !self.demo {
+                        self.report = Report::Sending;
+                        self.work(&ctx, move |_| Msg::Sent(text(report::send(&t))));
+                    }
+                });
+            }
+            Report::Sent(number) => {
+                card(ui, |ui| {
+                    ui.label(RichText::new(format!("Thank you. Report number: {number}")).size(18.0).color(GREEN));
+                    ui.label("Tell us this number if you write to us about it.");
+                });
+            }
+            Report::Failed(e) => {
+                ui.label(RichText::new(e).color(RED));
+                if ui.button("Try again").clicked() {
+                    self.report = Report::Closed;
+                }
+            }
+        }
+    }
+
     /// Which card was found and what FloppaOS does with it. On every page, so nobody has to guess.
     fn graphics(&self, ui: &mut Ui) {
         let g = graphics_note(&self.pc.gpus);
@@ -254,6 +324,7 @@ impl App {
     }
 
     fn check(&mut self, ctx: &egui::Context) {
+        self.report = Report::Closed;
         self.page = Page::Checking;
         self.action.clear();
         self.work(ctx, |_| look_at_pc());
@@ -274,6 +345,9 @@ impl App {
                 }
                 Msg::Updated => std::process::exit(0),
                 Msg::Looked(look) => self.look = look,
+                Msg::Report(t) => self.report = Report::Shown(t),
+                Msg::Sent(Ok(number)) => self.report = Report::Sent(number),
+                Msg::Sent(Err(e)) => self.report = Report::Failed(e),
                 Msg::Say(action, progress) => {
                     if action != self.action && (progress::step_of(&action).is_none() || progress::step_of(&action) != progress::step_of(&self.action)) {
                         self.since = std::time::Instant::now();
@@ -309,6 +383,7 @@ impl App {
         ui.add_space(6.0);
         let blockers = steps::blockers(&self.pc);
         if !blockers.is_empty() {
+            let problem = blockers.join(" ");
             card(ui, |ui| {
                 ui.label(RichText::new("This PC is not ready yet").size(18.0).color(RED));
                 for b in blockers {
@@ -341,6 +416,7 @@ impl App {
                 }
             });
             self.pagefile_card(ui);
+            self.report(ui, &problem);
             return;
         }
 
@@ -764,6 +840,7 @@ impl eframe::App for App {
                                 }
                             }
                         });
+                        self.report(ui, &e);
                     }
                 }
             });

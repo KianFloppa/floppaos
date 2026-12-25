@@ -10,6 +10,7 @@ pub mod mft;
 pub mod pagefile;
 pub mod payload;
 pub mod progress;
+pub mod report;
 pub mod steps;
 pub mod update;
 

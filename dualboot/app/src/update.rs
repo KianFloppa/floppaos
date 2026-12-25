@@ -38,7 +38,7 @@ fn newer(there: &str, here: &str) -> bool {
     matches!((number(there), number(here)), (Some(t), Some(h)) if t > h)
 }
 
-fn agent() -> Result<ureq::Agent> {
+pub(crate) fn agent() -> Result<ureq::Agent> {
     Ok(ureq::AgentBuilder::new()
         .tls_connector(Arc::new(native_tls::TlsConnector::new()?))
         .https_only(true)

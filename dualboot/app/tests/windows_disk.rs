@@ -1,7 +1,7 @@
 //! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
 //! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
 #![cfg(windows)]
-use dualboot::{check, disk, efi, mft, pagefile, steps, GIB, MIB};
+use dualboot::{check, disk, efi, mft, pagefile, report, steps, GIB, MIB};
 use std::path::Path;
 
 fn hash(file: &str) -> String {
@@ -203,4 +203,13 @@ fn restore_points() {
     assert!(count() > 0, "no copy to delete");
     pagefile::delete_restore_points("C").unwrap();
     assert_eq!(count(), 0);
+}
+
+/// The website takes a report and answers with its number.
+#[test]
+#[ignore]
+fn report_arrives() {
+    let t = report::text(&disk::Pc::default(), "automatic test, please ignore");
+    println!("{t}\nnumber {}", report::send(&t).unwrap());
+    assert!(!t.contains("Windows: unknown"));
 }
