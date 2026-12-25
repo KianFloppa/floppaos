@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.1
+Graphics card: a switch for Anti-Lag 2 in THE FINALS, and everything in colors, side by side
+The FSR version on screen is shown for one start of the game and then goes away by itself
 0.6.0
 NVIDIA cards from GTX 16 and RTX 20 on: the next USB image installs their driver without internet
 AMD graphics is now called Graphics card and also shows NVIDIA cards

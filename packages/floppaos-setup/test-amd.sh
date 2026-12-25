@@ -33,28 +33,53 @@ test ! -e "$T" && test ! -e "$HOME/.config/environment.d/60-floppaos-fsr.conf" &
 # the list of games
 G="$S/steamapps"; mk() { mkdir -p "$G/common/$2" ; printf '"AppState"\n{\n"appid" "%s"\n"name" "%s"\n"installdir" "%s"\n}\n' "$1" "$2" "$2" > "$G/appmanifest_$1.acf"; shift 2; for f in "$@"; do touch "$G/common/$n/$f"; done; }
 n="THE FINALS"; mk 2073850 "$n" Discovery.exe amd_fidelityfx_dx12.dll; n="Old One"; mk 11 "$n" a.exe ffx_fsr2_api_x64.dll; n="Tux Racer"; mk 12 "$n" tux.x86_64; n="No Scaler"; mk 13 "$n" b.exe; n="Four"; mk 14 "$n" c.exe amd_fidelityfx_upscaler_dx12.dll; n="Proton 11.0"; mk 15 "$n" x.exe
-has() { run --status | grep -qF "$1" && echo "ok $1" || { echo "FAIL $1"; run --status; exit 1; }; }
+has() { local now; now="$(run --status)"; grep -qF "$1" <<<"$now" && echo "ok $1" || { echo "FAIL $1"; run --status; exit 1; }; }
 has "THE FINALS: Comes with FSR 3.1. Turn on"; has "Old One: Only has FSR 2"; has "Tux Racer: Linux version"; has "No Scaler: no FSR found"; run --status | grep -q "Proton 11.0:" && { echo "FAIL tool listed"; exit 1; }
 if [ "${1:-}" != real ]; then
   sed -i 's/99-2"/99-1"/' "$HOME/api"; tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum); run --on >/dev/null
   has "THE FINALS: Stays on its own FSR 3.1"; has "Four: Gets set up for FSR 4"
   P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Set up for FSR 4"
-  # the text on the screen: in GE-Proton's own settings file, kept over updates; the variable of 0.4.4 is moved there
+  # the text on the screen: for one start of a game, then gone by itself. The variable of 0.4.4 in the session goes.
   U="$T/user_settings.py"; E="$HOME/.config/environment.d/60-floppaos-fsr.conf"
-  is() { python3 -c "import runpy,sys; u=runpy.run_path(sys.argv[1])['user_settings']; assert u=={'PROTON_FSR4_UPGRADE':'1','PROTON_FSR4_INDICATOR':sys.argv[2]},u" "$U" "$1" && echo "ok text on screen $2"; }
-  is 0 "off at first"; rm "$U" "$HOME/.config/floppaos-amd.json"; echo PROTON_FSR4_INDICATOR=1 >> "$E"; run --status >/dev/null; is 1 "moved from 0.4.4"
-  grep -q INDICATOR "$E" && { echo "FAIL still in the session"; exit 1; }
-  echo old > "$T/floppaos-version"; run --update | tail -1; is 1 "kept after an update"
-  python3 - "$app" <<'P'
-import sys, os, importlib.util, importlib.machinery
+  printf 'import sys, os, types\ng_session = types.SimpleNamespace(env=dict(os.environ))\nimport user_settings\nfor k, v in user_settings.user_settings.items():\n    g_session.env.setdefault(k, v)\nprint(g_session.env["PROTON_FSR4_INDICATOR"], g_session.env["PROTON_FSR4_UPGRADE"])\n' > "$T/start"
+  is() { local want="$1" t="$2"; shift 2; got=$(cd / && env "$@" python3 "$T/start" waitforexitandrun /x/game.exe); [ "$got" = "$want 1" ] && echo "ok text on screen: $t" || { echo "FAIL $t: $got"; exit 1; }; }
+  arm() { python3 - "$app" "$1" <<'P'
+import sys, importlib.util, importlib.machinery
 l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-a.set_mark(False); os.environ["PROTON_FSR4_INDICATOR"] = "1"; assert a.waiting(); del os.environ["PROTON_FSR4_INDICATOR"]; assert not a.waiting()
+a.arm(sys.argv[2] == "1"); assert a.armed() == (sys.argv[2] == "1")
 P
-  is 0 "switched off"
+  }
+  is 0 "off at first" A=1; is 0 "an old variable does not switch it on" PROTON_FSR4_INDICATOR=1 FSR_WATERMARK=1
+  arm 1; python3 "$T/start" run /x/iscriptevaluator.exe >/dev/null; python3 "$T/start" waitforexitandrun /x/iscriptevaluator.exe >/dev/null
+  is 1 "at the start it was asked for" A=1; is 0 "gone at the next one" A=1; arm 1; arm 0; is 0 "taken back" A=1
+  echo 'user_settings = {"PROTON_FSR4_UPGRADE": "1", "PROTON_FSR4_INDICATOR": "1"}' > "$U"; echo PROTON_FSR4_INDICATOR=1 >> "$E"; run --status >/dev/null; is 0 "stuck from an older version: gone" A=1
+  grep -q INDICATOR "$E" && { echo "FAIL still in the session"; exit 1; }
+  echo old > "$T/floppaos-version"; run --update | tail -1; test -s "$U"; [ ! -e "$T/start" ] && echo "ok a new Proton gets the file too"
+  # THE FINALS' own settings
+  D="$G/compatdata/2073850/pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient"; mkdir -p "$D"; I="$D/GameUserSettings.ini"
+  printf '[ScalabilityGroups]\r\nsg.ShadowQuality=0\r\n\r\n[/Script/EmbarkUserSettings.EmbarkGameUserSettings]\r\nbAntiLag2Enabled=True\r\nResolutionScalingMethod=FSR3\r\nFSRMode=Quality\r\nFSRFrameGenerationMode=Off\r\nVersion=7\r\n\r\n[Other]\r\nFSRMode=x\r\n' > "$I"; cp "$I" "$HOME/ini"
+  has "Upscaling: FSR, Quality"; has "Frame generation: Off"; has "THE FINALS Anti-Lag 2: on"
+  python3 - "$app" "$I" <<'P'
+import sys, os, subprocess, time, importlib.util, importlib.machinery
+l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
+old = open(sys.argv[2], "rb").read()
+a.set_antilag(False); new = open(sys.argv[2], "rb").read(); assert new == old.replace(b"Enabled=True", b"Enabled=False") and a.antilag() is False; print("ok only its own line changes")
+os.chmod(sys.argv[2], 0o444); assert a.finals_locked()
+try: a.set_antilag(True); raise SystemExit("FAIL wrote a locked file")
+except RuntimeError: print("ok a locked file stays")
+os.chmod(sys.argv[2], 0o644)
+game = subprocess.Popen(["bash", "-c", "sleep 5; true", "SteamLaunch", "AppId=2073850"]); time.sleep(.3); assert a.finals_runs()
+a.set_antilag(True); assert a.antilag() is True and open(sys.argv[2], "rb").read() == new; game.wait()
+for _ in range(20):
+    if a.state().get("antilag") is None: break
+    time.sleep(1)
+time.sleep(.3); assert open(sys.argv[2], "rb").read() == old; print("ok during a match: written when the game is closed")
+P
+  cmp "$I" "$HOME/ini"
 fi
 # NVIDIA: what the page says in every state
 printf '#!/bin/sh\necho "$CARD"\n' > "$HOME/nv"; chmod +x "$HOME/nv"; export FLOPPAOS_NVIDIA="$HOME/nv"
 printf 'GPU0:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdriverInfo = Mesa 26.3.3\nGPU1:\n\tdeviceName = NVIDIA GeForce RTX 4060\n\tdriverID = DRIVER_ID_NVIDIA_PROPRIETARY\n\tdriverInfo = 620.85.02\n' > "$HOME/vkn"
-says() { if CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status | grep -q "$4"; then echo "ok $1"; else echo "FAIL $1"; CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status; exit 1; fi; }
-says "NVIDIA running" "new 2882" vkn "Driver: NVIDIA 620.85.02"; says "NVIDIA name" "new 2882" vkn "Graphics card: NVIDIA GeForce RTX 4060"
+says() { if CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status > "$HOME/said"; grep -q "$4" "$HOME/said"; then echo "ok $1"; else echo "FAIL $1"; CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status; exit 1; fi; }
+says "NVIDIA running" "new 2882" vkn "Driver: NVIDIA 620.85.02"; says "NVIDIA name" "new 2882" vkn "NVIDIA GeForce RTX 4060"
 says "NVIDIA too old" "old 1b80" vk "no longer supports"; says "NVIDIA without a driver" "new 2882" vk "Not installed yet\|not running yet"; says "AMD stays AMD" none vk "RX 9060 XT"

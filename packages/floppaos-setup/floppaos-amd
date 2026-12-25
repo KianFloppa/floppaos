@@ -14,8 +14,10 @@ Nothing is ever put into a game's folder: anti-cheat programs check it.
   floppaos-amd             the window
   floppaos-amd --status    the same facts as text
   floppaos-amd --on | --off | --update    without a window (--update: weekly, floppaos-amd.timer)
+  floppaos-amd --antilag on|off    THE FINALS' own switch; waits until the game is closed, because it writes the file then
 """
 import hashlib
+import html
 import json
 import os
 import re
@@ -42,6 +44,9 @@ TOOL = "FloppaOS-GE-Proton"
 TITLE = "GE-Proton, newest (FloppaOS)"
 API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
 FINALS = "2073850"
+# how a line is doing: green, yellow, red; None only informs
+GOOD, BETTER, BAD = "good", "better", "bad"
+COLOR = {GOOD: "color: #3ddc84", BETTER: "color: #f5c542", BAD: "color: #ff5c5c", None: "color: #a0a0a8"}
 SPACE = 3 * 1024 ** 3   # download plus unpacked
 
 
@@ -98,16 +103,17 @@ def nvidia():
     for part in re.split(r"^GPU\d+:$", text, flags=re.M):
         name, driver = re.search(r"deviceName\s*=\s*(.+)", part), re.search(r"driverInfo\s*=\s*([\d.]+)", part)
         if name and driver and re.search(r"driverID\s*=\s*DRIVER_ID_NVIDIA_PROPRIETARY", part):
-            return [("Graphics card", name[1].strip(), None),
-                    ("Driver", f"NVIDIA {driver[1]}, the newest one comes with Update FloppaOS", True),
-                    ("DLSS", "Games that have it show it in their own settings", None)]
+            return [("Graphics card", name[1].strip(), "Found", GOOD),
+                    ("Driver", "The newest one comes with Update FloppaOS.", f"NVIDIA {driver[1]}", GOOD),
+                    ("DLSS", "Games that have it show it in their own settings.", "Ready", GOOD)]
     if kind == "old":
-        return [("Graphics card", "NVIDIA, older than GTX 16", None),
-                ("Driver", "NVIDIA's current driver no longer supports this card. The desktop works, games will not run well", False)]
+        return [("Graphics card", "NVIDIA, older than GTX 16.", "Found", None),
+                ("Driver", "NVIDIA's current driver no longer supports this card. The desktop works, games will not run well.", "Too old", BAD)]
     there = bool(out("pacman", "-Qq", "nvidia-utils").strip())
-    return [("Graphics card", "NVIDIA", None),
+    return [("Graphics card", "NVIDIA", "Found", GOOD),
             ("Driver", "Installed, but not running yet. Restart the PC once. If this stays, run Update FloppaOS" if there
-             else "Not installed yet. Connect the PC to the internet and restart it. You get a message when it is done", False)]
+             else "Not installed yet. Connect the PC to the internet and restart it. You get a message when it is done",
+             "Restart needed" if there else "Not there yet", BETTER)]
 
 
 # ---------- Steam ----------
@@ -283,7 +289,7 @@ def install(say=lambda text, percent: None):
                 pair[1] = TITLE
         about.write_text(vdf_write(tree), encoding="utf-8")
         (new / "floppaos-version").write_text(tag + "\n")
-        write_settings(new, show_mark())
+        write_settings(new)
         say("Finishing", 96)
         old = place / TOOL
         if old.exists():
@@ -400,34 +406,39 @@ def old_mark():
         return False
 
 
-def show_mark():
-    return bool(state().get("mark", old_mark()))
+ONCE = "floppaos-show-fsr-once"
+SETTINGS = """# written by floppaos-amd (Graphics card in System Settings)
+import os
+import sys
+user_settings = {'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '0'}
+try:
+    # a variable that is already set would win over this file
+    for name in ('PROTON_FSR4_INDICATOR', 'FSR_WATERMARK', 'FSR_FG_WATERMARK'):
+        sys.modules['__main__'].g_session.env.pop(name, None)
+    # the FSR version on screen: for the one start it was asked for. Steam's small helper programs before a game don't count.
+    if sys.argv[1:2] == ['waitforexitandrun'] and 'iscriptevaluator' not in ' '.join(sys.argv).lower():
+        os.remove(os.path.join(os.path.dirname(os.path.abspath(__file__)), '%s'))
+        user_settings['PROTON_FSR4_INDICATOR'] = '1'
+except Exception:
+    pass
+""" % ONCE
 
 
-def settings_text(mark):
-    """GE-Proton's own settings file. It reads it as a program, and lets a variable that is already set win (launch options, an old
-    session). For the text on the screen the switch here has to win, so the file takes those away first."""
-    return ("# written by floppaos-amd (Graphics card in System Settings)\n"
-            "import sys\n"
-            "try:\n"
-            "    for name in ('PROTON_FSR4_INDICATOR', 'FSR_WATERMARK', 'FSR_FG_WATERMARK'):\n"
-            "        sys.modules['__main__'].g_session.env.pop(name, None)\n"
-            "except Exception:\n"
-            "    pass\n"
-            f"user_settings = {{'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '{int(mark)}'}}\n")
-
-
-def write_settings(folder, mark):
+def write_settings(folder):
+    """GE-Proton's own settings file. It runs it as a program at every start of a game."""
     new = folder / "user_settings.py.new"
-    new.write_text(settings_text(mark))
+    new.write_text(SETTINGS)
     new.replace(folder / "user_settings.py")
 
 
-def set_mark(mark):
-    remember(mark=bool(mark))
-    if is_on():
-        write_env()
-        write_settings(tools() / TOOL, mark)
+def armed():
+    """The FSR version is shown at the next start of a game"""
+    return is_on() and (tools() / TOOL / ONCE).exists()
+
+
+def arm(on):
+    f = tools() / TOOL / ONCE
+    f.touch() if on else f.unlink(missing_ok=True)
 
 
 def move_mark():
@@ -438,13 +449,9 @@ def move_mark():
         now = (tools() / TOOL / "user_settings.py").read_text()
     except OSError:
         now = ""
-    if old_mark() or now != settings_text(show_mark()):
-        set_mark(show_mark())
-
-
-def waiting():
-    """The text is off, but this session still has the old variable for it (only once, after the update from 0.4.4)"""
-    return is_on() and not show_mark() and os.environ.get("PROTON_FSR4_INDICATOR") == "1"
+    if old_mark() or now != SETTINGS:
+        write_env()
+        write_settings(tools() / TOOL)
 
 
 def write_env():
@@ -461,14 +468,13 @@ def turn_on(say=lambda text, percent: None):
         raise RuntimeError("Start Steam once and sign in, then try again.")
     if steam_runs():
         raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
-    mark = show_mark()
     install(say)
     before = choices().get("0", "")
     if before != TOOL:
         remember(before=before)
     choose({"0": TOOL})
     write_env()
-    set_mark(mark)
+    write_settings(tools() / TOOL)
     timer(True)
 
 
@@ -484,43 +490,140 @@ def turn_off():
     timer(False)
 
 
-def antilag():
-    """THE FINALS' own switch for Anti-Lag 2: True, False or None (not known). Only read here; FINALS DATA changes it."""
-    for lib in libraries():
-        f = lib / "steamapps/compatdata" / FINALS / "pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient/GameUserSettings.ini"
+# ---------- THE FINALS' own settings (the file its menu writes, nothing else) ----------
+
+SECTION = "[/Script/EmbarkUserSettings.EmbarkGameUserSettings]"
+
+
+def finals_file():
+    """The one changed last, when there are several Steam libraries"""
+    found = [lib / "steamapps/compatdata" / FINALS / "pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient/GameUserSettings.ini"
+             for lib in libraries()]
+    return max((f for f in found if f.is_file()), key=lambda f: f.stat().st_mtime, default=None)
+
+
+def finals():
+    """{key: value} of the game's settings, or {}"""
+    try:
+        text = finals_file().read_text(encoding="utf-8-sig", errors="replace")
+    except (OSError, AttributeError):
+        return {}
+    part = text.split(SECTION, 1)[-1].split("\n[", 1)[0]
+    return {k.strip(): v.strip() for k, _, v in (line.partition("=") for line in part.splitlines()) if v}
+
+
+def finals_runs():
+    for p in Path("/proc").glob("[0-9]*/cmdline"):
         try:
-            m = re.search(r"^bAntiLag2Enabled=(\w+)", f.read_text(errors="replace"), re.M | re.I)
+            if b"AppId=" + FINALS.encode() in p.read_bytes().split(b"\0"):
+                return True
         except OSError:
-            continue
-        if m:
-            return m[1].lower() == "true"
-    return None
+            pass
+    return False
 
 
-def antilag_text():
-    on = antilag()
-    if on is None:
-        return "Ready. Games that have it show the switch in their own settings"
-    return f"Ready. In THE FINALS it is {'on' if on else 'off'}. Switch: FINALS DATA, Game settings, Display, AMD Anti-Lag 2"
+def finals_locked():
+    f = finals_file()
+    return bool(f) and not f.stat().st_mode & 0o200
+
+
+def antilag():
+    """True, False or None (not known); what was asked for while the game runs counts"""
+    want = state().get("antilag")
+    if want is not None:
+        return want
+    now = finals().get("bAntiLag2Enabled", "").lower()
+    return {"true": True, "false": False}.get(now)
+
+
+def write_antilag(on):
+    f = finals_file()
+    if not f:
+        raise RuntimeError("Start THE FINALS once, then try again.")
+    if finals_locked():
+        raise RuntimeError("FINALS DATA has locked the game's settings. Unlock them there first.")
+    old = f.read_bytes()
+    new, n = re.subn(rb"(?mi)^(bAntiLag2Enabled=)[^\r\n]*", rb"\g<1>" + str(bool(on)).encode(), old)
+    if not n:
+        raise RuntimeError("This version of THE FINALS has no Anti-Lag 2 switch.")
+    keep = CONF / "floppaos-amd-GameUserSettings.ini"
+    keep.write_bytes(old)
+    f.write_bytes(new)
+
+
+def set_antilag(on):
+    """At once, or as soon as the game is closed: it writes its settings at the end and would undo it"""
+    if finals_locked():
+        raise RuntimeError("FINALS DATA has locked the game's settings. Unlock them there first.")
+    if not finals_runs():
+        remember(antilag=None)
+        return write_antilag(on)
+    remember(antilag=bool(on))
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "--antilag", "on" if on else "off"], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def antilag_later(on):
+    while finals_runs():
+        time.sleep(3)
+        if state().get("antilag") is not on:   # changed again meanwhile
+            return
+    time.sleep(3)
+    if state().get("antilag") is on:
+        remember(antilag=None)
+        write_antilag(on)
+
+
+def left_over():
+    """Asked for in a game that ended together with the PC"""
+    want = state().get("antilag")
+    if want is not None and not finals_runs():
+        try:
+            write_antilag(want)
+        except (RuntimeError, OSError):
+            pass
+        remember(antilag=None)
+
+
+def finals_rows():
+    """[(title, text, state, how good)] for THE FINALS"""
+    d = finals()
+    if not d:
+        return []
+    method, mode = d.get("ResolutionScalingMethod", ""), d.get("FSRMode", "")
+    row = next((g for g in games() if g["id"] == FINALS), None)
+    ready = bool(row and row["good"])
+    out = []
+    if method.upper().startswith("FSR"):
+        words = {"NativeAA": "Native AA"}.get(mode, mode)
+        out.append(("Upscaling", "The game uses AMD FSR, and gets the newest FSR 4." if ready else "The game uses AMD FSR, but its own older version.",
+                    f"FSR, {words}" if words else "FSR", GOOD if ready else BETTER))
+    elif method:
+        out.append(("Upscaling", "FSR 4 looks sharper on this card. Choose AMD FSR in the game's video settings.", method, BETTER))
+    gen = d.get("FSRFrameGenerationMode", "")
+    if gen:
+        out.append(("Frame generation", "Off is right for shooters: it adds delay." if gen.lower() == "off" else "Adds delay. Off is better for aiming.", gen,
+                    GOOD if gen.lower() == "off" else BETTER))
+    return out
 
 
 def facts():
-    """[(title, text, good)] for the window; good: True, False or None (just information)"""
+    """[(title, text, state, how good)]"""
     if n := nvidia():
         return n
     c = card()
     if not c:
-        return [("Graphics card", "No AMD or NVIDIA graphics card found", False)]
-    rows = [("Graphics card", c["name"], None),
-            ("Driver", f"Mesa {c['mesa']}, the newest one comes with Update FloppaOS", None),
-            ("Anti-Lag 2", antilag_text() if c["antilag"]
-             else "Missing in this driver. Run Update FloppaOS", c["antilag"])]
+        return [("Graphics card", "No AMD or NVIDIA graphics card found.", "Missing", BAD)]
+    rows = [("Graphics card", c["name"], "Found", GOOD),
+            ("Driver", "The newest one comes with Update FloppaOS.", f"Mesa {c['mesa']}", GOOD),
+            ("Anti-Lag 2", "The driver can do it. Each game has its own switch." if c["antilag"] else "Missing in this driver. Run Update FloppaOS.",
+             "Ready" if c["antilag"] else "Missing", GOOD if c["antilag"] else BETTER)]
     if c["series"] is not None and c["series"] < 2:   # an unknown card gets the switch
-        rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older", False))
+        rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older.", "Not possible", None))
     elif is_on():
-        rows.append(("Newest FSR", f"On, through {installed()}, which updates itself", True))
+        rows.append(("Newest FSR", f"Through {installed()}, which updates itself.", "On", GOOD))
     else:
-        rows.append(("Newest FSR", "Off. Games use the FSR they come with, and may fall back to FSR 3 without saying so", False))
+        rows.append(("Newest FSR", "Games use the FSR they come with, and may fall back to FSR 3 without saying so.", "Off", BETTER))
     return rows
 
 
@@ -529,15 +632,20 @@ def main():
     say = lambda text, percent: print(f"{percent:3d}% {text}", flush=True)
     try:
         move_mark()
+        if arg != "--antilag":
+            left_over()
         if arg == "--status":
-            for title, text, _ in facts():
-                print(f"{title}: {text}")
+            for title, text, now, _ in facts() + finals_rows():
+                print(f"{title}: {now}. {text}")
+            print(f"THE FINALS Anti-Lag 2: { {True: 'on', False: 'off'}.get(antilag(), 'not known')}")
             for g in games():
                 print(f"  {g['name']}: {g['text'] or 'no FSR found'}")
         elif arg == "--on":
             turn_on(say)
         elif arg == "--off":
             turn_off()
+        elif arg == "--antilag" and sys.argv[2:] in (["on"], ["off"]):
+            antilag_later(sys.argv[2] == "on")
         elif arg == "--update":
             if is_on() and not steam_runs():
                 print("updated" if install(say) else "already the newest")
@@ -553,7 +661,7 @@ def window():
     from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                                 QScrollArea, QVBoxLayout, QWidget)
+                                 QVBoxLayout, QWidget)
 
     class Work(QThread):
         step = pyqtSignal(str, int)
@@ -576,128 +684,187 @@ def window():
             except Exception as e:   # shown to the user, whatever it is
                 self.end.emit(str(e) or type(e).__name__)
 
+    def line(text, bold=0, wrap=True):
+        w = QLabel(text)
+        w.setWordWrap(wrap)
+        if bold:
+            f = w.font()
+            f.setPointSize(f.pointSize() + bold)
+            f.setBold(True)
+            w.setFont(f)
+        return w
+
+    class Card(QFrame):
+        def __init__(self, title, window):
+            super().__init__(window)
+            self.setObjectName("card")
+            self.setStyleSheet("#card { background: #141416; border: 1px solid #2a2a2d; border-radius: 10px }")
+            self.box = QVBoxLayout(self)
+            self.box.setContentsMargins(18, 14, 18, 14)
+            self.box.setSpacing(8)
+            self.box.addWidget(line(title, 3))
+            self.grid = None
+
+        def table(self, rows):
+            """title and text left, state in its color or a button right"""
+            if self.grid is None:
+                self.grid = QGridLayout()
+                self.grid.setHorizontalSpacing(16)
+                self.grid.setVerticalSpacing(9)
+                self.grid.setColumnStretch(0, 1)
+                self.box.addLayout(self.grid)
+            while self.grid.count():
+                self.grid.takeAt(0).widget().deleteLater()
+            for i, (title, text, now, good) in enumerate(rows):
+                a = line(f"<b>{html.escape(title)}</b><br>{html.escape(text)}")
+                if callable(good):
+                    b = QPushButton(now)
+                    b.clicked.connect(lambda _, do=good: do())
+                else:
+                    b = line(now, wrap=False)
+                    b.setTextFormat(Qt.TextFormat.PlainText)
+                    b.setStyleSheet(COLOR[good])
+                self.grid.addWidget(a, i, 0)
+                self.grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+
     class Window(QWidget):
         def __init__(self):
             super().__init__()
             self.setWindowTitle("Graphics card")
-            self.setMinimumWidth(720)
             self.work = None
+            self.shown = None
             box = QVBoxLayout(self)
-            box.setContentsMargins(24, 24, 24, 20)
+            box.setContentsMargins(24, 18, 24, 14)
             box.setSpacing(12)
-            title = QLabel("Graphics card")
-            f = title.font()
-            f.setPointSize(f.pointSize() + 8)
-            f.setBold(True)
-            title.setFont(f)
-            box.addWidget(title)
-            self.grid = QGridLayout()
-            self.grid.setHorizontalSpacing(18)
-            self.grid.setVerticalSpacing(10)
-            self.grid.setColumnStretch(1, 1)
-            box.addLayout(self.grid)
-            line = QFrame()
-            line.setFrameShape(QFrame.Shape.HLine)
-            box.addWidget(line)
+            top = QHBoxLayout()
+            self.verdict = line("", 2, wrap=False)
+            top.addWidget(line("Graphics card", 8, wrap=False))
+            top.addStretch(1)
+            top.addWidget(self.verdict)
+            box.addLayout(top)
+
+            self.pc = Card("Your graphics card", self)
+            self.pc.table([])
             self.fsr = QCheckBox("Newest FSR in all Windows games")
             self.fsr.clicked.connect(self.switch)
-            box.addWidget(self.fsr)
-            self.about = QLabel("Games with FSR 3.1 get FSR 4. Games that already bring FSR 4 use the newer of the two versions, so they may look the "
-                                "same as before. Installs GE-Proton for Steam (about 500 MB); the games' own folders stay as they are.")
-            self.about.setWordWrap(True)
-            box.addWidget(self.about)
-            self.mark = QCheckBox("Show the FSR version on screen (grey text, top left in the game)")
-            self.mark.clicked.connect(self.switch_mark)
-            box.addWidget(self.mark)
-            self.how = QLabel("Only for checking, turn it off again afterwards. Look during a match, menus can cover the first line. "
-                              "<b>FSR4 UPSCALE 4.x</b> means FSR 4 is running. Changes work from the next start of the game.")
-            self.how.setWordWrap(True)
-            box.addWidget(self.how)
-            self.wait = QFrame()
-            line = QHBoxLayout(self.wait)
-            line.setContentsMargins(0, 0, 0, 0)
-            say = QLabel("The text goes away after one restart of the PC. Later changes need none.")
-            say.setStyleSheet("color: #ff9a2e; font-weight: bold")
-            line.addWidget(say, 1)
-            again = QPushButton("Restart now")
-            again.clicked.connect(lambda: subprocess.Popen(["gdbus", "call", "--session", "--dest", "org.kde.LogoutPrompt", "--object-path",
-                                                            "/LogoutPrompt", "--method", "org.kde.LogoutPrompt.promptReboot"]))
-            line.addWidget(again)
-            box.addWidget(self.wait)
-            self.head = QLabel("<b>Your games</b>")
-            box.addWidget(self.head)
-            self.list = QScrollArea(widgetResizable=True)
-            self.list.setFrameShape(QFrame.Shape.NoFrame)
-            self.list.setMinimumHeight(190)
-            box.addWidget(self.list, 1)
+            self.about = line("Games with FSR 3.1 get FSR 4. Installs GE-Proton for Steam (about 500 MB). The games' own folders stay as they are.")
+            self.pc.box.addSpacing(6)
+            self.pc.box.addWidget(self.fsr)
+            self.pc.box.addWidget(self.about)
+            self.pc.box.addStretch(1)
+
+            self.finals = Card("THE FINALS", self)
+            self.lag = QCheckBox("Anti-Lag 2")
+            self.lag.clicked.connect(self.switch_lag)
+            self.lag_text = line("")
+            self.finals.box.addWidget(self.lag)
+            self.finals.box.addWidget(self.lag_text)
+            self.finals.table([])
+            self.finals.box.addSpacing(6)
+            self.once = QPushButton()
+            self.once.clicked.connect(self.show_once)
+            self.once_text = line("")
+            self.finals.box.addWidget(self.once, 0, Qt.AlignmentFlag.AlignLeft)
+            self.finals.box.addWidget(self.once_text)
+            self.finals.box.addStretch(1)
+
+            self.other = Card("Your other games", self)
+            self.other.table([])
+            self.other_text = line("")
+            self.other_text.setStyleSheet(COLOR[None])
+            self.other.box.addWidget(self.other_text)
+            self.other.box.addStretch(1)
+
+            self.cards = QGridLayout()
+            self.cards.setSpacing(12)
+            box.addLayout(self.cards, 1)
+            self.columns = 0
             self.bar = QProgressBar()
-            self.text = QLabel()
-            self.text.setWordWrap(True)
+            self.bar.hide()
             box.addWidget(self.bar)
+            self.text = line("")
             box.addWidget(self.text)
-            foot = QLabel(about())
+            foot = line(about())
             foot.setEnabled(False)
             box.addWidget(foot)
-            self.bar.hide()
             self.fill()
+            self.timer = QTimer(self, interval=3000, timeout=self.look)
+            self.timer.start()
 
-        def show_games(self, rows):
-            inner = QWidget()
-            grid = QGridLayout(inner)
-            grid.setContentsMargins(0, 0, 8, 0)
-            grid.setHorizontalSpacing(18)
-            grid.setVerticalSpacing(8)
-            grid.setColumnStretch(1, 1)
-            for i, g in enumerate(g for g in rows if g["text"]):
-                a, b = QLabel(g["name"]), QLabel(g["text"])
-                a.setTextFormat(Qt.TextFormat.PlainText)
-                for w in (a, b):
-                    w.setWordWrap(True)
-                a.setFixedWidth(190)
-                if g["good"] is not None:
-                    b.setStyleSheet("color: #3ddc84" if g["good"] else "color: #ff9a2e")
-                grid.addWidget(a, i, 0)
-                grid.addWidget(b, i, 1)
-                if g["act"]:
-                    act = QPushButton(g["act"])
-                    act.clicked.connect(lambda _, g=g: self.start(lambda say: choose({g["id"]: TOOL}), f"Done. Start Steam, then {g['name']}."))
-                    grid.addWidget(act, i, 2)
-            left = sum(not g["text"] for g in rows)
-            if left:
-                more = QLabel(f"{left} more without FSR files")
-                more.setEnabled(False)
-                grid.addWidget(more, grid.rowCount(), 0, 1, 3)
-            grid.setRowStretch(grid.rowCount(), 1)
-            self.list.setWidget(inner)
-            self.head.setVisible(bool(rows))
-            self.list.setVisible(bool(rows))
+        def look(self):
+            """The game was started or closed, or its menu changed something"""
+            f = finals_file()
+            now = (finals_runs(), armed(), f and f.stat().st_mtime_ns, state().get("antilag"))
+            if self.work is None and not self.window().isMinimized() and now != self.shown:
+                self.shown = now
+                self.fill()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self.place()
+
+        def place(self):
+            all_cards = [c for c in (self.pc, self.finals, self.other) if not c.isHidden()]
+            n = max(1, min(len(all_cards), self.width() // 380))
+            if (n, len(all_cards)) == self.columns:
+                return
+            self.columns = (n, len(all_cards))
+            while self.cards.count():
+                self.cards.takeAt(0)
+            for i in range(3):
+                self.cards.setColumnStretch(i, 1 if i < n else 0)
+            for i, c in enumerate(all_cards):
+                self.cards.addWidget(c, i // n, i % n)
 
         def fill(self):
-            while self.grid.count():
-                self.grid.takeAt(0).widget().deleteLater()
-            for i, (title, text, good) in enumerate(facts()):
-                a, b = QLabel(f"<b>{title}</b>"), QLabel(text)
-                b.setWordWrap(True)
-                if good is not None:
-                    b.setStyleSheet("color: #3ddc84" if good else "color: #ff9a2e")
-                self.grid.addWidget(a, i, 0, Qt.AlignmentFlag.AlignTop)
-                self.grid.addWidget(b, i, 1)
-            c, on = card(), is_on()
+            c, on, rows = card(), is_on(), facts()
             can = bool(c and not nvidia() and (c["series"] is None or c["series"] >= 2))
+            self.pc.setVisible(True)
+            self.pc.table(rows)
             for w in (self.fsr, self.about):
                 w.setVisible(can)
             self.fsr.setChecked(on)
-            for w in (self.mark, self.how):
-                w.setVisible(can and on)
-            self.mark.setChecked(show_mark())
-            self.wait.setVisible(can and waiting())
-            self.show_games(games() if can else [])
+
+            game, lag, runs = (finals_rows(), antilag(), finals_runs()) if can else ([], None, False)
+            self.finals.setVisible(bool(game) or lag is not None)
+            self.finals.table(game)
+            self.lag.setChecked(bool(lag))
+            self.lag.setEnabled(lag is not None and not finals_locked())
+            text = "Less delay between your mouse and the picture. If matches stutter, try it without."
+            if finals_locked():
+                text = "FINALS DATA has locked the game's settings. Unlock them there to change this."
+            elif state().get("antilag") is not None:
+                text = f"Goes {'on' if lag else 'off'} as soon as you close THE FINALS. Right now: Settings, Video in the game."
+            self.lag_text.setText(text)
+            self.once.setVisible(can and on)
+            self.once_text.setVisible(can and on)
+            self.once.setText("Don't show it" if armed() else "Show the FSR version once")
+            self.once_text.setText("Start a game now: small grey text, top left, in a match. FSR4 UPSCALE 4.x means FSR 4 runs." if armed() else
+                                   "As text in the game, for one start only. After that it is gone by itself."
+                                   + (" A text you see right now goes away when you close the game." if runs else ""))
+
+            others = [g for g in games() if g["id"] != FINALS or not game] if can else []
+            table = []
+            for g in (g for g in others if g["text"]):
+                if g["act"]:
+                    table.append((g["name"], g["text"], g["act"], lambda g=g: self.start(lambda say: choose({g["id"]: TOOL}), f"Done. Start Steam, then {g['name']}.")))
+                else:
+                    table.append((g["name"], g["text"], "Ready" if g["good"] else "", GOOD if g["good"] else None))
+            self.other.setVisible(bool(others))
+            self.other.table(table)
+            left = sum(not g["text"] for g in others)
+            self.other_text.setText(f"{left} more without FSR files" if left else "")
+            self.place()
+            marks = [r[3] for r in rows + game if not callable(r[3])]
+            bad, better = marks.count(BAD), marks.count(BETTER)
+            self.verdict.setText(f"{bad} problem{'s' * (bad > 1)}" if bad else f"{better} thing{'s' * (better > 1)} could be better" if better else "Everything is good")
+            self.verdict.setStyleSheet(COLOR[BAD if bad else BETTER if better else GOOD])
 
         def note(self, text):
             self.text.setText(text)
 
         def start(self, job, done):
-            for w in (self.fsr, self.mark, self.list):
+            for w in (self.pc, self.finals, self.other):
                 w.setEnabled(False)
             self.bar.setRange(0, 0)
             self.bar.show()
@@ -711,19 +878,26 @@ def window():
             self.work.wait()
             self.work = None
             self.bar.hide()
-            for w in (self.fsr, self.mark, self.list):
+            for w in (self.pc, self.finals, self.other):
                 w.setEnabled(True)
             self.fill()
             self.note(error or done)
 
-        def switch_mark(self, on):
+        def switch_lag(self, on):
             try:
-                set_mark(on)
-                self.fill()
-                self.note("" if waiting() else "Saved. Start the game again to see the change.")
-            except OSError as e:
-                self.fill()
+                set_antilag(on)
+                self.note("" if finals_runs() else f"Anti-Lag 2 is {'on' if on else 'off'} from the next start of THE FINALS.")
+            except (RuntimeError, OSError) as e:
                 self.note(str(e))
+            self.fill()
+
+        def show_once(self):
+            try:
+                arm(not armed())
+                self.note("")
+            except OSError as e:
+                self.note(str(e))
+            self.fill()
 
         def switch(self, on):
             self.fsr.setChecked(not on)   # changes when it is done
@@ -741,7 +915,14 @@ def window():
     app.setApplicationName("floppaos-amd")
     app.setDesktopFileName("floppaos-amd")
     app.setWindowIcon(QIcon.fromTheme("floppaos-amd"))
+    room = app.primaryScreen().availableGeometry()
+    if room.width() >= 1400 and room.height() >= 900:   # easier to read where there is room
+        f = app.font()
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        app.setFont(f)
     w = Window()
+    width = min(1500, room.width() - 40)
+    w.resize(width, min(w.layout().totalHeightForWidth(width) + 24, room.height() - 60))   # as high as the texts
     w.show()
     return app.exec()
 
