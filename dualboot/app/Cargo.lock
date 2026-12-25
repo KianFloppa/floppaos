@@ -695,7 +695,6 @@ name = "floppaos-dual-boot"
 version = "0.1.13"
 dependencies = [
  "anyhow",
- "base64",
  "eframe",
  "native-tls",
  "serde",

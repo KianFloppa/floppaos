@@ -112,7 +112,9 @@ pub fn no_room(d: &Drive) -> String {
 /// Moves the file list in front of everything FloppaOS could get. The drive is checked for errors first.
 pub fn move_file_list(d: &Drive) -> Result<u64> {
     disk::check_filesystem(&d.letter)?;
-    mft::move_to_front(&d.letter, d.size.saturating_sub(d.free) + KEEP_FREE)
+    let moved = mft::move_to_front(&d.letter, d.size.saturating_sub(d.free) + KEEP_FREE)?;
+    ensure!(moved > 0, "Windows keeps the start of its file list in place, and here that alone is in the way. This drive cannot be made smaller from Windows. Nothing was changed.");
+    Ok(moved)
 }
 
 /// Reasons this PC cannot be set up yet, in plain words.

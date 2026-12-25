@@ -2,7 +2,6 @@
 //! Everything about disks goes through Windows' own Storage commands (PowerShell). Partitions are always
 //! looked up by their unique id, never by number or letter alone.
 use anyhow::{bail, ensure, Context, Result};
-use base64::Engine;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
@@ -64,10 +63,9 @@ pub fn powershell(script: &str) -> Result<String> {
          [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);\
          try{{\n{script}\n}}catch{{[Console]::Error.WriteLine($_.Exception.Message);exit 1}}"
     );
-    let utf16: Vec<u8> = full.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let mut cmd = Command::new("powershell.exe");
-    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"])
-        .arg(base64::engine::general_purpose::STANDARD.encode(utf16));
+    cmd.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-Command"])
+        .arg(full); // as plain text, so everyone (also a virus scanner) can read what it does
     cmd.env_remove("PSModulePath"); // PowerShell 7's value hides Windows PowerShell's own commands
     #[cfg(windows)]
     {
