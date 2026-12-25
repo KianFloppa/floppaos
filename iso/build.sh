@@ -26,7 +26,8 @@ sed -i -E '/^(cloud-init|archinstall|clonezilla|refind)$/d' "${PROFILE}/packages
 DROP="bcachefs-tools bind darkhttpd ddrescue fsarchiver gpart irssi jfsutils ldns lftp lynx mc ndisc6 nfs-utils nilfs-utils nmap open-iscsi openconnect openpgp-card-tools openvpn partclone partimage ppp pptpclient rp-pppoe screen sdparm sequoia-sq sg3_utils tcpdump testdisk tmux tpm2-tools udftools vim vpnc wvdial xl2tpd"
 sed -i -E "/^(${DROP// /|})$/d" "${PROFILE}/packages.x86_64"
 # Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS supports
-# only AMD graphics cards so far. Put it back when NVIDIA support comes.
+# only AMD graphics cards so far. NVIDIA cards do not need it either: the open driver that would use it stays out (below and
+# floppaos-setup), the picture comes from the simple screen driver until NVIDIA's own driver is installed.
 # Without linux-firmware-marvell (79 MB) too: Wi-Fi chips of some older laptops and tablets, and server network cards.
 sed -i -E '/^linux-firmware(-marvell)?$/d' "${PROFILE}/packages.x86_64"
 printf 'linux-firmware-%s\n' amd amdgpu atheros broadcom cirrus intel mediatek other radeon realtek ti whence >> "${PROFILE}/packages.x86_64"
@@ -101,7 +102,7 @@ find "${PROFILE}/efiboot" "${PROFILE}/grub" "${PROFILE}/syslinux" -type f \( -na
   -e 's/Arch Linux live medium/FloppaOS live/g' \
   -e 's/install Arch Linux/install FloppaOS/g' \
   -e 's/^MENU TITLE Arch Linux/MENU TITLE FloppaOS/' \
-  -e 's/archisosearchuuid=%ARCHISO_UUID%/archisosearchuuid=%ARCHISO_UUID% cow_spacesize=50%/g' {} +
+  -e 's/archisosearchuuid=%ARCHISO_UUID%/archisosearchuuid=%ARCHISO_UUID% cow_spacesize=50% modprobe.blacklist=nouveau,nova_core,nova_drm/g' {} +
 cp "${ROOT}/iso/boot/splash.png" "${PROFILE}/syslinux/splash.png"   # black instead of the Arch logo
 # Live system's writable space: archiso's default is 256 MB, too little for Floppa Setup's downloads (research §14).
 grep -rq cow_spacesize "${PROFILE}/efiboot/loader/entries" || echo "Warning: cow_spacesize did not reach the boot menu (archiso changed?)"

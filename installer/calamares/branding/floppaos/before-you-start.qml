@@ -41,8 +41,9 @@ Pane {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             font.bold: true
-            text: "FloppaOS currently only supports AMD graphics cards (Radeon). With an NVIDIA or Intel graphics "
-                + "card, wait for a later version."
+            text: "FloppaOS is made for AMD graphics cards (Radeon). NVIDIA is an early test: GTX 16, RTX 20 and "
+                + "newer get their driver at the first start with internet. With older NVIDIA cards or an Intel "
+                + "card games will not run well yet."
         }
         Label {
             Layout.fillWidth: true

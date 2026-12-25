@@ -1,0 +1,70 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# NVIDIA graphics cards, first step (0.6): the PC starts with the simple screen driver (floppaos-nvidia.conf keeps the
+# open "nouveau" driver out, which needs firmware FloppaOS does not ship and leaves a black screen without it). At the
+# first start with internet this installs NVIDIA's own driver from Arch, once (floppaos-nvidia.service).
+#   nvidia-driver           install when needed
+#   nvidia-driver --card    print "new <id>", "old <id>" or "none" and stop
+#   FLOPPAOS_ROOT=<folder>  read /sys and write notes below this folder (test-nvidia.sh)
+R="${FLOPPAOS_ROOT:-}"
+state="$R/var/lib/floppaos"
+note="$state/nvidia"
+say() { echo "nvidia-driver: $*"; }
+
+# NVIDIA's driver since 590 needs a GTX 16xx, RTX 20xx or newer: PCI device id 1e00 and up. Older cards (GTX 10xx and
+# before) would need the 580 driver, which Arch no longer has.
+card() {
+  found=none
+  for d in "$R"/sys/bus/pci/devices/*; do
+    [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+    case "$(cat "$d/class" 2>/dev/null)" in 0x0300*|0x0302*) ;; *) continue ;; esac
+    id=$(cat "$d/device" 2>/dev/null); id=${id#0x}
+    if [ "$(printf '%d' "0x$id")" -ge "$(printf '%d' 0x1e00)" ]; then echo "new $id"; return; fi
+    found="old $id"
+  done
+  echo "$found"
+}
+
+tell() {   # a message on the desktop of whoever is logged in
+  for bus in /run/user/[1-9]*/bus; do
+    [ -S "$bus" ] || continue
+    uid=${bus#/run/user/}; uid=${uid%/bus}; user=$(id -nu "$uid" 2>/dev/null) || continue
+    runuser -u "$user" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" \
+      notify-send -a FloppaOS -i floppaos-update "$1" "$2" 2>/dev/null || true
+  done
+}
+
+c=$(card)
+[ "$1" = --card ] && { echo "$c"; exit 0; }
+case $c in
+  none) exit 0 ;;
+  old*) mkdir -p "$state"; echo "$c" >"$note"; say "card ${c#old } is too old for NVIDIA's current driver, the simple screen driver stays"; exit 0 ;;
+esac
+# The driver has to fit the kernel exactly; Arch builds it for these two. Any other kernel builds its own.
+if pacman -Qq linux >/dev/null 2>&1; then driver=nvidia-open
+elif pacman -Qq linux-lts >/dev/null 2>&1; then driver=nvidia-lts-open
+else k=$(pacman -Qqo /usr/lib/modules/"$(uname -r)"/vmlinuz 2>/dev/null); driver="nvidia-open-dkms ${k:-linux}-headers"; fi
+mkdir -p "$state"
+# shellcheck disable=SC2086
+if pacman -Qq $driver nvidia-utils lib32-nvidia-utils >/dev/null 2>&1; then echo "installed ${c#new }" >"$note"; exit 0; fi
+
+say "card ${c#new }: installing $driver"
+tell "NVIDIA graphics card found" "FloppaOS is installing its driver. This takes a few minutes, you can use the PC meanwhile."
+exec 9>"$R/run/floppaos-default-apps.lock"   # not together with the apps FloppaOS comes with
+flock 9
+for try in 1 2 3; do
+  while [ -e /var/lib/pacman/db.lck ]; do sleep 3; done
+  # -Syu, not -S: driver and kernel come from the same day, otherwise the driver would not load
+  # shellcheck disable=SC2086
+  if pacman -Syu --needed --noconfirm --noprogressbar --color never $driver nvidia-utils lib32-nvidia-utils; then
+    echo "installed ${c#new }" >"$note"
+    echo "nvidia-utils" >>"$R/run/floppaos-restart-needed"
+    say "done, it starts working after a restart"
+    tell "NVIDIA driver installed" "Restart the PC once to use it."
+    exit 0
+  fi
+  say "that did not work (try $try)"
+  sleep "${FLOPPAOS_WAIT:-30}"
+done
+tell "NVIDIA driver not installed yet" "FloppaOS tries again at the next start. The picture works, games do not yet."
+exit 1   # the next start tries again

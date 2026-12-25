@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.9
+NVIDIA, early test: GTX 16, RTX 20 and newer cards get their driver by themselves. Nothing changes with an AMD card
 0.5.8
 Game Mode in colors: green is good, yellow could be better, red is a problem, with one verdict at the top
 Game Mode shows your last game's clock, power and heat, and remembers them after updates and restarts

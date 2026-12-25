@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.9 (2026-12-25)
+
+- **NVIDIA, first step (early test, no real card seen yet).** An NVIDIA card no longer risks a black screen: the open driver that needs missing firmware stays out, on the USB stick and on the installed system. At the first start with internet FloppaOS installs NVIDIA's own driver for GTX 16, RTX 20 and newer cards and asks for one restart. Older cards keep a simple picture without fast graphics.
+
 ## 0.5.8 (2026-12-25)
 
 - Game Mode page: every line is green (good), yellow (could be better) or red (a problem), and the top says it in one sentence. "Ready" and "Not needed" are green.
