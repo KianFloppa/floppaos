@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- **NVIDIA, first step (early test, no real card seen yet).** An NVIDIA card no longer risks a black screen: the open driver that needs missing firmware stays out, on the USB stick and on the installed system. At the first start with internet FloppaOS installs NVIDIA's own driver for GTX 16, RTX 20 and newer cards and asks for one restart. Older cards keep a simple picture without fast graphics.
+
 ## 0.5.7 (2026-12-25)
 
 - Full speed: the fan follows the heat directly (35 % from 60 °C, 90 % at 84 °C or a hottest spot of 94 °C) instead of 5 to 10 % more every 4 seconds. On a real RX 9060 XT at 184 W and 3367 MHz the hottest spot had reached 107 °C with the fan at 1163 rpm. The page shows the fan's lowest speed.

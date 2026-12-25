@@ -13,6 +13,8 @@ in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-
 check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos-setup; do (cd $p && sudo -u b makepkg --nodeps --noconfirm) || exit 1; done'
 check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup}/*.pkg.tar.zst'
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
+check "NVIDIA driver step: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-nvidia.sh'
+check "NVIDIA: the packages exist and fit together, the open drivers stay out" 'pacman -Sp --needed nvidia-open nvidia-utils >/dev/null && modprobe -c | grep -x "blacklist nouveau" && systemctl is-enabled floppaos-nvidia'
 check "AMD page: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b env QT_QPA_PLATFORM=offscreen bash test-amd.sh'
 check "every command in a package can be read" 'cd /home/b/r/packages; for f in floppaos-*/*; do [ -f "$f" ] || continue; case "$(head -c 40 "$f" | head -1)" in "#!"*python*) python3 -m py_compile "$f" ;; "#!"*sh) bash -n "$f" ;; esac || exit 1; done'
 in_it 'systemctl daemon-reload; systemctl restart floppaos-gamemode; sleep 2; cp /usr/bin/bash /usr/local/bin/reaper'

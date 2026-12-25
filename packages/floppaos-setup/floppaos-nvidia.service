@@ -1,0 +1,12 @@
+[Unit]
+Description=Driver for NVIDIA graphics cards (once)
+ConditionPathExists=!/run/archiso
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/nvidia-driver
+
+[Install]
+WantedBy=multi-user.target

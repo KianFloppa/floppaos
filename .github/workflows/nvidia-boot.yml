@@ -1,0 +1,46 @@
+# Only on the branch nvidia-start: builds the image and starts it in a virtual PC whose graphics driver is kept out, so the
+# picture has to come from the simple screen driver, as on a PC with an NVIDIA card. Uploads nothing but pictures and logs.
+name: nvidia-boot
+on: {push: {branches: [nvidia-start]}}
+permissions: {contents: read}
+concurrency: {group: nvidia-boot, cancel-in-progress: true}
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    container: {image: "archlinux:base-devel", options: --privileged}
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git archiso python rust librsvg plymouth grub noto-fonts qemu-base qemu-hw-display-qxl edk2-ovmf imagemagick socat tesseract tesseract-data-eng >/dev/null
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v5
+        with: {path: /var/cache/floppaos-built, key: "compiled-${{ github.run_id }}", restore-keys: compiled-}
+      - run: bash tools/build-packages.sh /tmp/floppaos-repo /var/cache/floppaos-built > pk.log 2>&1 || { tail -40 pk.log; exit 1; }
+      - run: OUT="${PWD}/out" bash iso/build.sh /tmp/floppaos-repo > iso.log 2>&1 || { tail -60 iso.log; exit 1; }
+      - name: Start it without a graphics driver
+        run: |
+          set -uo pipefail
+          iso=$(ls out/*.iso); ls -la "$iso"; mkdir -p /tmp/x shots
+          bsdtar -xf "$iso" -C /tmp/x arch/boot/x86_64 loader boot 2>/dev/null
+          cat /tmp/x/loader/entries/01*.conf
+          line=$(sed -n 's/^options *//p' /tmp/x/loader/entries/01*.conf | head -1)
+          echo "$line" | grep -q 'modprobe.blacklist=nouveau' && echo "OK the boot menu keeps nouveau out" || { echo "FAIL boot menu"; exit 1; }
+          lsinitcpio /tmp/x/arch/boot/x86_64/initramfs-linux.img | grep -q floppaos-nvidia.conf && echo "OK the start image knows it too" || echo "NOTE not in the start image"
+          line="${line/nova_drm/nova_drm,bochs,simplefb,cirrus_qemu}"
+          cp /usr/share/edk2/x64/OVMF_VARS.4m.fd /tmp/vars.fd
+          ls -la /dev/kvm
+          qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 6144 -machine q35 \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/x64/OVMF_CODE.4m.fd -drive if=pflash,format=raw,file=/tmp/vars.fd \
+            -cdrom "$iso" -kernel /tmp/x/arch/boot/x86_64/vmlinuz-linux -initrd /tmp/x/arch/boot/x86_64/initramfs-linux.img \
+            -append "$line console=tty0 console=ttyS0 systemd.log_color=0 systemd.debug-shell=ttyS1" -vga std -display none -nic user \
+            -serial file:serial.log -serial unix:/tmp/sh,server,nowait -monitor unix:/tmp/mon,server,nowait &
+          for t in 30 60 90 130; do
+            sleep $((t - ${last:-0})); last=$t
+            echo "screendump /tmp/s$t.ppm" | socat - unix:/tmp/mon >/dev/null; sleep 1; magick /tmp/s$t.ppm shots/s$t.png; identify shots/s$t.png
+          done
+          (printf '\nexport PAGER=cat TERM=dumb\necho BEGIN\ncat /proc/fb; ls -l /sys/class/drm; for c in /sys/class/drm/card*/device/driver; do readlink $c; done; lsmod | grep -E "bochs|nouveau|simpledrm"; systemctl is-active display-manager; systemctl --failed --no-legend; systemctl status floppaos-nvidia --no-pager | head -5; ps -eo comm | grep -E "kwin|plasmashell"; journalctl -b --no-pager -o cat | grep -iE "kwin|simpledrm|llvmpipe" | head -30; /usr/lib/floppaos/nvidia-driver --card; echo END\n'; sleep 12) | socat -t 14 - unix:/tmp/sh | tee shell.log | sed -n '/BEGIN/,/END/p'
+          magick shots/s130.png -resize 960x -quality 60 /tmp/s.jpg; echo "PIC $(base64 -w0 /tmp/s.jpg | wc -c)"; base64 -w 2000 /tmp/s.jpg | sed 's/^/B64 /'
+          kill %1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: nvidia-boot, path: "shots/\nserial.log\nshell.log"}

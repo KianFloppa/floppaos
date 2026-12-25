@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.13
+pkgver=3.14
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -91,6 +91,11 @@ CFG
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
   ln -s ../floppaos-gamemode.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-gamemode.service"
   ln -s ../floppaos-chosen-apps.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-chosen-apps.service"
+  # NVIDIA cards: a picture from the first second, and NVIDIA's own driver at the first start with internet
+  install -Dm755 "${startdir}/nvidia-driver" "${pkgdir}/usr/lib/floppaos/nvidia-driver"
+  install -Dm644 "${startdir}/floppaos-nvidia.conf" "${pkgdir}/usr/lib/modprobe.d/floppaos-nvidia.conf"
+  install -Dm644 "${startdir}/floppaos-nvidia.service" "${pkgdir}/usr/lib/systemd/system/floppaos-nvidia.service"
+  ln -s ../floppaos-nvidia.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-nvidia.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"

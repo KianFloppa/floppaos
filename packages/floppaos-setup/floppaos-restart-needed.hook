@@ -16,6 +16,7 @@ Target = systemd-libs
 Target = glibc
 Target = dbus
 Target = dbus-broker*
+Target = nvidia-utils
 Target = kwin
 Target = libplasma
 Target = plasma-workspace
