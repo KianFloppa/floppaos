@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.4.5
+AMD graphics: the switch for the FSR text on screen has a clearer name and works from the next start of the game, without restarting the PC
 0.4.4
 AMD graphics: says clearly when a restart is still needed for the newest FSR, with a button for it
 0.4.3

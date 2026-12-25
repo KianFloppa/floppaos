@@ -7,7 +7,8 @@ Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when 
   - keeps the newest GE-Proton in Steam's own folder for such tools, always under the same name, so no game has to be changed
     after an update,
   - makes it Steam's choice for all Windows games that have no choice of their own,
-  - sets the variable for everything the user starts.
+  - writes the variables into the settings file of that Proton, which it reads at every start of a game, so a change needs no
+    restart of the PC; PROTON_FSR4_UPGRADE is also set for everything else the user starts (other launchers).
 Nothing is ever put into a game's folder: anti-cheat programs check it.
 
   floppaos-amd             the window
@@ -254,6 +255,7 @@ def install(say=lambda text, percent: None):
                 pair[1] = TITLE
         about.write_text(vdf_write(tree), encoding="utf-8")
         (new / "floppaos-version").write_text(tag + "\n")
+        write_settings(new, show_mark())
         say("Finishing", 96)
         old = place / TOOL
         if old.exists():
@@ -332,7 +334,7 @@ def games():
             elif fsr in NEW:
                 if on and tool == TOOL:
                     row["good"] = True
-                    row["text"] = "Newest FSR 4 is installed for it. The text in the game shows that it runs" if (prefix / "amdxcffx64.dll").exists() else "Gets the newest FSR 4 at its next start"
+                    row["text"] = "Set up for FSR 4. Choose AMD FSR in the game's video settings" if (prefix / "amdxcffx64.dll").exists() else "Gets set up for FSR 4 at its next start"
                 elif on:
                     row.update(good=False, text=f"Stays on its own FSR {fsr}: it has another Proton chosen in Steam", act="Use the newest FSR")
                 else:
@@ -340,7 +342,7 @@ def games():
             elif fsr:
                 row["text"] = f"Only has FSR {fsr}, which can't be raised to FSR 4"
             elif app == FINALS:
-                row["text"] = "Its FSR is not a file of its own. The text in the corner shows what runs"
+                row["text"] = "Its FSR is not a file of its own. Switch on the FSR version on screen to see what runs"
                 if on and tool != TOOL:
                     row.update(good=False, text="Has another Proton chosen in Steam, so it keeps its own FSR", act="Use the newest FSR")
             else:
@@ -349,24 +351,60 @@ def games():
     return sorted(rows, key=lambda g: (g["id"] != FINALS, not g["text"], g["name"].lower()))
 
 
-def show_mark():
+def state():
+    try:
+        d = json.loads(STATE.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(**new):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps({**state(), **new}))
+
+
+def old_mark():
+    """Up to 0.4.4 the text on the screen was switched for the whole session, so a change needed a restart of the PC"""
     try:
         return "PROTON_FSR4_INDICATOR=1" in ENV.read_text()
     except OSError:
         return False
 
 
+def show_mark():
+    return bool(state().get("mark", old_mark()))
+
+
+def write_settings(folder, mark):
+    """GE-Proton's own settings file. A variable that is already set (session, a game's launch options) wins over it."""
+    new = folder / "user_settings.py.new"
+    new.write_text("# written by floppaos-amd (AMD graphics in System Settings)\n"
+                   f"user_settings = {{'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '{int(mark)}'}}\n")
+    new.replace(folder / "user_settings.py")
+
+
+def set_mark(mark):
+    remember(mark=bool(mark))
+    if is_on():
+        write_env()
+        write_settings(tools() / TOOL, mark)
+
+
+def move_mark():
+    """After the update from 0.4.4 or older"""
+    if is_on() and (old_mark() or not (tools() / TOOL / "user_settings.py").exists()):
+        set_mark(show_mark())
+
+
 def waiting():
-    """Is something switched that Steam does not know yet? It gets these settings at sign-in, from the session."""
-    if not is_on():
-        return False
-    have = os.environ.get("PROTON_FSR4_INDICATOR") == "1"
-    return os.environ.get("PROTON_FSR4_UPGRADE") != "1" or have != show_mark()
+    """The text is off, but this session still has the old variable for it (only once, after the update from 0.4.4)"""
+    return is_on() and not show_mark() and os.environ.get("PROTON_FSR4_INDICATOR") == "1"
 
 
-def write_env(mark):
+def write_env():
     ENV.parent.mkdir(parents=True, exist_ok=True)
-    ENV.write_text("# written by floppaos-amd (AMD graphics in System Settings)\nPROTON_FSR4_UPGRADE=1\n" + ("PROTON_FSR4_INDICATOR=1\n" if mark else ""))
+    ENV.write_text("# written by floppaos-amd (AMD graphics in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
 
 
 def timer(on):
@@ -378,22 +416,20 @@ def turn_on(say=lambda text, percent: None):
         raise RuntimeError("Start Steam once and sign in, then try again.")
     if steam_runs():
         raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
+    mark = show_mark()
     install(say)
     before = choices().get("0", "")
     if before != TOOL:
-        STATE.parent.mkdir(parents=True, exist_ok=True)
-        STATE.write_text(json.dumps({"before": before}))
+        remember(before=before)
     choose({"0": TOOL})
-    write_env(show_mark())
+    write_env()
+    set_mark(mark)
     timer(True)
 
 
 def turn_off():
     if steam():
-        try:
-            before = json.loads(STATE.read_text()).get("before", "")
-        except (OSError, ValueError):
-            before = ""
+        before = state().get("before", "")
         ours = [g for g, t in choices().items() if t == TOOL]
         if ours:
             choose({g: (before or None) if g == "0" else None for g in ours})
@@ -415,7 +451,7 @@ def facts():
     if c["series"] is not None and c["series"] < 2:   # an unknown card gets the switch
         rows.append(("FSR 4", "This card can't run it. Games use FSR 3 or older", False))
     elif is_on():
-        rows.append(("Newest FSR", f"On, with {installed()}. Kept up to date by itself", True))
+        rows.append(("Newest FSR", f"On, through {installed()}, which updates itself", True))
     else:
         rows.append(("Newest FSR", "Off. Games use the FSR they come with, and may fall back to FSR 3 without saying so", False))
     return rows
@@ -425,6 +461,7 @@ def main():
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     say = lambda text, percent: print(f"{percent:3d}% {text}", flush=True)
     try:
+        move_mark()
         if arg == "--status":
             for title, text, _ in facts():
                 print(f"{title}: {text}")
@@ -498,17 +535,21 @@ def window():
             self.fsr = QCheckBox("Newest FSR in all Windows games")
             self.fsr.clicked.connect(self.switch)
             box.addWidget(self.fsr)
-            self.about = QLabel("Installs GE-Proton (about 500 MB) for Steam and keeps it up to date. Games with FSR 3.1 or newer then get the "
-                                "newest FSR 4. Nothing is changed in the games' own folders.")
+            self.about = QLabel("Games with FSR 3.1 get FSR 4. Games that already bring FSR 4 use the newer of the two versions, so they may look the "
+                                "same as before. Installs GE-Proton for Steam (about 500 MB); the games' own folders stay as they are.")
             self.about.setWordWrap(True)
             box.addWidget(self.about)
-            self.mark = QCheckBox("Show in the game that FSR 4 is running (small text, top left)")
-            self.mark.clicked.connect(lambda on: (write_env(on), self.fill()))
+            self.mark = QCheckBox("Show the FSR version on screen (grey text, top left in the game)")
+            self.mark.clicked.connect(self.switch_mark)
             box.addWidget(self.mark)
+            self.how = QLabel("Only for checking, turn it off again afterwards. Look during a match, menus can cover the first line. "
+                              "<b>FSR4 UPSCALE 4.x</b> means FSR 4 is running. Changes work from the next start of the game.")
+            self.how.setWordWrap(True)
+            box.addWidget(self.how)
             self.wait = QFrame()
             line = QHBoxLayout(self.wait)
             line.setContentsMargins(0, 0, 0, 0)
-            say = QLabel("Not active yet: restart the PC once.")
+            say = QLabel("The text goes away after one restart of the PC. Later changes need none.")
             say.setStyleSheet("color: #ff9a2e; font-weight: bold")
             line.addWidget(say, 1)
             again = QPushButton("Restart now")
@@ -576,7 +617,8 @@ def window():
             for w in (self.fsr, self.about):
                 w.setVisible(can)
             self.fsr.setChecked(on)
-            self.mark.setVisible(can and on)
+            for w in (self.mark, self.how):
+                w.setVisible(can and on)
             self.mark.setChecked(show_mark())
             self.wait.setVisible(can and waiting())
             self.show_games(games() if can else [])
@@ -603,6 +645,15 @@ def window():
                 w.setEnabled(True)
             self.fill()
             self.note(error or done)
+
+        def switch_mark(self, on):
+            try:
+                set_mark(on)
+                self.fill()
+                self.note("" if waiting() else "Saved. Start the game again to see the change.")
+            except OSError as e:
+                self.fill()
+                self.note(str(e))
 
         def switch(self, on):
             self.fsr.setChecked(not on)   # changes when it is done

@@ -37,6 +37,18 @@ has() { run --status | grep -qF "$1" && echo "ok $1" || { echo "FAIL $1"; run --
 has "THE FINALS: Comes with FSR 3.1. Turn on"; has "Old One: Only has FSR 2"; has "Tux Racer: Linux version"; has "No Scaler: no FSR found"; run --status | grep -q "Proton 11.0:" && { echo "FAIL tool listed"; exit 1; }
 if [ "${1:-}" != real ]; then
   sed -i 's/99-2"/99-1"/' "$HOME/api"; tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum); run --on >/dev/null
-  has "THE FINALS: Stays on its own FSR 3.1"; has "Four: Gets the newest FSR 4"
-  P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Newest FSR 4 is installed"
+  has "THE FINALS: Stays on its own FSR 3.1"; has "Four: Gets set up for FSR 4"
+  P="$G/compatdata/14/pfx/drive_c/windows/system32"; mkdir -p "$P"; touch "$P/amdxcffx64.dll"; has "Four: Set up for FSR 4"
+  # the text on the screen: in GE-Proton's own settings file, kept over updates; the variable of 0.4.4 is moved there
+  U="$T/user_settings.py"; E="$HOME/.config/environment.d/60-floppaos-fsr.conf"
+  is() { python3 -c "import runpy,sys; u=runpy.run_path(sys.argv[1])['user_settings']; assert u=={'PROTON_FSR4_UPGRADE':'1','PROTON_FSR4_INDICATOR':sys.argv[2]},u" "$U" "$1" && echo "ok text on screen $2"; }
+  is 0 "off at first"; rm "$U" "$HOME/.config/floppaos-amd.json"; echo PROTON_FSR4_INDICATOR=1 >> "$E"; run --status >/dev/null; is 1 "moved from 0.4.4"
+  grep -q INDICATOR "$E" && { echo "FAIL still in the session"; exit 1; }
+  echo old > "$T/floppaos-version"; run --update | tail -1; is 1 "kept after an update"
+  python3 - "$app" <<'P'
+import sys, os, importlib.util, importlib.machinery
+l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
+a.set_mark(False); os.environ["PROTON_FSR4_INDICATOR"] = "1"; assert a.waiting(); del os.environ["PROTON_FSR4_INDICATOR"]; assert not a.waiting()
+P
+  is 0 "switched off"
 fi

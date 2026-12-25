@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.4.5 (2026-12-25)
+
+- AMD graphics: the text on the screen is now called "Show the FSR version on screen" and says what to look for. It is switched in GE-Proton's own settings file (`user_settings.py`) instead of the session, so it works from the next start of the game. PCs that had it on in 0.4.4 need one last restart after turning it off.
+- AMD graphics: says that games which already bring FSR 4 use the newer of the two versions, so they may look the same as before.
+
 ## 0.4.4 (2026-12-25)
 
 - AMD graphics: compares the switches with what the running session has and says "Not active yet: restart the PC once" with a button. The game list says "installed" instead of "in place": only the text in the game (top left) shows that FSR 4 runs.
