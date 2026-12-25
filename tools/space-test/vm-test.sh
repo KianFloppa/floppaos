@@ -98,6 +98,7 @@ check "a file in Downloads can go to the trash folder" as_user "mv /run/media/ki
 check "Program Files is left alone" vm '[ $(($(getfattr --only-values -n system.dos_attrib "/run/media/kian/W/Program Files" | od -An -tu1) & 1)) = 1 ]'
 vm umount /run/media/kian/W
 
+if [ -n "${QUICK:-}" ]; then off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw; else   # QUICK: only the whole way (4)
 say "2. Make room (${gb} GB), then undo"
 cat > opener.sh <<'O'
 # tries to open the Windows drive all the time while it is made smaller
@@ -166,6 +167,8 @@ check "starts again" reboot_vm
 off; mv first.raw disk.raw; cp --sparse=always disk.raw first.raw
 (loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" r; cd r/home/kian; sha256sum big.bin hard.bin soft sparse.img > ../../../files.sum; cd ../../..; umount r; losetup -d "${loop}")
 
+fi
+
 say "4. The whole way"
 up four; ready; before="$(vm sfdisk -J /dev/nvme0n1)"
 vm 'mkdir -p /s; mount /dev/nvme0n1p4 /s'   # the file manager opens the leftover installer drive by itself
@@ -179,7 +182,7 @@ vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/
 # and a file disappear right after they were copied (what stopped a real PC on 2026-12-25)
 cat > disturb.sh <<'D'
 mode=$(cat /etc/disturb); new=/run/floppaos-space/new
-[ "$mode" != always ] || while :; do date +%N > /var/cache/always; sleep 0.02; done
+[ "$mode" != always ] || while :; do date +%N >> /var/cache/always; sleep 0.02; done
 mkdir -p /var/tmp/systemd-private-x-test.service-y/tmp; echo x > /var/cache/once; echo x > /var/tmp/systemd-private-x-test.service-y/tmp/f
 until [ -e "$new/var/cache/once" ] && [ -e "$new/var/tmp/systemd-private-x-test.service-y/tmp/f" ]; do sleep 0.02; done
 rm -r /var/cache/once /var/tmp/systemd-private-x-test.service-y; echo "disturbed: $new" > /dev/ttyS0

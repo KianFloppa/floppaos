@@ -63,7 +63,8 @@ jobs:
           qemu-img convert -f vpc -O raw in/w.vhd w.raw; rm in/w.vhd
           read -r s n < <(sfdisk -J w.raw | python3 -c 'import json,sys; p=[x for x in json.load(sys.stdin)["partitiontable"]["partitions"] if x["type"].startswith("EBD0")][0]; print(p["start"],p["size"])')
           dd if=w.raw of=ntfs.img bs=1M iflag=skip_bytes,count_bytes skip=$((s*512)) count=$((n*512)) conv=sparse status=none; rm w.raw
-          sudo bash tools/space-test/vm-test.sh ntfs.img work ${{ matrix.secureboot }}
+          # "[quick]" in the commit message: only the whole way, without the power cuts
+          sudo QUICK="${{ contains(github.event.head_commit.message, '[quick]') && '1' || '' }}" bash tools/space-test/vm-test.sh ntfs.img work ${{ matrix.secureboot }}
           sudo chown "$USER" work/windows.img
           # back into a disk that Windows can attach
           n=$(stat -c %s work/windows.img); truncate -s $((n + 34*1048576)) out.raw
