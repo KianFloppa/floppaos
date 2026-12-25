@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Email: opens your mail site in the browser, and new emails from email links. Asks once which site."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import parse_qsl, quote, unquote
+
+CHOICE = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config", "floppaos/mail")
+SITES = {"proton": ("Proton Mail", "https://mail.proton.me/"), "gmail": ("Gmail", "https://mail.google.com/mail/"),
+         "outlook": ("Outlook", "https://outlook.live.com/mail/")}
+
+
+def address(site, link):
+    """The web address for this site: the inbox, or a new email for a mailto: link."""
+    if not link.lower().startswith("mailto:"):
+        return SITES[site][1]
+    if site == "proton":
+        return "https://mail.proton.me/inbox/#mailto=" + quote(link, safe="")
+    if site == "gmail":
+        return "https://mail.google.com/mail/?extsrc=mailto&url=" + quote(link, safe="")
+    to, _, rest = link[7:].partition("?")
+    # in mailto links a plus is a plus, not a space
+    fields = {k.lower(): v for k, v in parse_qsl(rest.replace("+", "%2B"))}
+    fields["to"] = ",".join(x for x in (unquote(to), fields.get("to", "")) if x)
+    return "https://outlook.live.com/mail/0/deeplink/compose?" + "&".join(
+        f"{k}={quote(fields[k], safe='')}" for k in ("to", "cc", "bcc", "subject", "body") if fields.get(k))
+
+
+def choose():
+    menu = [x for k, (name, _) in SITES.items() for x in (k, name)]
+    site = subprocess.run(["kdialog", "--title", "Email", "--menu", "Which email do you use?", *menu],
+                          capture_output=True, text=True).stdout.strip()
+    if site in SITES:
+        CHOICE.parent.mkdir(parents=True, exist_ok=True)
+        CHOICE.write_text(site + "\n")
+        return site
+    return None
+
+
+def main(args):
+    try:
+        site = CHOICE.read_text().strip()
+    except OSError:
+        site = ""
+    if "--choose" in args or site not in SITES:
+        site = choose()
+    if site:
+        link = next((a for a in args if a.lower().startswith("mailto:")), "")
+        subprocess.run(["xdg-open", address(site, link)])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -28,6 +28,7 @@ Since 0.4.0 also:
 | **Spectacle** (`spectacle` and its helpers) | 41 MB | Nothing: Floppa Shot takes the screenshots and reads the screen itself. |
 | **MangoHud** (`mangohud`, `lib32-mangohud`, with matplotlib and numpy) | 166 MB | The FPS overlay is now one click in "Apps". PCs that already use it keep it. |
 | **Git** (`git`) | 35 MB | Only new installations: programmers and AUR users install it with `sudo pacman -S git`. |
+| **Virtual PC helpers** (`open-vm-tools`, `virtualbox-guest-utils-nox`, `hyperv`, `qemu-guest-agent`), since 0.5.1 | small | Nothing on a real PC. They only work when FloppaOS itself runs inside VMware, VirtualBox, Hyper-V or QEMU; there they stay. |
 
 Start menu entries of test programs that only came along as parts of others (Qt Designer, Qt Assistant, Qt Linguist, D-Bus
 Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).

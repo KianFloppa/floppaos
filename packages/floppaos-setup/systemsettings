@@ -1,0 +1,11 @@
+#!/bin/sh
+# FloppaOS: System Settings, bigger on screens with enough room (floppaos-user-defaults decides at login).
+if [ -z "$QT_SCALE_FACTOR" ]; then
+  for f in "${XDG_CONFIG_HOME:-$HOME/.config}/floppaos/settings-scale" "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/settings-scale"; do
+    [ -r "$f" ] || continue
+    read -r factor < "$f"
+    case "$factor" in 1.[0-9] | 1.[0-9][0-9]) export QT_SCALE_FACTOR="$factor" ;; esac
+    break
+  done
+fi
+exec /usr/bin/systemsettings "$@"

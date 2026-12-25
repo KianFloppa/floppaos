@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FloppaOS in numbers
+Comment=How much space the system takes, what is optional and what is yours
+Exec=floppaos-numbers
+Icon=floppaos-numbers
+Terminal=false
+X-KDE-System-Settings-Parent-Category=system-administration
+X-KDE-Weight=2

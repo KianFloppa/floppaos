@@ -7,6 +7,16 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.1 (2026-12-25)
+
+- **FloppaOS in numbers** (`floppaos-numbers`; System Settings and start menu): the disk split into system (needed), optional (apps FloppaOS comes with), yours, kept update downloads and free space, and what a new installation needs. The split follows pacman's own database: what was there on the first day, what the packages need, and which have a start menu entry.
+- System Settings lists only FloppaOS's own icons, cursors, colors, Plasma style, look and system sounds. Breeze, Fluent, Adwaita and the others are hidden or removed (`packages/floppaos-look/left-out`), except where a user has one of them chosen. Themes people install themselves stay. Breeze stays as the hidden base, because Plasma needs it.
+- System Settings hides the pages for touchscreen, touchpad, drawing tablet and on-screen keyboard while the PC has no such hardware (checked at every login), and Activities and KWin Scripts once.
+- System Settings opens 25 % bigger on screens with at least 1100 usable lines (`/usr/local/bin/systemsettings`). Off: write `1` into `~/.config/floppaos/settings-scale`.
+- Email (`floppaos-mail`): email links open the mail site in the browser; asks once for Proton Mail, Gmail or Outlook. Now there is something of our own to choose under Default Applications.
+- open-vm-tools, virtualbox-guest-utils, hyperv and qemu-guest-agent are removed once from real PCs. Inside a virtual PC they stay.
+- Floppa Task Manager 0.1.3: shows when Game Mode is on; the small start partition is no longer listed as a disk.
+
 ## 0.5.0 (2026-12-25)
 
 - **Game Mode** (`packages/floppaos-setup/gamemode.rs`, Rust, standard library only; System Settings, Game Mode): a small system service that notices Steam games by Steam's own helper process. While one runs: power profile "performance" held at power-profiles-daemon, `kernel.split_lock_mitigate=0` (only on processors that detect split locks), the game's video memory protected through the kernel's dmem cgroup controller, and the cache half first on Ryzen X3D processors with two halves. Everything is put back when the game ends, also after a crash. Idle cost: no measurable processor time, about 2 MB. Test: `test-gamemode.sh`.

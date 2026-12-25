@@ -90,6 +90,60 @@ if [ ! -e "$tm_done" ] && [ -f /usr/share/applications/floppa-task-manager.deskt
   mkdir -p "$(dirname "$tm_done")" && : > "$tm_done"
 fi
 
+# At every login: System Settings without pages for hardware this PC does not have. They come back with the hardware, at
+# the next login. (Udev marks each input device; reading that takes no time.)
+if [ -x /usr/bin/kwriteconfig6 ]; then
+  page() {   # page shown|hidden: written only when it changes
+    local have; have="$(kreadconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1")"
+    if [ "$2" = hidden ]; then
+      [ "$have" = false ] || kwriteconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1" false
+    elif [ "$have" = false ]; then
+      kwriteconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1" --delete
+    fi
+  }
+  has() { grep -qsx "E:ID_INPUT_$1=1" "${FLOPPAOS_UDEV:-/run/udev/data}"/c13:* && echo shown || echo hidden; }
+  touch="$(has TOUCHSCREEN)"
+  page kcm_kwintouchscreen "$touch"
+  page kcm_touchscreen "$touch"
+  page kcm_tablet "$(has TABLET)"
+  page kcm_touchpad "$(has TOUCHPAD)"
+  # on-screen keyboards, and the programs for typing Chinese, Japanese and so on, are chosen on that page
+  grep -qs '^X-KDE-Wayland-VirtualKeyboard=true' /usr/share/applications/*.desktop && touch=shown
+  page kcm_virtualkeyboard "$touch"
+  # Once: Activities (a second kind of virtual desktops) and KWin Scripts (for programmers). To get them back, delete
+  # their lines from ~/.config/kdeglobals.
+  pages_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/pages-1"
+  if [ ! -e "$pages_done" ]; then
+    page kcm_activities hidden
+    page kcm_kwin_scripts hidden
+    mkdir -p "$(dirname "$pages_done")" && : > "$pages_done"
+  fi
+fi
+
+# At every login: System Settings opens 25 % bigger on screens with enough room (/usr/local/bin/systemsettings reads this).
+# "1" in ~/.config/floppaos/settings-scale switches it off.
+if [ -x /usr/bin/kscreen-doctor ] && outputs=$(kscreen-doctor -j 2>/dev/null); then
+  factor=$(printf '%s' "$outputs" | python3 -c '
+import json, sys
+room = []
+for o in json.load(sys.stdin).get("outputs", []):
+    size = {m.get("id"): m.get("size", {}) for m in o.get("modes", [])}.get(o.get("currentModeId"), {})
+    if o.get("enabled") and size:
+        room.append(min(size["width"], size["height"]) / (o.get("scale") or 1))
+print("1.25" if room and min(room) >= 1100 else "1")
+')
+  mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos"
+  printf '%s\n' "${factor:-1}" > "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/settings-scale"
+fi
+
+# Email links open the mail site in the browser, unless an email program was chosen before. Once.
+mail_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/mail-1"
+if [ ! -e "$mail_done" ] && [ -f /usr/share/applications/floppaos-mail.desktop ]; then
+  grep -qs '^x-scheme-handler/mailto=' "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" ||
+    xdg-mime default floppaos-mail.desktop x-scheme-handler/mailto >/dev/null 2>&1
+  mkdir -p "$(dirname "$mail_done")" && : > "$mail_done"
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0

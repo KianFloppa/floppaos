@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Email
+Comment=Your mail site in the browser: Proton Mail, Gmail or Outlook
+Exec=floppaos-mail %u
+Icon=internet-mail
+Terminal=false
+Categories=Network;Email;
+Keywords=mail;email;proton;gmail;outlook;
+MimeType=x-scheme-handler/mailto;
+Actions=choose;
+
+[Desktop Action choose]
+Name=Choose another mail site
+Exec=floppaos-mail --choose
