@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Floppa Files 0.1.3: a button to check for updates, and the taskbar shows the new logo.
 - Floppa Files 0.1.2: new logo, two folders side by side (F3), and zip files open like folders.
 - Floppa Files 0.1.1: F2 renames many files at once, and thousands of small files copy in half the time.
 
