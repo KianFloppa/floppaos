@@ -329,10 +329,10 @@ impl App {
                 ui.label("If Windows encrypts this PC, save your recovery key first (account.microsoft.com/devices/recoverykey).");
             });
         }
-        if !self.pc.gpus.iter().any(|g| g.contains("AMD") || g.contains("Radeon")) {
+        if let Some((title, text)) = graphics_note(&self.pc.gpus) {
             card(ui, |ui| {
-                ui.label(RichText::new("No AMD graphics card found").size(18.0).color(ORANGE));
-                ui.label("FloppaOS currently only supports AMD graphics cards (Radeon).");
+                ui.label(RichText::new(title).size(18.0).color(ORANGE));
+                ui.label(text);
             });
         }
         if button(ui, "Next", true, ready) {
@@ -589,6 +589,21 @@ impl App {
     }
 }
 
+/// What to say about this PC's graphics cards, by the names Windows gives them. None: an AMD card, all is well.
+fn graphics_note(gpus: &[String]) -> Option<(&'static str, &'static str)> {
+    let nvidia: Vec<_> = gpus.iter().filter(|g| g.contains("NVIDIA") || g.contains("GeForce")).collect();
+    if nvidia.iter().any(|g| g.contains("RTX") || g.contains("GTX 16")) {
+        return Some(("NVIDIA support is new", "The installer puts NVIDIA's driver on FloppaOS by itself. Your card is supported, but FloppaOS has not been tried on many NVIDIA PCs yet."));
+    }
+    if !nvidia.is_empty() {
+        return Some(("This NVIDIA card may be too old", "FloppaOS supports NVIDIA from GTX 16 and RTX 20 on. With older cards the desktop works, but games will not run well."));
+    }
+    if !gpus.iter().any(|g| g.contains("AMD") || g.contains("Radeon")) {
+        return Some(("No AMD or NVIDIA graphics card found", "FloppaOS supports AMD Radeon cards, and NVIDIA from GTX 16 and RTX 20 on. Games will not run well on others."));
+    }
+    None
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.receive();
@@ -668,4 +683,17 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("FloppaOS Dual Boot", options, Box::new(|cc| Ok(Box::new(App::new(cc, demo)))))
+}
+
+#[cfg(test)]
+mod graphics_tests {
+    #[test]
+    fn knows_the_cards() {
+        let title = |names: &[&str]| super::graphics_note(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>()).map(|n| n.0);
+        assert_eq!(title(&["AMD Radeon RX 9060 XT"]), None);
+        assert_eq!(title(&["AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 4060 Laptop GPU"]), Some("NVIDIA support is new"));
+        assert_eq!(title(&["NVIDIA GeForce GTX 1660 SUPER"]), Some("NVIDIA support is new"));
+        assert_eq!(title(&["NVIDIA GeForce GTX 1080 Ti"]), Some("This NVIDIA card may be too old"));
+        assert_eq!(title(&["Intel(R) UHD Graphics 770"]), Some("No AMD or NVIDIA graphics card found"));
+    }
 }

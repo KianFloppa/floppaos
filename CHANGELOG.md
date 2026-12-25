@@ -13,6 +13,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - "AMD graphics" is now "Graphics card": it also shows an NVIDIA card, its driver, and what to do when the driver is missing.
 - Game Mode also shows load, heat, clock and power of an NVIDIA card, whether Resizable BAR is on, and whether the card sits in a slow slot.
 - The PC check knows NVIDIA cards.
+- FloppaOS updates no longer build the boot image each time (since 0.5.9): faster updates.
 
 ## 0.5.9 (2026-12-25)
 

@@ -37,7 +37,8 @@ Pane {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             font.bold: true
-            text: "FloppaOS currently only supports AMD graphics cards (Radeon)."
+            text: "FloppaOS is made for AMD graphics cards (Radeon) and for NVIDIA from GTX 16 and RTX 20 on. NVIDIA support "
+                + "is new: the driver is installed by itself."
         }
         Label {
             Layout.fillWidth: true

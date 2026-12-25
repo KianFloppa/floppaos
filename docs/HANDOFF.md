@@ -15,7 +15,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
-- NVIDIA, first step (0.5.9): `packages/floppaos-setup/nvidia-driver`, `floppaos-nvidia.service`, `floppaos-nvidia.conf`, and `modprobe.blacklist` in `iso/build.sh`.
+- NVIDIA, first step (0.5.9): `packages/floppaos-setup/nvidia-driver`, `floppaos-nvidia.service`, `floppaos-nvidia.conf`, and `modprobe.blacklist` in `iso/build.sh` and `dualboot/app/src/payload.rs`.
   Tested: the image starts to the desktop in a virtual PC with its graphics driver kept out; the driver step with Arch's real packages
   and a made-up RTX 4060 (the driver fits the kernel). **No real NVIDIA card seen yet.** The public image 0.4.0 does NOT have it (a card may stay
   black there): the README and the website keep saying "AMD only" until a public image with it is out. Next: the first real card's

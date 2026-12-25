@@ -35,7 +35,7 @@ pub fn boot_entry(t: &Target) -> String {
          linux    /arch/boot/x86_64/vmlinuz-linux\n\
          initrd   /arch/boot/x86_64/initramfs-linux.img\n\
          initrd   /arch/boot/x86_64/dualboot.img\n\
-         options  archisobasedir=arch archisodevice=PARTUUID={} cow_spacesize=50% \
+         options  archisobasedir=arch archisodevice=PARTUUID={} cow_spacesize=50% modprobe.blacklist=nouveau,nova_core,nova_drm \
          floppaos.root={} floppaos.size={} floppaos.esp={}\n",
         id(&t.live), id(&t.root), t.root_size, id(&t.esp)
     )

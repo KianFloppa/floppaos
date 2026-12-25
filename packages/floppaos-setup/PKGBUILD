@@ -93,7 +93,8 @@ CFG
   ln -s ../floppaos-chosen-apps.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-chosen-apps.service"
   # NVIDIA cards: a picture from the first second, and NVIDIA's own driver at the first start with internet
   install -Dm755 "${startdir}/nvidia-driver" "${pkgdir}/usr/lib/floppaos/nvidia-driver"
-  install -Dm644 "${startdir}/floppaos-nvidia.conf" "${pkgdir}/usr/lib/modprobe.d/floppaos-nvidia.conf"
+  # /etc, not /usr/lib: files there make every update of this package build the boot image again (mkinitcpio's hook)
+  install -Dm644 "${startdir}/floppaos-nvidia.conf" "${pkgdir}/etc/modprobe.d/floppaos-nvidia.conf"
   install -Dm644 "${startdir}/floppaos-nvidia.service" "${pkgdir}/usr/lib/systemd/system/floppaos-nvidia.service"
   ln -s ../floppaos-nvidia.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-nvidia.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
