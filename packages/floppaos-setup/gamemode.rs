@@ -367,7 +367,7 @@ fn ram_text() -> String {
 // ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
 //
 // "power": the power limit goes to the highest value the card itself allows. "find": also a little less voltage, which lets
-// the card clock higher within that limit; 10 mV more after every clean session, two steps back for good after a crash.
+// the card clock higher within that limit; from 30 mV on, 10 more after every clean session, two steps back for good after a crash.
 // Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
 // starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
 
@@ -380,8 +380,13 @@ const OVERDRIVE: u32 = 0x4000;
 const STEP_MV: i32 = 10;
 /// 100 mV less at most: beyond that hardly any card runs
 const MOST: i32 = 10;
-/// this many looks at a busy card (20 minutes) make a session that counts
-const LONG: u64 = 300;
+/// nearly every card runs with 30 mV less, so the search starts there
+const FIRST: i32 = 3;
+/// this many looks at a busy card (10 minutes) make a session that counts
+const LONG: u64 = 150;
+/// The card's hottest spot stays under 90 degrees: from HOT on it gets less power, under COOL more again.
+const HOT: u64 = 87;
+const COOL: u64 = 82;
 
 fn mode() -> String {
     read(TUNE).map(|t| t.trim().to_string()).filter(|m| m == "power" || m == "find").unwrap_or("off".into())
@@ -400,7 +405,7 @@ fn mask() -> Option<u32> {
 fn found() -> (i32, i32) {
     let t = read(FOUND).unwrap_or_default();
     let mut n = t.split_whitespace().filter_map(|w| w.parse::<i32>().ok());
-    let (step, top) = (n.next().unwrap_or(1), n.next().unwrap_or(MOST));
+    let (step, top) = (n.next().unwrap_or(FIRST), n.next().unwrap_or(MOST));
     (step.clamp(0, top.clamp(0, MOST)), top.clamp(0, MOST))
 }
 
@@ -444,6 +449,44 @@ struct Tuned {
     watts: u64,
     less_mv: i32,
     step: i32,
+    normal_w: u64,
+    most_w: u64,
+    /// at the last look
+    heat: u64,
+}
+
+/// The next power limit in watts. Never under two thirds of the normal one: a card that is still too hot then has another
+/// problem, and protects itself.
+/// "before" is the heat at the last look: a card that warms up fast is braked before it gets there.
+fn steer(now: u64, normal: u64, most: u64, hottest: u64, before: u64) -> u64 {
+    let soon = hottest + 2 * hottest.saturating_sub(before);
+    if soon >= HOT {
+        // the closer to 90, the harder
+        now.saturating_sub(if soon >= HOT + 2 { 15 } else { 5 }).max(normal * 2 / 3)
+    } else if soon < COOL {
+        (now + 3).min(most)
+    } else {
+        now
+    }
+}
+
+/// While the game runs: as much power as the heat allows.
+fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
+    let (Some(temp), true) = (&load.gpu_temp, t.watts > 0) else { return false };
+    let hw = temp.trim_end_matches("/temp1_input");
+    // temp2 is the hottest spot of the chip, temp1 its edge. Without an answer: no extra power.
+    let heat = [2, 1].iter().filter_map(|n| num(&format!("{hw}/temp{n}_input"))).max().map(|m| m / 1000);
+    let want = heat.map_or(t.normal_w, |h| steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }));
+    t.heat = heat.unwrap_or(0);
+    if want == t.watts {
+        return false;
+    }
+    if let Err(e) = fs::write(at(&format!("{hw}/power1_cap")), (want * 1_000_000).to_string()) {
+        eprintln!("power limit: {e}");
+        return false;
+    }
+    t.watts = want;
+    true
 }
 
 fn keep(path: &str, old: &str) -> bool {
@@ -475,6 +518,7 @@ fn tune(load: &Load) -> Tuned {
         && (max <= now || change(&cap, &max.to_string(), &now.to_string()))
     {
         t.watts = max.max(now) / 1_000_000;
+        (t.normal_w, t.most_w) = (now / 1_000_000, t.watts);
     }
     let od = format!("{dir}/pp_od_clk_voltage");
     if step > 0
@@ -510,8 +554,8 @@ fn learn(t: Tuned, hung: bool, looks: u64) {
 fn tuning_text(t: Tuned) -> String {
     let (step, top) = found();
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, step * STEP_MV, top * STEP_MV)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{},\"held\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, step * STEP_MV, top * STEP_MV, t.watts < t.most_w)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -651,13 +695,16 @@ fn daemon() {
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
             let mut load = Load::new();
             let already = card_hung(); // an old report says nothing about this game
-            let tuned = tune(&load);
+            let mut tuned = tune(&load);
             let mut hung = false;
             tell(Some(&g.name), done, &ram, &last, tuned);
             while runs(&g) {
                 std::thread::sleep(EVERY);
                 load.look();
                 hung |= !already && card_hung();
+                if mind_the_heat(&load, &mut tuned) {
+                    tell(Some(&g.name), done, &ram, &last, tuned);
+                }
                 if load.n % 30 == 0
                     && let Some(t) = load.text(&g.name)
                     && t != last
@@ -760,6 +807,31 @@ mod tests {
         let t = "OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET:    -500Mhz       1000Mhz\nVDDGFX_OFFSET:    -200mv          0mv\n";
         assert_eq!(lowest_offset(t), Some(-200));
         assert_eq!(lowest_offset("OD_VDDGFX_OFFSET:\n0mV\n"), None);
+    }
+    #[test]
+    fn stays_under_90_degrees() {
+        assert_eq!(steer(182, 160, 182, 70, 70), 182); // cool: all it may
+        assert_eq!(steer(182, 160, 182, 85, 85), 182); // in between: leave it
+        assert_eq!(steer(182, 160, 182, 87, 87), 177);
+        assert_eq!(steer(182, 160, 182, 89, 89), 167);
+        assert_eq!(steer(110, 160, 182, 95, 95), 106); // not lower than two thirds
+        assert_eq!(steer(150, 160, 182, 75, 80), 153); // back up slowly
+        assert_eq!(steer(182, 160, 182, 75, 68), 167); // 7 degrees more in 4 seconds: brake now
+        // pretend cards with good to bad coolers (degrees per watt) that warm up slowly or fast, in a warm case
+        for cooler in [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55] {
+            for speed in [0.03, 0.06, 0.12, 0.2] {
+                let (mut w, mut heat, mut before, mut most) = (182u64, 50.0f64, 50.0f64, 0.0f64);
+                for _ in 0..600 {
+                    heat += ((28.0 + w as f64 * cooler) - heat) * speed;
+                    most = most.max(heat);
+                    w = steer(w, 160, 182, heat as u64, before as u64);
+                    before = heat;
+                }
+                assert!(most < 90.0, "{cooler} {speed}: {most}");
+                // a well-cooled card gets everything
+                assert!(cooler > 0.3 || w == 182, "{cooler} {speed}: {w} W");
+            }
+        }
     }
     #[test]
     fn groups_from_the_top() {

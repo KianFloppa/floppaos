@@ -143,9 +143,9 @@ def speed_check(s, screens):
 TUNE = [("off", "Off"), ("power", "More power"), ("find", "Find this card's limit")]
 ABOUT_TUNE = {
     "off": "The graphics card runs as its maker set it.",
-    "power": "Raises the power limit to the most the card itself allows. Hotter and louder, a little faster when the graphics card is what limits "
+    "power": "Raises the power limit to the most the card itself allows, as long as its hottest spot stays under 90 °C. Louder, a little faster when the graphics card is what limits "
              "your FPS.",
-    "find": "Also a little less voltage, so the card clocks higher: 10 mV more after every session of 20 minutes, two steps back after a crash. "
+    "find": "Also a little less voltage, so the card clocks higher: 10 mV more after every session of 10 minutes, two steps back after a crash. "
             "The game or the PC can crash while it looks for the limit, so better not in ranked.",
 }
 
@@ -159,7 +159,7 @@ def tuning_state(t):
     if not t.get("ready"):
         return "Restart the PC once, then it is ready.", False
     if t.get("watts"):
-        return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else ""), True
+        return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else "") + (". Held back to stay under 90 °C" if t.get("held") else ""), True
     more = f" Next: {t['next_mv']} mV less voltage." if t["mode"] == "find" else ""
     if t["mode"] == "find" and t["next_mv"] >= t["top_mv"]:
         more = f" This card's limit is found: {t['top_mv']} mV less voltage."
