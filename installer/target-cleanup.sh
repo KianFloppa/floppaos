@@ -133,6 +133,17 @@ for p in mkinitcpio-archiso memtest86+ memtest86+-efi edk2-shell livecd-sounds s
     if pacman -Rns --noconfirm "${p}" >/dev/null 2>&1; then log "removed package ${p}"; else log "kept package ${p} (another package needs it)"; fi
   fi
 done
+
+# NVIDIA's driver from the files on the stick, when there is a card for it (packages/floppaos-setup/nvidia-driver).
+# Still without mkinitcpio's hook: the next installer steps build the boot image. If it does not work, FloppaOS installs
+# it at the first start with internet (floppaos-nvidia.service), so this never stops the installation.
+nvidia=/usr/share/floppaos/nvidia
+if [ -d "${nvidia}" ]; then
+  case "$(/usr/lib/floppaos/nvidia-driver --card)" in
+    new*) if /usr/lib/floppaos/nvidia-driver --from "${nvidia}"; then log "NVIDIA driver installed"; else log "NVIDIA driver not installed, the first start with internet does it"; fi ;;
+  esac
+  rm -rf -- "${nvidia}"
+fi
 remove_hook_override
 
 # 8. Keyboard layout for Plasma. On Wayland, Plasma reads the layout from KDE's own setting (kxkbrc), not from

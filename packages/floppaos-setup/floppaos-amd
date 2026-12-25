@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AMD graphics: which card and driver this PC has, whether Anti-Lag 2 is there, and the newest FSR for games.
+"""Graphics card (AMD and NVIDIA): which card and driver this PC has, whether Anti-Lag 2 is there, and the newest FSR for games.
 
 Newest FSR: games with FSR 3.1 or 4 load AMD's upscaler from a driver file that only Windows has. GE-Proton (a build of Steam's
 Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when PROTON_FSR4_UPGRADE=1 is set. The switch
@@ -87,6 +87,27 @@ def card():
         if best is None or c["own"] and not best["own"]:   # the graphics card before the one inside the processor
             best = c
     return best
+
+
+def nvidia():
+    """The rows for an NVIDIA card, [] without one"""
+    kind, _, _ = out(os.environ.get("FLOPPAOS_NVIDIA", "/usr/lib/floppaos/nvidia-driver"), "--card").strip().partition(" ")
+    if kind not in ("new", "old"):
+        return []
+    text = out("vulkaninfo") if "FLOPPAOS_VULKANINFO" not in os.environ else Path(os.environ["FLOPPAOS_VULKANINFO"]).read_text()
+    for part in re.split(r"^GPU\d+:$", text, flags=re.M):
+        name, driver = re.search(r"deviceName\s*=\s*(.+)", part), re.search(r"driverInfo\s*=\s*([\d.]+)", part)
+        if name and driver and re.search(r"driverID\s*=\s*DRIVER_ID_NVIDIA_PROPRIETARY", part):
+            return [("Graphics card", name[1].strip(), None),
+                    ("Driver", f"NVIDIA {driver[1]}, the newest one comes with Update FloppaOS", True),
+                    ("DLSS", "Games that have it show it in their own settings", None)]
+    if kind == "old":
+        return [("Graphics card", "NVIDIA, older than GTX 16", None),
+                ("Driver", "NVIDIA's current driver no longer supports this card. The desktop works, games will not run well", False)]
+    there = bool(out("pacman", "-Qq", "nvidia-utils").strip())
+    return [("Graphics card", "NVIDIA", None),
+            ("Driver", "Installed, but not running yet. Restart the PC once. If this stays, run Update FloppaOS" if there
+             else "Not installed yet. Connect the PC to the internet and restart it. You get a message when it is done", False)]
 
 
 # ---------- Steam ----------
@@ -386,7 +407,7 @@ def show_mark():
 def settings_text(mark):
     """GE-Proton's own settings file. It reads it as a program, and lets a variable that is already set win (launch options, an old
     session). For the text on the screen the switch here has to win, so the file takes those away first."""
-    return ("# written by floppaos-amd (AMD graphics in System Settings)\n"
+    return ("# written by floppaos-amd (Graphics card in System Settings)\n"
             "import sys\n"
             "try:\n"
             "    for name in ('PROTON_FSR4_INDICATOR', 'FSR_WATERMARK', 'FSR_FG_WATERMARK'):\n"
@@ -428,7 +449,7 @@ def waiting():
 
 def write_env():
     ENV.parent.mkdir(parents=True, exist_ok=True)
-    ENV.write_text("# written by floppaos-amd (AMD graphics in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
+    ENV.write_text("# written by floppaos-amd (Graphics card in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
 
 
 def timer(on):
@@ -485,9 +506,11 @@ def antilag_text():
 
 def facts():
     """[(title, text, good)] for the window; good: True, False or None (just information)"""
+    if n := nvidia():
+        return n
     c = card()
     if not c:
-        return [("Graphics card", "No AMD graphics card found", False)]
+        return [("Graphics card", "No AMD or NVIDIA graphics card found", False)]
     rows = [("Graphics card", c["name"], None),
             ("Driver", f"Mesa {c['mesa']}, the newest one comes with Update FloppaOS", None),
             ("Anti-Lag 2", antilag_text() if c["antilag"]
@@ -556,13 +579,13 @@ def window():
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle("AMD graphics")
+            self.setWindowTitle("Graphics card")
             self.setMinimumWidth(720)
             self.work = None
             box = QVBoxLayout(self)
             box.setContentsMargins(24, 24, 24, 20)
             box.setSpacing(12)
-            title = QLabel("AMD graphics")
+            title = QLabel("Graphics card")
             f = title.font()
             f.setPointSize(f.pointSize() + 8)
             f.setBold(True)
@@ -660,7 +683,7 @@ def window():
                 self.grid.addWidget(a, i, 0, Qt.AlignmentFlag.AlignTop)
                 self.grid.addWidget(b, i, 1)
             c, on = card(), is_on()
-            can = bool(c and (c["series"] is None or c["series"] >= 2))
+            can = bool(c and not nvidia() and (c["series"] is None or c["series"] >= 2))
             for w in (self.fsr, self.about):
                 w.setVisible(can)
             self.fsr.setChecked(on)

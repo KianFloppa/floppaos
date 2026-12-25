@@ -19,7 +19,9 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-PrivateDevices=yes
+# of all devices only NVIDIA's, for the card's load and heat during a game (PrivateDevices would hide them)
+DevicePolicy=closed
+DeviceAllow=char-nvidia* rw
 RestrictAddressFamilies=AF_UNIX
 MemoryDenyWriteExecute=yes
 Nice=10

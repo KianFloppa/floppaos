@@ -713,11 +713,70 @@ fn set_tuning(what: &str) -> Res<()> {
 
 // ---------------------------------------------------------------- how busy and how hot, while a game runs
 
+/// NVIDIA's library for the card's numbers (NVML). It comes with the driver, so it is only looked for while a game runs.
+struct Nvidia {
+    lib: usize,
+    card: usize,
+}
+unsafe extern "C" {
+    fn dlopen(file: *const std::ffi::c_char, flags: i32) -> usize;
+    fn dlsym(lib: usize, name: *const std::ffi::c_char) -> usize;
+    fn dlclose(lib: usize) -> i32;
+}
+impl Nvidia {
+    fn open() -> Option<Nvidia> {
+        if !at("/sys/module/nvidia").exists() {
+            return None;
+        }
+        let file = std::env::var("FLOPPAOS_GAMEMODE_NVML").unwrap_or("libnvidia-ml.so.1".into());
+        let file = std::ffi::CString::new(file).ok()?;
+        // 2: RTLD_NOW. Every function used here returns 0 when it worked.
+        let lib = unsafe { dlopen(file.as_ptr(), 2) };
+        if lib == 0 {
+            return None;
+        }
+        let mut n = Nvidia { lib, card: 0 };
+        let init = n.find(c"nvmlInit_v2")?;
+        let first = n.find(c"nvmlDeviceGetHandleByIndex_v2")?;
+        let ok = unsafe {
+            let init: extern "C" fn() -> i32 = std::mem::transmute(init);
+            let first: extern "C" fn(u32, *mut usize) -> i32 = std::mem::transmute(first);
+            init() == 0 && first(0, &mut n.card) == 0
+        };
+        ok.then_some(n)
+    }
+    fn find(&self, name: &std::ffi::CStr) -> Option<usize> {
+        let f = unsafe { dlsym(self.lib, name.as_ptr()) };
+        (f != 0).then_some(f)
+    }
+    /// One number: f(card, &out), or f(card, kind, &out). 0 when the card does not tell.
+    fn ask(&self, name: &std::ffi::CStr, kind: Option<u32>) -> u64 {
+        let Some(f) = self.find(name) else { return 0 };
+        let mut out = [0u32; 2]; // the load comes as two: chip, memory
+        let ok = unsafe {
+            match kind {
+                Some(k) => std::mem::transmute::<usize, extern "C" fn(usize, u32, *mut u32) -> i32>(f)(self.card, k, out.as_mut_ptr()),
+                None => std::mem::transmute::<usize, extern "C" fn(usize, *mut u32) -> i32>(f)(self.card, out.as_mut_ptr()),
+            }
+        };
+        if ok == 0 { out[0].into() } else { 0 }
+    }
+}
+impl Drop for Nvidia {
+    fn drop(&mut self) {
+        if let Some(f) = self.find(c"nvmlShutdown") {
+            unsafe { std::mem::transmute::<usize, extern "C" fn() -> i32>(f)() };
+        }
+        unsafe { dlclose(self.lib) };
+    }
+}
+
 /// Sums over the match, for the page: is the graphics card or the processor the one that can't keep up?
 #[derive(Default)]
 struct Load {
     gpu_file: Option<String>,
     gpu_temp: Option<String>,
+    nvidia: Option<Nvidia>,
     cpu_temp: Option<String>,
     n: u64,
     busy: u64,
@@ -752,6 +811,11 @@ impl Load {
                 l.gpu_temp = hw.map(|h| format!("{dir}/hwmon/{}/temp1_input", h.file_name().to_string_lossy()));
             }
         }
+        // next to an NVIDIA card there may be the processor's own graphics, games run on the card
+        l.nvidia = Nvidia::open();
+        if l.nvidia.is_some() {
+            (l.gpu_file, l.gpu_temp) = (None, None);
+        }
         for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
             let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
             if read(&format!("{dir}/name")).is_some_and(|n| matches!(n.trim(), "k10temp" | "zenpower" | "coretemp")) {
@@ -762,12 +826,14 @@ impl Load {
     }
     fn look(&mut self) {
         let get = |f: &Option<String>| f.as_deref().and_then(num);
-        let Some(busy) = get(&self.gpu_file) else { return };
+        let nvidia = self.nvidia.as_ref().map(|n| n.ask(c"nvmlDeviceGetUtilizationRates", None));
+        let Some(busy) = nvidia.or(get(&self.gpu_file)) else { return };
         // menus, loading and the game in the background say nothing about its speed
         if busy < 25 {
             return;
         }
         let (gpu, cpu) = (get(&self.gpu_temp).unwrap_or(0) / 1000, get(&self.cpu_temp).unwrap_or(0) / 1000);
+        let gpu = self.nvidia.as_ref().map_or(gpu, |n| n.ask(c"nvmlDeviceGetTemperature", Some(0)));
         self.n += 1;
         self.busy += busy;
         self.gpu_hot = self.gpu_hot.max(gpu);
@@ -778,6 +844,10 @@ impl Load {
             self.spot_hot = self.spot_hot.max(of("temp2_input") / 1000);
             self.mhz += of("freq1_input") / 1_000_000;
             self.watts += of("power1_average").max(of("power1_input")) / 1_000_000;
+        }
+        if let Some(n) = &self.nvidia {
+            self.mhz += n.ask(c"nvmlDeviceGetClockInfo", Some(0));
+            self.watts += n.ask(c"nvmlDeviceGetPowerUsage", None) / 1000;
         }
     }
     /// Nothing until there are two minutes of it.

@@ -1,9 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# NVIDIA graphics cards, first step (0.6): the PC starts with the simple screen driver (floppaos-nvidia.conf keeps the
-# open "nouveau" driver out, which needs firmware FloppaOS does not ship and leaves a black screen without it). At the
-# first start with internet this installs NVIDIA's own driver from Arch, once (floppaos-nvidia.service).
+# NVIDIA graphics cards. The installer puts NVIDIA's own driver from the USB stick on the new system (--from), so it works
+# from the first start. Otherwise (a card built in later, a system from before 0.6) the PC starts with the simple screen
+# driver (floppaos-nvidia.conf keeps the open "nouveau" driver out, which needs firmware FloppaOS does not ship and leaves
+# a black screen without it), and the next start with internet installs the driver from Arch (floppaos-nvidia.service).
 #   nvidia-driver           install when needed
+#   nvidia-driver --from D  install when needed, only from the package files in folder D, without internet
 #   nvidia-driver --card    print "new <id>", "old <id>" or "none" and stop
 #   FLOPPAOS_ROOT=<folder>  read /sys and write notes below this folder (test-nvidia.sh)
 R="${FLOPPAOS_ROOT:-}"
@@ -45,8 +47,25 @@ if pacman -Qq linux >/dev/null 2>&1; then driver=nvidia-open
 elif pacman -Qq linux-lts >/dev/null 2>&1; then driver=nvidia-lts-open
 else k=$(pacman -Qqo /usr/lib/modules/"$(uname -r)"/vmlinuz 2>/dev/null); driver="nvidia-open-dkms ${k:-linux}-headers"; fi
 mkdir -p "$state"
+if [ "$1" = --from ]; then
+  set -- "$2"/*.pkg.tar.zst
+  [ -e "$1" ] || { say "no driver files here"; exit 1; }
+  say "card ${c#new }: installing the driver from the USB stick"
+  # --needed: something newer that is already there stays
+  pacman -U --needed --noconfirm --noprogressbar --color never "$@" || exit 1
+  # The driver is built for one kernel. If it does not fit, the simple screen driver stays and the first start with
+  # internet updates both together.
+  for k in "$R"/usr/lib/modules/*/; do
+    [ -e "${k}vmlinuz" ] || continue
+    [ -n "$(find "${k}extramodules" -name 'nvidia.ko*' 2>/dev/null)" ] || { say "it does not fit the kernel ${k}"; exit 1; }
+  done
+  echo "installed ${c#new }" >"$note"; say "done"; exit 0
+fi
+# The part for 32-bit games, only where 32-bit packages (multilib) are switched on
+games32=lib32-nvidia-utils
+if ! pacman -Qq $games32 >/dev/null 2>&1 && ! pacman-conf --repo-list 2>/dev/null | grep -qx multilib; then games32=; fi
 # shellcheck disable=SC2086
-if pacman -Qq $driver nvidia-utils lib32-nvidia-utils >/dev/null 2>&1; then echo "installed ${c#new }" >"$note"; exit 0; fi
+if pacman -Qq $driver nvidia-utils $games32 >/dev/null 2>&1; then echo "installed ${c#new }" >"$note"; exit 0; fi
 
 say "card ${c#new }: installing $driver"
 tell "NVIDIA graphics card found" "FloppaOS is installing its driver. This takes a few minutes, you can use the PC meanwhile."
@@ -56,7 +75,7 @@ for try in 1 2 3; do
   while [ -e /var/lib/pacman/db.lck ]; do sleep 3; done
   # -Syu, not -S: driver and kernel come from the same day, otherwise the driver would not load
   # shellcheck disable=SC2086
-  if pacman -Syu --needed --noconfirm --noprogressbar --color never $driver nvidia-utils lib32-nvidia-utils; then
+  if pacman -Syu --needed --noconfirm --noprogressbar --color never $driver nvidia-utils $games32; then
     echo "installed ${c#new }" >"$note"
     echo "nvidia-utils" >>"$R/run/floppaos-restart-needed"
     say "done, it starts working after a restart"

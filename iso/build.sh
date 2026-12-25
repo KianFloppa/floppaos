@@ -25,9 +25,9 @@ sed -i -E '/^(cloud-init|archinstall|clonezilla|refind)$/d' "${PROFILE}/packages
 # mkinitcpio-nfs-utils (Arch's live start-up image is built with them).
 DROP="bcachefs-tools bind darkhttpd ddrescue fsarchiver gpart irssi jfsutils ldns lftp lynx mc ndisc6 nfs-utils nilfs-utils nmap open-iscsi openconnect openpgp-card-tools openvpn partclone partimage ppp pptpclient rp-pppoe screen sdparm sequoia-sq sg3_utils tcpdump testdisk tmux tpm2-tools udftools vim vpnc wvdial xl2tpd"
 sed -i -E "/^(${DROP// /|})$/d" "${PROFILE}/packages.x86_64"
-# Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS supports
-# only AMD graphics cards so far. NVIDIA cards do not need it either: the open driver that would use it stays out (below and
-# floppaos-setup), the picture comes from the simple screen driver until NVIDIA's own driver is installed.
+# Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS runs
+# NVIDIA cards with NVIDIA's own driver, which brings its firmware itself. The open driver that would use this one stays
+# out (below and floppaos-setup); on the USB stick the picture comes from the simple screen driver.
 # Without linux-firmware-marvell (79 MB) too: Wi-Fi chips of some older laptops and tablets, and server network cards.
 sed -i -E '/^linux-firmware(-marvell)?$/d' "${PROFILE}/packages.x86_64"
 printf 'linux-firmware-%s\n' amd amdgpu atheros broadcom cirrus intel mediatek other radeon realtek ti whence >> "${PROFILE}/packages.x86_64"
@@ -64,6 +64,22 @@ cat >> "${PROFILE}/pacman.conf" <<CONF
 SigLevel = Optional TrustAll
 Server = file://${PKGREPO}
 CONF
+
+# NVIDIA's driver as package files, so the installer can put it on PCs with such a card without internet
+# (installer/target-cleanup.sh). Only the packages the image does not have anyway. PCs without the card get none of it:
+# the installer leaves the folder out (floppaunpack). NVIDIA allows passing its Linux driver on unchanged.
+NVIDIA="${PROFILE}/airootfs/usr/share/floppaos/nvidia"
+mkdir -p "${NVIDIA}" "${WORK}/nvdb"
+nv() { pacman --config "${PROFILE}/pacman.conf" --dbpath "${WORK}/nvdb" --root "${WORK}/nvdb" --cachedir "${NVIDIA}" --logfile /dev/null --noconfirm "$@"; }
+nv -Sy >/dev/null
+mapfile -t image < "${PROFILE}/packages.x86_64"
+nv -S --print-format '%n' "${image[@]}" | sort -u > "${WORK}/without"
+nv -S --print-format '%n' "${image[@]}" nvidia-open nvidia-utils lib32-nvidia-utils | sort -u > "${WORK}/with"
+mapfile -t driver < <(comm -13 "${WORK}/without" "${WORK}/with")
+echo "NVIDIA driver on the image: ${driver[*]}"
+[[ " ${driver[*]} " = *" nvidia-open "* && " ${driver[*]} " = *" nvidia-utils "* ]] || { echo "The NVIDIA driver was not found"; exit 1; }
+nv -Swdd "${driver[@]}"
+rm -rf "${NVIDIA}"/*.sig "${NVIDIA}"/download-*; chmod 755 "${NVIDIA}"; chmod 644 "${NVIDIA}"/*; du -sh "${NVIDIA}"
 
 # Files on top of releng's
 cp -a "${ROOT}/iso/airootfs/." "${PROFILE}/airootfs/"

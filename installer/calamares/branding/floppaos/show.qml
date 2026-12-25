@@ -59,7 +59,7 @@ Presentation
     Slide {
         title: "Made for games"
         content: [
-            "AMD graphics drivers (Vulkan) with 32-bit support for older games",
+            "Graphics drivers for AMD and NVIDIA, also for older 32-bit games",
             "GameMode gives a game more speed while it runs",
             "Floppa Setup installs the Floppa Launcher and checks your Floppa games"
         ]

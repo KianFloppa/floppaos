@@ -160,7 +160,13 @@ def main():
     vk = run("vulkaninfo", "--summary", timeout=30)
     vk_names = re.findall(r"deviceName\s*=\s*(.+)", vk)
     real = [n.strip() for n in vk_names if "llvmpipe" not in n]
-    summary.append((OK if real else NO, "Vulkan (games): " + (", ".join(real) if real else "no graphics card driver, only software")))
+    nvidia = run("/usr/lib/floppaos/nvidia-driver", "--card").strip()
+    if live and not real and nvidia.startswith("new"):
+        summary.append((OK, "NVIDIA card: the installer puts its driver on the PC. The USB stick itself runs without it, so the picture is slower here"))
+    elif nvidia.startswith("old"):
+        summary.append((NO, "NVIDIA card older than GTX 16: the desktop works, but games will not run well"))
+    else:
+        summary.append((OK if real else NO, "Vulkan (games): " + (", ".join(real) if real else "no graphics card driver, only software")))
 
     shown = displays()
     for name, text in shown:
@@ -195,13 +201,15 @@ def main():
     summary.append((INFO, "Game controllers: " + (", ".join(pads) if pads else "none plugged in")))
 
     errs = kernel_errors()
-    gpu_errs = [e for e in errs if "amdgpu" in e or "drm" in e.lower()]
+    gpu_errs = [e for e in errs if "amdgpu" in e or "NVRM" in e or "nvidia" in e or "drm" in e.lower()]
     summary.append((NO if gpu_errs else INFO, "Kernel errors since start: %d%s" % (
         len(errs), (", %d about graphics" % len(gpu_errs)) if gpu_errs else "")))
 
     section("Graphics (lspci)", "\n".join("%s\n    driver: %s" % (l, d or "none") for l, d in gpus))
     section("Vulkan", "\n".join(l.strip() for l in vk.splitlines()
                                 if re.search(r"deviceName|driverName|driverInfo|apiVersion|conformanceVersion", l)))
+    if nvidia not in ("", "none"):
+        section("NVIDIA", "card: %s\nnote: %s\n%s" % (nvidia, read("/var/lib/floppaos/nvidia") or "none", run("nvidia-smi")))
     section("Screens (kscreen-doctor)", "\n".join("%s: %s" % s for s in shown))
     section("Sound (wpctl status)", run("wpctl", "status"))
     section("Network devices (nmcli)", "\n".join(":".join(n) for n in nets))

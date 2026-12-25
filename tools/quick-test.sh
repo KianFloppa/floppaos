@@ -24,6 +24,6 @@ check "it sees a game start and end" '(exec -a reaper /usr/local/bin/reaper -c "
 check "an update in the middle of a game takes over" '(exec -a reaper /usr/local/bin/reaper -c "sleep 22; true" SteamLaunch AppId=1 -- "/x/steamapps/common/Test Game/a") & sleep 7; a=$(systemctl show floppaos-gamemode -p MainPID --value); pacman -Udd --noconfirm /home/b/r/packages/floppaos-setup/*.pkg.tar.zst; sleep 8; [ "$(systemctl show floppaos-gamemode -p MainPID --value)" != "$a" ] && /usr/lib/floppaos/gamemode status | grep "Test Game"; r=$?; sleep 9; exit $r'
 check "off and on" '/usr/lib/floppaos/gamemode off && ! systemctl is-active floppaos-gamemode && /usr/lib/floppaos/gamemode on && systemctl is-active floppaos-gamemode'
 check "tuning without an AMD card says no" '! /usr/lib/floppaos/gamemode tune power && test ! -e /etc/modprobe.d/floppaos-amdgpu.conf && /usr/lib/floppaos/gamemode tune off'
-check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-numbers floppaos-apps; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
+check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-numbers floppaos-apps floppaos-amd; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
 check "nothing wrong in the log" '! journalctl -u floppaos-gamemode --no-pager -p err -o cat | grep .'
 exit "$bad"

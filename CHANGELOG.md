@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.0 (2026-12-25)
+
+- **NVIDIA graphics cards (GTX 16, RTX 20 and newer).** The installer puts NVIDIA's own driver on the PC, without internet, so it works from the first start. PCs with an AMD card get none of it. Checked with a pretend card and the real driver; reports from real cards are welcome.
+- "AMD graphics" is now "Graphics card": it also shows an NVIDIA card, its driver, and what to do when the driver is missing.
+- Game Mode also shows load, heat, clock and power of an NVIDIA card, whether Resizable BAR is on, and whether the card sits in a slow slot.
+- The PC check knows NVIDIA cards.
+
 ## 0.5.9 (2026-12-25)
 
 - **NVIDIA, first step (early test, no real card seen yet).** An NVIDIA card no longer risks a black screen: the open driver that needs missing firmware stays out, on the USB stick and on the installed system. At the first start with internet FloppaOS installs NVIDIA's own driver for GTX 16, RTX 20 and newer cards and asks for one restart. Older cards keep a simple picture without fast graphics.

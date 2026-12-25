@@ -52,3 +52,9 @@ a.set_mark(False); os.environ["PROTON_FSR4_INDICATOR"] = "1"; assert a.waiting()
 P
   is 0 "switched off"
 fi
+# NVIDIA: what the page says in every state
+printf '#!/bin/sh\necho "$CARD"\n' > "$HOME/nv"; chmod +x "$HOME/nv"; export FLOPPAOS_NVIDIA="$HOME/nv"
+printf 'GPU0:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdriverInfo = Mesa 26.3.3\nGPU1:\n\tdeviceName = NVIDIA GeForce RTX 4060\n\tdriverID = DRIVER_ID_NVIDIA_PROPRIETARY\n\tdriverInfo = 620.85.02\n' > "$HOME/vkn"
+says() { if CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status | grep -q "$4"; then echo "ok $1"; else echo "FAIL $1"; CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status; exit 1; fi; }
+says "NVIDIA running" "new 2882" vkn "Driver: NVIDIA 620.85.02"; says "NVIDIA name" "new 2882" vkn "Graphics card: NVIDIA GeForce RTX 4060"
+says "NVIDIA too old" "old 1b80" vk "no longer supports"; says "NVIDIA without a driver" "new 2882" vk "Not installed yet\|not running yet"; says "AMD stays AMD" none vk "RX 9060 XT"
