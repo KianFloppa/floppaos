@@ -454,6 +454,7 @@ struct Tuned {
     most_w: u64,
     /// at the last look
     heat: u64,
+    clocks: bool,
 }
 
 /// The next power limit in watts. Never under two thirds of the normal one: a card that is still too hot then has another
@@ -502,16 +503,55 @@ fn lowest_offset(table: &str) -> Option<i32> {
     v.trim_end_matches("mv").parse().ok()
 }
 
+/// The driver's own setting for games: (its number, the number in use). A line is " 1 3D_FULL_SCREEN*:", the star marks the one in use.
+fn game_profile(table: &str) -> Option<(u32, u32)> {
+    let (mut game, mut now) = (None, None);
+    for l in table.lines() {
+        let mut w = l.trim_start().splitn(2, ' ');
+        let Some(n) = w.next().and_then(|n| n.parse::<u32>().ok()) else { continue };
+        let name = w.next().unwrap_or("").trim_start();
+        // the lines below a name have numbers too, but no name
+        if !name.starts_with(|c: char| c.is_ascii_uppercase() || c == '3') || !name.contains('_') && !name.starts_with("VR") && !name.starts_with("VIDEO") && !name.starts_with("COMPUTE") && !name.starts_with("CUSTOM") {
+            continue;
+        }
+        if name.starts_with("3D_FULL_SCREEN") {
+            game = Some(n);
+        }
+        if name.contains('*') {
+            now = Some(n);
+        }
+    }
+    Some((game?, now?))
+}
+
+/// Works without any restart: the card keeps its clocks up between frames, instead of dropping them to save power.
+fn game_clocks(dir: &str) -> bool {
+    let (level, file) = (format!("{dir}/power_dpm_force_performance_level"), format!("{dir}/pp_power_profile_mode"));
+    let Some((game, now)) = read(&file).as_deref().and_then(game_profile) else { return false };
+    let Some(old) = read(&level) else { return false };
+    // someone set the card by hand: leave it alone
+    if old.trim() != "auto" {
+        return false;
+    }
+    // put back from the last to the first: the profile, then the level
+    change(&level, "manual", old.trim()) && (game == now || change(&file, &game.to_string(), &now.to_string()))
+}
+
 fn tune(load: &Load) -> Tuned {
     let mut t = Tuned::default();
     let mode = mode();
     // LACT looks after the card already: two programs must not pull at it
-    if mode == "off" || at("/run/lactd.sock").exists() || mask().is_none_or(|m| m & OVERDRIVE == 0) {
+    if mode == "off" || at("/run/lactd.sock").exists() {
         return t;
     }
     let (Some(busy), Some(temp)) = (&load.gpu_file, &load.gpu_temp) else { return t };
     let dir = busy.trim_end_matches("/gpu_busy_percent");
     let hw = temp.trim_end_matches("/temp1_input");
+    t.clocks = game_clocks(dir);
+    if mask().is_none_or(|m| m & OVERDRIVE == 0) {
+        println!("tuning: game clocks {}, the rest after the next restart", t.clocks);
+        return t;
+    }
     let (next, top) = found();
     let step = if mode == "find" { next } else { FIRST.min(top) };
     store(RUNNING, &format!("{step}\n"));
@@ -556,8 +596,8 @@ fn learn(t: Tuned, hung: bool, looks: u64) {
 fn tuning_text(t: Tuned) -> String {
     let (step, top) = found();
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{},\"held\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, if mode() == "find" { step } else { FIRST.min(top) } * STEP_MV, top * STEP_MV, t.watts < t.most_w)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{},\"held\":{},\"clocks\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, if mode() == "find" { step } else { FIRST.min(top) } * STEP_MV, top * STEP_MV, t.watts < t.most_w, t.clocks)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -804,6 +844,13 @@ mod tests {
         assert_eq!(l.text("A"), None);
         (l.n, l.busy, l.cpu_heat) = (30, 30 * 60, 30 * 90);
         assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2}"#);
+    }
+    #[test]
+    fn reads_the_drivers_profiles() {
+        let t = "PROFILE_INDEX(NAME) CLOCK_TYPE(NAME) FPS MinActiveFreqType\n 0 BOOTUP_DEFAULT*:\n                    0(       GFXCLK)       0       5\n 1 3D_FULL_SCREEN :\n                    0(       GFXCLK)       0       5\n 2   POWER_SAVING :\n";
+        assert_eq!(game_profile(t), Some((1, 0)));
+        assert_eq!(game_profile("NUM        MODE_NAME BUSY_SET_POINT FPS\n  0   BOOTUP_DEFAULT :             70  60\n  1 3D_FULL_SCREEN *:             70  60\n"), Some((1, 1)));
+        assert_eq!(game_profile(""), None);
     }
     #[test]
     fn reads_the_cards_voltage_range() {

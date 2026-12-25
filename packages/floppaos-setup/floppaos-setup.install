@@ -8,6 +8,7 @@ post_install() { _apps; }
 _gamemode() {
   [ -d /run/systemd/system ] && [ ! -d /run/archiso ] || return 0
   systemctl daemon-reload || true
+  modprobe -q ntsync 2>/dev/null || true   # now, not only at the next start
   grep -qs '"game":"' /run/floppaos-gamemode/status || systemctl restart floppaos-gamemode.service || true
 }
 post_upgrade() { _apps; _gamemode; }

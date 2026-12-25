@@ -49,9 +49,10 @@ game 78 6000; sleep 1.2; is "second game" "$(split)" 0
 H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/power1_cap_max"; mkdir -p "$R/sys/module/amdgpu/parameters" "$R/var/lib/floppaos-gamemode" "$R/sys/class/devcoredump"
 printf 'OD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"
 next() { rm -r "$R/proc/$1"; sleep 1; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"; }; cap() { cat "$H/power1_cap"; }; F="$R/var/lib/floppaos-gamemode"
+echo auto > "$D/power_dpm_force_performance_level"; prof() { printf ' 0 BOOTUP_DEFAULT*:\n 1 3D_FULL_SCREEN :\n' > "$D/pp_power_profile_mode"; }; prof; pl() { echo "$(cat "$D/power_dpm_force_performance_level") $(head -1 "$D/pp_power_profile_mode")"; }
 next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80
 "$T/gm" tune find; is "tuning needs the kernel's permission first" "$(grep -o 'ppfeaturemask=.*' "$R/etc/modprobe.d/floppaos-amdgpu.conf")" "ppfeaturemask=0xfff7ffff"
-game 81 8100; sleep 1.2; is "and does nothing before the restart" "$(cap)" 160000000; next 81
+game 81 8100; sleep 1.2; is "before a restart: no power change, but game clocks at once" "$(cap) $(pl)" "160000000 manual 1"; next 81; is "and normal clocks after the game" "$(pl)" "auto 0"; prof
 echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":50'
 echo 88000 > "$H/temp2_input"; sleep 0.5; [ "$(cap)" -lt 182000000 ] && echo "ok too hot: less power"; sleep 3; is "but never under two thirds" "$(cap)" 106000000
 echo 70000 > "$H/temp2_input"; sleep 6.5; is "cool again: all of it back" "$(cap)" 182000000

@@ -4,7 +4,7 @@
 Graphics card tuning in Game Mode (AMD): Full speed at one click, always under 90 °C; off until you switch it on, and only while a game runs
 After a few minutes of play, Game Mode says what limits your FPS: the graphics card, the processor, or its heat
 Game Mode has a speed check: it shows what makes this PC slower than it could be, such as slow RAM settings or a monitor at 60 Hz
-Windows games use Linux's own timing (ntsync), for smoother frames in some games; restart once
+Windows games use Linux's own timing (ntsync), for smoother frames in some games
 0.5.1
 More space for FloppaOS no longer stops because a temporary file disappeared, and has "Try again", which uses the copy that is already there
 FloppaOS in numbers (System Settings and start menu): how much space the system takes, what is optional and what is yours

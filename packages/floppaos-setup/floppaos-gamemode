@@ -135,7 +135,7 @@ def speed_check(s, screens):
         else:
             out.append((f"Monitor {name}", f"{now:.0f} Hz, the most it can do at this size.", "OK", True))
     fast = Path("/dev/ntsync").exists()
-    out.append(("Windows timing (ntsync)", "Linux does the timing of Windows games itself." if fast else "Comes with an update. Restart the PC once.",
+    out.append(("Windows timing (ntsync)", "Linux does the timing of Windows games itself." if fast else "Loads at the next start of the PC.",
                 "On" if fast else "Off", fast))
     return out
 
@@ -157,7 +157,8 @@ def tuning_state(t):
     if t.get("mode", "off") == "off":
         return "", None
     if not t.get("ready"):
-        return "Restart the PC once, then it is ready.", False
+        now = "Now: game clocks. " if t.get("clocks") else "Works from the next game on. "
+        return now + "More power and less voltage join in after your next restart, whenever that is.", True if t.get("clocks") else None
     if t.get("watts"):
         return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else "") + (". Held back to stay under 90 °C" if t.get("held") else ""), True
     more = f" Next: {t['next_mv']} mV less voltage." if t["mode"] == "find" else ""
