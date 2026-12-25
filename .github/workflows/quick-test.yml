@@ -2,7 +2,7 @@
 name: quick-test
 on:
   push:
-    paths: ['packages/floppaos-setup/**', 'packages/floppaos-common/**', 'tools/quick-test.sh', '.github/workflows/quick-test.yml']
+    paths: ['packages/floppaos-setup/**', 'packages/floppaos-common/**', 'packages/floppaos-files/**', 'tools/quick-test.sh', '.github/workflows/quick-test.yml']
   workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: "quick-test-${{ github.ref }}", cancel-in-progress: true}

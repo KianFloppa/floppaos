@@ -28,8 +28,9 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("FINALS DATA", "floppaos-finals-data", "floppaos-finals-data"),
              ("Floppa Shot", "floppaos-shot", "floppa-shot"), ("Floppad", "floppaos-notepad", "floppa-notepad"),
              ("Floppa Media", "floppaos-media", "floppa-media"),
+             ("Floppa Files", "floppaos-files", "floppa-files"),
              ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
-OURS = {"floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
+OURS = {"floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
         "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude"}
 SYSTEM = ("floppaos-", "plasma-", "linux")
 KEEP = {"kwin", "systemsettings", "dolphin", "pacman", "base", "sudo", "systemd", "grub"}

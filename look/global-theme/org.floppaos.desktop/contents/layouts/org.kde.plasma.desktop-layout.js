@@ -28,8 +28,10 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("iconSpacing", 1);
 // only as wide as the icons: the rest is the empty part below, with Task Manager on right-click
 tasks.writeConfig("fill", false);
+var files = "org.kde.dolphin.desktop";
+try { if (applicationExists("floppa-files.desktop")) { files = "floppa-files.desktop"; } } catch (e) {}
 var pinned = [
-    "applications:org.kde.dolphin.desktop",
+    "applications:" + files,
     "applications:floppa-browser.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:systemsettings.desktop"

@@ -4,6 +4,9 @@
 NVIDIA cards from GTX 16 and RTX 20 on: the next USB image installs their driver without internet
 AMD graphics is now called Graphics card and also shows NVIDIA cards
 Game Mode also shows load, heat and power of an NVIDIA card
+0.5.10
+Floppa Files, our own file manager: tabs, previews, search as you type, zip built in, undo. It opens folders, and Win+E starts it
+Dolphin stays installed for network drives and phones (right-click a folder, Open with)
 0.5.9
 NVIDIA, early test: GTX 16, RTX 20 and newer cards get their driver by themselves. Nothing changes with an AMD card
 0.5.8

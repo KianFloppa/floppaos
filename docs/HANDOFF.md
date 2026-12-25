@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.5.9, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
+Everything planned is released (FloppaOS 0.5.10, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether
@@ -22,3 +22,4 @@ THE FINALS has no Linux version and Embark does not plan one, so its FSR can onl
   the Windows app know NVIDIA. Tested in `iso.yml` with a pretend RTX 4060 and the real packages. **No real NVIDIA card seen yet.**
   To release: branch `release-0.6.0` has README, website, guide, llms.txt and release notes ready; it needs the public image's
   checksum. Before that: one real card (PC check report, a game, sleep and wake up). Later: VRR / HDR, the graphics page's DLSS, cards before GTX 16.
+- Floppa Files (0.5.10): `packages/floppaos-files`, source and website in the repo `floppa-files`, folder `app` (its README says how to release). Default for folders: `packages/floppaos-notepad/mimeapps.list`; taskbar and Win+E for existing users: `floppaos-user-defaults`, `files-1`.

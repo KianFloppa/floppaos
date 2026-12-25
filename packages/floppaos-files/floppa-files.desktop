@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Files
+GenericName=File Manager
+Comment=Your files, folders and drives
+Exec=floppa-files %U
+Icon=floppa-files
+Terminal=false
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;
+StartupWMClass=floppa-files
+StartupNotify=true
+Keywords=files;folders;file manager;explorer;dolphin;zip;floppa;
+X-KDE-Shortcuts=Meta+E
+Actions=Home;Trash;
+
+[Desktop Action Home]
+Name=Home
+Exec=floppa-files
+
+[Desktop Action Trash]
+Name=Trash
+Exec=floppa-files trash:/
