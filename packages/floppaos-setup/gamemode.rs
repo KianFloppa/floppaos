@@ -724,7 +724,14 @@ struct Load {
     gpu_hot: u64,
     cpu_hot: u64,
     cpu_heat: u64,
+    /// highest of the hottest spot; sums of clock and power
+    spot_hot: u64,
+    mhz: u64,
+    watts: u64,
 }
+
+/// The last game's numbers, kept over updates and restarts
+const LAST: &str = "/var/lib/floppaos-gamemode/last-game";
 
 fn num(path: &str) -> Option<u64> {
     read(path)?.trim().parse().ok()
@@ -766,12 +773,18 @@ impl Load {
         self.gpu_hot = self.gpu_hot.max(gpu);
         self.cpu_hot = self.cpu_hot.max(cpu);
         self.cpu_heat += cpu;
+        if let Some(hw) = self.gpu_temp.as_deref().and_then(|t| t.strip_suffix("/temp1_input")) {
+            let of = |n: &str| num(&format!("{hw}/{n}")).unwrap_or(0);
+            self.spot_hot = self.spot_hot.max(of("temp2_input") / 1000);
+            self.mhz += of("freq1_input") / 1_000_000;
+            self.watts += of("power1_average").max(of("power1_input")) / 1_000_000;
+        }
     }
     /// Nothing until there are two minutes of it.
     fn text(&self, game: &str) -> Option<String> {
         (self.n >= 30).then(|| {
-            format!("{{\"game\":{},\"gpu\":{},\"gpu_hot\":{},\"cpu_heat\":{},\"cpu_hot\":{},\"minutes\":{}}}",
-                quoted(game), self.busy / self.n, self.gpu_hot, self.cpu_heat / self.n, self.cpu_hot, self.n * EVERY.as_secs() / 60)
+            format!("{{\"game\":{},\"gpu\":{},\"gpu_hot\":{},\"cpu_heat\":{},\"cpu_hot\":{},\"minutes\":{},\"spot_hot\":{},\"mhz\":{},\"watts\":{}}}",
+                quoted(game), self.busy / self.n, self.gpu_hot, self.cpu_heat / self.n, self.cpu_hot, self.n * EVERY.as_secs() / 60, self.spot_hot, self.mhz / self.n, self.watts / self.n)
         })
     }
 }
@@ -798,7 +811,7 @@ fn daemon() {
     let _ = fs::create_dir_all(at(RUN));
     restore(); // left over from a crash
     let ram = ram_text();
-    let mut last = String::from("null");
+    let mut last = read(LAST).map(|t| t.trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
     after_a_crash();
     let idle = Tuned::default();
     tell(None, [false; 4], &ram, &last, idle);
@@ -834,10 +847,14 @@ fn daemon() {
                     && t != last
                 {
                     last = t;
+                    store(LAST, &last); // an update may end this service in the middle of a game
                     tell(Some(&g.name), done, &ram, &last, tuned);
                 }
             }
-            last = load.text(&g.name).unwrap_or(last);
+            if let Some(t) = load.text(&g.name) {
+                store(LAST, &t);
+                last = t;
+            }
             drop(hold);
             restore();
             learn(tuned, hung);
@@ -924,7 +941,7 @@ mod tests {
         let mut l = Load { n: 29, busy: 29 * 60, cpu_heat: 29 * 90, cpu_hot: 91, gpu_hot: 68, ..Default::default() };
         assert_eq!(l.text("A"), None);
         (l.n, l.busy, l.cpu_heat) = (30, 30 * 60, 30 * 90);
-        assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2}"#);
+        assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2,"spot_hot":0,"mhz":0,"watts":0}"#);
     }
     #[test]
     fn reads_the_drivers_profiles() {

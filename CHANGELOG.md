@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.8 (2026-12-25)
+
+- Game Mode page: every line is green (good), yellow (could be better) or red (a problem), and the top says it in one sentence. "Ready" and "Not needed" are green.
+- "Last game": what limited the FPS, average clock and power, graphics card and processor heat, each with a verdict. Kept in `/var/lib/floppaos-gamemode/last-game`; before, every update or restart forgot it.
+
 ## 0.5.7 (2026-12-25)
 
 - Full speed: the fan follows the heat directly (35 % from 60 °C, 90 % at 84 °C or a hottest spot of 94 °C) instead of 5 to 10 % more every 4 seconds. On a real RX 9060 XT at 184 W and 3367 MHz the hottest spot had reached 107 °C with the fan at 1163 rpm. The page shows the fan's lowest speed.

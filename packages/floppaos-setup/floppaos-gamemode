@@ -25,6 +25,9 @@ TOOL = "/usr/lib/floppaos/gamemode"
 OFF = Path(os.environ.get("FLOPPAOS_GAMEMODE_OFF", "/etc/floppaos/gamemode-off"))
 STATUS = Path(os.environ.get("FLOPPAOS_GAMEMODE_STATUS", "/run/floppaos-gamemode/status"))
 GREEN, ORANGE = "color: #3ddc84", "color: #ff9a2e"
+# how a line is doing: green (as it should be), yellow (could be better), red (a problem); None only informs
+GOOD, BETTER, BAD = "good", "better", "bad"
+COLOR = {GOOD: GREEN, BETTER: "color: #f5c542", BAD: "color: #ff5c5c", None: "color: #a0a0a8"}
 
 
 def status():
@@ -39,19 +42,19 @@ def rows(s):
     game = bool(s.get("game"))
 
     def state(key):
-        return ("On", True) if s.get(key) else ("Could not be switched on", False) if game else ("Ready", None)
+        return ("On", GOOD) if s.get(key) else ("Could not be switched on", BAD) if game else ("Ready", GOOD)
     gb = round(s.get("vram_bytes", 0) / 2 ** 30)
     out = [("Performance mode", "Asks Power Management for Performance while you play. After the game your own choice there is back.", *state("power"))]
     if s.get("cpu_notices_split_locks"):
         out.append(("No kernel brake", "Linux slows some Windows games down on purpose, a protection meant for servers.", *state("split_lock")))
     else:
-        out.append(("No kernel brake", "Some newer processors slow certain games down on purpose. Yours does not.", "Not needed", None))
+        out.append(("No kernel brake", "Some newer processors slow certain games down on purpose. Yours does not.", "Not needed", GOOD))
     if gb:
         out.append(("Video memory for the game", f"When the {gb} GB are full, other programs make room, not the game.", *state("vram")))
     else:
         out.append(("Video memory for the game", "This graphics card or Linux version can't protect it.", "Not available", None))
     if s.get("x3d"):
-        out.append(("X3D cache first", "The game runs on the half of the processor with the big cache.", "On", True))
+        out.append(("X3D cache first", "The game runs on the half of the processor with the big cache.", "On", GOOD))
     return out
 
 
@@ -83,29 +86,47 @@ def screens():
 
 def limit(last):
     """What held the FPS back in the last game, from how busy the graphics card was."""
-    seen = (f"{last['game']}: graphics card {last['gpu']} % busy, up to {last['gpu_hot']} °C. "
-            + (f"Processor {last['cpu_heat']} °C on average, up to {last['cpu_hot']} °C. " if last["cpu_hot"] else ""))
+    seen = f"Graphics card {last['gpu']} % busy. "
     if last["gpu"] >= 93:
-        return ("What limits your FPS", seen + "The graphics card does all it can. That is how it should be.", "Graphics card", True)
+        return ("What limits your FPS", seen + "The graphics card does all it can. That is how it should be.", "Graphics card", GOOD)
     if last["gpu"] >= 80:
-        return ("What limits your FPS", seen + "Both are well used.", "Balanced", True)
-    more = ("It is close to the heat where it slows itself down: clean the cooler, check its fan."
-            if last["cpu_heat"] >= 85 else "Faster RAM settings help most with that.")
+        return ("What limits your FPS", seen + "Both are well used.", "Balanced", GOOD)
+    more = "" if last["cpu_heat"] >= 85 else "Faster RAM settings help most with that."   # its heat has a line of its own
     return ("What limits your FPS", seen + "The graphics card waits: either for the processor, or because of an FPS limit you set. "
-            "If you don't reach your limit, it is the processor. " + more, "Processor or FPS limit", False if last["cpu_heat"] >= 85 else None)
+            "If you don't reach your limit, it is the processor. " + more, "Processor or FPS limit", BETTER)
+
+
+def last_game(last):
+    """The numbers of the last game, each with a verdict"""
+    out = [limit(last)]
+    if last.get("mhz"):
+        out.append(("Clock and power", "Of the graphics card, on average.", f"{last['mhz']} MHz, {last['watts']} W", GOOD))
+    hot, spot = last["gpu_hot"], last.get("spot_hot", 0)
+    # AMD's own limit for the hottest spot is about 110 °C, there the card slows down
+    heat = BAD if hot >= 95 or spot >= 108 else BETTER if hot >= 90 or spot >= 101 else GOOD
+    advice = {GOOD: "Cool enough to keep its speed.", BETTER: "Warm. More air for the case helps it to stay fast.",
+              BAD: "Too hot: it slows itself down. Clean the cooler and give the case more air."}[heat]
+    out.append(("Graphics card heat", advice, f"{hot} °C" + (f", spot {spot} °C" if spot else ""), heat))
+    if last["cpu_hot"]:
+        avg = last["cpu_heat"]
+        heat = BAD if avg >= 94 else BETTER if avg >= 85 else GOOD
+        advice = {GOOD: "Cool enough to keep its speed.", BETTER: "Close to its limit, usually 95 °C. A better cooler or a cleaned one can give FPS.",
+                  BAD: "At its limit: it slows itself down. Check that the cooler sits tight and its fan runs."}[heat]
+        out.append(("Processor heat", advice, f"{avg} °C, up to {last['cpu_hot']} °C", heat))
+    return out
 
 
 def speed_check(s, screens):
     """[(title, what, state, good)]: only what this PC tells for sure"""
-    out = [limit(s["last"])] if s.get("last") else [("What limits your FPS", "Play a Steam game for a few minutes, then the answer is here.", "Not yet", None)]
+    out = []
     cards = [c for c in SYS.glob("class/drm/card[0-9]*/device") if number(c / "mem_info_vram_total") >= 2 << 30]
     if cards:
         card = max(cards, key=lambda c: number(c / "mem_info_vram_total"))
         if number(card / "mem_info_vis_vram_total") >= number(card / "mem_info_vram_total") * 0.9:
-            out.append(("Resizable BAR", "The processor reaches the whole video memory at once.", "On", True))
+            out.append(("Resizable BAR", "The processor reaches the whole video memory at once.", "On", GOOD))
         else:
             out.append(("Resizable BAR", "Free FPS in many games. Turn on \"Above 4G Decoding\" and \"Resizable BAR\" (or \"Smart Access Memory\") "
-                        "in the BIOS.", "Off", False))
+                        "in the BIOS.", "Off", BETTER))
         # AMD cards have a small switch of their own: the outermost AMD part is the one in the slot
         slot = None
         for p in [card.resolve(), *card.resolve().parents]:
@@ -115,29 +136,29 @@ def speed_check(s, screens):
                 continue
         lanes = number(slot / "current_link_width") if slot else 0
         if 0 < lanes < 8 <= number(slot / "max_link_width"):
-            out.append(("Graphics card slot", f"The card only has {lanes} lanes there. Put it into the top long slot and push it in fully.", "Slow", False))
+            out.append(("Graphics card slot", f"The card only has {lanes} lanes there. Put it into the top long slot and push it in fully.", "Slow", BAD))
         elif lanes:
-            out.append(("Graphics card slot", f"Connected with {lanes} lanes.", "OK", True))
+            out.append(("Graphics card slot", f"Connected with {lanes} lanes.", "OK", GOOD))
     ram = [m for m in s.get("ram", []) if m[2]]
     if ram:
         kind, can, now = ram[0]
         profile = "the RAM profile (\"EXPO\", \"XMP\" or \"DOCP\") in the BIOS"
         if len(ram) == 1 and not kind.startswith("LP"):
-            out.append(("RAM", f"Only one module: {kind} at {now} MT/s. A second one of the same kind doubles its speed.", "Slow", False))
+            out.append(("RAM", f"Only one module: {kind} at {now} MT/s. A second one of the same kind doubles its speed.", "Slow", BETTER))
         elif now < can * 0.97:
-            out.append(("RAM", f"Runs at {now} MT/s, but can do {can}. Turn on {profile}.", "Slow", False))
+            out.append(("RAM", f"Runs at {now} MT/s, but can do {can}. Turn on {profile}.", "Slow", BETTER))
         elif (kind == "DDR5" and now <= 5600) or (kind == "DDR4" and now <= 2666):
-            out.append(("RAM", f"Runs at {now} MT/s, a basic speed. If its box or sticker says more, turn on {profile}.", "Check", None))
+            out.append(("RAM", f"Runs at {now} MT/s, a basic speed. If its box or sticker says more, turn on {profile}.", "Check", BETTER))
         else:
-            out.append(("RAM", f"{kind} at {now} MT/s." if kind else f"{now} MT/s.", "OK", True))
+            out.append(("RAM", f"{kind} at {now} MT/s." if kind else f"{now} MT/s.", "OK", GOOD))
     for name, now, best in screens:
         if now < best * 0.95:
-            out.append((f"Monitor {name}", f"Shows {now:.0f} Hz, but can do {best:.0f}. System Settings, Display Configuration, Refresh rate.", "Slow", False))
+            out.append((f"Monitor {name}", f"Shows {now:.0f} Hz, but can do {best:.0f}. System Settings, Display Configuration, Refresh rate.", "Slow", BETTER))
         else:
-            out.append((f"Monitor {name}", f"{now:.0f} Hz, the most it can do at this size.", "OK", True))
+            out.append((f"Monitor {name}", f"{now:.0f} Hz, the most it can do at this size.", "OK", GOOD))
     fast = Path("/dev/ntsync").exists()
     out.append(("Windows timing (ntsync)", "Linux does the timing of Windows games itself." if fast else "Loads at the next start of the PC.",
-                "On" if fast else "Off", fast))
+                "On" if fast else "After the next restart", GOOD if fast else BETTER))
     return out
 
 
@@ -169,7 +190,7 @@ def tuning_rows(t):
             text = f"Normally {normal} W, in games up to {most} W ({100 * (most - normal) / normal:.0f} % more)."
         else:
             text = f"{normal} W is already the most this card allows."
-        state = (f"{cap} W now", True if cap > normal or most <= normal else None) if game and t["ready"] else ("Ready", None) if t["ready"] else ("After the next restart", None)
+        state = (f"{cap} W now", GOOD if cap > normal or most <= normal else BETTER) if game and t["ready"] else ("Ready", GOOD) if t["ready"] else ("After the next restart", BETTER)
         out.append(("Power limit", text, *state))
     if on:
         try:
@@ -181,22 +202,22 @@ def tuning_rows(t):
         real = int(real[1]) if real else None
         text = f"In games {t['next_mv']} mV less, so there is more room for higher clocks."
         if not t["ready"]:
-            state = ("After the next restart", None)
+            state = ("After the next restart", BETTER)
         elif real is None:
             text, state = "This card can't change it.", ("Not available", None)
         else:
-            state = (f"{real} mV now", real < 0) if game else ("Ready", None)
+            state = (f"{real} mV now", GOOD if real < 0 else BETTER) if game else ("Ready", GOOD)
         out.append(("Voltage", text, *state))
         if mhz:
-            state = ("After the next restart", None) if not t["ready"] else (f"{int(mhz[1]):+d} MHz now", int(mhz[1]) > 0) if game else ("Ready", None)
+            state = ("After the next restart", BETTER) if not t["ready"] else (f"{int(mhz[1]):+d} MHz now", GOOD if int(mhz[1]) > 0 else BETTER) if game else ("Ready", GOOD)
             out.append(("Highest clock", f"In games it may go {t.get('next_mhz', 0)} MHz higher, when power and heat allow it.", *state))
-        out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", True) if t.get("clocks") else ("Set by hand", None) if game else ("Ready", None))))
+        out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", GOOD) if t.get("clocks") else ("Set by hand", None) if game else ("Ready", GOOD))))
     clock = round(number(hw / "freq1_input") / 1e6)
     power = watt("power1_average") or watt("power1_input")
     heat, spot = (round(number(hw / f"temp{n}_input") / 1000) for n in (1, 2))
     fan = number(hw / "fan1_input")
-    out.append(("The card right now", f"{clock} MHz, {power} W, {heat} °C" + (f" (hottest spot {spot} °C)" if spot else "") + (f", fan {fan} rpm" if fan else "") + (f", at least {t['fan']} %" if t.get("fan") else ""),
-                f"{number(card / 'gpu_busy_percent')} % busy", None))
+    warm = ("Too hot", BAD) if heat >= 95 or spot >= 108 else ("Warm", BETTER) if heat >= 90 or spot >= 101 else ("Good", GOOD)
+    out.append(("The card right now", f"{number(card / 'gpu_busy_percent')} % busy, {clock} MHz, {power} W, {heat} °C" + (f" (hottest spot {spot} °C)" if spot else "") + (f", fan {fan} rpm" if fan else "") + (f", at least {t['fan']} %" if t.get("fan") else ""), *warm))
     return out
 
 
@@ -209,9 +230,9 @@ def tuning_state(t):
     if not t.get("ready"):
         now = "Now: game clocks. " if t.get("clocks") else "Works from the next game on. "
         return now + "More power and less voltage join in after your next restart, whenever that is.", True if t.get("clocks") else None
-    if t.get("watts") and t.get("held"):
+    if t.get("watts"):
         return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else "") + (". Held back to stay under 90 °C" if t.get("held") else ""), True
-    return ("On, for as long as the game runs.", True) if t.get("clocks") or t.get("watts") else ("Ready, starts with the next game.", None)
+    return ("On, for as long as the game runs.", True) if t.get("clocks") or t.get("watts") else ("Ready, starts with the next game.", True)
 
 
 def text_line(text):
@@ -263,10 +284,12 @@ class Window(QWidget):
         self.switch = QCheckBox("On with every Steam game")
         self.switch.clicked.connect(self.change)
         self.now = heading("", 2)
+        self.verdict = heading("", 2)
         self.now.setTextFormat(Qt.TextFormat.PlainText)
         top.addWidget(heading("Game Mode", 8))
         top.addWidget(self.switch)
         top.addStretch(1)
+        top.addWidget(self.verdict)
         top.addWidget(self.now)
         box.addLayout(top)
 
@@ -278,6 +301,19 @@ class Window(QWidget):
         self.game = Card("While you play", text_line("Everything goes back to normal when you quit. It never touches the game itself."))
         self.tuning = Card("Graphics card tuning", self.tune, text_line(ABOUT_TUNE), self.tune_now)
         self.tuning.layout().addWidget(self.back, 0, Qt.AlignmentFlag.AlignLeft)
+        self.last_title = heading("Your last game", 3)
+        self.last_title.setTextFormat(Qt.TextFormat.PlainText)
+        self.last_title.setWordWrap(True)
+        self.last_note = text_line("Play a Steam game for a few minutes, then its numbers are here.")
+        self.last = QGridLayout()
+        self.last.setHorizontalSpacing(16)
+        self.last.setVerticalSpacing(9)
+        self.last.setColumnStretch(0, 1)
+        under = self.game.layout()
+        under.insertSpacing(under.count() - 1, 10)
+        for part in (self.last_title, self.last_note):
+            under.insertWidget(under.count() - 1, part)
+        under.insertLayout(under.count() - 1, self.last)
         self.speed = Card("Speed check", text_line("Is something slower than it could be? Nothing here lowers the picture quality."))
         self.grid, self.check, self.numbers = self.game.grid, self.speed.grid, self.tuning.grid
         self.cards = QGridLayout()
@@ -314,8 +350,15 @@ class Window(QWidget):
         self.switch.setChecked(on)
         self.now.setText("Off" if not on else f"On for {s['game']}" if s.get("game") else "Waiting for a game" if s else "Not running. Restart the PC once.")
         self.now.setStyleSheet(GREEN if on and s.get("game") else ORANGE if on and not s else "")
-        self.table(self.grid, rows(s) if on and s else [])
-        self.table(self.check, speed_check(s, screens()))
+        parts = [rows(s) if on and s else [], last_game(s["last"]) if s.get("last") else [], speed_check(s, screens())]
+        for grid, lines in zip((self.grid, self.last, self.check), parts):
+            self.table(grid, lines)
+        self.last_note.setVisible(not s.get("last"))
+        self.last_title.setText(f"Last game: {s['last']['game']}" if s.get("last") else "Your last game")
+        all_lines = [line[3] for part in parts for line in part]
+        bad, better = all_lines.count(BAD), all_lines.count(BETTER)
+        self.verdict.setText(f"{bad} problem{'s' * (bad > 1)}" if bad else f"{better} thing{'s' * (better > 1)} could be better" if better else "Everything is good")
+        self.verdict.setStyleSheet(COLOR[BAD if bad else BETTER if better else GOOD])
         t = s.get("tuning")
         self.tuning.setVisible(bool(t) and AMD.exists() and on)
         self.place()
@@ -357,8 +400,7 @@ class Window(QWidget):
         for i, (name, what, state, good) in enumerate(lines):
             a, b = QLabel(f"<b>{name}</b><br>{what}"), QLabel(state)
             a.setWordWrap(True)
-            if good is not None:
-                b.setStyleSheet(GREEN if good else ORANGE)
+            b.setStyleSheet(COLOR[good])
             grid.addWidget(a, i, 0)
             grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
 
