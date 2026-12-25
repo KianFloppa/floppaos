@@ -366,8 +366,9 @@ fn ram_text() -> String {
 
 // ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
 //
-// "power": the power limit goes to the highest value the card itself allows. "find": also a little less voltage, which lets
-// the card clock higher within that limit; from 30 mV on, 10 more after every clean session, two steps back for good after a crash.
+// "power" (on the page: Full speed): the power limit goes to the highest value the card itself allows, and 50 mV less voltage
+// lets it clock higher within that. At once, nothing to test. "find": from there 10 mV less after every clean session, until it
+// is too much. After a crash both go two steps back, for good.
 // Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
 // starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
 
@@ -380,8 +381,8 @@ const OVERDRIVE: u32 = 0x4000;
 const STEP_MV: i32 = 10;
 /// 100 mV less at most: beyond that hardly any card runs
 const MOST: i32 = 10;
-/// nearly every card runs with 30 mV less, so the search starts there
-const FIRST: i32 = 3;
+/// most cards run with 50 mV less
+const FIRST: i32 = 5;
 /// this many looks at a busy card (10 minutes) make a session that counts
 const LONG: u64 = 150;
 /// The card's hottest spot stays under 90 degrees: from HOT on it gets less power, under COOL more again.
@@ -511,7 +512,8 @@ fn tune(load: &Load) -> Tuned {
     let (Some(busy), Some(temp)) = (&load.gpu_file, &load.gpu_temp) else { return t };
     let dir = busy.trim_end_matches("/gpu_busy_percent");
     let hw = temp.trim_end_matches("/temp1_input");
-    let step = if mode == "find" { found().0 } else { 0 };
+    let (next, top) = found();
+    let step = if mode == "find" { next } else { FIRST.min(top) };
     store(RUNNING, &format!("{step}\n"));
     let cap = format!("{hw}/power1_cap");
     if let (Some(now), Some(max)) = (num(&cap), num(&format!("{hw}/power1_cap_max")))
@@ -537,7 +539,7 @@ fn tune(load: &Load) -> Tuned {
     t
 }
 
-/// The game is over: what did it teach?
+/// The game is over: what did it teach? Only "find" goes further, a crash counts for both.
 fn learn(t: Tuned, hung: bool, looks: u64) {
     let _ = fs::remove_file(at(RUNNING));
     if t.step == 0 {
@@ -546,7 +548,7 @@ fn learn(t: Tuned, hung: bool, looks: u64) {
     let (_, top) = found();
     if hung {
         crashed(t.step);
-    } else if looks >= LONG && t.step < top {
+    } else if mode() == "find" && looks >= LONG && t.step < top {
         store(FOUND, &format!("{} {top}\n", t.step + 1));
     }
 }
@@ -555,7 +557,7 @@ fn tuning_text(t: Tuned) -> String {
     let (step, top) = found();
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
     format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{},\"held\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, step * STEP_MV, top * STEP_MV, t.watts < t.most_w)
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, if mode() == "find" { step } else { FIRST.min(top) } * STEP_MV, top * STEP_MV, t.watts < t.most_w)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -563,7 +565,8 @@ fn set_tuning(what: &str) -> Res<()> {
     fs::create_dir_all(at("/etc/floppaos"))?;
     fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
     if what == "back" {
-        let next = (found().0 - 1).max(0);
+        let (next, top) = found();
+        let next = (if mode() == "find" { next } else { FIRST.min(top) } - 1).max(0);
         store(FOUND, &format!("{next} {next}\n"));
         return Ok(());
     }

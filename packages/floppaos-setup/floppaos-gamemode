@@ -140,12 +140,12 @@ def speed_check(s, screens):
     return out
 
 
-TUNE = [("off", "Off"), ("power", "More power"), ("find", "Find this card's limit")]
+TUNE = [("off", "Off"), ("power", "Full speed"), ("find", "Find this card's limit")]
 ABOUT_TUNE = {
     "off": "The graphics card runs as its maker set it.",
-    "power": "Raises the power limit to the most the card itself allows, as long as its hottest spot stays under 90 °C. Louder, a little faster when the graphics card is what limits "
-             "your FPS.",
-    "find": "Also a little less voltage, so the card clocks higher: 10 mV more after every session of 10 minutes, two steps back after a crash. "
+    "power": "The highest power limit the card allows and 50 mV less voltage, so it clocks higher. Its hottest spot stays under 90 °C. Works from the "
+             "first game on, nothing to test. Should the card ever hang, it goes back two steps by itself.",
+    "find": "Optional, for the last bit: like Full speed, and 10 mV less voltage after every 10 minutes you play, until it is too much. "
             "The game or the PC can crash while it looks for the limit, so better not in ranked.",
 }
 
@@ -266,7 +266,7 @@ class Window(QWidget):
         if t:
             self.tune.setCurrentIndex([k for k, _ in TUNE].index(t["mode"]))
             self.tune.setEnabled(not t["lact"])
-            self.back.setVisible(t["mode"] == "find" and t["ready"] and t["next_mv"] > 0)
+            self.back.setVisible(t["mode"] != "off" and t["ready"] and t["next_mv"] > 0)
             self.tune_about.setText(ABOUT_TUNE[t["mode"]])
             text, good = tuning_state(t)
             self.tune_now.setText(text)

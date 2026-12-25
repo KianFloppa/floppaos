@@ -52,12 +52,13 @@ next() { rm -r "$R/proc/$1"; sleep 1; printf '%s\n' "$od" > "$D/pp_od_clk_voltag
 next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80
 "$T/gm" tune find; is "tuning needs the kernel's permission first" "$(grep -o 'ppfeaturemask=.*' "$R/etc/modprobe.d/floppaos-amdgpu.conf")" "ppfeaturemask=0xfff7ffff"
 game 81 8100; sleep 1.2; is "and does nothing before the restart" "$(cap)" 160000000; next 81
-echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":30'
+echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":50'
 echo 88000 > "$H/temp2_input"; sleep 0.5; [ "$(cap)" -lt 182000000 ] && echo "ok too hot: less power"; sleep 3; is "but never under two thirds" "$(cap)" 106000000
 echo 70000 > "$H/temp2_input"; sleep 6.5; is "cool again: all of it back" "$(cap)" 182000000
 rm -r "$R/proc/82"; sleep 1; is "normal again after the game" "$(cap) $(cat "$D/pp_od_clk_voltage") $(ls "$F" | grep -c running)" "160000000 c 0"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
 echo "6 10" > "$F/tuning"; game 83 8300; sleep 1.2; mkdir "$R/sys/class/devcoredump/devcd1"; sleep 0.6; next 83; is "the card hung: two steps back, for good" "$(cat "$F/tuning")" "4 4"; rmdir "$R/sys/class/devcoredump/devcd1"
 "$T/gm" tune back; is "one step back by hand" "$(cat "$F/tuning")" "3 3"
 game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 3; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: two steps back" "$(cat "$F/tuning") $(cap)" "1 1 160000000"
+"$T/gm" tune off; "$T/gm" tune power; next 78 2>/dev/null || true; game 85 8500; sleep 1.2; is "full speed at once, without any search" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":50'; next 85; is "and it does not search" "$(ls "$F" | grep -c tuning)" 0
 "$T/gm" tune off; is "off leaves nothing" "$(ls "$R/etc/modprobe.d" "$F" | grep -c amdgpu)" 0; game 78 6000; sleep 1.2
 kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"
