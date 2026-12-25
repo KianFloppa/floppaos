@@ -47,7 +47,7 @@ is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd")" "
 game 78 6000; sleep 1.2; is "second game" "$(split)" 0
 # tuning
 H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/power1_cap_max"; mkdir -p "$R/sys/module/amdgpu/parameters" "$R/var/lib/floppaos-gamemode" "$R/sys/class/devcoredump"
-printf 'OD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"
+printf 'OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET: -500Mhz 1000Mhz\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"
 next() { rm -r "$R/proc/$1"; sleep 1; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"; }; cap() { cat "$H/power1_cap"; }; F="$R/var/lib/floppaos-gamemode"
 echo auto > "$D/power_dpm_force_performance_level"; prof() { printf ' 0 BOOTUP_DEFAULT*:\n 1 3D_FULL_SCREEN :\n' > "$D/pp_power_profile_mode"; }; prof; pl() { echo "$(cat "$D/power_dpm_force_performance_level") $(head -1 "$D/pp_power_profile_mode")"; }
 next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80

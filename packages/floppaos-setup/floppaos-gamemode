@@ -141,7 +141,7 @@ def speed_check(s, screens):
     return out
 
 
-ABOUT_TUNE = ("The highest power limit the card allows and 50 mV less voltage, so it clocks higher. Its hottest spot stays under 90 °C. Works from the "
+ABOUT_TUNE = ("The highest power limit the card allows 50 mV less voltage and a 200 MHz higher clock limit. Its hottest spot stays under 90 °C. Works from the "
               "first game on, and only while a game runs. Should the card ever hang, it goes back two steps by itself.")
 
 
@@ -174,9 +174,10 @@ def tuning_rows(t):
     if on:
         try:
             table = (card / "pp_od_clk_voltage").read_text()
+            mhz = re.search(r"OD_SCLK_OFFSET:\s*(-?\d+)\s*mhz", table, re.I)
             real = re.search(r"OD_VDDGFX_OFFSET:\s*(-?\d+)\s*mv", table, re.I)
         except OSError:
-            real = None
+            real = mhz = None
         real = int(real[1]) if real else None
         text = f"In games {t['next_mv']} mV less, so there is more room for higher clocks."
         if not t["ready"]:
@@ -186,6 +187,9 @@ def tuning_rows(t):
         else:
             state = (f"{real} mV now", real < 0) if game else ("Ready", None)
         out.append(("Voltage", text, *state))
+        if mhz:
+            state = ("After the next restart", None) if not t["ready"] else (f"{int(mhz[1]):+d} MHz now", int(mhz[1]) > 0) if game else ("Ready", None)
+            out.append(("Highest clock", f"In games it may go {t.get('next_mhz', 0)} MHz higher, when power and heat allow it.", *state))
         out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", True) if t.get("clocks") else ("Not taken", False) if game else ("Ready", None))))
     clock = round(number(hw / "freq1_input") / 1e6)
     power = watt("power1_average") or watt("power1_input")

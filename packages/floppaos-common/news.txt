@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.4
+Full speed also lets the graphics card clock up to 200 MHz higher
 0.5.3
 Full speed shows its real numbers, read from the graphics card: watts before and after, voltage, and clock, power and heat live
 Graphics card tuning is one switch now: Full speed on or off

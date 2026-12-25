@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.4 (2026-12-25)
+
+- Full speed also raises the clock limit by 200 MHz (cards with a clock offset, such as the RX 9000 series). After a hang voltage and clock go back together: 20 mV and 80 MHz. The page shows the value the card reports back. The video memory is left alone: reports about it on these cards range from "runs" to "crashes at once", and too much of it costs FPS without any crash.
+
 ## 0.5.3 (2026-12-25)
 
 - Graphics card tuning shows what it really does, read back from the card and not from what was asked for: power limit before and after, voltage, game clocks, and live clock, watts, heat and load.

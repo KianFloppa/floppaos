@@ -366,8 +366,8 @@ fn ram_text() -> String {
 
 // ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
 //
-// "power" (on the page: Full speed): the power limit goes to the highest value the card itself allows, and 50 mV less voltage
-// lets it clock higher within that. It does not search for a card's limit: that differs from game to game. Should the card or
+// "power" (on the page: Full speed): the power limit goes to the highest value the card itself allows, 50 mV less voltage
+// leaves more of that for speed, and the clock may go 200 MHz higher (what owners of these cards report as running). It does not search for a card's limit: that differs from game to game. Should the card or
 // the PC hang, it goes two steps back, for good.
 // Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
 // starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
@@ -379,6 +379,7 @@ const FOUND: &str = "/var/lib/floppaos-gamemode/tuning";
 const RUNNING: &str = "/var/lib/floppaos-gamemode/tuning-running";
 const OVERDRIVE: u32 = 0x4000;
 const STEP_MV: i32 = 10;
+const STEP_MHZ: i32 = 40;
 /// 50 mV less: most cards run with that
 const STEPS: i32 = 5;
 /// The card's hottest spot stays under 90 degrees: from HOT on it gets less power, under COOL more again.
@@ -442,6 +443,7 @@ fn card_hung() -> bool {
 struct Tuned {
     watts: u64,
     less_mv: i32,
+    more_mhz: i32,
     step: i32,
     normal_w: u64,
     most_w: u64,
@@ -487,6 +489,18 @@ fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
 fn keep(path: &str, old: &str) -> bool {
     let f = fs::OpenOptions::new().create(true).append(true).open(at(&format!("{RUN}/restore")));
     f.and_then(|mut f| f.write_all(format!("{path}\t{old}\n").as_bytes())).is_ok()
+}
+
+/// "OD_RANGE: ... SCLK_OFFSET: -500Mhz 1000Mhz" -> 1000
+fn highest_clock(table: &str) -> Option<i32> {
+    let l = table.split("OD_RANGE").nth(1)?.lines().find(|l| l.trim_start().starts_with("SCLK_OFFSET"))?;
+    l.split(':').nth(1)?.split_whitespace().nth(1)?.to_lowercase().trim_end_matches("mhz").parse().ok()
+}
+
+/// The clock offset the card has right now: the line below "OD_SCLK_OFFSET:"
+fn clock_offset(table: &str) -> Option<i32> {
+    let mut l = table.lines().skip_while(|l| !l.trim_start().starts_with("OD_SCLK_OFFSET")).skip(1);
+    l.next()?.trim().to_lowercase().trim_end_matches("mhz").parse().ok()
 }
 
 /// "OD_RANGE: ... VDDGFX_OFFSET: -200mv 0mv" -> -200
@@ -556,18 +570,31 @@ fn tune(load: &Load) -> Tuned {
     }
     let od = format!("{dir}/pp_od_clk_voltage");
     if step > 0
-        && let Some(lowest) = read(&od).as_deref().and_then(lowest_offset)
+        && let Some(table) = read(&od)
+        && let Some(lowest) = lowest_offset(&table)
     {
         let mv = (-step * STEP_MV).max(lowest);
+        let mhz = highest_clock(&table).map_or(0, |h| (step * STEP_MHZ).min(h));
         // put back from the last line to the first: "r" (the card's own values), then "c" (use them)
         if mv < 0 && keep(&od, "c") && keep(&od, "r") {
             let set = |s: &str| fs::write(at(&od), s).map_err(|e| eprintln!("{od} {s}: {e}")).is_ok();
+            // the driver has had two ways to write this, depending on its version
+            // and the wrong one may set something else without an error, so only the answer counts
+            let clock = mhz > 0
+                && [format!("s {mhz}\n"), format!("s 1 {mhz}\n")].iter().any(|w| {
+                    fs::write(at(&od), w).is_ok() && read(&od).as_deref().and_then(clock_offset) == Some(mhz)
+                });
+            if mhz > 0 && !clock {
+                set("r\n"); // nothing half-set
+            }
             if set(&format!("vo {mv}\n")) && set("c\n") {
+                // what the card says afterwards counts, not what was asked for
+                t.more_mhz = if clock { read(&od).as_deref().and_then(clock_offset).unwrap_or(0) } else { 0 };
                 (t.less_mv, t.step) = (-mv, step);
             }
         }
     }
-    println!("tuning: {} W, {} mV less", t.watts, t.less_mv);
+    println!("tuning: {} W, {} mV less, {} MHz more", t.watts, t.less_mv, t.more_mhz);
     t
 }
 
@@ -581,8 +608,8 @@ fn learn(t: Tuned, hung: bool) {
 
 fn tuning_text(t: Tuned) -> String {
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"held\":{},\"clocks\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, t.watts < t.most_w, t.clocks)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"held\":{},\"clocks\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, t.watts < t.most_w, t.clocks)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -840,6 +867,7 @@ mod tests {
     fn reads_the_cards_voltage_range() {
         let t = "OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET:    -500Mhz       1000Mhz\nVDDGFX_OFFSET:    -200mv          0mv\n";
         assert_eq!(lowest_offset(t), Some(-200));
+        assert_eq!((highest_clock(t), clock_offset(t)), (Some(1000), Some(0)));
         assert_eq!(lowest_offset("OD_VDDGFX_OFFSET:\n0mV\n"), None);
     }
     #[test]
