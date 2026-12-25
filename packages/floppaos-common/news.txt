@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.5.6
+Updates of Game Mode take over at once, also while a game runs
 0.5.5
 Fixed: Full speed could make a graphics card slower. It never goes below the normal power limit any more, and the fan helps before anything else
 Game Mode shows everything side by side, without scrolling

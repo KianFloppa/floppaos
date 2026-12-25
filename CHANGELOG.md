@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.6 (2026-12-25)
+
+- Game Mode: an update while a game runs replaces the service at once. Before, the old version went on until the next start of the PC, so the fix of 0.5.5 did not reach people who were playing.
+
 ## 0.5.5 (2026-12-25)
 
 - **Fixed: Full speed slowed cards down** (0.5.2 to 0.5.4). It kept the chip's hottest spot under 90 °C, but that spot is always 15 to 30 °C warmer than the temperature people know and made for about 110 °C. A real RX 9060 XT was held at 117 W instead of 160 W. Now the edge stays under 90 °C and the hottest spot under 100 °C, the limit never goes below the card's normal one (a test tries every combination), and the fan's lowest speed goes up first (`fan_minimum_pwm`, up to 85 %).
