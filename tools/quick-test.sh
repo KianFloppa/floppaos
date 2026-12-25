@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; bad=0
 trap 'docker rm -f quick >/dev/null 2>&1 || true' EXIT
-docker run -d --name quick --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD:/repo:ro" -e container=docker archlinux:base-devel /usr/lib/systemd/systemd >/dev/null
+docker run -d --name quick --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -v "$PWD:/repo:ro" -e container=docker archlinux:base-devel /usr/lib/systemd/systemd >/dev/null
 in_it() { docker exec -i quick bash -c "$1"; }
 check() { local t="$1"; if in_it "$2" >/tmp/out 2>&1; then echo "ok    $t"; else echo "FAIL  $t"; tail -15 /tmp/out; bad=1; fi; }
 in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject python-pyqt6 power-profiles-daemon mkinitcpio ntsync-autoload rsync >/dev/null 2>&1; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
