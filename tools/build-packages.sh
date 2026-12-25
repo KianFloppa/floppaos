@@ -35,7 +35,8 @@ copy_packages() {
 
 fingerprint() {  # of the files git tracks in a package folder (so downloads and build output don't count)
   local more=()
-  [ "$1" != floppaos-theme-parts ] || more=(look CREDITS.md tools/icon-audit.py tools/icon-own-apps.py)   # it is built from these
+  [ "$1" != floppaos-theme-parts ] || more=(look/fluent-build.sh look/parts-build.sh look/fetch-parts.sh look/fluent-system-icons.txt look/assets CREDITS.md
+    tools/icon-audit.py tools/icon-own-apps.py)   # it is built from these, not from the rest of look/
   git -C "${ROOT}" ls-files -s -- "packages/$1" "${more[@]}" | sha256sum | cut -c1-16
 }
 

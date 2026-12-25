@@ -1,0 +1,15 @@
+# Every push to a branch: FloppaOS's own system parts in a small booted system (tools/quick-test.sh), two to three minutes.
+name: quick-test
+on:
+  push:
+    paths: ['packages/floppaos-setup/**', 'packages/floppaos-common/**', 'tools/quick-test.sh', '.github/workflows/quick-test.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: "quick-test-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash tools/quick-test.sh

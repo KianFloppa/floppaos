@@ -1,0 +1,26 @@
+#!/bin/bash
+# The quick test: FloppaOS's own system parts, installed into a small Arch system that really boots (a container with systemd).
+# Two to three minutes instead of an image and a virtual installation. It has no desktop, graphics card or start menu: those
+# still need install-test.yml before something big. Usage: tools/quick-test.sh (needs docker)
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd "$(dirname "$0")/.."; bad=0
+trap 'docker rm -f quick >/dev/null 2>&1 || true' EXIT
+docker run -d --name quick --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp -v "$PWD:/repo:ro" -e container=docker archlinux:base-devel /usr/lib/systemd/systemd >/dev/null
+in_it() { docker exec -i quick bash -c "$1"; }
+check() { local t="$1"; if in_it "$2" >/tmp/out 2>&1; then echo "ok    $t"; else echo "FAIL  $t"; tail -15 /tmp/out; bad=1; fi; }
+in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject python-pyqt6 power-profiles-daemon mkinitcpio ntsync-autoload rsync >/dev/null 2>&1; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
+check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos-setup; do (cd $p && sudo -u b makepkg --nodeps --noconfirm) || exit 1; done'
+check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup}/*.pkg.tar.zst'
+check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
+check "AMD page: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b env QT_QPA_PLATFORM=offscreen bash test-amd.sh'
+check "every command in a package can be read" 'cd /home/b/r/packages; for f in floppaos-*/*; do [ -f "$f" ] || continue; case "$(head -c 40 "$f" | head -1)" in "#!"*python*) python3 -m py_compile "$f" ;; "#!"*sh) bash -n "$f" ;; esac || exit 1; done'
+in_it 'systemctl daemon-reload; systemctl restart floppaos-gamemode; sleep 2; cp /usr/bin/bash /usr/local/bin/reaper'
+check "the service runs, with all its limits" 'systemctl is-active floppaos-gamemode && [ "$(systemctl show floppaos-gamemode -p NRestarts --value)" = 0 ]'
+check "its answer can be read" '/usr/lib/floppaos/gamemode status | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"tuning\"][\"mode\"]==\"off\", d"'
+check "it sees a game start and end" '(exec -a reaper /usr/local/bin/reaper -c "sleep 9; true" SteamLaunch AppId=1 -- "/x/steamapps/common/Test Game/a") & sleep 7; /usr/lib/floppaos/gamemode status | grep "Test Game" && sleep 8 && /usr/lib/floppaos/gamemode status | grep "\"game\":null"'
+check "off and on" '/usr/lib/floppaos/gamemode off && ! systemctl is-active floppaos-gamemode && /usr/lib/floppaos/gamemode on && systemctl is-active floppaos-gamemode'
+check "tuning without an AMD card says no" '! /usr/lib/floppaos/gamemode tune power && test ! -e /etc/modprobe.d/floppaos-amdgpu.conf && /usr/lib/floppaos/gamemode tune off'
+check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-numbers floppaos-apps; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
+check "nothing wrong in the log" '! journalctl -u floppaos-gamemode --no-pager -p err -o cat | grep .'
+exit "$bad"
