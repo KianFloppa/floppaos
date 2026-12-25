@@ -1,0 +1,15 @@
+# FloppaOS: Fortnite mode's start files again after a new kernel, boot loader, processor firmware or start image tool
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/floppaos-fortnite/*
+Target = usr/share/floppaos-shim/*
+Target = usr/lib/initcpio/*
+Target = usr/lib/firmware/amdgpu/*
+Target = boot/*-ucode.img
+
+[Action]
+Description = Preparing Fortnite mode...
+When = PostTransaction
+Exec = /usr/lib/floppaos/fortnite update

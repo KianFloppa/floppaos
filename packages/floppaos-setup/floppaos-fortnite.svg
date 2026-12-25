@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Fortnite mode: a lock on a start button. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <rect x="17" y="29" width="30" height="21" rx="4.500" fill="url(#o)"/>
+  <path d="M23 29v-5a9 9 0 0 1 18 0v5" fill="none" stroke="url(#o)" stroke-width="4.500"/>
+  <path d="M28.500 34.500v10l9-5z" fill="#1d1d20"/>
+</svg>

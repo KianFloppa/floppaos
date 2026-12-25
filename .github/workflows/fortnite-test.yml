@@ -1,0 +1,39 @@
+# Fortnite mode: builds the package with Fedora's signed kernel and starts it in a virtual PC with Secure Boot
+# (tools/fortnite-test). "newest": looks for a newer Fedora kernel first and puts it on the branch fortnite-kernel when it works.
+name: fortnite-test
+on:
+  push:
+    paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-setup/fortnite', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', '.github/workflows/fortnite-test.yml']
+  workflow_dispatch:
+    inputs:
+      newest: {description: 'Try the newest Fedora kernel', type: boolean, default: false}
+permissions: {contents: write}
+concurrency: {group: "fortnite-test-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 swtpm ovmf gdisk dosfstools sbsigntool libarchive-tools >/dev/null
+          sudo pip install --break-system-packages virt-firmware >/dev/null
+      - name: Newest kernel
+        if: inputs.newest
+        run: bash tools/fortnite-kernel.sh; git diff
+      - name: Checksums
+        if: ${{ !inputs.newest }}
+        run: |
+          if grep -q SKIP packages/floppaos-fortnite/PKGBUILD; then . <(grep -E '^_(kernel|grub)=' packages/floppaos-fortnite/PKGBUILD); bash tools/fortnite-kernel.sh "$_kernel" "$_grub"; fi
+          cat packages/floppaos-fortnite/PKGBUILD
+      - name: Virtual PC
+        run: sudo bash tools/fortnite-test/vm-test.sh /mnt/work
+      - if: failure()
+        run: for f in /mnt/work/serial-*.log; do echo "== $f"; sudo tr '\r' '\n' < $f | tail -80; done || true
+      - name: Keep the newer one
+        if: inputs.newest
+        run: |
+          git diff --quiet && exit 0
+          git config user.name floppaos; git config user.email floppaos@users.noreply.github.com
+          git checkout -B fortnite-kernel; git commit -qam "Fortnite mode: Fedora kernel $(sed -n 's/^_kernel=//p' packages/floppaos-fortnite/PKGBUILD)"; git push -f origin fortnite-kernel

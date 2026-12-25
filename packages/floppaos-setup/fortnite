@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fortnite mode: starts this same FloppaOS with a kernel that Epic's Easy Anti-Cheat v2 accepts.
+
+    firmware -> shim (signed by Microsoft) -> GRUB (signed by Fedora) -> kernel (signed by Fedora) -> FloppaOS
+
+It becomes the first entry in the PC's start order and decides at every start:
+Secure Boot off: straight on to the normal FloppaOS start menu, as before. Secure Boot on: Fortnite mode.
+The normal kernel, its start menu and Windows are not touched. No key is added to the PC.
+
+  fortnite status            what is there and what is missing (JSON, for the window; any user)
+  fortnite on                root: gets the package floppaos-fortnite and makes the start entry
+  fortnite update            root: the start files again (pacman hook)
+  fortnite next              root: start it at the next start, once
+  fortnite forget-key        root: asks to remove this PC's own Secure Boot key, prints the code for the blue screen
+  fortnite off               root: everything away again"""
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(os.environ.get("FLOPPAOS_ROOT", "/"))   # tests
+OWN = ROOT / "usr/lib/floppaos-fortnite"
+BOOT = ROOT / "boot/floppaos-fortnite"
+SHIM = ROOT / "usr/share/floppaos-shim"
+STATE = ROOT / "var/lib/floppaos-fortnite"
+NAME, FOLDER, MARK = "FloppaOS Fortnite", "EFI/FloppaOSFortnite", "floppaos.fortnite=1"
+OPTIONS = f"lockdown=integrity sysctl.kernel.kexec_load_disabled=1 iommu.passthrough=0 intel_iommu=on selinux=0 {MARK}"
+KNOWN_KEYS = ("Fedora Secure Boot CA", "Fedora")
+OWN_KEY = "FloppaOS Secure Boot key"
+
+
+class Problem(Exception):
+    pass
+
+
+def text(path):
+    try:
+        return (ROOT / path).read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def variable(name):
+    """A variable of the PC's firmware, without its 4 bytes of attributes"""
+    for f in (ROOT / "sys/firmware/efi/efivars").glob(name + "-*"):
+        try:
+            return f.read_bytes()[4:]
+        except OSError:
+            pass
+    return b""
+
+
+def certificate_name(der):
+    """The owner's name in a certificate: the last "common name" before the public key"""
+    names = re.findall(rb"\x06\x03\x55\x04\x03[\x0c\x13](.)", der, re.S)
+    found, at = "", 0
+    for _ in names[:2]:   # issuer, then owner
+        at = der.index(b"\x06\x03\x55\x04\x03", at)
+        size = der[at + 6]
+        found, at = der[at + 7:at + 7 + size].decode(errors="replace"), at + 7
+    return found
+
+
+def keys():
+    """Owners of the keys shim trusts (EFI_SIGNATURE_LIST: type, list size, header size, entry size, entries)"""
+    data, out = variable("MokListRT"), []
+    x509 = bytes.fromhex("a159c0a5e494a74a87b5ab155c2bf072")
+    while len(data) >= 28:
+        kind, (size, head, entry) = data[:16], struct.unpack("<III", data[16:28])
+        if size < 28 or size > len(data) or not entry:
+            break
+        if kind == x509:
+            body = data[28 + head:size]
+            out += [certificate_name(body[i + 16:i + entry]) for i in range(0, len(body), entry)]
+        data = data[size:]
+    return out
+
+
+def cards():
+    out = set()
+    for d in (ROOT / "sys/bus/pci/devices").glob("*"):
+        if text(d.relative_to(ROOT) / "class").startswith("0x03"):
+            out.add(text(d.relative_to(ROOT) / "vendor"))
+    return out
+
+
+def status():
+    line = text("proc/cmdline")
+    enrolled = keys()
+    lsm = text("sys/kernel/security/lsm").split(",")
+    return {
+        "uefi": (ROOT / "sys/firmware/efi").is_dir(),
+        "secure_boot": variable("SecureBoot")[:1] == b"\1" and variable("SetupMode")[:1] != b"\1",
+        "tpm": text("sys/class/tpm/tpm0/tpm_version_major") == "2",
+        "iommu": any((ROOT / "sys/class/iommu").glob("*")),
+        "nvidia": "0x10de" in cards(), "amd": "0x1002" in cards(),
+        "own_key": any(k.startswith(OWN_KEY) for k in enrolled),
+        "other_keys": [k for k in enrolled if not k.startswith(KNOWN_KEYS) and not k.startswith(OWN_KEY)],
+        "installed": (OWN / "vmlinuz").is_file(), "on": (STATE / "on").is_file(), "error": text(STATE.relative_to(ROOT) / "error"),
+        "removing_key": (STATE / "code").is_file(),
+        "running": MARK in line.split(),
+        "lockdown": "[integrity]" in text("sys/kernel/security/lockdown") or "[confidentiality]" in text("sys/kernel/security/lockdown"),
+        "kexec_off": text("proc/sys/kernel/kexec_load_disabled") == "1", "bpf": "bpf" in lsm,
+    }
+
+
+# ------------------------------------------------------------ root from here on
+
+def run(*command, quiet=True):
+    r = subprocess.run(command, capture_output=quiet, text=True, env={**os.environ, "LC_ALL": "C"})
+    if r.returncode:
+        said = (r.stderr or r.stdout or "").strip().splitlines()
+        raise Problem(said[-1] if said else f"{command[0]} did not work")
+    return r.stdout or ""
+
+
+def esp():
+    for p in ("/boot/efi", "/efi", "/boot"):
+        if os.path.ismount(p) and run("findmnt", "-n", "-o", "FSTYPE", "-M", p).strip() == "vfat":
+            return Path(p)
+    raise Problem("The start partition (EFI) was not found")
+
+
+def normal_line(grub_cfg):
+    """From FloppaOS's own start menu: (folder of the kernels as GRUB sees it, kernel options, processor firmware files)"""
+    m = re.search(r"^[ \t]*linux(?:efi)?[ \t]+(\S+)/vmlinuz\S*[ \t]+(.*)$", grub_cfg, re.M)
+    if not m:
+        raise Problem("The normal start menu could not be read")
+    firmware = []
+    i = re.search(r"^[ \t]*initrd(?:efi)?[ \t]+(.*)$", grub_cfg[m.end():], re.M)
+    if i:
+        firmware = [f for f in i[1].split() if f.endswith("-ucode.img")]
+    return m[1], m[2].strip(), firmware
+
+
+def options(normal):
+    """The normal options without those that contradict what the anti-cheat wants"""
+    out = re.compile(r"^(lockdown|lsm|security|selinux|apparmor|iommu|iommu\.\S+|intel_iommu|amd_iommu|module\.sig_enforce|"
+                     r"sysctl\.kernel\.kexec_load_disabled|floppaos\.fortnite)(=|$)")
+    return " ".join([w for w in normal.split() if not out.match(w)] + [OPTIONS])
+
+
+def menu(uuid, folder, line, firmware, version, windows):
+    entry = "" if not windows else f"""
+menuentry "Windows" {{
+  chainloader {windows}
+}}"""
+    return f"""# Made by FloppaOS (Fortnite mode). Changes are overwritten at the next update.
+set efi=$root
+if [ "$lockdown" != "y" ]; then
+  # Secure Boot is off: the normal FloppaOS
+  chainloader ($efi)/EFI/FloppaOS/grubx64.efi
+  boot
+fi
+set timeout=3
+set default=0
+set menu_color_normal=light-gray/black
+set menu_color_highlight=black/light-gray
+menuentry "FloppaOS (Fortnite mode)" {{
+  search --no-floppy --fs-uuid --set=root {uuid}
+  echo "Starting FloppaOS ..."
+  linux {folder}/floppaos-fortnite/vmlinuz-{version} {line}
+  initrd {" ".join([*firmware, f"{folder}/floppaos-fortnite/initramfs-{version}.img"])}
+}}{entry}
+menuentry "PC settings (UEFI)" {{
+  fwsetup
+}}
+"""
+
+
+def put(source, target):
+    """Never a half file: the start partition has no journal"""
+    data = source if isinstance(source, bytes) else Path(source).read_bytes()
+    if target.is_file() and target.read_bytes() == data:
+        return
+    new = target.with_name(target.name + ".new")
+    with open(new, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(new, target)
+
+
+def update():
+    if not (STATE / "on").is_file() or not (OWN / "vmlinuz").is_file():
+        return
+    try:
+        build()
+        (STATE / "error").unlink(missing_ok=True)
+    except (Problem, OSError) as e:
+        (STATE / "error").write_text(str(e))
+        raise
+
+
+def build():
+    version = (OWN / "version").read_text().strip()
+    efi = esp()
+    if not (efi / "EFI/FloppaOS/grubx64.efi").is_file():
+        raise Problem("FloppaOS's own start file was not found on the start partition")
+    if re.search("luks|crypto", run("grub-probe", "--target=abstraction", "/boot")):
+        raise Problem("Fortnite mode does not work with an encrypted drive yet")
+    folder, normal, firmware = normal_line(Path("/boot/grub/grub.cfg").read_text())
+    BOOT.mkdir(mode=0o700, exist_ok=True)
+    image = BOOT / f"initramfs-{version}.img"
+    new = image.with_name(image.name + ".new")
+    run("mkinitcpio", "-k", version, "-g", str(new), "--nopost")
+    os.replace(new, image)
+    put(OWN / "vmlinuz", BOOT / f"vmlinuz-{version}")
+    d = efi / FOLDER
+    d.mkdir(parents=True, exist_ok=True)
+    for name, source in (("shimx64.efi", SHIM), ("mmx64.efi", SHIM), ("grubx64.efi", OWN)):
+        put(source / name, d / name)
+    windows = "($efi)/EFI/Microsoft/Boot/bootmgfw.efi" if (efi / "EFI/Microsoft/Boot/bootmgfw.efi").is_file() else ""
+    uuid = run("grub-probe", "--target=fs_uuid", "/boot").strip()
+    # the menu last: only now everything it names is there
+    put(menu(uuid, folder, options(normal), firmware, version, windows).encode(), d / "grub.cfg")
+    for f in BOOT.iterdir():
+        if version not in f.name:
+            f.unlink()
+    os.sync()
+    if not entries():
+        first(efi)
+
+
+def entries():
+    try:
+        out = run("efibootmgr")
+    except (Problem, FileNotFoundError):
+        return []
+    return re.findall(rf"^Boot([0-9A-Fa-f]{{4}})\*? {NAME}(?:\t|\s\s|$)", out, re.M)
+
+
+def first(efi):
+    source = os.path.realpath(run("findmnt", "-n", "-o", "SOURCE", "-M", str(efi)).strip())
+    part = Path("/sys/class/block", os.path.basename(source))
+    disk = "/dev/" + part.resolve().parent.name
+    run("efibootmgr", "-q", "--create", "--disk", disk, "--part", (part / "partition").read_text().strip(), "--label", NAME,
+        "--loader", "\\" + FOLDER.replace("/", "\\") + "\\shimx64.efi")
+
+
+def on():
+    s = status()
+    if not s["uefi"]:
+        raise Problem("This PC starts the old way (BIOS). Fortnite needs UEFI")
+    if s["nvidia"]:
+        raise Problem("Fortnite mode does not work with NVIDIA cards yet")
+    if shutil.disk_usage("/").free < 2 << 30:
+        raise Problem("Not enough space: 2 GB must be free")
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / "on").write_text("")
+    try:
+        if not s["installed"]:
+            # a full update with it: Arch-based systems must not install on top of an outdated package list
+            run("pacman", "-Syu", "--needed", "--noconfirm", "--noprogressbar", "--color", "never", "floppaos-fortnite", quiet=False)
+            if text(STATE.relative_to(ROOT) / "error"):   # its hook has already called "update"
+                raise Problem(text(STATE.relative_to(ROOT) / "error"))
+        if s["installed"] or not entries():
+            update()
+    except (Problem, OSError):
+        if not entries():
+            (STATE / "on").unlink(missing_ok=True)
+        raise
+
+
+def off():
+    if status()["secure_boot"]:
+        raise Problem("Turn Secure Boot off in the PC's settings first. With it on, only Fortnite mode starts")
+    for n in entries():
+        run("efibootmgr", "-q", "-b", n, "-B")
+    shutil.rmtree(esp() / FOLDER, ignore_errors=True)
+    shutil.rmtree(BOOT, ignore_errors=True)
+    shutil.rmtree(STATE, ignore_errors=True)
+    if (OWN / "vmlinuz").is_file():
+        run("pacman", "-Rn", "--noconfirm", "floppaos-fortnite")
+
+
+def forget_key():
+    der = ROOT / "var/lib/floppaos-secureboot/MOK.der"
+    if not der.is_file():
+        raise Problem("This PC's own key was not found")
+    code = str(10000000 + int.from_bytes(os.urandom(4), "big") % 90000000)
+    STATE.mkdir(parents=True, exist_ok=True)
+    hashed = STATE / "hash"
+    hashed.write_text(run("mokutil", f"--generate-hash={code}"))
+    try:
+        run("mokutil", "--delete", str(der), "--hash-file", str(hashed))
+    finally:
+        hashed.unlink()
+    (STATE / "code").write_text(code)
+    print(code)
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) == 2 else ""
+    if what == "status":
+        return print(json.dumps(status()))
+    if what not in ("on", "off", "update", "next", "forget-key"):
+        sys.exit("usage: fortnite status|on|update|next|forget-key|off")
+    os.umask(0o022)
+    try:
+        if what == "next":
+            n = entries()
+            if not n:
+                raise Problem("Fortnite mode is not set up")
+            run("efibootmgr", "-q", "-n", n[0])
+        else:
+            {"on": on, "off": off, "update": update, "forget-key": forget_key}[what]()
+    except (Problem, OSError) as e:
+        print(e, file=sys.stderr)
+        # a pacman hook that fails only worries people: the reason is kept for the window
+        sys.exit(0 if what == "update" else 1)
+
+
+if __name__ == "__main__":
+    main()

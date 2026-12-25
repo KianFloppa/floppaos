@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fortnite mode
+Comment=What Fortnite needs on Linux: Secure Boot and a start its anti-cheat accepts
+Exec=floppaos-fortnite
+Icon=floppaos-fortnite
+Terminal=false
+Categories=System;Settings;
+Keywords=fortnite;epic;anti-cheat;EAC;secure boot;TPM;kexec;lockdown;

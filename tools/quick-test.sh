@@ -15,6 +15,7 @@ check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{c
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
 check "NVIDIA driver step: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-nvidia.sh'
 check "NVIDIA: the packages exist and fit together, the open drivers stay out" 'pacman -Sp --needed nvidia-open nvidia-utils >/dev/null && modprobe -c | grep -x "blacklist nouveau" && systemctl is-enabled floppaos-nvidia'
+check "Fortnite mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fortnite.sh'
 check "AMD page: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b env QT_QPA_PLATFORM=offscreen bash test-amd.sh'
 check "every command in a package can be read" 'cd /home/b/r/packages; for f in floppaos-*/*; do [ -f "$f" ] || continue; case "$(head -c 40 "$f" | head -1)" in "#!"*python*) python3 -m py_compile "$f" ;; "#!"*sh) bash -n "$f" ;; esac || exit 1; done'
 in_it 'systemctl daemon-reload; systemctl restart floppaos-gamemode; sleep 2; cp /usr/bin/bash /usr/local/bin/reaper'
@@ -24,7 +25,7 @@ check "it sees a game start and end" '(exec -a reaper /usr/local/bin/reaper -c "
 check "an update in the middle of a game takes over" '(exec -a reaper /usr/local/bin/reaper -c "sleep 22; true" SteamLaunch AppId=1 -- "/x/steamapps/common/Test Game/a") & sleep 7; a=$(systemctl show floppaos-gamemode -p MainPID --value); pacman -Udd --noconfirm /home/b/r/packages/floppaos-setup/*.pkg.tar.zst; sleep 8; [ "$(systemctl show floppaos-gamemode -p MainPID --value)" != "$a" ] && /usr/lib/floppaos/gamemode status | grep "Test Game"; r=$?; sleep 9; exit $r'
 check "off and on" '/usr/lib/floppaos/gamemode off && ! systemctl is-active floppaos-gamemode && /usr/lib/floppaos/gamemode on && systemctl is-active floppaos-gamemode'
 check "tuning without an AMD card says no" '! /usr/lib/floppaos/gamemode tune power && test ! -e /etc/modprobe.d/floppaos-amdgpu.conf && /usr/lib/floppaos/gamemode tune off'
-check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-numbers floppaos-apps floppaos-amd; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
+check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-fortnite floppaos-numbers floppaos-apps floppaos-amd; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
 check "Floppa Files starts and answers \"Show in folder\"" 'floppa-files --version && grep -q "^MimeType=inode/directory" /usr/share/applications/floppa-files.desktop && dbus-run-session -- gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "[\"file:///etc/fstab\"]" ""'
 check "nothing wrong in the log" '! journalctl -u floppaos-gamemode --no-pager -p err -o cat | grep .'
 exit "$bad"

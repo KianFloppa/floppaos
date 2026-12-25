@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.30
+pkgver=3.31
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -42,12 +42,15 @@ package() {
   install -Dm644 "${startdir}/org.floppaos.gamemode.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.gamemode.policy"
   # "Living desktop": switches that wallpaper type on and opens its styles. "FloppaOS in numbers": who uses the disk
   local app
-  for app in floppaos-gamemode floppaos-living floppaos-numbers; do
+  for app in floppaos-gamemode floppaos-fortnite floppaos-living floppaos-numbers; do
     install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
     install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
     install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"
     install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
   done
+  # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)
+  install -Dm755 "${startdir}/fortnite" "${pkgdir}/usr/lib/floppaos/fortnite"
+  install -Dm644 "${startdir}/org.floppaos.fortnite.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.fortnite.policy"
   # "Email": the mail site in the browser, for email links and KDE's Default Applications page
   install -Dm755 "${startdir}/floppaos-mail" "${pkgdir}/usr/bin/floppaos-mail"
   install -Dm644 "${startdir}/floppaos-mail.desktop" "${pkgdir}/usr/share/applications/floppaos-mail.desktop"

@@ -1,0 +1,40 @@
+# FloppaOS: what Fortnite mode starts (packages/floppaos-setup/fortnite). Epic's Easy Anti-Cheat v2 only accepts a Linux
+# kernel and a boot loader signed by a known distribution. So this is Fedora's kernel with its modules, and Fedora's GRUB,
+# byte for byte as Fedora signed them. Nothing in here may be changed or stripped: the signatures would be gone.
+# A newer one: tools/fortnite-kernel.sh. Sources: src.fedoraproject.org/rpms/kernel and grub2; koji keeps the source packages.
+pkgname=floppaos-fortnite
+_kernel=7.3.11-300.fc45
+_grub=2.12-84.fc45
+pkgver=7.3.11
+pkgrel=1
+pkgdesc="FloppaOS: Fedora's signed kernel and boot loader, for Fortnite mode"
+arch=('x86_64')
+url="https://fedoraproject.org"
+license=('GPL-2.0-only' 'GPL-3.0-or-later')
+depends=('floppaos-setup' 'floppaos-shim' 'mkinitcpio' 'kmod' 'efibootmgr' 'grub')
+options=('!strip' '!debug' '!lto')
+_koji=https://kojipkgs.fedoraproject.org/packages
+_k="${_koji}/kernel/${_kernel%-*}/${_kernel#*-}/x86_64"
+source=("${_k}/kernel-core-${_kernel}.x86_64.rpm"
+        "${_k}/kernel-modules-core-${_kernel}.x86_64.rpm"
+        "${_k}/kernel-modules-${_kernel}.x86_64.rpm"
+        "${_koji}/grub2/${_grub%-*}/${_grub#*-}/x86_64/grub2-efi-x64-${_grub}.x86_64.rpm")
+sha512sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  local v="${_kernel}.x86_64" own="${pkgdir}/usr/lib/floppaos-fortnite" m g
+  install -d "${pkgdir}/usr/lib/modules" "${own}"
+  cp -a --no-preserve=ownership "${srcdir}/lib/modules/${v}" "${pkgdir}/usr/lib/modules/"
+  m="${pkgdir}/usr/lib/modules/${v}"
+  # Not in the modules folder: there other tools would find the kernel, sign it with this PC's key or put it in the normal menu
+  mv "${m}/vmlinuz" "${own}/vmlinuz"
+  rm -rf "${m}/build" "${m}/source" "${m}/.vmlinuz.hmac" "${m}/systemtap" "${m}/updates" "${m}/weak-updates" "${m}/System.map" "${m}/symvers"*
+  echo "${v}" > "${own}/version"
+  g="$(find "${srcdir}" -name grubx64.efi -type f | head -n 1)"
+  install -m644 "${g}" "${own}/grubx64.efi"
+  for g in ntsync uinput xpad hid-playstation btusb amdgpu; do
+    [ -n "$(find "${m}/kernel" -name "${g}.ko*" -print -quit)" ] || { echo "The module ${g} is missing"; return 1; }
+  done
+  install -Dm644 "${startdir}/96-floppaos-fortnite.hook" "${pkgdir}/usr/share/libalpm/hooks/96-floppaos-fortnite.hook"
+  install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}" "${srcdir}"/usr/share/licenses/kernel-core/COPYING*
+}

@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fortnite mode: what Epic's anti-cheat wants, what of it this PC has, and one button for the next step (tool: fortnite)."""
+import json
+import subprocess
+import sys
+
+from PyQt6.QtCore import QProcess, Qt, QTimer
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
+
+sys.path.append("/usr/lib/floppaos")
+try:
+    from floppaos_about import line as about
+except ImportError:
+    def about():
+        return ""
+
+TOOL = "/usr/lib/floppaos/fortnite"
+GOOD, WAIT, BAD = "#3ddc84", "#f5c542", "#ff5c5c"
+
+
+def lines(s):
+    """[(title, what it is, state, color)]"""
+    sb, run = s["secure_boot"], s["running"]
+    out = [
+        ("Secure Boot", "The PC only starts signed systems. A switch in the PC's settings (BIOS).", *(("On", GOOD) if sb else ("Off", BAD))),
+        ("TPM 2.0", "A security chip. AMD calls it fTPM, Intel PTT. A switch in the PC's settings.", *(("On", GOOD) if s["tpm"] else ("Not found", BAD))),
+        ("IOMMU", "Keeps cheating hardware out of the memory. In the PC's settings: IOMMU or SVM on AMD, VT-d on Intel.",
+         *(("On", GOOD) if s["iommu"] else ("Not found", BAD))),
+        ("Signed kernel", "FloppaOS starts with Fedora's kernel. Epic accepts its signature.",
+         *(("Running", GOOD) if run else ("Ready", GOOD if not sb else WAIT) if s["on"] and s["installed"] else ("Not set up", BAD))),
+    ]
+    if run:
+        ok = s["lockdown"] and s["kexec_off"] and s["bpf"]
+        out.append(("Kernel protection", "Lockdown, no kexec, BPF. That is what the Fortnite error messages are about.", *(("On", GOOD) if ok else ("Incomplete", BAD))))
+    if s["own_key"] or s["other_keys"]:
+        out.append(("Keys", "A key made on this PC is stored in its start list. The anti-cheat does not accept that: "
+                    + ", ".join(s["other_keys"] or ["FloppaOS's own key for Secure Boot"]),
+                    *(("Goes at the next start", WAIT) if s["removing_key"] else ("Has to go", BAD))))
+    if s["nvidia"]:
+        out.append(("Graphics card", "The signed kernel has no NVIDIA driver yet.", "NVIDIA: not yet", BAD))
+    return out
+
+
+def step(s):
+    """(headline, color, text, button, action)"""
+    if not s["uefi"]:
+        return "Not possible on this PC", BAD, "It starts the old way (BIOS). Fortnite needs UEFI.", "", ""
+    if s["nvidia"]:
+        return "Not with NVIDIA cards yet", BAD, "Fortnite mode works with AMD and Intel graphics for now.", "", ""
+    if not (s["on"] and s["installed"]):
+        return ("Off", WAIT, "Turning it on downloads about 250 MB and adds a second way to start. Your normal FloppaOS stays exactly as it is: "
+                "it starts whenever Secure Boot is off.", "Turn on Fortnite mode", "on")
+    if s["error"]:
+        return "Something went wrong", BAD, s["error"], "Try again", "on"
+    if s["own_key"] and not s["removing_key"]:
+        return ("One key has to go", BAD, "It was made for \"Secure Boot\" in the FloppaOS installer. Without it, Secure Boot on always means Fortnite mode.",
+                "Remove the key", "forget-key")
+    if s["own_key"]:
+        return ("Restart once", WAIT, "A blue screen appears. Press any key, choose \"Delete MOK\", Continue, Yes, type the code, then Reboot.", "Restart", "restart")
+    missing = [n for n, there in (("Secure Boot", s["secure_boot"]), ("TPM 2.0", s["tpm"]), ("IOMMU", s["iommu"])) if not there]
+    if missing:
+        return ("Now the PC's settings", WAIT, "Turn on there: " + ", ".join(missing) + ". Save and leave, often with F10. FloppaOS then starts in Fortnite mode by itself."
+                " To go back to the normal, faster FloppaOS, turn Secure Boot off again.", "Restart into the PC's settings", "firmware")
+    if not s["running"]:
+        return "Ready", WAIT, "Restart, then you are in Fortnite mode.", "Restart into Fortnite mode", "next"
+    if not (s["lockdown"] and s["kexec_off"] and s["bpf"]) or s["other_keys"]:
+        return "Not everything is right yet", BAD, "The red lines show what is missing.", "", ""
+    return ("Everything Fortnite asks for is on", GOOD, "Start it from the Epic Games Launcher. This is a beta from Epic, and FloppaOS is not on their list of tested systems: "
+            "tell us if it still refuses.", "Open Epic Games", "epic")
+
+
+def label(text, grow=0, color=""):
+    q = QLabel(text)
+    q.setWordWrap(True)
+    if grow:
+        f = q.font()
+        f.setPointSize(f.pointSize() + grow)
+        f.setBold(True)
+        q.setFont(f)
+    if color:
+        q.setStyleSheet(f"color: {color}")
+    return q
+
+
+class Window(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Fortnite mode")
+        self.shown = None
+        self.action = self.code = ""
+        box = QVBoxLayout(self)
+        box.setContentsMargins(24, 18, 24, 14)
+        box.setSpacing(12)
+        box.addWidget(label("Fortnite mode", 8))
+        box.addWidget(label("Epic's anti-cheat only lets Fortnite start on a PC that starts in a certain way. This sets it up. Secure Boot on: Fortnite mode. "
+                            "Secure Boot off: the normal FloppaOS. All your apps, games and files are the same in both."))
+        card = QFrame()
+        card.setObjectName("card")
+        card.setStyleSheet("#card { background: #141416; border: 1px solid #2a2a2d; border-radius: 10px }")
+        inner = QVBoxLayout(card)
+        inner.setContentsMargins(18, 14, 18, 14)
+        self.head, self.words, self.secret = label("", 4), label(""), label("", 8, WAIT)
+        self.go, self.off = QPushButton(), QPushButton("Turn off and remove")
+        self.go.clicked.connect(self.press)
+        self.off.clicked.connect(lambda: self.root("off"))
+        row = QHBoxLayout()
+        row.addWidget(self.go)
+        row.addWidget(self.off)
+        row.addStretch(1)
+        for w in (self.head, self.words, self.secret):
+            inner.addWidget(w)
+        inner.addLayout(row)
+        box.addWidget(card)
+        self.grid = QGridLayout()
+        self.grid.setHorizontalSpacing(24)
+        self.grid.setVerticalSpacing(12)
+        self.grid.setColumnStretch(0, 1)
+        box.addLayout(self.grid)
+        box.addStretch(1)
+        foot = label(about())
+        foot.setEnabled(False)
+        box.addWidget(foot)
+        self.said = ""
+        self.work = QProcess(self)
+        self.work.finished.connect(self.done)
+        self.timer = QTimer(self, interval=4000, timeout=self.fill)
+        self.timer.start()
+        self.fill()
+
+    def fill(self):
+        if self.work.state() != QProcess.ProcessState.NotRunning:
+            return
+        try:
+            s = json.loads(subprocess.run([TOOL, "status"], capture_output=True, text=True, timeout=10).stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return
+        if s == self.shown:
+            return
+        self.shown = s
+        head, color, words, button, self.action = step(s)
+        self.head.setText(head)
+        self.head.setStyleSheet(f"color: {color}")
+        self.words.setText(self.said or words)
+        self.said = ""
+        self.secret.setText(f"Code: {self.code}" if self.code and s["own_key"] else "")
+        self.secret.setVisible(bool(self.secret.text()))
+        self.go.setText(button)
+        self.go.setVisible(bool(button))
+        self.off.setVisible(bool(s["on"]) and not s["secure_boot"])
+        while self.grid.count():
+            self.grid.takeAt(0).widget().deleteLater()
+        for i, (name, what, state, c) in enumerate(lines(s)):
+            self.grid.addWidget(label(f"<b>{name}</b><br>{what}"), i, 0)
+            b = QLabel(state)
+            b.setStyleSheet(f"color: {c}")
+            self.grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+
+    def press(self):
+        restart = ["gdbus", "call", "--session", "--dest", "org.kde.Shutdown", "--object-path", "/Shutdown", "--method", "org.kde.Shutdown.logoutAndReboot"]
+        if self.action == "epic":
+            if subprocess.run(["sh", "-c", "command -v epic-games"], capture_output=True).returncode:
+                subprocess.Popen(["floppaos-apps"])
+            else:
+                subprocess.Popen(["epic-games"], start_new_session=True)
+        elif self.action == "restart":
+            subprocess.Popen(restart)
+        elif self.action == "firmware":
+            r = subprocess.run(["busctl", "call", "--allow-interactive-authorization=yes", "org.freedesktop.login1", "/org/freedesktop/login1",
+                                "org.freedesktop.login1.Manager", "SetRebootToFirmwareSetup", "b", "true"], capture_output=True)
+            if r.returncode:
+                self.words.setText("This PC can't open its settings from here. Restart and press Del or F2 instead.")
+            else:
+                subprocess.Popen(restart)
+        else:
+            self.root(self.action)
+
+    def root(self, what):
+        self.asked = what
+        self.go.setEnabled(False)
+        self.off.setEnabled(False)
+        self.head.setText("Working")
+        self.head.setStyleSheet(f"color: {WAIT}")
+        self.words.setText("Downloading and preparing. This takes a few minutes." if what == "on" else "One moment.")
+        self.work.start("pkexec", [TOOL, what])
+        if not self.work.waitForStarted(3000):
+            self.done(1)
+
+    def done(self, code, *_):
+        self.go.setEnabled(True)
+        self.off.setEnabled(True)
+        out = bytes(self.work.readAllStandardOutput()).decode(errors="replace").strip()
+        said = bytes(self.work.readAllStandardError()).decode(errors="replace").strip().splitlines()
+        if code == 0 and self.asked == "forget-key":
+            self.code = out[:4] + " " + out[4:]
+        elif code == 0 and self.asked == "next":
+            self.action = "restart"
+            return self.press()
+        elif code:
+            self.said = "" if code == 126 else "That did not work. " + (said[-1] if said else "Is the internet on?")
+        self.shown = None
+        self.fill()
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("floppaos-fortnite")
+    app.setDesktopFileName("floppaos-fortnite")
+    app.setWindowIcon(QIcon.fromTheme("floppaos-fortnite"))
+    room = app.primaryScreen().availableGeometry()
+    if room.width() >= 1400 and room.height() >= 900:
+        f = app.font()
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        app.setFont(f)
+    w = Window()
+    area = QScrollArea(widgetResizable=True)
+    area.setFrameShape(QScrollArea.Shape.NoFrame)
+    area.setWidget(w)
+    area.setWindowTitle(w.windowTitle())
+    width = min(1100, room.width() - 40)
+    area.resize(width, min(w.layout().totalHeightForWidth(width) + 24, room.height() - 60))
+    area.show()
+    sys.exit(app.exec())
