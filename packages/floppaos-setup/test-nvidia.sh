@@ -10,7 +10,8 @@ cat >"$T/bin/pacman" <<'P'
 case $1 in -Qq) shift; for p; do case " $HAVE " in *" $p "*) ;; *) exit 1 ;; esac; done; exit 0 ;; -Qqo) echo linux-cachyos; exit 0 ;; esac
 echo "$*" >>"$CALLS"; exit "${FAIL:-0}"
 P
-chmod +x "$T/bin/pacman"; export CALLS="$T/calls" FLOPPAOS_WAIT=0
+printf '#!/bin/sh\nprintf "core\\nextra\\n${REPO-multilib}\\n"\n' >"$T/bin/pacman-conf"
+chmod +x "$T/bin/pacman" "$T/bin/pacman-conf"; export CALLS="$T/calls" FLOPPAOS_WAIT=0
 go() { env PATH="$T/bin:$PATH" FLOPPAOS_ROOT="$T/r" HAVE="$1" FAIL="${2:-0}" sh ./nvidia-driver >/dev/null 2>&1; echo $?; }
 card() { FLOPPAOS_ROOT="$T/r" sh ./nvidia-driver --card; }
 new; dev 0 0x1002 0x7590 0x030000;                        is "AMD card" "$(card)" none;            is "AMD: nothing happens" "$(go linux; cat "$T/calls" 2>/dev/null)" 0
@@ -30,4 +31,13 @@ rm "$T/calls"; is "another kernel" "$(go ""; grep -o 'nvidia-open-dkms [a-z-]*' 
 nvidia-open-dkms linux-cachyos-headers"
 new; dev 0 0x10de 0x2882 0x030000; is "no internet: three tries, then again at the next start" "$(go linux 1; wc -l <"$T/calls"; ls "$T/r/var/lib/floppaos")" "1
 3"
+new; dev 0 0x10de 0x2882 0x030000; is "no 32-bit packages: the driver all the same" "$(REPO='' go linux; cat "$T/calls")" "0
+-Syu --needed --noconfirm --noprogressbar --color never nvidia-open nvidia-utils"
+from() { env PATH="$T/bin:$PATH" FLOPPAOS_ROOT="$T/r" HAVE=linux sh ./nvidia-driver --from "$T/r/f" >/dev/null 2>&1; echo $?; }
+new; dev 0 0x10de 0x2882 0x030000; k="$T/r/usr/lib/modules/7.3"; mkdir -p "$T/r/f" "$k/extramodules"; touch "$T/r/f/a.pkg.tar.zst" "$k/vmlinuz" "$k/extramodules/nvidia.ko.zst"
+is "from the USB stick, no restart needed" "$(from; sed "s|$T||" "$T/calls"; cat "$T/r/var/lib/floppaos/nvidia"; ls "$T/r/run")" "0
+-U --needed --noconfirm --noprogressbar --color never /r/f/a.pkg.tar.zst
+installed 2882"
+rm "$k/extramodules/nvidia.ko.zst" "$T/r/var/lib/floppaos/nvidia"; is "a driver for another kernel is not called installed" "$(from; ls "$T/r/var/lib/floppaos")" 1
+new; dev 0 0x1002 0x7590 0x030000; mkdir "$T/r/f"; touch "$T/r/f/a.pkg.tar.zst"; is "from the stick with an AMD card: nothing" "$(from; cat "$T/calls" 2>/dev/null)" 0
 exit $bad

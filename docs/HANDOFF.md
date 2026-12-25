@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.5.11, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
+Everything planned is released (FloppaOS 0.6.1, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether
@@ -15,9 +15,11 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
+- **NVIDIA (0.6.0).** The image carries the driver's packages (`iso/build.sh`, 465 MB, `/usr/share/floppaos/nvidia`), the installer
+  installs them when there is a card (`installer/target-cleanup.sh`, `nvidia-driver --from`); `floppaunpack` leaves them out on other
+  PCs. Cards put in later: `floppaos-nvidia.service` with internet. Secure Boot: Arch's kernel loads unsigned modules (no
+  MODULE_SIG_FORCE, no automatic lockdown), so the driver should work with it; not tried. The graphics page, Game Mode (NVML), the PC check and
+  the Windows app know NVIDIA. Tested in `iso.yml` with a pretend RTX 4060 and the real packages. **No real NVIDIA card seen yet.**
+  To release: branch `release-0.6.0` has README, website, guide, llms.txt and release notes ready; it needs the public image's
+  checksum. Before that: one real card (PC check report, a game, sleep and wake up). Later: VRR / HDR, the graphics page's DLSS, cards before GTX 16.
 - Floppa Files (0.5.10): `packages/floppaos-files`, source and website in the repo `floppa-files`, folder `app` (its README says how to release). Default for folders: `packages/floppaos-notepad/mimeapps.list`; taskbar and Win+E for existing users: `floppaos-user-defaults`, `files-1`.
-- NVIDIA, first step (0.5.9): `packages/floppaos-setup/nvidia-driver`, `floppaos-nvidia.service`, `floppaos-nvidia.conf`, and `modprobe.blacklist` in `iso/build.sh`.
-  Tested: the image starts to the desktop in a virtual PC with its graphics driver kept out; the driver step with Arch's real packages
-  and a made-up RTX 4060 (the driver fits the kernel). **No real NVIDIA card seen yet.** The public image 0.4.0 does NOT have it (a card may stay
-  black there): the README and the website keep saying "AMD only" until a public image with it is out. Next: the first real card's
-  PC check report, then VRR / HDR, the Game Mode page and the AMD page on NVIDIA, cards before GTX 16.

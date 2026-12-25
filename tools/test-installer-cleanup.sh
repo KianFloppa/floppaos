@@ -20,7 +20,7 @@ WORK="$(realpath "${WORK}")"
 T="${WORK}/target"
 
 cleanup_mounts() {
-  for m in run dev/pts dev sys proc; do mountpoint -q "${T}/${m}" && umount -l "${T}/${m}"; done
+  for m in run dev/pts dev sys/bus/pci/devices sys proc; do mountpoint -q "${T}/${m}" && umount -l "${T}/${m}"; done
   mountpoint -q "${T}" && umount -l "${T}"
   return 0
 }
@@ -58,6 +58,11 @@ Section "InputClass"
 EndSection
 CONF
 echo 'KEYMAP=de-latin1-nodeadkeys' > "${T}/etc/vconsole.conf"
+
+# A pretend RTX 4060, so the driver from the image is really installed (without internet: only from its files)
+mkdir -p "${WORK}/pci/0000:01:00.0"; for f in vendor:0x10de device:0x2882 class:0x030000; do echo "${f#*:}" > "${WORK}/pci/0000:01:00.0/${f%%:*}"; done
+mount --bind "${WORK}/pci" "${T}/sys/bus/pci/devices"
+mapfile -t nvfiles < <(find "${T}/usr/share/floppaos/nvidia" -name '*.pkg.tar.zst' -printf '%f\n'); printf 'driver file: %s\n' "${nvfiles[@]}"
 
 echo "== Running installer/target-cleanup.sh inside the copy"
 install -Dm755 "${ROOT}/installer/target-cleanup.sh" "${T}/usr/lib/floppaos-installer/target-cleanup"
@@ -243,6 +248,16 @@ check "mkinitcpio's pacman hook is not switched off" absent /etc/pacman.d/hooks/
 for p in mkinitcpio-archiso memtest86+ livecd-sounds; do
   check "live-only package ${p} removed" bash -c "! chroot '${T}' pacman -Q '${p}'"
 done
+kernel="$(find "${T}/usr/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz -printf '%h\n' | head -n1)"; kernel="${kernel##*/}"
+check "NVIDIA card: its driver and the part for 32-bit games are installed" in_target pacman -Q nvidia-open nvidia-utils lib32-nvidia-utils
+check "NVIDIA card: every package has what it needs" in_target pacman -Dk
+check "NVIDIA card: the driver fits the kernel" bash -c "[ \"\$(chroot '${T}' modinfo -k '${kernel}' -F vermagic nvidia | cut -d' ' -f1)\" = '${kernel}' ]"
+check "NVIDIA card: the driver loads by itself for this card" bash -c "chroot '${T}' modprobe -S '${kernel}' -R pci:v000010DEd00002882sv00001043sd00000001bc03sc00i00 | grep -qx nvidia"
+check "NVIDIA card: its firmware is there" bash -c "ls '${T}'/usr/lib/firmware/nvidia/*/gsp_ga10x.bin*"
+check "NVIDIA card: Vulkan for 64 and 32 bit" bash -c "ls '${T}'/usr/share/vulkan/icd.d/nvidia_icd*.json && ls '${T}'/usr/lib/libGLX_nvidia.so.0 '${T}'/usr/lib32/libGLX_nvidia.so.0"
+check "NVIDIA card: noted, no second installation at the first start" grep -qx 'installed 2882' "${T}/var/lib/floppaos/nvidia"
+check "NVIDIA card: the installer's files are gone" absent /usr/share/floppaos/nvidia
+check "NVIDIA card: only such PCs get the files" bash -c "grep -q wants_nvidia '${T}/usr/lib/floppaos-installer/calamares-modules/floppaunpack/main.py'"
 check "Plasma keyboard layout is de (nodeadkeys)" bash -c "grep -q '^LayoutList=de$' '${T}/etc/xdg/kxkbrc' && grep -q '^VariantList=nodeadkeys$' '${T}/etc/xdg/kxkbrc'"
 check "host name kept" grep -qx tester-floppaos "${T}/etc/hostname"
 check "installer shows the \"Before you start\" page (no warranty, back up first) right after the welcome page" bash -c "grep -A1 '^ *- welcome\$' '${T}/etc/calamares/settings.conf' | grep -q '^ *- notesqml@beforeyoustart\$' && grep -q 'no warranty' '${T}/etc/calamares/branding/floppaos/before-you-start.qml'"
@@ -265,6 +280,7 @@ check "the image's tools sign and verify its kernel (sbsign, sbverify, openssl)"
 check "mokutil is installed" test -x "${T}/usr/bin/mokutil"
 if [ "${WITH_INITRAMFS}" = "--initramfs" ]; then
   check "boot image built" test -s "${T}/boot/initramfs-linux.img"
+  check "boot image without the open NVIDIA driver" bash -c "! chroot '${T}' lsinitcpio /boot/initramfs-linux.img | grep -E '/nouveau\.ko'"
 fi
 
 echo

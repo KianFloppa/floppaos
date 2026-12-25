@@ -66,3 +66,18 @@ game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 2; kill -9 
 echo find > "$R/etc/floppaos/gpu-tuning"; echo "7 10" > "$F/tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"next_mv":[0-9]*' | tr '\n' ' ')" '"mode":"power" "next_mv":50 '
 "$T/gm" tune off; is "off leaves nothing" "$(ls "$R/etc/modprobe.d" "$F" | grep -c amdgpu)" 0; game 78 6000; sleep 1.2
 kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"
+# An NVIDIA card: its numbers come from the driver's library (here a made-up one), next to the processor's own graphics
+cat > "$T/nvml.c" <<'C'
+int nvmlInit_v2(void) { return 0; } int nvmlShutdown(void) { return 0; }
+int nvmlDeviceGetHandleByIndex_v2(unsigned i, void **d) { *d = (void *)0x1234567890; return i; }
+static int ok(void *d) { return d != (void *)0x1234567890; }
+int nvmlDeviceGetUtilizationRates(void *d, unsigned *u) { u[0] = 77; u[1] = 40; return ok(d); }
+int nvmlDeviceGetTemperature(void *d, unsigned k, unsigned *t) { *t = 66; return ok(d) || k; }
+int nvmlDeviceGetClockInfo(void *d, unsigned k, unsigned *c) { *c = 2500; return ok(d) || k; }
+int nvmlDeviceGetPowerUsage(void *d, unsigned *p) { *p = 140500; return ok(d); }
+C
+gcc -shared -fPIC -o "$T/nvml.so" "$T/nvml.c"; mkdir -p "$R/sys/module/nvidia"; rm -rf "$R/proc/78"
+FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; game 90 9000; sleep 8
+is "NVIDIA: load, heat, clock and power during the game" "$("$T/gm" status | grep -o '"last":{[^}]*}' | grep -oE '"(gpu|gpu_hot|mhz|watts)":[0-9]*' | tr '\n' ' ')" '"gpu":77 "gpu_hot":66 "mhz":2500 "watts":140 '
+kill $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML=/none "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; rm -r "$R/proc/90"; game 91 9100; sleep 1.2; is "NVIDIA without its library: Game Mode works all the same" "$(split)" 0
+kill $gm

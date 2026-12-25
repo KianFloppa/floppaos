@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AMD graphics: which card and driver this PC has, whether Anti-Lag 2 is there, and the newest FSR for games.
+"""Graphics card (AMD and NVIDIA): which card and driver this PC has, whether Anti-Lag 2 is there, and the newest FSR for games.
 
 Newest FSR: games with FSR 3.1 or 4 load AMD's upscaler from a driver file that only Windows has. GE-Proton (a build of Steam's
 Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when PROTON_FSR4_UPGRADE=1 is set. The switch
@@ -44,6 +44,9 @@ TOOL = "FloppaOS-GE-Proton"
 TITLE = "GE-Proton, newest (FloppaOS)"
 API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
 FINALS = "2073850"
+# how a line is doing: green, yellow, red; None only informs
+GOOD, BETTER, BAD = "good", "better", "bad"
+COLOR = {GOOD: "color: #3ddc84", BETTER: "color: #f5c542", BAD: "color: #ff5c5c", None: "color: #a0a0a8"}
 SPACE = 3 * 1024 ** 3   # download plus unpacked
 
 
@@ -89,6 +92,28 @@ def card():
         if best is None or c["own"] and not best["own"]:   # the graphics card before the one inside the processor
             best = c
     return best
+
+
+def nvidia():
+    """The rows for an NVIDIA card, [] without one"""
+    kind, _, _ = out(os.environ.get("FLOPPAOS_NVIDIA", "/usr/lib/floppaos/nvidia-driver"), "--card").strip().partition(" ")
+    if kind not in ("new", "old"):
+        return []
+    text = out("vulkaninfo") if "FLOPPAOS_VULKANINFO" not in os.environ else Path(os.environ["FLOPPAOS_VULKANINFO"]).read_text()
+    for part in re.split(r"^GPU\d+:$", text, flags=re.M):
+        name, driver = re.search(r"deviceName\s*=\s*(.+)", part), re.search(r"driverInfo\s*=\s*([\d.]+)", part)
+        if name and driver and re.search(r"driverID\s*=\s*DRIVER_ID_NVIDIA_PROPRIETARY", part):
+            return [("Graphics card", name[1].strip(), "Found", GOOD),
+                    ("Driver", "The newest one comes with Update FloppaOS.", f"NVIDIA {driver[1]}", GOOD),
+                    ("DLSS", "Games that have it show it in their own settings.", "Ready", GOOD)]
+    if kind == "old":
+        return [("Graphics card", "NVIDIA, older than GTX 16.", "Found", None),
+                ("Driver", "NVIDIA's current driver no longer supports this card. The desktop works, games will not run well.", "Too old", BAD)]
+    there = bool(out("pacman", "-Qq", "nvidia-utils").strip())
+    return [("Graphics card", "NVIDIA", "Found", GOOD),
+            ("Driver", "Installed, but not running yet. Restart the PC once. If this stays, run Update FloppaOS" if there
+             else "Not installed yet. Connect the PC to the internet and restart it. You get a message when it is done",
+             "Restart needed" if there else "Not there yet", BETTER)]
 
 
 # ---------- Steam ----------
@@ -382,7 +407,7 @@ def old_mark():
 
 
 ONCE = "floppaos-show-fsr-once"
-SETTINGS = """# written by floppaos-amd (AMD graphics in System Settings)
+SETTINGS = """# written by floppaos-amd (Graphics card in System Settings)
 import os
 import sys
 user_settings = {'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '0'}
@@ -431,7 +456,7 @@ def move_mark():
 
 def write_env():
     ENV.parent.mkdir(parents=True, exist_ok=True)
-    ENV.write_text("# written by floppaos-amd (AMD graphics in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
+    ENV.write_text("# written by floppaos-amd (Graphics card in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
 
 
 def timer(on):
@@ -560,10 +585,6 @@ def left_over():
         remember(antilag=None)
 
 
-GOOD, BETTER, BAD = "good", "better", "bad"
-COLOR = {GOOD: "color: #3ddc84", BETTER: "color: #f5c542", BAD: "color: #ff5c5c", None: "color: #a0a0a8"}
-
-
 def finals_rows():
     """[(title, text, state, how good)] for THE FINALS"""
     d = finals()
@@ -588,9 +609,11 @@ def finals_rows():
 
 def facts():
     """[(title, text, state, how good)]"""
+    if n := nvidia():
+        return n
     c = card()
     if not c:
-        return [("Graphics card", "No AMD graphics card found.", "Missing", BAD)]
+        return [("Graphics card", "No AMD or NVIDIA graphics card found.", "Missing", BAD)]
     rows = [("Graphics card", c["name"], "Found", GOOD),
             ("Driver", "The newest one comes with Update FloppaOS.", f"Mesa {c['mesa']}", GOOD),
             ("Anti-Lag 2", "The driver can do it. Each game has its own switch." if c["antilag"] else "Missing in this driver. Run Update FloppaOS.",
@@ -707,7 +730,7 @@ def window():
     class Window(QWidget):
         def __init__(self):
             super().__init__()
-            self.setWindowTitle("AMD graphics")
+            self.setWindowTitle("Graphics card")
             self.work = None
             self.shown = None
             box = QVBoxLayout(self)
@@ -715,7 +738,7 @@ def window():
             box.setSpacing(12)
             top = QHBoxLayout()
             self.verdict = line("", 2, wrap=False)
-            top.addWidget(line("AMD graphics", 8, wrap=False))
+            top.addWidget(line("Graphics card", 8, wrap=False))
             top.addStretch(1)
             top.addWidget(self.verdict)
             box.addLayout(top)
@@ -795,14 +818,14 @@ def window():
 
         def fill(self):
             c, on, rows = card(), is_on(), facts()
-            can = bool(c and (c["series"] is None or c["series"] >= 2))
+            can = bool(c and not nvidia() and (c["series"] is None or c["series"] >= 2))
             self.pc.setVisible(True)
             self.pc.table(rows)
             for w in (self.fsr, self.about):
                 w.setVisible(can)
             self.fsr.setChecked(on)
 
-            game, lag, runs = finals_rows(), antilag(), finals_runs()
+            game, lag, runs = (finals_rows(), antilag(), finals_runs()) if can else ([], None, False)
             self.finals.setVisible(bool(game) or lag is not None)
             self.finals.table(game)
             self.lag.setChecked(bool(lag))

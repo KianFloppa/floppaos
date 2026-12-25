@@ -89,9 +89,10 @@ jobs:
           bsdtar -xOf out/*.iso arch/pkglist.x86_64.txt > report/packages.txt || echo 'package list not found' > report/packages.txt
           # Packages with their source package and licences, for the source code offer (docs/source-code.md)
           bsdtar -xOf out/*.iso arch/x86_64/airootfs.sfs > /tmp/airootfs.sfs
-          unsquashfs -q -d /tmp/pkgdb /tmp/airootfs.sfs var/lib/pacman/local > /dev/null
+          unsquashfs -q -d /tmp/pkgdb /tmp/airootfs.sfs var/lib/pacman/local usr/share/floppaos/nvidia > /dev/null
           rm -f /tmp/airootfs.sfs
-          python3 tools/list-iso-packages.py /tmp/pkgdb/var/lib/pacman/local report
+          python3 tools/list-iso-packages.py /tmp/pkgdb/var/lib/pacman/local report /tmp/pkgdb/usr/share/floppaos/nvidia
+          grep -q '^nvidia-open' report/sources.tsv
           rm -rf /tmp/pkgdb
           tail -n 200 build.log > report/build-log-tail.txt
           cat report/files.txt report/sha256.txt

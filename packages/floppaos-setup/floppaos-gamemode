@@ -116,6 +116,27 @@ def last_game(last):
     return out
 
 
+def nvidia_check():
+    """Resizable BAR and the slot of an NVIDIA card, from the system's own list of parts"""
+    for card in sorted(SYS.glob("bus/pci/devices/*")):
+        try:
+            if (card / "vendor").read_text().strip() != "0x10de" or not (card / "class").read_text().startswith("0x03"):
+                continue
+            window = (card / "resource1").stat().st_size   # how much video memory the processor sees at once
+        except OSError:
+            continue
+        # without Resizable BAR it is 256 MB on every card
+        out = [("Resizable BAR", "The processor reaches the whole video memory at once.", "On", GOOD) if window > 256 << 20 else
+               ("Resizable BAR", "Free FPS in many games on RTX 30 and newer. Turn on \"Above 4G Decoding\" and \"Resizable BAR\" in the BIOS.", "Off", BETTER)]
+        lanes = number(card / "current_link_width")
+        if 0 < lanes < 8 <= number(card / "max_link_width"):
+            out.append(("Graphics card slot", f"The card only has {lanes} lanes there. Put it into the top long slot and push it in fully.", "Slow", BAD))
+        elif lanes:
+            out.append(("Graphics card slot", f"Connected with {lanes} lanes.", "OK", GOOD))
+        return out
+    return []
+
+
 def speed_check(s, screens):
     """[(title, what, state, good)]: only what this PC tells for sure"""
     out = []
@@ -139,6 +160,8 @@ def speed_check(s, screens):
             out.append(("Graphics card slot", f"The card only has {lanes} lanes there. Put it into the top long slot and push it in fully.", "Slow", BAD))
         elif lanes:
             out.append(("Graphics card slot", f"Connected with {lanes} lanes.", "OK", GOOD))
+    else:
+        out += nvidia_check()
     ram = [m for m in s.get("ram", []) if m[2]]
     if ram:
         kind, can, now = ram[0]

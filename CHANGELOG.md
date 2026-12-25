@@ -7,11 +7,19 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
-## 0.5.11 (2026-12-25)
+## 0.6.1 (2026-12-25)
 
 - AMD graphics: a switch for Anti-Lag 2 in THE FINALS. It changes one line in the file the game's own menu writes; during a match it waits until the game is closed. A file locked by FINALS DATA is left alone.
 - AMD graphics: the FSR version on screen is shown for one start of a game and then gone by itself. Before, it stayed until it was switched off and the game was started again. Whoever has it on now gets rid of it with this update, at the next start of the game.
 - AMD graphics: side by side, green, yellow or red, one verdict at the top, and which upscaling THE FINALS uses.
+
+## 0.6.0 (2026-12-25)
+
+- **NVIDIA graphics cards (GTX 16, RTX 20 and newer).** The installer puts NVIDIA's own driver on the PC, without internet, so it works from the first start. PCs with an AMD card get none of it. Checked with a pretend card and the real driver; reports from real cards are welcome.
+- "AMD graphics" is now "Graphics card": it also shows an NVIDIA card, its driver, and what to do when the driver is missing.
+- Game Mode also shows load, heat, clock and power of an NVIDIA card, whether Resizable BAR is on, and whether the card sits in a slow slot.
+- The PC check knows NVIDIA cards.
+- FloppaOS updates no longer build the boot image each time (since 0.5.9): faster updates.
 
 ## 0.5.10 (2026-12-25)
 

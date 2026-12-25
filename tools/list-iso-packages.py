@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """List the packages inside a FloppaOS image, for the source code offer (docs/source-code.md).
 
-Usage: list-iso-packages.py LOCAL_DB OUT_DIR
+Usage: list-iso-packages.py LOCAL_DB OUT_DIR [PACKAGE_FILES]
   LOCAL_DB  the image's pacman database folder (var/lib/pacman/local, unpacked from airootfs.sfs)
   OUT_DIR   gets two files:
     packages.tsv  one line per installed package: name, version, source package (pkgbase), licences
     sources.tsv   one line per source package: pkgbase, version, licences, where its source is
                   ("floppaos" = this repository, "arch" = Arch Linux's packaging repository + upstream)
+  PACKAGE_FILES  folder with package files that lie on the image without being installed (NVIDIA's driver)
 
 SPDX-License-Identifier: GPL-3.0-or-later
 """
+import glob
 import os
 import re
+import subprocess
 import sys
 
 # FloppaOS's own packages: their source is this repository (packages/<name>/PKGBUILD).
@@ -33,17 +36,26 @@ def read_desc(path):
     return fields
 
 
+def read_file(path):
+    """The same fields from a package file"""
+    fields, names = {}, {"pkgname": "NAME", "pkgbase": "BASE", "pkgver": "VERSION", "license": "LICENSE"}
+    for line in subprocess.run(["bsdtar", "-xOf", path, ".PKGINFO"], capture_output=True, text=True, check=True).stdout.splitlines():
+        key, _, value = line.partition(" = ")
+        if key in names:
+            fields.setdefault(names[key], []).append(value)
+    return fields
+
+
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         sys.exit(__doc__)
     db, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     pkgs, bases = [], {}
-    for entry in sorted(os.listdir(db)):
-        desc = os.path.join(db, entry, "desc")
-        if not os.path.isfile(desc):
-            continue
-        d = read_desc(desc)
+    found = [read_desc(f) for f in sorted(glob.glob(os.path.join(glob.escape(db), "*", "desc")))]
+    if len(sys.argv) == 4:
+        found += [read_file(f) for f in sorted(glob.glob(os.path.join(glob.escape(sys.argv[3]), "*.pkg.tar.zst")))]
+    for d in found:
         name, ver = d["NAME"][0], d["VERSION"][0]
         base = d.get("BASE", [name])[0]
         lic = " ".join(d.get("LICENSE", [])) or "unknown"

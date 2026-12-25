@@ -17,6 +17,17 @@ import libcalamares
 IMAGES = ("/run/archiso/copytoram/airootfs.sfs", "/run/archiso/bootmnt/arch/x86_64/airootfs.sfs")
 # Mounted from the live system or the EFI partition, empty in the image
 SKIP = ("dev", "proc", "sys", "run", "boot/efi")
+# The driver files for NVIDIA cards (465 MB), installed and deleted again by the step "Preparing FloppaOS" (target-cleanup)
+NVIDIA = "usr/share/floppaos/nvidia"
+
+
+def wants_nvidia():
+    """Is there a card that driver is for? When that is not clear, the files are copied."""
+    try:
+        r = subprocess.run(["/usr/lib/floppaos/nvidia-driver", "--card"], capture_output=True, text=True, timeout=20)
+        return r.returncode != 0 or r.stdout.startswith("new")
+    except (OSError, subprocess.TimeoutExpired):
+        return True
 
 
 def pretty_name():
@@ -33,7 +44,8 @@ def run():
     for folder in SKIP:
         os.makedirs(os.path.join(root, folder), exist_ok=True)
 
-    command = ["unsquashfs", "-f", "-percentage", "-d", root, "-excludes", image, *SKIP]
+    skip = SKIP if wants_nvidia() else (*SKIP, NVIDIA)
+    command = ["unsquashfs", "-f", "-percentage", "-d", root, "-excludes", image, *skip]
     with tempfile.TemporaryFile("w+") as errors:
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors, text=True) as process:
             for line in process.stdout:
