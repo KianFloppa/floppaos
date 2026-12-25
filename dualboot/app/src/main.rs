@@ -593,7 +593,7 @@ impl App {
 fn graphics_note(gpus: &[String]) -> Option<(&'static str, &'static str)> {
     let nvidia: Vec<_> = gpus.iter().filter(|g| g.contains("NVIDIA") || g.contains("GeForce")).collect();
     if nvidia.iter().any(|g| g.contains("RTX") || g.contains("GTX 16")) {
-        return Some(("NVIDIA support is new", "The installer puts NVIDIA's driver on FloppaOS by itself. Your card is supported, but FloppaOS has not been tried on many NVIDIA PCs yet."));
+        return Some(("NVIDIA support is new", "The installer puts NVIDIA's driver on FloppaOS by itself. Your card should work, but FloppaOS has not been tested on a real NVIDIA card yet."));
     }
     if !nvidia.is_empty() {
         return Some(("This NVIDIA card may be too old", "FloppaOS supports NVIDIA from GTX 16 and RTX 20 on. With older cards the desktop works, but games will not run well."));

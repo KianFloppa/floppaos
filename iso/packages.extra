@@ -52,6 +52,7 @@ floppaos-notepad
 floppaos-media
 # the rest of the apps FloppaOS comes with (2026-12-23); the task manager is our own
 floppaos-task-manager
+floppaos-files
 floppaos-launcher
 floppaos-chat
 floppaos-mouse
