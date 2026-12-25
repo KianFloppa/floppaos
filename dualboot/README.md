@@ -54,6 +54,7 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 | `app/src/payload.rs`, `iso.rs` | what goes on the installer partition; reading the ISO |
 | `app/src/download.rs` | download and checksum; **the FloppaOS version is set here** |
 | `app/src/main.rs` | the window (`--demo setup`, `confirm`, `manage` ... shows a page with made-up data) |
+| `app/src/check.rs` | is the drive free of errors? If Windows cannot check it while running: a check at the next start |
 | `app/src/mft.rs` | moves the file list ($Mft) to the front of the drive when it keeps Windows from making the drive smaller |
 | `overlay/` | what changes in the live system |
 

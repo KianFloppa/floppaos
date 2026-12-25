@@ -1,7 +1,7 @@
 //! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
 //! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
 #![cfg(windows)]
-use dualboot::{disk, efi, mft, pagefile, steps, GIB, MIB};
+use dualboot::{check, disk, efi, mft, pagefile, steps, GIB, MIB};
 use std::path::Path;
 
 fn hash(file: &str) -> String {
@@ -15,6 +15,23 @@ fn virtual_disk() {
     // The normal search must never offer a virtual or USB disk
     assert!(disk::probe(None).unwrap().drives.iter().all(|x| x.disk != n));
     whole_way_and_back(n, "T");
+}
+
+/// The mark for a check at the next start is set, counts only after a check, and the check takes it away.
+#[test]
+#[ignore]
+fn check_at_next_start() {
+    let dir = std::env::temp_dir().join("floppa-check-test");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!check::marked("T").unwrap() && !check::done_at_start(&dir, "T", check::now() + 5));
+    check::at_next_start(&dir, "T").unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    let started = check::now(); // as if the PC was started now
+    assert!(check::marked("T").unwrap() && !check::done_at_start(&dir, "T", started));
+    println!("{}", disk::powershell("[string](Repair-Volume -DriveLetter T -OfflineScanAndFix)").unwrap());
+    assert!(!check::marked("T").unwrap() && check::done_at_start(&dir, "T", started));
+    assert!(!check::done_at_start(&dir, "T", started - 60)); // not started since
+    no_errors("T");
 }
 
 /// The file list is put near the end of the drive, where Windows leaves it when shrinking, and moved away again.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! FloppaOS Dual Boot: everything except the window (src/main.rs). See ../README.md.
 pub mod awake;
+pub mod check;
 pub mod disk;
 pub mod download;
 pub mod efi;

@@ -17,6 +17,10 @@ on:
         description: 'Put this version on floppaos.pages.dev/download/ when all tests pass'
         type: boolean
         default: false
+      quick:
+        description: 'Skip the long tests (whole download, installation). Only when that code did not change; the push to main runs them'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,7 +77,7 @@ jobs:
       - name: Test
         env:
           FLOPPA_NO_MANIFEST: '1'
-        run: cargo test --locked -- --include-ignored --nocapture --test-threads=1
+        run: cargo test --locked -- --include-ignored --nocapture --test-threads=1 ${{ inputs.quick && '--skip virtual_disk --skip page_file' || '' }}
       # Built as version 0.0.1 without the admin question, the app has to find, check and put in place the version on the website
       - name: The app updates itself
         shell: pwsh
@@ -98,6 +102,7 @@ jobs:
 
   # The whole installation next to a stand-in Windows, in a virtual PC with hardware acceleration (dualboot/test/)
   install:
+    if: ${{ !inputs.quick }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -127,7 +132,7 @@ jobs:
 
   # Only by hand: the tested .exe goes to the public folder release/ of the R2 bucket (functions/download/)
   publish:
-    if: inputs.publish
+    if: ${{ inputs.publish && needs.windows.result == 'success' && (needs.install.result == 'success' || inputs.quick) && !cancelled() }}
     needs: [windows, install]
     runs-on: ubuntu-latest
     steps:

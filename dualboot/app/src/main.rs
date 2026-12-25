@@ -3,7 +3,7 @@
 //! The window. All work happens in a second thread; this side only shows it.
 use dualboot::disk::{self, Drive, Pc};
 use dualboot::steps::{self, State};
-use dualboot::{download, mft, pagefile, progress, update, GIB, VERSION};
+use dualboot::{check, download, mft, pagefile, progress, update, GIB, VERSION};
 use eframe::egui::{self, vec2, Align, Color32, CornerRadius, FontId, Layout, RichText, Stroke, Ui};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
@@ -170,6 +170,7 @@ impl App {
                 self.state = Some(State { ready: true, letter: "C".into(), live: Some(Default::default()), ..Default::default() });
                 Page::Manage
             }
+            "check" => Page::Failed("Windows could not check drive C: while it is running (The scan failed). Nothing was changed.".into()),
             "remove" => Page::ConfirmRemove,
             "fix" => Page::ConfirmPagefile,
             _ => Page::Setup,
@@ -740,12 +741,29 @@ impl eframe::App for App {
                         let e = e.clone();
                         card(ui, |ui| {
                             ui.label(RichText::new("That did not work").size(18.0).color(RED));
-                            ui.label(e);
+                            ui.label(&e);
                             ui.label("Windows still starts as usual. Go back to see what can be undone.");
                         });
-                        if button(ui, "Back", true, true) {
-                            self.check(ctx);
+                        let helps = check::helps(&e);
+                        if helps.is_some() {
+                            card(ui, |ui| {
+                                ui.label(RichText::new("What helps: a check while the PC starts").size(18.0).color(ORANGE));
+                                ui.label("1.  Save your work and click the button. The PC restarts.");
+                                ui.label("2.  Before Windows starts, it checks the drive and repairs it if needed. Do not press a key and do not switch the PC off. It often takes a few minutes, on a big or slow drive longer.");
+                                ui.label("3.  Open this app again and go on where you stopped.");
+                            });
                         }
+                        ui.horizontal(|ui| {
+                            if button(ui, "Back", helps.is_none(), true) {
+                                self.check(ctx);
+                            }
+                            if let Some(letter) = helps {
+                                if button(ui, "Restart and check the drive", true, true) && !self.demo {
+                                    let r = check::at_next_start(&steps::folder(), &letter).and_then(|()| disk::restart(false));
+                                    self.notice = r.err().map(|e| format!("{e:#}"));
+                                }
+                            }
+                        });
                     }
                 }
             });

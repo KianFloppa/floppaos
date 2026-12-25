@@ -2,7 +2,7 @@
 //! The plan (where each partition goes), the steps that carry it out, and the way back.
 //! Every step is written to a state file first, so a crash or power cut in between can still be undone.
 use crate::disk::{self, Drive, Part, Pc};
-use crate::{download, efi, mft, pagefile, payload, GIB, MIB};
+use crate::{check, download, efi, mft, pagefile, payload, GIB, MIB};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -111,7 +111,7 @@ pub fn no_room(d: &Drive) -> String {
 
 /// Moves the file list in front of everything FloppaOS could get. The drive is checked for errors first.
 pub fn move_file_list(d: &Drive) -> Result<u64> {
-    disk::check_filesystem(&d.letter)?;
+    check::filesystem(&d.letter)?;
     let moved = mft::move_to_front(&d.letter, d.size.saturating_sub(d.free) + KEEP_FREE)?;
     ensure!(moved > 0, "Windows keeps the start of its file list in place, and here that alone is in the way. This drive cannot be made smaller from Windows. Nothing was changed.");
     Ok(moved)
@@ -184,7 +184,7 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, pause: Vec<String>, 
     };
 
     say("Checking the drive for errors. This can take a few minutes", 0.0);
-    disk::check_filesystem(&d.letter)?;
+    check::filesystem(&d.letter)?;
 
     say("Making room next to Windows", 0.0);
     let mut s = State {
