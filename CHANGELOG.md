@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.5.11 (2026-12-25)
+
+- AMD graphics: a switch for Anti-Lag 2 in THE FINALS. It changes one line in the file the game's own menu writes; during a match it waits until the game is closed. A file locked by FINALS DATA is left alone.
+- AMD graphics: the FSR version on screen is shown for one start of a game and then gone by itself. Before, it stayed until it was switched off and the game was started again. Whoever has it on now gets rid of it with this update, at the next start of the game.
+- AMD graphics: side by side, green, yellow or red, one verdict at the top, and which upscaling THE FINALS uses.
+
 ## 0.5.10 (2026-12-25)
 
 - **Floppa Files** (`floppaos-files` 0.1.0), our own file manager in Rust, also for Windows: https://floppafilemanager.pages.dev. It opens folders, answers "Show in folder" of browsers and Steam, takes Dolphin's place in the taskbar and on Win+E. Dolphin stays installed for network addresses and phones.
