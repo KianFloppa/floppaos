@@ -5,8 +5,8 @@ menu, pure-black colours for OLED screens, and **Floppa Setup**, which installs 
 games.
 
 <!--gen status-->**Newest version: 0.6.1** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
-Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `72f1eb24a5dfb3da1a6e13ae7aa9e19148ca995f1ca7d09b09cc24387ff82200`<!--/gen-->); release notes:
-<!--gen iso-->[0.4.0](https://github.com/KianFloppa/floppaos/releases/tag/v0.4.0)<!--/gen-->; source code of every
+Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `959d51278edd2345b792fb88d51277f8317d4f7b181f1f964fbb548a8dced1fa`<!--/gen-->); release notes:
+<!--gen iso-->[0.6.0](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.0)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).
 
 > **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and not yet tested on a real card. Intel comes later.**
