@@ -15,7 +15,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
-- Public since 25 December: image 0.6.0 and Dual Boot 0.1.14 (moves `$Mft` out of the way, shows the graphics card, button for updates). Windows Defender deleted 0.1.12 on one PC; `defender-check.yml` (branch `defender-check`) finds nothing. Signing: SignPath Foundation, not applied for yet. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
+- Public since 25 December: image 0.6.0 and Dual Boot 0.1.15 (moves `$Mft` out of the way, shows the graphics card, button for updates). Windows Defender deleted 0.1.12 on one PC; `defender-check.yml` (branch `defender-check`) finds nothing. Signing: SignPath Foundation, not applied for yet. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
 - **Problem reports (Dual Boot 0.1.15).** People can send one with a button. They are in the private R2 bucket `floppaos-iso`, folder `reports/<day>/<number>.txt`, 30 days. Read them with the Cloudflare tools when somebody names a number.
 - **NVIDIA (0.6.0).** The image carries the driver's packages (`iso/build.sh`, 465 MB, `/usr/share/floppaos/nvidia`), the installer
   installs them when there is a card (`installer/target-cleanup.sh`, `nvidia-driver --from`); `floppaunpack` leaves them out on other
