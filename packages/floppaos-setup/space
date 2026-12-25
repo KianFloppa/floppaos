@@ -520,6 +520,18 @@ def boot_from(root):
     run("sync")
 
 
+def differences():
+    """What differs between the system and its copy. Left out: what running services write all the time, and their private
+    temporary folders, which come and go with each service."""
+    r = subprocess.run(["rsync", "-aHAXn", "--one-file-system", "--numeric-ids", "--delete", "--exclude=/lost+found",
+                        "--exclude=/system-update", "--exclude=/var/log", "--exclude=/var/lib/systemd", "--exclude=/run",
+                        "--exclude=/tmp/*", "--exclude=/var/tmp/systemd-private-*", "--out-format=%i %n", f"{OLD}/", f"{NEW}/"],
+                       capture_output=True, text=True, errors="replace", env=ENV)
+    if r.returncode not in (0, 24):   # no answer is not "the same"
+        raise Stop("The copy could not be compared with the original: " + r.stderr.strip()[-200:])
+    return [l for l in r.stdout.splitlines() if l.startswith((">f", "*deleting", "cL"))]
+
+
 def move():
     """Runs instead of the desktop at the start after start(). Whatever goes wrong: the old copy still starts."""
     if not TRIGGER.is_symlink() or os.readlink(TRIGGER) != str(STATE):
@@ -542,16 +554,19 @@ def move():
             screen = threading.Thread(target=show_comparing, args=(done,), daemon=True)
             screen.start()
             try:
-                copy(0, 100, "--checksum")   # compares the content of every file
+                copy(0, 100, "--checksum", ok=(0, 24))   # compares the content of every file; 24: one went away meanwhile
             finally:
                 done.set()
                 screen.join(5)
-            left = out("rsync", "-aHAXn", "--one-file-system", "--numeric-ids", "--delete", "--exclude=/lost+found",
-                       "--exclude=/system-update", "--exclude=/var/log", "--exclude=/var/lib/systemd", "--exclude=/run",
-                       "--out-format=%i %n", f"{OLD}/", f"{NEW}/")
-            changed = [l for l in left.splitlines() if l.startswith((">f", "*deleting", "cL"))]
-            if changed:
-                raise Stop("The copy is not the same as the original: " + changed[0])
+            # a service that is still running may have changed a file meanwhile: bring that over and look again
+            for more in (True, True, False):
+                changed = differences()
+                if not changed:
+                    break
+                log("changed meanwhile: " + "; ".join(changed[:5]))
+                if not more:
+                    raise Stop("The copy is not the same as the original: " + changed[0])
+                copy(99, 100, ok=(0, 24))
             was, fstab = blkid(node, "UUID"), NEW / "etc/fstab"
             text = fstab.read_text()
             if len(re.findall(rf"^\s*UUID={re.escape(was)}\s+/\s", text, re.M)) != 1:
@@ -629,6 +644,26 @@ def resume_finish():
     return True
 
 
+def again():
+    """After a move that did not work: the copy is still there, so only the part at the restart runs again. It compares every
+    file with the system as it is then, so it does not matter what changed since."""
+    s = load()
+    if status()["stage"] != "failed":
+        raise Stop("There is no copy to go on with.")
+    if on_battery():
+        raise Stop("Plug in the charger first.")
+    if Path("/var/lib/pacman/db.lck").exists():
+        raise Stop("An update is running. Wait until it is done.")
+    _, parts = table(s["disk"])
+    new = next((p for p in parts if p["uuid"] == s["new"]["uuid"]), None)
+    if not new or blkid(new["node"], "UUID") != s["copy"]:
+        raise Stop("The copy is not there any more. Press Undo, then start again.")
+    s.pop("problem", None)
+    save(s)
+    arm()
+    step("Ready. Restart the PC to finish.", 100)
+
+
 def undo():
     s = load()
     disk, node = root_part()
@@ -674,7 +709,7 @@ def main():
     if os.geteuid() != 0:
         sys.exit("run as root")
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    if what in ("start", "finish", "undo") and "FLOPPAOS_AWAKE" not in os.environ and shutil.which("systemd-inhibit"):
+    if what in ("start", "again", "finish", "undo") and "FLOPPAOS_AWAKE" not in os.environ and shutil.which("systemd-inhibit"):
         # no shutdown, restart or sleep from the menu while partitions change
         os.environ["FLOPPAOS_AWAKE"] = "1"
         os.execvp("systemd-inhibit", ["systemd-inhibit", "--what=shutdown:sleep:idle", "--who=More space for FloppaOS",
@@ -704,12 +739,14 @@ def main():
             move()
         elif what == "finish":
             resume_finish() or finish()
+        elif what == "again":
+            again()
         elif what == "undo":
             undo()
         elif what == "empty-trash":
             empty_trash()
         else:
-            sys.exit("usage: space status | start GB | move | finish | undo | empty-trash")
+            sys.exit("usage: space status | start GB | move | again | finish | undo | empty-trash")
     except Stop as e:
         log("ERROR " + str(windows_says(str(e)) or e).replace("\n", "\\n"))   # one line for the window
         sys.exit(1)

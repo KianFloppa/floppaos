@@ -36,6 +36,7 @@ space, compared file by file (content, not only date and size), started from the
 | Windows is made smaller | **the one risky moment**: files at the end of C: are being moved. This is why the window asks for a backup and refuses to run on battery |
 | FloppaOS is copied or moved | the old copy starts as before; the window offers Undo |
 | the start menu is switched (about a second) | possible that FloppaOS doesn't start; Windows does. Repair with the FloppaOS USB stick |
+| (no power cut) the move at the restart stops for another reason | the old copy starts as before; **Try again** uses the finished copy, only the part at the restart runs again |
 | Finish runs | press Finish again after the restart |
 
 ## Limits

@@ -236,7 +236,11 @@ class Window(QWidget):
             self.page("Restart to finish",
                       "FloppaOS is copied. At the next start it moves over by itself, which takes a few minutes. Then "
                       "this window comes back.", "Restart", back="Undo")
-        elif stage in ("failed", "making"):
+        elif stage == "failed":
+            self.page("Not finished yet", (d.get("problem") or "It was interrupted.") + "\n\nFloppaOS and Windows are unharmed, "
+                      "and the copy is still there. Try again uses it: only the part at the restart runs once more.\n\n"
+                      "Undo deletes the copy and gives the space back to Windows.", "Try again", back="Undo")
+        elif stage == "making":
             self.page("That did not work", (d.get("problem") or "It was interrupted.") + "\n\nFloppaOS and Windows are "
                       "unharmed. Undo gives the space back to Windows, then you can try again.", back="Undo")
         elif d.get("error"):
@@ -373,6 +377,8 @@ class Window(QWidget):
             b.exec()
             if b.clickedButton() is yes:
                 self.work(f"Making room: {more} GB more for FloppaOS", ["start", str(n)], self.worked)
+        elif stage == "failed":
+            self.work("Preparing the restart", ["again"], self.worked)
         elif stage == "new":
             self.work("Finishing", ["finish"], self.finished)
         else:

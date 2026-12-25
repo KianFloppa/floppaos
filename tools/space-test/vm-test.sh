@@ -175,7 +175,25 @@ vm "/usr/lib/floppaos/space start ${gb} && /usr/lib/floppaos/space undo" || { vm
 before="$(vm sfdisk -J /dev/nvme0n1)"
 vm /usr/lib/floppaos/space start "${gb}" || { vm cat /run/floppaos-space.log; exit 1; }
 vm 'echo changed after the first copy > /home/kian/late; dd if=/dev/urandom of=/home/kian/big.bin bs=1M count=1 seek=500 conv=notrunc status=none; cd /home/kian; sha256sum big.bin hard.bin soft sparse.img' > files.sum
+# a service changes files while FloppaOS moves. "always": the copy can never be the same. "once": a private temporary folder
+# and a file disappear right after they were copied (what stopped a real PC on 2026-12-25)
+cat > disturb.sh <<'D'
+mode=$(cat /etc/disturb); new=/run/floppaos-space/new
+[ "$mode" != always ] || while :; do date +%N > /var/cache/always; sleep 0.02; done
+mkdir -p /var/tmp/systemd-private-x-test.service-y/tmp; echo x > /var/cache/once; echo x > /var/tmp/systemd-private-x-test.service-y/tmp/f
+until [ -e "$new/var/cache/once" ] && [ -e "$new/var/tmp/systemd-private-x-test.service-y/tmp/f" ]; do sleep 0.02; done
+rm -r /var/cache/once /var/tmp/systemd-private-x-test.service-y; echo "disturbed: $new" > /dev/ttyS0
+D
+scp -q -i key -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null disturb.sh root@127.0.0.1:/root/
+vm 'printf "[Unit]\nDefaultDependencies=no\nAfter=sysinit.target\nBefore=floppaos-space.service\n[Service]\nExecStart=/usr/bin/bash /root/disturb.sh\n" > /etc/systemd/system/disturb.service
+  mkdir -p /etc/systemd/system/system-update.target.wants; ln -s ../disturb.service /etc/systemd/system/system-update.target.wants/; echo always > /etc/disturb'
 vm 'sync; systemctl reboot' || true; sleep 25; ready
+echo "$(stage)"; check "a copy that is never the same is refused, the old place still runs" bash -c "[ '$(root)' = /dev/nvme0n1p5 ] && [[ '$(stage)' == failed*always* ]]"
+vm 'echo once > /etc/disturb; echo changed again > /home/kian/later'
+check "try again uses the copy that is there" vm /usr/lib/floppaos/space again; check "waits for the restart" test "$(stage)" = "copied  "
+vm 'sync; systemctl reboot' || true; sleep 25; ready
+check "files disappeared while it moved" grep -aq "^disturbed: /" serial-four.log
+check "changes made between the two tries are there" vm 'grep -q again /home/kian/later && ! test -e /var/cache/once'
 tail -c 2500 serial-four.log
 check "runs from the new place" test "$(root)" = /dev/nvme0n1p4; echo "$(stage)"
 check "files are complete" same

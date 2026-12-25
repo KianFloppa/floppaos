@@ -9,6 +9,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.5.1 (2026-12-25)
 
+- **More space for FloppaOS**: the last check before the switch stopped with "The copy is not the same as the original" when a service's temporary folder had just disappeared (from the start; it depended on the timing). It now leaves such folders out, and brings over what changed meanwhile up to two times before it gives up. New: **Try again** after a move that did not work. It keeps the copy, so only the part at the restart runs again.
 - **FloppaOS in numbers** (`floppaos-numbers`; System Settings and start menu): the disk split into system (needed), optional (apps FloppaOS comes with), yours, kept update downloads and free space, and what a new installation needs. The split follows pacman's own database: what was there on the first day, what the packages need, and which have a start menu entry.
 - System Settings lists only FloppaOS's own icons, cursors, colors, Plasma style, look and system sounds. Breeze, Fluent, Adwaita and the others are hidden or removed (`packages/floppaos-look/left-out`), except where a user has one of them chosen. Themes people install themselves stay. Breeze stays as the hidden base, because Plasma needs it.
 - System Settings hides the pages for touchscreen, touchpad, drawing tablet and on-screen keyboard while the PC has no such hardware (checked at every login), and Activities and KWin Scripts once.

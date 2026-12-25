@@ -1,6 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
 0.5.1
+More space for FloppaOS no longer stops because a temporary file disappeared, and has "Try again", which uses the copy that is already there
 FloppaOS in numbers (System Settings and start menu): how much space the system takes, what is optional and what is yours
 System Settings only offers FloppaOS's own icons, cursors, colors and styles; you can still install others
 Settings pages for hardware you do not have are hidden (touchscreen, touchpad, drawing tablet)
