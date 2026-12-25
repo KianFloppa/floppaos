@@ -7,10 +7,26 @@
 #    A picture someone already uses stays, the system has its own copy of it.
 #  - start menu entries of test programs that only came along as parts of something else (Qt Designer, vkcube, mpv next
 #    to Floppa Media, ...). The programs stay. An entry comes back when its package is installed on purpose.
+#  - KDE's other looks in System Settings, so that only FloppaOS's own are listed. Icons and cursors are only hidden, because
+#    names that our icons don't have fall back to Breeze. Color schemes, Plasma styles and global themes are deleted, but
+#    not one that somebody uses. "Breeze" itself stays as a global theme, window frame and application style: Plasma needs
+#    it to start. Looks that someone installs later are never touched.
 # To get the first two back: remove the hook file, then sudo pacman -S plasma-workspace
 root=${1:-}
 rm -f "$root/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so" "$root/usr/share/applications/kcm_feedback.desktop"
 [ ! -d "$root/usr/share/plasma/avatars" ] || find "$root/usr/share/plasma/avatars" -mindepth 1 -delete
+
+for t in breeze breeze-dark Fluent Adwaita AdwaitaLegacy breeze_cursors Breeze_Light; do
+  f=$root/usr/share/icons/$t/index.theme
+  [ ! -f "$f" ] || grep -q '^Hidden=true' "$f" || { sed -i '/^Hidden=/d; 0,/^\[Icon Theme\]/s//[Icon Theme]\nHidden=true/' "$f"; }
+done
+f=$root/usr/share/sounds/freedesktop/index.theme
+[ ! -f "$f" ] || grep -q '^Hidden=true' "$f" || sed -i '/^Hidden=/d; 0,/^\[Sound Theme\]/s//[Sound Theme]\nHidden=true/' "$f"
+# used NAME: does a user of this PC have it chosen?
+used() { grep -qsx -e "name=$1" -e "Theme=$1" -e "LookAndFeelPackage=$1" "$root"/home/*/.config/plasmarc "$root"/home/*/.config/kdeglobals "$root"/home/*/.config/ksplashrc; }
+rm -f "$root"/usr/share/color-schemes/Breeze*.colors   # chosen colors are copied to the user's settings, so they stay
+for t in breeze-dark breeze-light oxygen; do used "$t" || rm -rf "$root/usr/share/plasma/desktoptheme/$t"; done
+for t in org.kde.breezedark.desktop org.kde.breezetwilight.desktop org.kde.oxygen; do used "$t" || rm -rf "$root/usr/share/plasma/look-and-feel/$t"; done
 
 # Hidden with a copy in /usr/local/share, which wins over /usr/share; the first line marks the copy as ours.
 own=$root/usr/local/share/applications

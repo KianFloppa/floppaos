@@ -83,6 +83,15 @@ if [ ! -e /var/lib/floppaos/removed-mangohud ]; then
     : >/var/lib/floppaos/removed-mangohud
   fi
 fi
+# Once, on a real PC: helpers that only do something when FloppaOS itself runs inside a virtual PC (VMware, VirtualBox,
+# Hyper-V, QEMU). Inside a virtual PC they stay.
+if [ ! -e /var/lib/floppaos/removed-vm-tools ] && ! systemd-detect-virt --quiet --vm; then
+  old=$(for p in open-vm-tools virtualbox-guest-utils-nox virtualbox-guest-utils hyperv qemu-guest-agent; do pacman -Qq "$p" 2>/dev/null; done)
+  # shellcheck disable=SC2086
+  if [ -z "$old" ] || pacman -Rns --noconfirm $old; then
+    : >/var/lib/floppaos/removed-vm-tools
+  fi
+fi
 # Once: these two only came along as parts of other programs; as such they go when nothing needs them, and
 # floppaos-look's left-out takes their test programs out of the start menu.
 if [ ! -e /var/lib/floppaos/parts-only ]; then

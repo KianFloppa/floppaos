@@ -5,7 +5,8 @@ set -euo pipefail
 S="${HOME}/.local/share"
 
 # KDE default look, including the default panel layout, icons, cursors and window decoration.
-plasma-apply-lookandfeel -a org.kde.breezedark.desktop --resetLayout || true
+kde=org.kde.breezedark.desktop; [ -d /usr/share/plasma/look-and-feel/$kde ] || kde=org.kde.breeze.desktop   # FloppaOS leaves the dark one out
+plasma-apply-lookandfeel -a $kde --resetLayout || true
 
 # Our shortcut additions (back to KDE's defaults).
 for svc in org.kde.plasma-systemmonitor.desktop systemsettings.desktop org.kde.krunner.desktop org.kde.konsole.desktop; do

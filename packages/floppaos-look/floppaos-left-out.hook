@@ -9,6 +9,11 @@ Target = usr/share/applications/qv4l2.desktop
 Target = usr/share/applications/lstopo.desktop
 Target = usr/share/applications/vkcube.desktop
 Target = usr/share/applications/mpv.desktop
+Target = usr/share/icons/*/index.theme
+Target = usr/share/sounds/freedesktop/index.theme
+Target = usr/share/color-schemes/Breeze*
+Target = usr/share/plasma/desktoptheme/*/metadata.json
+Target = usr/share/plasma/look-and-feel/*/metadata.json
 Target = usr/lib/floppaos/left-out
 
 [Action]
