@@ -12,6 +12,7 @@ Restart=on-failure
 RestartSec=5
 RuntimeDirectory=floppaos-gamemode
 RuntimeDirectoryPreserve=restart
+StateDirectory=floppaos-gamemode
 # it only writes a few settings files and talks to one local service
 CapabilityBoundingSet=CAP_DAC_OVERRIDE
 NoNewPrivileges=yes

@@ -10,7 +10,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication, QCheckBox, QGridLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea,
+                             QVBoxLayout, QWidget)
 
 sys.path.append("/usr/lib/floppaos")
 try:
@@ -53,6 +54,7 @@ def rows(s):
     return out
 
 
+AMD = Path(os.environ.get("FLOPPAOS_GAMEMODE_SYS", "/sys"), "module/amdgpu")
 SYS = Path(os.environ.get("FLOPPAOS_GAMEMODE_SYS", "/sys"))
 
 
@@ -138,6 +140,32 @@ def speed_check(s, screens):
     return out
 
 
+TUNE = [("off", "Off"), ("power", "More power"), ("find", "Find this card's limit")]
+ABOUT_TUNE = {
+    "off": "The graphics card runs as its maker set it.",
+    "power": "Raises the power limit to the most the card itself allows. Hotter and louder, a little faster when the graphics card is what limits "
+             "your FPS.",
+    "find": "Also a little less voltage, so the card clocks higher: 10 mV more after every session of 20 minutes, two steps back after a crash. "
+            "The game or the PC can crash while it looks for the limit, so better not in ranked.",
+}
+
+
+def tuning_state(t):
+    """(text, good) for the line under the switch"""
+    if t.get("lact"):
+        return "LACT is installed and looks after the card. Uninstall it in Apps to use this.", None
+    if t.get("mode", "off") == "off":
+        return "", None
+    if not t.get("ready"):
+        return "Restart the PC once, then it is ready.", False
+    if t.get("watts"):
+        return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else ""), True
+    more = f" Next: {t['next_mv']} mV less voltage." if t["mode"] == "find" else ""
+    if t["mode"] == "find" and t["next_mv"] >= t["top_mv"]:
+        more = f" This card's limit is found: {t['top_mv']} mV less voltage."
+    return "Ready, starts with the next game." + more, None
+
+
 class Window(QWidget):
     def __init__(self):
         super().__init__()
@@ -186,6 +214,28 @@ class Window(QWidget):
         self.check.setVerticalSpacing(12)
         self.check.setColumnStretch(0, 1)
         box.addLayout(self.check)
+        self.tuning = QWidget()
+        part = QVBoxLayout(self.tuning)
+        part.setContentsMargins(0, 8, 0, 0)
+        head = QLabel("Graphics card tuning")
+        head.setFont(f)
+        part.addWidget(head)
+        line = QHBoxLayout()
+        self.tune = QComboBox()
+        for key, name in TUNE:
+            self.tune.addItem(name, key)
+        self.tune.activated.connect(self.set_tuning)
+        self.back = QPushButton("That was unstable: one step back")
+        self.back.clicked.connect(lambda: self.root("tune", "back"))
+        line.addWidget(self.tune)
+        line.addWidget(self.back)
+        line.addStretch(1)
+        part.addLayout(line)
+        self.tune_about, self.tune_now = QLabel(), QLabel()
+        self.tune_about.setWordWrap(True)
+        part.addWidget(self.tune_about)
+        part.addWidget(self.tune_now)
+        box.addWidget(self.tuning)
         box.addStretch(1)
         self.note = QLabel()
         self.note.setStyleSheet(ORANGE)
@@ -200,7 +250,7 @@ class Window(QWidget):
         self.fill()
 
     def fill(self):
-        if self.isMinimized() or self.work.state() != QProcess.ProcessState.NotRunning:
+        if self.window().isMinimized() or self.work.state() != QProcess.ProcessState.NotRunning:
             return
         on, s = not OFF.exists(), status()
         if (on, s) == self.shown:
@@ -211,6 +261,27 @@ class Window(QWidget):
         self.now.setStyleSheet(GREEN if on and s.get("game") else ORANGE if on and not s else "")
         self.table(self.grid, rows(s) if on and s else [])
         self.table(self.check, speed_check(s, screens()))
+        t = s.get("tuning")
+        self.tuning.setVisible(bool(t) and AMD.exists() and on)
+        if t:
+            self.tune.setCurrentIndex([k for k, _ in TUNE].index(t["mode"]))
+            self.tune.setEnabled(not t["lact"])
+            self.back.setVisible(t["mode"] == "find" and t["ready"] and t["next_mv"] > 0)
+            self.tune_about.setText(ABOUT_TUNE[t["mode"]])
+            text, good = tuning_state(t)
+            self.tune_now.setText(text)
+            self.tune_now.setVisible(bool(text))
+            self.tune_now.setStyleSheet("" if good is None else GREEN if good else ORANGE)
+
+    def set_tuning(self, i):
+        mode = self.tune.itemData(i)
+        if mode == "find" and QMessageBox.question(
+                self, "Find this card's limit?", "While it looks for the limit, a game or the whole PC can crash. After a restart the card "
+                "always runs normally again, and Game Mode goes back two steps by itself.\n\nRunning a card outside of its maker's settings "
+                "can affect the warranty.") != QMessageBox.StandardButton.Yes:
+            self.shown = None
+            return self.fill()
+        self.root("tune", mode)
 
     @staticmethod
     def table(grid, lines):
@@ -225,17 +296,23 @@ class Window(QWidget):
             grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
 
     def change(self, on):
+        self.root("on" if on else "off")
+
+    def root(self, *what):
         self.switch.setEnabled(False)
-        self.note.setText("")
-        self.work.start("pkexec", [TOOL, "on" if on else "off"])
+        self.tuning.setEnabled(False)
+        self.note.setText("Working. This can take a minute." if what[0] == "tune" and what[1] != "back" else "")
+        self.work.start("pkexec", [TOOL, *what])
         if not self.work.waitForStarted(3000):
             self.changed(1)
 
     def changed(self, code, *_):
         self.switch.setEnabled(True)
-        self.note.setText("" if code == 0 else "Game Mode could not be switched.")
+        self.tuning.setEnabled(True)
+        self.note.setText("" if code == 0 else "That could not be switched.")
         self.shown = None
         QTimer.singleShot(400, self.fill)
+        QTimer.singleShot(4500, self.fill)   # the service looks every 4 seconds
 
 
 if __name__ == "__main__":
@@ -246,5 +323,10 @@ if __name__ == "__main__":
     app.setDesktopFileName("floppaos-gamemode")
     app.setWindowIcon(QIcon.fromTheme("floppaos-gamemode"))
     w = Window()
-    w.show()
+    area = QScrollArea(widgetResizable=True)   # it is a long page, and screens can be small
+    area.setFrameShape(QScrollArea.Shape.NoFrame)
+    area.setWidget(w)
+    area.setWindowTitle(w.windowTitle())
+    area.resize(800, min(960, app.primaryScreen().availableGeometry().height() - 60))
+    area.show()
     sys.exit(app.exec())

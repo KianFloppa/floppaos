@@ -6,6 +6,7 @@
 //!   gamemode status     what it does right now, as JSON (for the page in System Settings)
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
+//!   gamemode tune off | power | find | back   graphics card tuning (as root, through polkit)
 //!
 //! What it changes:
 //!   1. Power profile "performance", held at power-profiles-daemon: it falls back by itself when this program ends, and
@@ -15,6 +16,7 @@
 //!   3. Video memory: the game's memory is protected, so other programs are moved out first when the card is full
 //!      (the kernel's dmem cgroup controller).
 //!   4. Ryzen X3D processors with two halves: the half with the big cache first.
+//!   5. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
 //! It never touches the game: it reads the process list and writes settings of the system.
 use std::collections::HashMap;
 use std::fs;
@@ -362,6 +364,186 @@ fn ram_text() -> String {
     format!("[{}]", each.join(","))
 }
 
+// ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
+//
+// "power": the power limit goes to the highest value the card itself allows. "find": also a little less voltage, which lets
+// the card clock higher within that limit; 10 mV more after every clean session, two steps back for good after a crash.
+// Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
+// starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
+
+const TUNE: &str = "/etc/floppaos/gpu-tuning";
+const MODPROBE: &str = "/etc/modprobe.d/floppaos-amdgpu.conf";
+const MASK: &str = "/sys/module/amdgpu/parameters/ppfeaturemask";
+const FOUND: &str = "/var/lib/floppaos-gamemode/tuning";
+const RUNNING: &str = "/var/lib/floppaos-gamemode/tuning-running";
+const OVERDRIVE: u32 = 0x4000;
+const STEP_MV: i32 = 10;
+/// 100 mV less at most: beyond that hardly any card runs
+const MOST: i32 = 10;
+/// this many looks at a busy card (20 minutes) make a session that counts
+const LONG: u64 = 300;
+
+fn mode() -> String {
+    read(TUNE).map(|t| t.trim().to_string()).filter(|m| m == "power" || m == "find").unwrap_or("off".into())
+}
+
+fn mask() -> Option<u32> {
+    let t = read(MASK)?;
+    let t = t.trim();
+    match t.strip_prefix("0x") {
+        Some(h) => u32::from_str_radix(h, 16).ok(),
+        None => t.parse::<i64>().ok().map(|n| n as u32),
+    }
+}
+
+/// (the step to use next, the highest one allowed after a crash)
+fn found() -> (i32, i32) {
+    let t = read(FOUND).unwrap_or_default();
+    let mut n = t.split_whitespace().filter_map(|w| w.parse::<i32>().ok());
+    let (step, top) = (n.next().unwrap_or(1), n.next().unwrap_or(MOST));
+    (step.clamp(0, top.clamp(0, MOST)), top.clamp(0, MOST))
+}
+
+/// On the drive at once: this has to survive the very crash it is about.
+fn store(path: &str, text: &str) {
+    let go = || -> std::io::Result<()> {
+        let mut f = fs::File::create(at(path))?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        at(path).parent().map_or(Ok(()), |d| fs::File::open(d)?.sync_all())
+    };
+    if let Err(e) = go() {
+        eprintln!("{path}: {e}");
+    }
+}
+
+fn crashed(step: i32) {
+    let top = (step - 2).max(0);
+    println!("tuning: step {step} was too much, {top} from now on");
+    store(FOUND, &format!("{top} {top}\n"));
+}
+
+/// The PC went off or hung in the middle of a tuned game (a normal shutdown takes the note away).
+fn after_a_crash() {
+    if let Some(step) = read(RUNNING).and_then(|t| t.trim().parse().ok()) {
+        if step > 0 {
+            crashed(step);
+        }
+        let _ = fs::remove_file(at(RUNNING));
+    }
+}
+
+/// The driver saves a report when the card hung and had to be restarted.
+fn card_hung() -> bool {
+    fs::read_dir(at("/sys/class/devcoredump")).is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("devcd")))
+}
+
+/// What it does right now: (power limit in watts, millivolts less)
+#[derive(Default, Clone, Copy)]
+struct Tuned {
+    watts: u64,
+    less_mv: i32,
+    step: i32,
+}
+
+fn keep(path: &str, old: &str) -> bool {
+    let f = fs::OpenOptions::new().create(true).append(true).open(at(&format!("{RUN}/restore")));
+    f.and_then(|mut f| f.write_all(format!("{path}\t{old}\n").as_bytes())).is_ok()
+}
+
+/// "OD_RANGE: ... VDDGFX_OFFSET: -200mv 0mv" -> -200
+fn lowest_offset(table: &str) -> Option<i32> {
+    let l = table.split("OD_RANGE").nth(1)?.lines().find(|l| l.trim_start().starts_with("VDDGFX_OFFSET"))?;
+    let v = l.split(':').nth(1)?.split_whitespace().next()?.to_lowercase();
+    v.trim_end_matches("mv").parse().ok()
+}
+
+fn tune(load: &Load) -> Tuned {
+    let mut t = Tuned::default();
+    let mode = mode();
+    // LACT looks after the card already: two programs must not pull at it
+    if mode == "off" || at("/run/lactd.sock").exists() || mask().is_none_or(|m| m & OVERDRIVE == 0) {
+        return t;
+    }
+    let (Some(busy), Some(temp)) = (&load.gpu_file, &load.gpu_temp) else { return t };
+    let dir = busy.trim_end_matches("/gpu_busy_percent");
+    let hw = temp.trim_end_matches("/temp1_input");
+    let step = if mode == "find" { found().0 } else { 0 };
+    store(RUNNING, &format!("{step}\n"));
+    let cap = format!("{hw}/power1_cap");
+    if let (Some(now), Some(max)) = (num(&cap), num(&format!("{hw}/power1_cap_max")))
+        && (max <= now || change(&cap, &max.to_string(), &now.to_string()))
+    {
+        t.watts = max.max(now) / 1_000_000;
+    }
+    let od = format!("{dir}/pp_od_clk_voltage");
+    if step > 0
+        && let Some(lowest) = read(&od).as_deref().and_then(lowest_offset)
+    {
+        let mv = (-step * STEP_MV).max(lowest);
+        // put back from the last line to the first: "r" (the card's own values), then "c" (use them)
+        if mv < 0 && keep(&od, "c") && keep(&od, "r") {
+            let set = |s: &str| fs::write(at(&od), s).map_err(|e| eprintln!("{od} {s}: {e}")).is_ok();
+            if set(&format!("vo {mv}\n")) && set("c\n") {
+                (t.less_mv, t.step) = (-mv, step);
+            }
+        }
+    }
+    println!("tuning: {} W, {} mV less", t.watts, t.less_mv);
+    t
+}
+
+/// The game is over: what did it teach?
+fn learn(t: Tuned, hung: bool, looks: u64) {
+    let _ = fs::remove_file(at(RUNNING));
+    if t.step == 0 {
+        return;
+    }
+    let (_, top) = found();
+    if hung {
+        crashed(t.step);
+    } else if looks >= LONG && t.step < top {
+        store(FOUND, &format!("{} {top}\n", t.step + 1));
+    }
+}
+
+fn tuning_text(t: Tuned) -> String {
+    let (step, top) = found();
+    let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"top_mv\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, step * STEP_MV, top * STEP_MV)
+}
+
+/// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
+fn set_tuning(what: &str) -> Res<()> {
+    fs::create_dir_all(at("/etc/floppaos"))?;
+    fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
+    if what == "back" {
+        let next = (found().0 - 1).max(0);
+        store(FOUND, &format!("{next} {next}\n"));
+        return Ok(());
+    }
+    fs::write(at(TUNE), format!("{what}\n"))?;
+    let had = at(MODPROBE).exists();
+    if what == "off" {
+        let _ = fs::remove_file(at(MODPROBE));
+        let _ = fs::remove_file(at(FOUND));
+    } else {
+        let now = mask().ok_or("no AMD graphics card")?;
+        if now & OVERDRIVE == 0 {
+            fs::create_dir_all(at("/etc/modprobe.d"))?;
+            fs::write(at(MODPROBE), format!("# FloppaOS, Game Mode: graphics card tuning\noptions amdgpu ppfeaturemask={:#x}\n", now | OVERDRIVE))?;
+        }
+    }
+    if had != at(MODPROBE).exists() && std::env::var_os("FLOPPAOS_GAMEMODE_ROOT").is_none() {
+        let ok = std::process::Command::new("/usr/bin/mkinitcpio").arg("-P").status()?;
+        if !ok.success() {
+            return Err("the start image could not be built".into());
+        }
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------- how busy and how hot, while a game runs
 
 /// Sums over the match, for the page: is the graphics card or the processor the one that can't keep up?
@@ -434,12 +616,12 @@ fn quoted(s: &str) -> String {
     format!("\"{inner}\"")
 }
 
-fn tell(game: Option<&str>, done: [bool; 4], ram: &str, last: &str) {
+fn tell(game: Option<&str>, done: [bool; 4], ram: &str, last: &str, tuned: Tuned) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last}}}\n",
-        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks())
+        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
+        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks()), tuning_text(tuned)
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
     let _ = fs::rename(at(&format!("{RUN}/status.new")), at(&format!("{RUN}/status")));
@@ -450,31 +632,45 @@ fn daemon() {
     restore(); // left over from a crash
     let ram = ram_text();
     let mut last = String::from("null");
-    tell(None, [false; 4], &ram, &last);
+    after_a_crash();
+    let idle = Tuned::default();
+    tell(None, [false; 4], &ram, &last, idle);
     let mut watch = Watch::default();
+    let mut shown = tuning_text(idle);
     loop {
+        // the switch was used meanwhile
+        let t = tuning_text(idle);
+        if t != shown {
+            shown = t;
+            tell(None, [false; 4], &ram, &last, idle);
+        }
         count_memory();
         if let Some(g) = watch.look() {
             let hold = power(&g.name);
             let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d()];
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
-            tell(Some(&g.name), done, &ram, &last);
             let mut load = Load::new();
+            let already = card_hung(); // an old report says nothing about this game
+            let tuned = tune(&load);
+            let mut hung = false;
+            tell(Some(&g.name), done, &ram, &last, tuned);
             while runs(&g) {
                 std::thread::sleep(EVERY);
                 load.look();
+                hung |= !already && card_hung();
                 if load.n % 30 == 0
                     && let Some(t) = load.text(&g.name)
                     && t != last
                 {
                     last = t;
-                    tell(Some(&g.name), done, &ram, &last);
+                    tell(Some(&g.name), done, &ram, &last, tuned);
                 }
             }
             last = load.text(&g.name).unwrap_or(last);
             drop(hold);
             restore();
-            tell(None, [false; 4], &ram, &last);
+            learn(tuned, hung, load.n);
+            tell(None, [false; 4], &ram, &last, idle);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
         }
@@ -486,7 +682,23 @@ fn main() {
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
         "daemon" => daemon(),
-        "restore" => restore(),
+        "restore" => {
+            restore();
+            // stopped in an orderly way (shutdown, update): nothing went wrong
+            if std::env::var("SERVICE_RESULT").is_ok_and(|r| r == "success") {
+                let _ = fs::remove_file(at(RUNNING));
+            }
+        }
+        "tune" => {
+            let what = std::env::args().nth(2).unwrap_or_default();
+            if !matches!(what.as_str(), "off" | "power" | "find" | "back") {
+                std::process::exit(2);
+            }
+            if let Err(e) = set_tuning(&what) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
         "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
         "on" | "off" => {
             // the service itself checks for this file (ConditionPathExists), so "off" also holds after a restart and an update
@@ -542,6 +754,12 @@ mod tests {
         assert_eq!(l.text("A"), None);
         (l.n, l.busy, l.cpu_heat) = (30, 30 * 60, 30 * 90);
         assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2}"#);
+    }
+    #[test]
+    fn reads_the_cards_voltage_range() {
+        let t = "OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET:    -500Mhz       1000Mhz\nVDDGFX_OFFSET:    -200mv          0mv\n";
+        assert_eq!(lowest_offset(t), Some(-200));
+        assert_eq!(lowest_offset("OD_VDDGFX_OFFSET:\n0mV\n"), None);
     }
     #[test]
     fn groups_from_the_top() {
