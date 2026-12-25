@@ -362,6 +362,71 @@ fn ram_text() -> String {
     format!("[{}]", each.join(","))
 }
 
+// ---------------------------------------------------------------- how busy and how hot, while a game runs
+
+/// Sums over the match, for the page: is the graphics card or the processor the one that can't keep up?
+#[derive(Default)]
+struct Load {
+    gpu_file: Option<String>,
+    gpu_temp: Option<String>,
+    cpu_temp: Option<String>,
+    n: u64,
+    busy: u64,
+    gpu_hot: u64,
+    cpu_hot: u64,
+    cpu_heat: u64,
+}
+
+fn num(path: &str) -> Option<u64> {
+    read(path)?.trim().parse().ok()
+}
+
+impl Load {
+    fn new() -> Load {
+        let mut l = Load::default();
+        // the card with the most memory: next to it there may be the processor's own graphics
+        let mut most = 0;
+        for e in fs::read_dir(at("/sys/class/drm")).into_iter().flatten().flatten() {
+            let dir = format!("/sys/class/drm/{}/device", e.file_name().to_string_lossy());
+            let size = num(&format!("{dir}/mem_info_vram_total")).unwrap_or(0);
+            if size > most && num(&format!("{dir}/gpu_busy_percent")).is_some() {
+                most = size;
+                l.gpu_file = Some(format!("{dir}/gpu_busy_percent"));
+                let hw = fs::read_dir(at(&format!("{dir}/hwmon"))).ok().and_then(|mut d| d.next()).and_then(|h| h.ok());
+                l.gpu_temp = hw.map(|h| format!("{dir}/hwmon/{}/temp1_input", h.file_name().to_string_lossy()));
+            }
+        }
+        for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
+            let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
+            if read(&format!("{dir}/name")).is_some_and(|n| matches!(n.trim(), "k10temp" | "zenpower" | "coretemp")) {
+                l.cpu_temp = Some(format!("{dir}/temp1_input"));
+            }
+        }
+        l
+    }
+    fn look(&mut self) {
+        let get = |f: &Option<String>| f.as_deref().and_then(num);
+        let Some(busy) = get(&self.gpu_file) else { return };
+        // menus, loading and the game in the background say nothing about its speed
+        if busy < 25 {
+            return;
+        }
+        let (gpu, cpu) = (get(&self.gpu_temp).unwrap_or(0) / 1000, get(&self.cpu_temp).unwrap_or(0) / 1000);
+        self.n += 1;
+        self.busy += busy;
+        self.gpu_hot = self.gpu_hot.max(gpu);
+        self.cpu_hot = self.cpu_hot.max(cpu);
+        self.cpu_heat += cpu;
+    }
+    /// Nothing until there are two minutes of it.
+    fn text(&self, game: &str) -> Option<String> {
+        (self.n >= 30).then(|| {
+            format!("{{\"game\":{},\"gpu\":{},\"gpu_hot\":{},\"cpu_heat\":{},\"cpu_hot\":{},\"minutes\":{}}}",
+                quoted(game), self.busy / self.n, self.gpu_hot, self.cpu_heat / self.n, self.cpu_hot, self.n * EVERY.as_secs() / 60)
+        })
+    }
+}
+
 // ---------------------------------------------------------------- the service
 
 fn quoted(s: &str) -> String {
@@ -369,11 +434,11 @@ fn quoted(s: &str) -> String {
     format!("\"{inner}\"")
 }
 
-fn tell(game: Option<&str>, done: [bool; 4], ram: &str) {
+fn tell(game: Option<&str>, done: [bool; 4], ram: &str, last: &str) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram}}}\n",
+        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last}}}\n",
         game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks())
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
@@ -384,7 +449,8 @@ fn daemon() {
     let _ = fs::create_dir_all(at(RUN));
     restore(); // left over from a crash
     let ram = ram_text();
-    tell(None, [false; 4], &ram);
+    let mut last = String::from("null");
+    tell(None, [false; 4], &ram, &last);
     let mut watch = Watch::default();
     loop {
         count_memory();
@@ -392,13 +458,23 @@ fn daemon() {
             let hold = power(&g.name);
             let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d()];
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
-            tell(Some(&g.name), done, &ram);
+            tell(Some(&g.name), done, &ram, &last);
+            let mut load = Load::new();
             while runs(&g) {
                 std::thread::sleep(EVERY);
+                load.look();
+                if load.n % 30 == 0
+                    && let Some(t) = load.text(&g.name)
+                    && t != last
+                {
+                    last = t;
+                    tell(Some(&g.name), done, &ram, &last);
+                }
             }
+            last = load.text(&g.name).unwrap_or(last);
             drop(hold);
             restore();
-            tell(None, [false; 4], &ram);
+            tell(None, [false; 4], &ram, &last);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
         }
@@ -459,6 +535,13 @@ mod tests {
         let t = [bios, module(16384, 6000, 4800), module(0, 0, 0), module(16384, 6000, 4800), vec![127, 4, 0, 0, 0, 0]].concat();
         assert_eq!(ram(&t), [("DDR5", 6000, 4800), ("DDR5", 6000, 4800)]);
         assert!(ram(b"").is_empty() && ram(&t[..30]).is_empty());
+    }
+    #[test]
+    fn says_nothing_about_a_short_game() {
+        let mut l = Load { n: 29, busy: 29 * 60, cpu_heat: 29 * 90, cpu_hot: 91, gpu_hot: 68, ..Default::default() };
+        assert_eq!(l.text("A"), None);
+        (l.n, l.busy, l.cpu_heat) = (30, 30 * 60, 30 * 90);
+        assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2}"#);
     }
     #[test]
     fn groups_from_the_top() {

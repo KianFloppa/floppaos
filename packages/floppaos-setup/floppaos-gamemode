@@ -78,9 +78,23 @@ def screens():
         return []
 
 
+def limit(last):
+    """What held the FPS back in the last game, from how busy the graphics card was."""
+    seen = (f"{last['game']}: graphics card {last['gpu']} % busy, up to {last['gpu_hot']} °C. "
+            + (f"Processor {last['cpu_heat']} °C on average, up to {last['cpu_hot']} °C. " if last["cpu_hot"] else ""))
+    if last["gpu"] >= 93:
+        return ("What limits your FPS", seen + "The graphics card does all it can. That is how it should be.", "Graphics card", True)
+    if last["gpu"] >= 80:
+        return ("What limits your FPS", seen + "Both are well used.", "Balanced", True)
+    more = ("It is close to the heat where it slows itself down: clean the cooler, check its fan."
+            if last["cpu_heat"] >= 85 else "Faster RAM settings help most with that.")
+    return ("What limits your FPS", seen + "The graphics card waits: either for the processor, or because of an FPS limit you set. "
+            "If you don't reach your limit, it is the processor. " + more, "Processor or FPS limit", False if last["cpu_heat"] >= 85 else None)
+
+
 def speed_check(s, screens):
     """[(title, what, state, good)]: only what this PC tells for sure"""
-    out = []
+    out = [limit(s["last"])] if s.get("last") else [("What limits your FPS", "Play a Steam game for a few minutes, then the answer is here.", "Not yet", None)]
     cards = [c for c in SYS.glob("class/drm/card[0-9]*/device") if number(c / "mem_info_vram_total") >= 2 << 30]
     if cards:
         card = max(cards, key=lambda c: number(c / "mem_info_vram_total"))

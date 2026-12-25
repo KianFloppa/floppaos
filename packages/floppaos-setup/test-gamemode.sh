@@ -13,6 +13,8 @@ printf 'flags\t\t: fpu bus_lock_detect sse\n' > "$R/proc/cpuinfo"; echo "$card 8
 p=""; echo "cpu memory" > "$C/cgroup.subtree_control"
 IFS=/; for d in ${S#/}; do p="$p/$d"; echo "cpu memory" > "$C$p/cgroup.subtree_control"; echo "$card 0" > "$C$p/dmem.low"; done; unset IFS
 echo steam > "$R/proc/10/comm"
+D="$R/sys/class/drm/card1/device"; mkdir -p "$D/hwmon/hwmon3" "$R/sys/class/hwmon/hwmon1"; echo 8573157376 > "$D/mem_info_vram_total"; echo 61 > "$D/gpu_busy_percent"
+echo 68000 > "$D/hwmon/hwmon3/temp1_input"; echo k10temp > "$R/sys/class/hwmon/hwmon1/name"; echo 91125 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 cat > "$T/ppd.py" <<'P'
 import dbus, dbus.service, dbus.mainloop.glib, sys
 from gi.repository import GLib
@@ -38,6 +40,8 @@ is "game: split lock, x3d" "$(split) $(x3d)" "0 cache"
 is "game: its video memory is protected" "$(low)" "$card 8573157376"
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
+sleep 6.5
+python3 -c "import json,sys; d=json.loads(sys.argv[1])['last']; assert (d['gpu'],d['gpu_hot'],d['cpu_hot'])==(61,68,91),d" "$("$T/gm" status)"; echo "ok load and heat during the game"
 rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd")" "1 frequency $card 0 1"
 game 78 6000; sleep 1.2; is "second game" "$(split)" 0

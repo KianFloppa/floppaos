@@ -10,6 +10,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.5.2 (2026-12-25)
 
 - **Speed check** on the Game Mode page: Resizable BAR, the lanes of the graphics card's slot, the RAM's speed and number of modules, each monitor's refresh rate, and ntsync. It only reads, and says where to change what is off. The RAM's data comes from the mainboard's list (SMBIOS), which only the Game Mode service may read.
+- Speed check, first line: what limited the FPS in the last game. While a game runs, the service reads how busy the graphics card is and both temperatures every 4 seconds (only from Linux's own sensors, never from the game).
 - **ntsync** is loaded at the start (`ntsync-autoload`). Arch only installs that with Wine, so FloppaOS did not have it; GE-Proton uses it by itself when it is there.
 
 ## 0.5.1 (2026-12-25)
