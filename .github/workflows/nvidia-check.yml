@@ -12,7 +12,7 @@ jobs:
       - shell: bash
         run: |
           set +e -uo pipefail
-          sed -i '/^#\[multilib\]/{s/#//;n;s/#//}' /etc/pacman.conf
+          printf '[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf; grep -n '^NoExtract' /etc/pacman.conf
           pacman -Syu --noconfirm --needed linux mkinitcpio kmod vulkan-icd-loader lib32-vulkan-icd-loader >up.log 2>&1; echo "CHECK update $?"; tail -3 up.log
           install -Dm644 packages/floppaos-setup/floppaos-nvidia.conf /usr/lib/modprobe.d/floppaos-nvidia.conf
           R=/tmp/r; d=$R/sys/bus/pci/devices/0000:01:00.0; mkdir -p $d $R/run; echo 0x10de >$d/vendor; echo 0x2882 >$d/device; echo 0x030000 >$d/class
