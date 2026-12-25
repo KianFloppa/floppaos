@@ -19,6 +19,7 @@ jobs:
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq qemu-system-x86 swtpm ovmf gdisk dosfstools sbsigntool libarchive-tools >/dev/null
           sudo pip install --break-system-packages virt-firmware >/dev/null
+          sudo apparmor_parser -R /etc/apparmor.d/usr.bin.swtpm || true   # or the made-up TPM may not write into the test folder
       - name: Newest kernel
         if: inputs.newest
         run: bash tools/fortnite-kernel.sh; git diff

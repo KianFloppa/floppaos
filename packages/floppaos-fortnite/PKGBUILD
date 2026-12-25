@@ -20,7 +20,11 @@ source=("${_k}/kernel-core-${_kernel}.x86_64.rpm"
         "${_k}/kernel-modules-${_kernel}.x86_64.rpm"
         "${_k}/kernel-modules-extra-${_kernel}.x86_64.rpm"   # controllers
         "${_koji}/grub2/${_grub%-*}/${_grub#*-}/x86_64/grub2-efi-x64-${_grub}.x86_64.rpm")
-sha512sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha512sums=('56a015481e88f61ee9b6b7c5bbf473a38a1906ed28216bbcfa4a75ac90494c59d7a69a9637f24b952a46ddd92fa8d965e3e9c716ac40a7d69db7f89a40d79c0e'
+            '1424bd5e694b753b3c29c2e2730117a80291ce8d1cd23fd3ac1a94236e3b3fd900b6cc98321e78db3781a404a05724f3c09b7343a6a5b3ac661360636f7f3c30'
+            '0530a3439e3e7734c83ca5f9a093404d884c20cba986d681d97cf0fb861f01d992321290ab859c8fa4ac7c5619224b2549366adf3e4555c56ad56e425d345fe5'
+            'f9989881e7395bbf54c2a687919492e7abac9836435eb8f3535fd5e6c0df2324b27a2a0564486794eef1c88a6ecdabc7e64be1689017647054125e93a90dcae2'
+            '6b6869161c427012165cefd457e7b34397d5e5e4a3db9b4f4b4427a8cac795b620a8f2901ba6892e52b1782c1d29ee90247541dbcd869adcb93f172fbee3d880')
 
 package() {
   local v="${_kernel}.x86_64" own="${pkgdir}/usr/lib/floppaos-fortnite" m g
