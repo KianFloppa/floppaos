@@ -3,7 +3,7 @@
 Two ways to get FloppaOS. The ISO has been tested in virtual machines so far
 (see `CHANGELOG.md`).
 
-> **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and has been tried on few PCs. Intel comes later.**
+> **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and not yet tested on a real card. Intel comes later.**
 >
 > **No warranty.** FloppaOS is a free hobby project. Installing it, or the Setup Pack, is at
 > your own risk. Back up your files first, especially if you install FloppaOS next to Windows.

@@ -9,7 +9,7 @@ Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen su
 <!--gen iso-->[0.4.0](https://github.com/KianFloppa/floppaos/releases/tag/v0.4.0)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).
 
-> **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and has been tried on few PCs. Intel comes later.**
+> **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and not yet tested on a real card. Intel comes later.**
 >
 > **No warranty.** FloppaOS is a free hobby project. Installing it, or the Setup Pack, is at
 > your own risk. Back up your files first, especially if you install FloppaOS next to Windows. The licence says
