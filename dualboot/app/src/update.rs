@@ -96,6 +96,17 @@ pub fn run(say: &dyn Fn(&str)) -> Result<bool> {
     Ok(true)
 }
 
+/// What the window says about this version.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Look {
+    #[default]
+    Looking,
+    Newest,
+    /// A newer one is there but was not put in place
+    Older,
+    NoAnswer,
+}
+
 pub fn start_new() -> Result<()> {
     std::process::Command::new(std::env::current_exe()?).spawn()?;
     Ok(())
