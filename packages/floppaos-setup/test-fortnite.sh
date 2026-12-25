@@ -17,7 +17,7 @@ def cert(cn):
 s = f.status(); ok("an empty PC has nothing", [k for k, v in s.items() if v], [])
 E = "sys/firmware/efi/efivars/"
 put(E + "SecureBoot-8be4", b"\6\0\0\0\1"); put(E + "SetupMode-8be4", b"\6\0\0\0\0")
-put(E + "MokListRT-605d", b"\6\0\0\0" + cert("Fedora Secure Boot CA"))
+put(E + "MokListRT-605d", b"\6\0\0\0" + cert("fedoraca"))
 put("sys/class/tpm/tpm0/tpm_version_major", "2\n"); put("sys/class/iommu/ivhd0/x", ""); put("sys/bus/pci/devices/a/class", "0x030000"); put("sys/bus/pci/devices/a/vendor", "0x1002")
 s = f.status(); ok("AMD PC with Secure Boot", [k for k, v in s.items() if v], ["uefi", "secure_boot", "tpm", "iommu", "amd"])
 put(E + "MokListRT-605d", b"\6\0\0\0" + cert("Fedora Secure Boot CA") + cert("FloppaOS Secure Boot key (pc, 2026)") + cert("DKMS module signing key"))

@@ -30,7 +30,7 @@ SHIM = ROOT / "usr/share/floppaos-shim"
 STATE = ROOT / "var/lib/floppaos-fortnite"
 NAME, FOLDER, MARK = "FloppaOS Fortnite", "EFI/FloppaOSFortnite", "floppaos.fortnite=1"
 OPTIONS = f"lockdown=integrity sysctl.kernel.kexec_load_disabled=1 iommu.passthrough=0 intel_iommu=on selinux=0 {MARK}"
-KNOWN_KEYS = ("Fedora Secure Boot CA", "Fedora")
+KNOWN_KEYS = ("Fedora Secure Boot CA", "fedoraca")   # shim brings the second one itself: its owner is called that
 OWN_KEY = "FloppaOS Secure Boot key"
 
 
@@ -97,7 +97,8 @@ def status():
         "uefi": (ROOT / "sys/firmware/efi").is_dir(),
         "secure_boot": variable("SecureBoot")[:1] == b"\1" and variable("SetupMode")[:1] != b"\1",
         "tpm": text("sys/class/tpm/tpm0/tpm_version_major") == "2",
-        "iommu": any((ROOT / "sys/class/iommu").glob("*")),
+        # in use, or (the normal kernel leaves Intel's off) at least switched on in the PC's settings
+        "iommu": any((ROOT / "sys/class/iommu").glob("*")) or MARK not in line.split() and any((ROOT / "sys/firmware/acpi/tables" / t).exists() for t in ("DMAR", "IVRS")),
         "nvidia": "0x10de" in cards(), "amd": "0x1002" in cards(),
         "own_key": any(k.startswith(OWN_KEY) for k in enrolled),
         "other_keys": [k for k in enrolled if not k.startswith(KNOWN_KEYS) and not k.startswith(OWN_KEY)],

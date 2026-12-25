@@ -18,7 +18,7 @@ pacman -Syu --noconfirm --needed arch-install-scripts base-devel git rust python
 pacstrap -c /r base linux mkinitcpio grub efibootmgr openssh python amd-ucode mokutil > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
 u() { blkid -p -o value -s UUID "$(findmnt -no SOURCE "$1")"; }
 printf 'UUID=%s / ext4 rw,relatime 0 1\nUUID=%s /boot/efi vfat rw,relatime,umask=0077 0 2\n' "$(u /r)" "$(u /r/boot/efi)" > /r/etc/fstab
-echo floppa > /r/etc/hostname
+echo floppa > /r/etc/hostname; grep -v '^NoExtract' /etc/pacman.conf > /r/etc/pacman.conf   # the container leaves it out
 printf 'GRUB_TIMEOUT=2\nGRUB_CMDLINE_LINUX_DEFAULT="console=ttyS0 iommu=pt"\nGRUB_TERMINAL="serial console"\nGRUB_SERIAL_COMMAND="serial"\nGRUB_DISTRIBUTOR=FloppaOS\nGRUB_DEFAULT=0\n' > /r/etc/default/grub
 printf '[Match]\nName=en*\n[Network]\nDHCP=yes\n' > /r/etc/systemd/network/a.network
 arch-chroot /r systemctl enable -q sshd systemd-networkd
