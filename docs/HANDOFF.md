@@ -15,10 +15,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
-- **Who does what (25 December, two chats at once).** The chat "public release 0.6.0" holds: the public image 0.6.0 (built and tested), Dual Boot
-  0.1.12, and the website, README, guide and release notes for them (branch `release-0.6.0`, goes to `main` when the app is up). Please
-  leave `iso/build.sh`, `installer/`, `dualboot/`, `nvidia-driver` and `site/iso.json`, `site/dualboot.json` alone until then. Free for the other
-  chat: the graphics card page, Game Mode, Floppa Files. Raise `VERSION` and `pkgver` only after `git fetch`.
+- Public since 25 December: image 0.6.0 and Dual Boot 0.1.12. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
 - **NVIDIA (0.6.0).** The image carries the driver's packages (`iso/build.sh`, 465 MB, `/usr/share/floppaos/nvidia`), the installer
   installs them when there is a card (`installer/target-cleanup.sh`, `nvidia-driver --from`); `floppaunpack` leaves them out on other
   PCs. Cards put in later: `floppaos-nvidia.service` with internet. Secure Boot: Arch's kernel loads unsigned modules (no
