@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- New install image 0.6.28 and FloppaOS Dual Boot 0.1.18, which installs it (before: 0.6.11).
+
 ## 0.6.28 (2026-12-26)
 
 - System Settings: Game Mode, Graphics card, Update, Apps, More space and Numbers could change their size forever at some sizes of the window (new in 0.6.26). The scroll bar made the page narrower, the page started fitting itself again, the bar went away, and so on. Pages now only get smaller until the window itself gets another size, and the bar no longer comes and goes by itself. New test: 144 windows with changing numbers have to become calm (`packages/floppaos-settings/tool/fit.py`, in quick-test).
