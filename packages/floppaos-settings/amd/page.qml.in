@@ -4,7 +4,25 @@
     readonly property bool known: f.rows !== undefined
     readonly property bool finals: known && (f.finals.length > 0 || (f.can && f.antilag !== null))
     property string message: ""
-    Component.onCompleted: service.look("--facts")
+    Component.onCompleted: { service.look("--facts"); service.live() }
+    // the card right now, every 2 seconds while somebody looks: the last 2 minutes
+    readonly property var live: f.live || null
+    readonly property var card: live ? live.card : null
+    property var past: []
+    onCardChanged: if (card) { past = past.concat([[card.busy, card.heat, card.watts]]).slice(-60); graph.requestPaint() }
+    Timer { interval: 2000; running: page.open; repeat: true; onTriggered: page.service.live() }
+    readonly property string sign: live ? { amd: "AMD MODE", nvidia: "NVIDIA MODE", intel: "INTEL MODE" }[live.maker] || "" : ""
+    readonly property string sure: {
+        if (!live) return ""
+        if (live.maker === "nvidia") return "NVIDIA's own driver, DLSS in games that have it, and Game Mode for your games."
+        if (live.maker !== "amd") return ""
+        const l = ["the AMD driver"]
+        if (f.on) l.push("the newest FSR 4")
+        if (f.antilag) l.push("Anti-Lag 2 in THE FINALS")
+        const t = live.tuning
+        if (live.on && t && t.mode !== "off" && t.ready) l.push(`overclock level ${t.step} of ${t.most_step}`)
+        return "On: " + l.join(", ") + "."
+    }
     // the game was started or closed, or its menu changed something
     Timer { interval: 5000; running: page.open && !page.service.working; repeat: true; onTriggered: page.service.look("--quick") }
     property bool ran: false
@@ -22,11 +40,31 @@
         return !known ? ["", dim] : b ? [b + (b > 1 ? " problems" : " problem"), bad] : w ? [w + (w > 1 ? " things" : " thing") + " could be better", wait] : ["Everything is good", good]
     }
 
+    Rectangle {
+        Layout.fillWidth: true
+        visible: page.sign !== ""
+        implicitHeight: signs.implicitHeight + page.u * 1.2
+        radius: 10
+        color: Qt.alpha(page.verdict[1], 0.1)
+        border.color: Qt.alpha(page.verdict[1], 0.55)
+        RowLayout {
+            id: signs
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.u * 0.8 }
+            spacing: page.u
+            Words { text: page.sign; color: page.verdict[1]; font.pixelSize: page.u * 1.7; font.weight: Font.Black; font.letterSpacing: page.u * 0.06 }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: page.live ? page.live.name : ""; color: page.ink; font.pixelSize: page.u; font.weight: Font.DemiBold }
+                Fine { visible: text !== ""; text: page.sure }
+            }
+            Pick { visible: page.live !== null && page.live.maker === "amd"; text: "Overclock"; onClicked: page.service.start("systemsettings", ["kcm_floppaos_gamemode"]) }
+        }
+    }
     Going { Layout.fillWidth: true }
     Fine { visible: text !== "" && !page.service.working; text: page.service.problem || page.message; color: page.service.problem ? page.bad : page.good; font.weight: Font.DemiBold }
     GridLayout {
         Layout.fillWidth: true
-        Layout.minimumHeight: page.room - y
         columns: page.width > page.unit * 66 ? 3 : page.width > page.unit * 42 ? 2 : 1
         columnSpacing: page.u * 0.7
         rowSpacing: columnSpacing
@@ -45,11 +83,12 @@
             title: "THE FINALS"
             say: page.f.runs ? "Running" : ""
             sayColor: page.good
-            QQC2.Switch { enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2"; checked: page.f.antilag === true
+            QQC2.Switch { enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2" + (page.f.locked && page.f.antilag !== null ? (page.f.antilag ? ": on" : ": off") : ""); checked: page.f.antilag === true
                 onClicked: { page.go(["--set-antilag", page.f.antilag ? "off" : "on"]); checked = Qt.binding(() => page.f.antilag === true) } }
             Fine { text: page.f.locked ? "FINALS DATA has locked the game's settings. Unlock them there to change this."
                 : page.f.pending ? `Goes ${page.f.antilag ? "on" : "off"} as soon as you close THE FINALS. Right now: Settings, Video in the game.`
                 : "Less delay between your mouse and the picture. If matches stutter, try it without." }
+            Pick { visible: page.f.locked === true; text: "Open FINALS DATA"; onClicked: page.service.start("floppaos-finals-data", []) }
             Repeater { model: page.f.finals || []; Line {} }
             Pick { visible: page.f.on === true || page.f.label === true; enabled: !page.service.working
                 text: page.f.label ? "Remove the FSR text" : page.f.armed ? "Don't show it" : "Show the FSR version once"
@@ -69,3 +108,47 @@
             Fine { visible: page.f.without > 0; text: `${page.f.without} more without FSR files` }
         }
     }
+    Box {
+        id: box
+        visible: page.card !== null
+        title: "Right now"
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 1.6
+            Repeater {
+                model: !page.card ? [] : [[page.card.busy + " %", "busy", page.lines[0]], [page.card.heat + " °C", page.card.spot ? "hottest spot " + page.card.spot + " °C" : "heat", page.lines[1]],
+                    [page.card.watts + " W", "of " + page.card.most + " W", page.lines[2]], [page.card.clock + " MHz", "clock", page.ink], [page.card.rpm + " rpm", "fan", page.ink]]
+                ColumnLayout {
+                    id: number
+                    required property var modelData
+                    spacing: 0
+                    Words { text: number.modelData[0]; color: number.modelData[2]; font.pixelSize: page.u * 1.4; font.weight: Font.Bold }
+                    Words { text: number.modelData[1]; color: page.dim }
+                }
+            }
+            Item { Layout.fillWidth: true }
+        }
+        Canvas {
+            id: graph
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(page.u * 5, page.room - box.y - page.u * 7)
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d"), all = page.past, most = [100, 110, Math.max(1, page.card ? page.card.most : 1)]
+                c.reset()
+                c.strokeStyle = Qt.alpha(page.ink, 0.1)
+                c.lineWidth = 1
+                for (let i = 0; i <= 4; i++) { const y = 1 + (height - 2) * i / 4; c.beginPath(); c.moveTo(0, y); c.lineTo(width, y); c.stroke() }
+                c.lineWidth = Math.max(2, page.u / 9)
+                c.lineJoin = "round"
+                for (let k = 0; k < 3; k++) {
+                    c.strokeStyle = page.lines[k]
+                    c.beginPath()
+                    all.forEach((p, i) => { const x = width - (all.length - 1 - i) * width / 59, y = height - 2 - (height - 4) * Math.min(1, p[k] / most[k]); if (i) c.lineTo(x, y); else c.moveTo(x, y) })
+                    c.stroke()
+                }
+            }
+        }
+    }
+    readonly property var lines: ["#ff9a2e", "#ff5d6c", "#5aa9ff"]   // busy, heat, watts

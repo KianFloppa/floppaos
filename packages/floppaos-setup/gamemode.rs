@@ -1100,6 +1100,31 @@ fn last_crash() -> Option<(String, u64, bool)> {
     Some((game, time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs(), card_in_report(&String::from_utf8_lossy(&text))))
 }
 
+/// Who made the graphics card games run on, and its name for people
+fn maker() -> (&'static str, String) {
+    if at("/sys/module/nvidia").exists() {
+        let name = fs::read_dir(at("/proc/driver/nvidia/gpus")).into_iter().flatten().flatten().find_map(|e| {
+            let t = fs::read_to_string(e.path().join("information")).ok()?;
+            t.lines().find_map(|l| l.strip_prefix("Model:").map(|n| n.trim().to_string()))
+        });
+        return ("nvidia", name.unwrap_or_default());
+    }
+    let card = Load::new().gpu_file;
+    let Some(dir) = card.as_deref().and_then(|f| f.strip_suffix("/gpu_busy_percent")) else {
+        let intel = fs::read_dir(at("/sys/class/drm")).into_iter().flatten().flatten().any(|e| hex(&e.path().join("device/vendor")) == Some(0x8086));
+        return (if intel { "intel" } else { "" }, String::new());
+    };
+    // "7590,\tC0,\tAMD Radeon RX 9060 XT", the list every program uses for these names
+    let (Some(device), Some(revision)) = (hex(&at(&format!("{dir}/device"))), hex(&at(&format!("{dir}/revision")))) else { return ("amd", String::new()) };
+    let list = read("/usr/share/libdrm/amdgpu.ids").unwrap_or_default();
+    let name = list.lines().find_map(|l| {
+        let mut w = l.splitn(3, ',').map(str::trim);
+        let same = |w: Option<&str>, n: u32| w.and_then(|w| u32::from_str_radix(w, 16).ok()) == Some(n);
+        (same(w.next(), device) && same(w.next(), revision)).then(|| w.next().unwrap_or("").to_string())
+    });
+    ("amd", name.unwrap_or_default())
+}
+
 fn cpu_heat() -> u64 {
     for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
         let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
@@ -1129,8 +1154,9 @@ fn page() -> String {
     }
     let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
     let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
-    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
-        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), fans_text(), cpu_heat(), at("/dev/ntsync").exists())
+    let (maker, name) = maker();
+    format!("{{\"maker\":\"{maker}\",\"name\":{},\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+        quoted(&name), !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), fans_text(), cpu_heat(), at("/dev/ntsync").exists())
 }
 
 // ---------------------------------------------------------------- the service

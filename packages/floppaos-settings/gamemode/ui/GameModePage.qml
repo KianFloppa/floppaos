@@ -16,7 +16,7 @@ ColumnLayout {
     property real room: 0               // height to fill
     readonly property int across: width > unit * 66 ? 3 : width > unit * 42 ? 2 : 1
     // everything grows when there is more room than it needs
-    readonly property real u: unit * Math.max(1, Math.min(1.5, across === 3 ? room / (unit * 38) : 1, width / (unit * 24 * across)))
+    readonly property real u: unit * Math.max(1, Math.min(1.5, across === 3 ? room / (unit * 44) : 1, width / (unit * 24 * across)))
     readonly property var f: service.facts
     readonly property bool known: f.on !== undefined
     readonly property var wish: service.wanted
@@ -116,6 +116,17 @@ ColumnLayout {
     }
     readonly property var now: c ? [[c.busy + " %", "busy"], [c.clock + " MHz", "clock"], [c.watts + " W", "power"], [c.heat + " °C", c.spot ? "spot " + c.spot + " °C" : "heat"], [c.rpm + " rpm", "fan"]] : []
     readonly property color warm: !c ? good : c.heat >= 95 || c.spot >= 108 ? bad : c.heat >= 90 || c.spot >= 101 ? wait : good
+    // [sign, what it does, color]
+    readonly property var mode: {
+        const maker = { amd: "AMD MODE", nvidia: "NVIDIA MODE", intel: "INTEL MODE" }[f.maker] || ""
+        if (!on) return [maker && maker + " OFF", "Turn on the switch below, then your games get everything this PC has.", dim]
+        const when = playing ? "On right now: " : "Ready for the next game: "
+        if (f.maker !== "amd") return [maker, when + "performance mode, video memory and processor time for the game" + (fans.all.length ? ", fans" : "") + ".", good]
+        if (t.lact) return [maker, "LACT looks after the card instead of Game Mode.", wait]
+        if (!tuned) return [maker, "The overclock is off. Turn it on for more FPS.", wait]
+        if (!t.ready) return [maker, "Restart the PC once, then everything is on.", wait]
+        return [maker, when + `overclock level ${t.step} of ${t.most_step}, highest power limit, game clocks, video memory and processor time for the game` + (fans.all.length ? ", fans" : "") + ".", t.crashed_at ? wait : good]
+    }
     readonly property var verdict: {
         const all = during.concat(last, check, tuning)
         const count = x => all.filter(l => Qt.colorEqual(l[3], x)).length
@@ -172,11 +183,32 @@ ColumnLayout {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: page.u * 0.8 }
             spacing: page.u * 0.6
             Words { Layout.fillWidth: true; text: part.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: page.ink; font.pixelSize: page.u * 1.05; font.weight: Font.DemiBold }
-            ColumnLayout { id: above; Layout.fillWidth: true; spacing: page.u * 0.5; visible: visibleChildren.length > 0 }
+            ColumnLayout { id: above; Layout.fillWidth: true; spacing: page.u * 0.5; Layout.bottomMargin: implicitHeight > 0 ? 0 : -parent.spacing }   // never "visible: ...children": hidden once, it would stay hidden
             Repeater { id: list; Line {} }
         }
     }
 
+    // which card this PC has, and that everything for it is on
+    Rectangle {
+        Layout.fillWidth: true
+        visible: page.known && page.mode[0] !== ""
+        implicitHeight: sign.implicitHeight + page.u * 1.2
+        radius: 10
+        color: Qt.alpha(page.mode[2], 0.1)
+        border.color: Qt.alpha(page.mode[2], 0.55)
+        RowLayout {
+            id: sign
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.u * 0.8 }
+            spacing: page.u
+            Words { text: page.mode[0]; color: page.mode[2]; font.pixelSize: page.u * 1.7; font.weight: Font.Black; font.letterSpacing: page.u * 0.06 }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: page.f.name || ""; textFormat: Text.PlainText; color: page.ink; font.pixelSize: page.u; font.weight: Font.DemiBold }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.mode[1]; color: page.dim }
+            }
+        }
+    }
     Flow {
         Layout.fillWidth: true
         spacing: page.u * 1.2

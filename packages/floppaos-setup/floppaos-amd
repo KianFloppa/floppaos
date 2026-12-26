@@ -38,6 +38,8 @@ TOOL = "FloppaOS-GE-Proton"
 TITLE = "GE-Proton, newest (FloppaOS)"
 API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
 FINALS = "2073850"
+# Linux games whose Windows version is no way out: their anti-cheat (VAC) does not accept it through Proton
+STAY = {"730", "570", "440"}
 # how a line is doing: green, yellow, red; None only informs
 GOOD, BETTER, BAD = "good", "better", "bad"
 SPACE = 3 * 1024 ** 3   # download plus unpacked
@@ -356,8 +358,9 @@ def games():
                 if tool == TOOL and chosen.get(app) == TOOL:
                     row["text"] = "Steam gets the Windows version, for the newest FSR"
                 else:
-                    row["text"] = "Linux version: the FSR inside can't be exchanged"
-                    row["act"] = "Use the Windows version" if on else ""
+                    row["text"] = "Runs as a Linux game. That is right: its anti-cheat wants that" if app in STAY else "Linux version: the FSR inside can't be exchanged"
+                    row["good"] = True if app in STAY else None
+                    row["act"] = "Use the Windows version" if on and app not in STAY else ""
             elif fsr in NEW:
                 if on and tool == TOOL:
                     row["good"] = True

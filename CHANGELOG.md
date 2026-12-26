@@ -7,6 +7,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.20 (2026-12-26)
+
+- Fixed: the overclock bar, its buttons, the live numbers and the fan choices on the Game Mode page stayed hidden (0.6.14 to 0.6.19). The tests now load the pages the way a real PC does.
+- A large sign on the pages Game Mode and Graphics card: AMD MODE, NVIDIA MODE or INTEL MODE, with the card's name and what is on for it.
+- Graphics card: load, heat and power of the last two minutes as a graph, a button to the overclock, and one to FINALS DATA when it has locked the game's settings. Counter-Strike 2, Dota 2 and Team Fortress 2 are not offered their Windows version any more.
+- System Settings leaves out Device Actions, Device Auto-Mount, cameras, background services and web search keywords. `kcmshell6 kcm_solid_actions` and so on still open them.
+- Firefox from early versions goes when nobody on the PC ever started it.
+
 ## 0.6.19 (2026-12-26)
 
 - Dolphin is no longer installed and goes with this update, with the parts only it needed. Floppa Files has its network drives and phones since 0.6.3. The start menu's "Show more" under the recent files opens Floppa Files.

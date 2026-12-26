@@ -9,6 +9,9 @@ app = Path(sys.argv[1]) / "app"
 OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
        "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode",
        "floppaos-update": "kcm_floppaos_update", "floppaos-apps": "kcm_floppaos_apps", "floppaos-amd": "kcm_floppaos_amd", "floppaos-numbers": "kcm_floppaos_numbers", "floppaos-space": "kcm_floppaos_space"}
+# Pages hardly anybody needs; "kcmshell6 NAME" in a terminal still opens each of them: what to do with cameras and media players
+# (Device Actions), Device Auto-Mount, old cameras, KDE's background services, web search keywords
+HIDDEN = ["kcm_solid_actions", "kcm_device_automounter", "kcm_kamera", "kcm_kded", "kcm_webshortcuts"]
 
 
 def swap(name, *pairs):
@@ -71,8 +74,8 @@ swap("main.cpp", ("            aboutData.setDesktopFileName(QStringLiteral(\"sys
                   "            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n            aboutData.setOrganizationDomain(QByteArrayLiteral(\"kde.org\"));\n"))
 swap("kcmmetadatahelpers.h",
      ("    auto filter = [](const KPluginMetaData &data) {\n",
-      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own pages for these\n"
-      "        static const QStringList replaced = {" + ", ".join(f'QStringLiteral("{a}")' for a in OWN) + "};\n"
+      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own pages for these, or leaves them out\n"
+      "        static const QStringList replaced = {" + ", ".join(f'QStringLiteral("{a}")' for a in [*OWN, *HIDDEN]) + "};\n"
       "        if (replaced.contains(data.pluginId())) {\n            return false;\n        }\n"))
 swap("qml/IntroPage.qml",
      ("source: \"preferences-system\"", "source: \"floppaos-settings\""),

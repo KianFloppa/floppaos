@@ -75,6 +75,16 @@ if [ ! -e /var/lib/floppaos/removed-dolphin ] && pacman -Qq floppaos-files >/dev
     : >/var/lib/floppaos/removed-dolphin
   fi
 fi
+# Once: early versions came with Firefox, Floppa Browser took its place. It only goes when nobody on this PC ever started it.
+if [ ! -e /var/lib/floppaos/removed-firefox ] && pacman -Qq floppa-browser >/dev/null 2>&1; then
+  used=
+  for home in /root /home/*; do
+    for d in "$home/.mozilla/firefox" "$home/.config/mozilla/firefox"; do [ ! -d "$d" ] || used=1; done
+  done
+  if [ -n "$used" ] || ! pacman -Qq firefox >/dev/null 2>&1 || pacman -Rns --noconfirm firefox; then
+    : >/var/lib/floppaos/removed-firefox
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

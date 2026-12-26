@@ -80,6 +80,8 @@ od="$(printf '%s' "$od" | sed 's/^OD_VDDGFX_OFFSET:/OD_MCLK:\n0: 97Mhz\n1: 1259M
 game 85 8500; sleep 1.2; is "above full speed" "$(said 'less_mv|next_mhz|memory')" "70 280 true "; next 85
 echo 0x1002 > "$D/vendor"; echo 16 > "$D/max_link_width"; echo 8 > "$D/current_link_width"; echo 8573157376 > "$D/mem_info_vis_vram_total"; echo 160000000 > "$H/power1_cap_default"
 mkdir -p "$R/h/.local/share/Steam"; ln -s "$R/s/steamapps" "$R/h/.local/share/Steam/steamapps"
+echo 0x7590 > "$D/device"; echo 0xc0 > "$D/revision"; mkdir -p "$R/usr/share/libdrm"; printf '1.0.0\n7590,\tC1,\tAMD Radeon Other\n7590,\tC0,\tAMD Radeon RX 9060 XT\n' > "$R/usr/share/libdrm/amdgpu.ids"
+is "the card has a name" "$("$T/gm" page | grep -o '"maker":"[a-z]*","name":"[^"]*"')" '"maker":"amd","name":"AMD Radeon RX 9060 XT"'
 is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 7"
 "$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 12
 "$T/gm" tune level 5; "$T/gm" tune memory off; "$T/gm" tune level x && exit 1; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"

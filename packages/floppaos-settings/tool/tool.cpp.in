@@ -94,6 +94,25 @@ public:
         Q_EMIT changed();
     }
 
+    // The graphics card right now, from Game Mode's small tool: "live" in the facts
+    Q_INVOKABLE void live()
+    {
+        if (m_live.state() != QProcess::NotRunning) {
+            return;
+        }
+        if (!m_liveSet) {
+            m_liveSet = true;
+            connect(&m_live, &QProcess::finished, this, [this] {
+                const QVariantMap now = QJsonDocument::fromJson(m_live.readAllStandardOutput()).object().toVariantMap();
+                if (!now.isEmpty()) {
+                    m_facts[QStringLiteral("live")] = now;
+                    Q_EMIT changed();
+                }
+            });
+        }
+        m_live.start(QStringLiteral("/usr/lib/floppaos/gamemode"), {QStringLiteral("page")});
+    }
+
     // Lets the program do something. When it is over, the page asks for the facts again.
     Q_INVOKABLE void work(const QStringList &what)
     {
@@ -235,6 +254,8 @@ private:
     qint64 m_pid = 0;
     bool m_working = false, m_over = false;
     QTimer m_follow, m_note;
+    QProcess m_live;
+    bool m_liveSet = false;
 };
 
 K_PLUGIN_CLASS_WITH_JSON(Tool, "kcm_floppaos_@PAGE@.json")
