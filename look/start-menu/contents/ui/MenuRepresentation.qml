@@ -133,21 +133,12 @@ FocusScope {
             engine: "executable"
             connectedSources: []
 
-            property bool dolphinRunning: false
-
             onNewData: function (source, data) {
-                if (source.includes("pgrep")) {
-                    dolphinRunning = data["exit code"] === 0;
-                }
                 disconnectSource(source);
             }
 
             function exec(cmd) {
                 connectSource(cmd);
-            }
-
-            function checkDolphin() {
-                connectSource("pgrep dolphin");
             }
         }
 
@@ -463,14 +454,7 @@ FocusScope {
                             }
                         }
                         onClicked: {
-                            executable.checkDolphin();
-                            if (executable.dolphinRunning) {
-                                console.log("dolphin is running");
-                                executable.exec("dolphin 'recentlyused:/files/'");
-                            } else {
-                                console.log("dolphin is not running");
-                                executable.exec("dolphin --new-window 'recentlyused:/files/'");
-                            }
+                            executable.exec("floppa-files #" + Date.now());
                             root.toggle();
                         }
                     }

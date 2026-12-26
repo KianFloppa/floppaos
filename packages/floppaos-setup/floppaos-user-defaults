@@ -93,7 +93,7 @@ if [ ! -e "$tm_done" ] && [ -f /usr/share/applications/floppa-task-manager.deskt
   mkdir -p "$(dirname "$tm_done")" && : > "$tm_done"
 fi
 
-# Floppa Files takes Dolphin's place in the taskbar and on Win+E, once. Dolphin stays installed (network drives, phones).
+# Floppa Files takes Dolphin's place in the taskbar and on Win+E, once.
 files_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/files-1"
 if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then
   kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch none

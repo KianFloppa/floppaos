@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.19
+The old file manager Dolphin is gone completely: Floppa Files does all of it
 0.6.18
 Game Mode turns the processor and case fans to the top when the processor gets hot, or all the time in games if you want
 0.6.17

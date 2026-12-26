@@ -6,7 +6,7 @@ pkg=$1
 case "$pkg" in
   ''|-*|*[!a-z0-9@._+-]*) echo "Not a package name."; exit 2 ;;
   floppaos-files|floppaos-task-manager|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-launcher|floppaos-chat|floppaos-streamchat|floppaos-finals-data|floppaos-epic|floppaos-claude) ;;
-  floppaos-*|plasma-*|kwin|systemsettings|dolphin|pacman|linux|linux-*|base|sudo|systemd|grub) echo "$pkg is part of the system and stays."; exit 3 ;;
+  floppaos-*|plasma-*|kwin|systemsettings|pacman|linux|linux-*|base|sudo|systemd|grub) echo "$pkg is part of the system and stays."; exit 3 ;;
 esac
 [ "$pkg" != lact ] || systemctl disable --now lactd.service
 [ "$pkg" != mangohud ] || ! pacman -Qq lib32-mangohud >/dev/null 2>&1 || set -- lib32-mangohud

@@ -68,6 +68,13 @@ if [ ! -e /var/lib/floppaos/removed-pyqt ] && ! grep -q PyQt6 /usr/bin/floppaos-
     : >/var/lib/floppaos/removed-pyqt
   fi
 fi
+# Once: Floppa Files does everything Dolphin was still there for (network drives and phones since 0.6.3), so Dolphin goes.
+# Whoever installs it again later keeps it.
+if [ ! -e /var/lib/floppaos/removed-dolphin ] && pacman -Qq floppaos-files >/dev/null 2>&1; then
+  if ! pacman -Qq dolphin >/dev/null 2>&1 || pacman -Rns --noconfirm dolphin; then
+    : >/var/lib/floppaos/removed-dolphin
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

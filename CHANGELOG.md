@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.19 (2026-12-26)
+
+- Dolphin is no longer installed and goes with this update, with the parts only it needed. Floppa Files has its network drives and phones since 0.6.3. The start menu's "Show more" under the recent files opens Floppa Files.
+
 ## 0.6.18 (2026-12-26)
 
 - Game Mode controls the processor and case fans on mainboards with a Nuvoton or ITE chip that Linux can set (drivers nct6775 and it87): from 86 °C on they go to the top at once and stay there until the processor was under 78 °C for half a minute. Choices on the page: when it gets hot, always full in games, or left to the BIOS. Fans are never turned below what the BIOS wants, and get back to it after the game. Tested with a pretend mainboard only.

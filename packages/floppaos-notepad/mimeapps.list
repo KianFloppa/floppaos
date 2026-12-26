@@ -1,5 +1,5 @@
 [Default Applications]
-inode/directory=floppa-files.desktop;org.kde.dolphin.desktop
+inode/directory=floppa-files.desktop
 application/zip=floppa-files.desktop
 application/x-7z-compressed=floppa-files.desktop
 application/vnd.rar=floppa-files.desktop
