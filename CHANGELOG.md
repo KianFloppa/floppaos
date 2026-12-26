@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.7 (2026-12-26)
+
+- System Settings is our own program now (new package `floppaos-settings`): built from KDE's source with our name, icon and start page, without the Help button and without links to other projects' websites. KDE's own stays installed and starts by itself when ours can't.
+- New page **Power** in place of KDE's Power Management: three quick choices (Always ready, Normal, Save power), then screen, sleep, power button and speed. On laptops separately for plugged in, battery and almost empty.
+- Living desktop: short names (CPU, GPU, RAM, VRAM, CPU temp, GPU temp), and the internet speed shows Down and Up. The speed is measured from the counted bytes and the real time; KDE's sensor assumes exactly one second between two readings and jumped around.
+
 ## 0.6.6 (2026-12-26)
 
 - More space for FloppaOS: a new button **Clean up Windows**. It lists leftovers on the Windows drive with their size (temporary files, downloaded updates, crash files, graphics and browser caches, old Windows versions, recycle bin) and Steam's games there, each with a tick. Links are never followed, only fixed places are looked at, and nothing happens while Windows is only asleep.

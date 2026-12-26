@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.7
+System Settings is our own app now: own icon, no Help button that leads to other websites
+New Power page: Always ready, Normal or Save power with one click
+Living desktop: CPU, GPU, RAM and VRAM in short, and the internet speed down and up, measured exactly
 0.6.6
 More space for FloppaOS: Clean up Windows deletes leftovers and Steam games on the Windows drive, without starting Windows
 0.6.5
