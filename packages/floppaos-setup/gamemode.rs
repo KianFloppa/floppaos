@@ -6,6 +6,7 @@
 //!   gamemode status     what it does right now, as JSON (for the page in System Settings)
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
+//!   gamemode net ...    the network part's choices, see gamenet.rs
 //!   gamemode tune off | power | back   graphics card tuning (as root, through polkit)
 //!
 //! What it changes:
@@ -149,6 +150,8 @@ fn restore() {
     let _ = fs::remove_file(at(&format!("{RUN}/restore")));
 }
 
+/// The network part of Game Mode (gamenet.rs)
+const NET: &str = "/usr/lib/floppaos/gamenet";
 const SPLIT_LOCK: &str = "/proc/sys/kernel/split_lock_mitigate";
 
 /// Can this processor notice split locks at all? If not, the kernel never slows anything down.
@@ -1155,7 +1158,10 @@ fn page() -> String {
     let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
     let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
     let (maker, name) = maker();
-    format!("{{\"maker\":\"{maker}\",\"name\":{},\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+    // the network part is a program of its own
+    let net = if std::env::var_os("FLOPPAOS_GAMEMODE_ROOT").is_some() { None } else { std::process::Command::new(NET).arg("--facts").output().ok() };
+    let net = net.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
+    format!("{{\"net\":{net},\"maker\":\"{maker}\",\"name\":{},\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
         quoted(&name), !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), fans_text(), cpu_heat(), at("/dev/ntsync").exists())
 }
 
@@ -1268,6 +1274,12 @@ fn main() {
             }
             let done = fs::create_dir_all(at("/etc/floppaos")).and_then(|_| fs::write(at(FANS), format!("{what}\n")));
             std::process::exit(if done.is_ok() { 0 } else { 1 });
+        }
+        // net mode both|game|own|off, net order A,B, net hold on|off, net test
+        "net" => {
+            let mut a = std::env::args().skip(2);
+            let what = format!("--{}", a.next().unwrap_or_default());
+            std::process::exit(std::process::Command::new(NET).arg(what).args(a).status().ok().and_then(|s| s.code()).unwrap_or(1));
         }
         "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
         "on" | "off" => {

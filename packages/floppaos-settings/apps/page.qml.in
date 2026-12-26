@@ -98,7 +98,7 @@
             onClicked: page.go(["--add"].concat(page.chosen.map(a => a.pkg)), page.chosen.map(a => a.name)) }
     }
     Box {
-        Layout.minimumHeight: page.room - y
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
         title: "Installed"
         Grid { list: page.f.installed || [] }
     }

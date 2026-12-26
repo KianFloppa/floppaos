@@ -3,6 +3,11 @@
 # Run as root by "Update FloppaOS" (pkexec). The output goes to a log file the window reads, not to a pipe, so
 # pacman carries on even if the window goes away.
 umask 022
+# One at a time. Whoever watches (floppaos-update) sees by this lock that it runs, and by the result how it ended
+exec 8>/run/floppaos-update.lock
+flock -w 5 8 || { echo "error: An update is running already"; exit 1; }
+rm -f /run/floppaos-update.result
+trap 'c=$?; echo $c >/run/floppaos-update.result; exit $c' EXIT
 exec >/run/floppaos-update.log 2>&1
 export LC_ALL=C
 # never while "More space for FloppaOS" changes the drives
@@ -17,7 +22,7 @@ if findmnt -n /usr/lib 2>/dev/null | grep -q floppaos-fortnite; then
 fi
 conf=${FLOPPAOS_PACMAN_CONF:-/etc/pacman.conf} mirrors=${FLOPPAOS_MIRRORS:-/etc/pacman.d/mirrorlist} cache=${FLOPPAOS_CACHE:-/var/cache/pacman/pkg}
 got=/run/floppaos-update.bytes work=$(mktemp -d)
-trap 'rm -rf "$work" "$got"' EXIT
+trap 'c=$?; rm -rf "$work" "$got"; echo $c >/run/floppaos-update.result; exit $c' EXIT
 
 # Once: Arch's own fast servers first (a worldwide network, so there is one near every PC); the others stay behind them.
 if grep -q '^ID=floppaos' /etc/os-release && ! grep -q '^Server.*fastly.mirror.pkgbuild.com' "$mirrors"; then
@@ -41,7 +46,7 @@ free_lock
 try=1
 while :; do
   : >"$work/start"
-  pacman --config "$work/pacman.conf" -Syuw --noconfirm --noprogressbar --color never &
+  pacman --config "$work/pacman.conf" -Syuw --noconfirm --noprogressbar --color never 8>&- &
   pid=$! last=0 quiet=0 stuck=
   while kill -0 $pid 2>/dev/null; do
     sleep 2
@@ -63,7 +68,7 @@ rm -f "$got"
 [ $code -eq 0 ] || exit $code
 
 # 2. Install what is there now.
-pacman -Su --noconfirm --noprogressbar --color never || exit
+pacman -Su --noconfirm --noprogressbar --color never 8>&- || exit
 # Once, after Floppa Media arrived: remove the picture viewer and video player it replaces.
 done_file=/var/lib/floppaos/removed-apps-1
 if [ ! -e "$done_file" ] && pacman -Qq floppaos-media >/dev/null 2>&1; then
@@ -73,5 +78,5 @@ if [ ! -e "$done_file" ] && pacman -Qq floppaos-media >/dev/null 2>&1; then
     mkdir -p /var/lib/floppaos && : >"$done_file"
 fi
 # Apps that FloppaOS now comes with: install them here, so the window shows them too.
-[ ! -x /usr/lib/floppaos/install-default-apps ] || /usr/lib/floppaos/install-default-apps
+[ ! -x /usr/lib/floppaos/install-default-apps ] || /usr/lib/floppaos/install-default-apps 8>&-
 exit 0

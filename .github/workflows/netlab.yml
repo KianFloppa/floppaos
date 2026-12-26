@@ -1,0 +1,15 @@
+# Game Mode's network part on a simulated home line (tools/netlab): when it changes, or by hand.
+name: netlab
+on: {push: {paths: [packages/floppaos-setup/gamenet.rs, 'tools/netlab/**', .github/workflows/netlab.yml]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq iperf3 ethtool >/dev/null
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null || echo "RES|no extra modules package"
+          for m in sch_cake sch_netem sch_tbf sch_ingress ifb tcp_bbr act_mirred act_police act_skbedit cls_matchall cls_flower; do sudo modprobe $m || echo "RES|no module $m"; done
+      - run: rustc --version; rustc --edition 2024 -O packages/floppaos-setup/gamenet.rs -o /tmp/gamenet && sudo bash tools/netlab/lab.sh /tmp/gamenet 2>&1 | tee out.txt; exit ${PIPESTATUS[0]}

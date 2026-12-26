@@ -62,13 +62,15 @@ public:
     QVariantMap wanted() const { return m_wanted; }
     // clang-format on
 
-    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off", "fans hot", "fans full", "fans bios". Clicks during a change wait
+    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off", "fans hot", "fans full", "fans bios", "net ...". Clicks during a change wait
     // for it; only the last one of a kind counts.
     Q_INVOKABLE void act(const QString &what)
     {
         const QStringList w = what.split(QLatin1Char(' '));
-        const QString kind = w[0] == QLatin1String("fans") ? w[0] : w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
-        m_wanted[kind] = w.size() == 1 ? QVariant(what == QLatin1String("on")) : w.size() == 2 ? QVariant(w[1]) : w[1] == QLatin1String("level") ? QVariant(w[2].toInt()) : QVariant(w[2] == QLatin1String("on"));
+        // the network part: "net mode game", "net order game,voice", "net hold on", "net test"
+        const bool net = w[0] == QLatin1String("net");
+        const QString kind = net ? QStringLiteral("net_") + w[1] : w[0] == QLatin1String("fans") ? w[0] : w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
+        m_wanted[kind] = net ? QVariant(w.value(2, QStringLiteral("on"))) : w.size() == 1 ? QVariant(what == QLatin1String("on")) : w.size() == 2 ? QVariant(w[1]) : w[1] == QLatin1String("level") ? QVariant(w[2].toInt()) : QVariant(w[2] == QLatin1String("on"));
         m_queue.removeIf([&](const auto &q) { return q.first == kind; });
         m_queue.append({kind, w});
         m_note.clear();
@@ -121,9 +123,10 @@ private:
     }
     void done(int code)
     {
+        const QString said = QString::fromUtf8(m_work.readAllStandardOutput()).trimmed().section(QLatin1Char('\n'), -1);
         if (code != 0) {
             m_queue.clear();
-            m_note = code == 126 ? QString() : QStringLiteral("That could not be switched."); // 126: the password window was closed
+            m_note = code == 126 ? QString() : said.startsWith(QLatin1String("error: ")) ? said.mid(7) : QStringLiteral("That could not be switched."); // 126: the password window was closed
         }
         m_fresh = false; // an answer that is on its way does not know about this yet
         // the process counts as running until this function is over; the service looks every 4 seconds

@@ -127,6 +127,38 @@ ColumnLayout {
         if (!t.ready) return [maker, "Restart the PC once, then everything is on.", wait]
         return [maker, when + `overclock level ${t.step} of ${t.most_step}, highest power limit, game clocks, video memory and processor time for the game` + (fans.all.length ? ", fans" : "") + ".", t.crashed_at ? wait : good]
     }
+    // ---- the network part (/usr/lib/floppaos/gamenet)
+    property bool network: false            // which half of the page is open
+    readonly property var n: f.net || ({})
+    readonly property string netMode: wish.net_order !== undefined ? "own" : wish.net_mode ?? n.mode ?? "both"
+    readonly property bool hold: wish.net_hold !== undefined ? wish.net_hold === "on" : n.hold === true
+    readonly property bool testing: wish.net_test !== undefined
+    readonly property var order: {          // [key, name]
+        const all = (n.known || []).concat(n.apps || [], n.order || []), name = k => (all.find(a => a[0] === k) || [k, k])[1]
+        const o = wish.net_order !== undefined ? wish.net_order.split(",") : netMode === "own" ? (n.order || []).map(a => a[0]) : netMode === "both" ? ["game", "voice", "stream"] : netMode === "game" ? ["game", "voice"] : []
+        return o.map(k => [k, name(k)])
+    }
+    readonly property var more: (n.known || []).concat(n.apps || []).filter(a => !order.some(o => o[0] === a[0])).slice(0, 8)
+    function move(i, by) {
+        const o = order.map(a => a[0]), k = o.splice(i, 1)[0]
+        if (by) o.splice(i + by, 0, k)
+        service.act("net order " + o.join(","))
+    }
+    readonly property bool greedy: netMode === "own" && order.length > 0 && !["game", "voice", "stream"].includes(order[0][0])
+    readonly property var setUp: {
+        const l = [], live = n.live, stopped = netMode === "off" || !on
+        if (stopped || !n.mode) return l
+        if (!n.online) return [["Internet", "No connection was found.", "Offline", bad]]
+        l.push(n.wifi ? ["Wi-Fi", n.signal ? (n.signal >= -60 ? "A strong signal." : n.signal >= -70 ? "The signal is fair. Closer to the router, or a cable, gives a steadier ping." : "The signal is weak: that causes lag nobody can put in order. Use a cable, or go closer to the router.") : "Found by itself. A cable is steadier.", n.signal ? `${n.signal} dBm` : "Found", !n.signal || n.signal >= -60 ? good : n.signal >= -70 ? wait : bad]
+                      : ["Cable", "Found by itself. The best way to play.", "Found", good])
+        l.push(n.wifi ? ["Wi-Fi stays awake", "Its power saving makes packets wait. Off while you play.", live && live.wifi_awake === false ? "Not possible" : "On", live && live.wifi_awake === false ? dim : good]
+                      : ["Network card without waiting", "It reports every packet at once, when the card allows it.", live && live.card !== null && live.card !== undefined ? "On" : live ? "Not needed" : "Ready", good])
+        l.push(["Room for your apps", "A little of the line stays free (8 % up, 10 % down), so nothing waits in the router.", !n.line ? "After the line test" : live ? (live.shaped ? "On" : "Not possible") : "Ready", !n.line || live && !live.shaped ? wait : good])
+        return l
+    }
+    readonly property var ping: n.live ? n.live.ping : n.last ? n.last.ping : null
+    function ms(x) { return x <= 35 ? good : x <= 70 ? wait : bad }
+
     readonly property var verdict: {
         const all = during.concat(last, check, tuning)
         const count = x => all.filter(l => Qt.colorEqual(l[3], x)).length
@@ -176,6 +208,7 @@ ColumnLayout {
         border.color: Qt.alpha(page.ink, 0.12)
         Layout.fillWidth: true
         Layout.fillHeight: true
+        Layout.minimumHeight: implicitHeight
         Layout.alignment: Qt.AlignTop
         implicitHeight: inside.implicitHeight + page.u * 1.6
         ColumnLayout {
@@ -219,10 +252,149 @@ ColumnLayout {
         Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: page.known; text: page.verdict[0]; color: page.verdict[1]; font.weight: Font.DemiBold }
         Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: text !== ""; text: page.service.note; color: page.wait }
     }
+    RowLayout {
+        visible: page.known && page.n.mode !== undefined
+        Layout.maximumWidth: page.u * 24
+        spacing: page.u * 0.4
+        Pick { text: "This PC"; on: !page.network; onClicked: page.network = false }
+        Pick { text: "Network"; on: page.network; onClicked: page.network = true }
+    }
     GridLayout {
+        visible: page.network && page.n.mode !== undefined
         Layout.fillWidth: true
         columns: page.across
-        Layout.minimumHeight: page.room - y
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
+        columnSpacing: page.u * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        enabled: page.on
+
+        Part {
+            title: "Who goes first"
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: page.u * 0.4
+                rowSpacing: columnSpacing
+                Pick { text: "Game and stream"; on: page.netMode === "both"; onClicked: page.service.act("net mode both") }
+                Pick { text: "Game only"; on: page.netMode === "game"; onClicked: page.service.act("net mode game") }
+                Pick { text: "Custom"; on: page.netMode === "own"; onClicked: page.service.act("net mode own") }
+                Pick { text: "Off"; on: page.netMode === "off"; onClicked: page.service.act("net mode off") }
+            }
+            Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim
+                text: ({ both: "Recommended. The game always goes first, and your stream keeps its share. Works without setting anything up.", game: "The game and voice chat go first. A stream has to share with everything else.",
+                    own: "You choose. The app on top always goes first.", off: "Nothing about your internet is changed." })[page.netMode] }
+            Repeater {
+                model: page.order
+                RowLayout {
+                    id: app
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    spacing: page.u * 0.4
+                    Words { Layout.preferredWidth: page.u * 1.4; text: app.index + 1; color: page.good; font.pixelSize: page.u * 1.2; font.weight: Font.Bold; horizontalAlignment: Text.AlignHCenter }
+                    Words { Layout.fillWidth: true; text: app.modelData[1]; textFormat: Text.PlainText; elide: Text.ElideRight; color: page.ink; font.weight: Font.DemiBold }
+                    Pick { visible: page.netMode === "own"; Layout.fillWidth: false; Layout.preferredWidth: page.u * 3.2; objectName: "up" + app.index; text: "Up"; enabled: app.index > 0; onClicked: page.move(app.index, -1) }
+                    Pick { visible: page.netMode === "own"; Layout.fillWidth: false; Layout.preferredWidth: page.u * 3.8; text: "Down"; enabled: app.index < page.order.length - 1; onClicked: page.move(app.index, 1) }
+                    Pick { visible: page.netMode === "own"; Layout.fillWidth: false; Layout.preferredWidth: page.u * 4.6; text: "Remove"; enabled: page.order.length > 1; onClicked: page.move(app.index, 0) }
+                }
+            }
+            RowLayout {
+                visible: page.order.length > 0
+                Layout.fillWidth: true
+                spacing: page.u * 0.4
+                Words { Layout.preferredWidth: page.u * 1.4; text: page.order.length + 1; color: page.dim; font.pixelSize: page.u * 1.2; font.weight: Font.Bold; horizontalAlignment: Text.AlignHCenter }
+                Words { Layout.fillWidth: true; text: "Everything else"; color: page.dim; font.weight: Font.DemiBold }
+            }
+            Words { Layout.fillWidth: true; visible: page.greedy; wrapMode: Text.Wrap; color: page.wait; font.weight: Font.DemiBold
+                text: `${page.order.length ? page.order[0][1] : ""} goes before your game now. If it downloads or uploads a lot, your ping can go up.` }
+            Words { Layout.fillWidth: true; visible: page.netMode === "own" && page.more.length > 0 && page.order.length < 8; color: page.dim; text: "Add an app that is online right now:" }
+            Flow {
+                Layout.fillWidth: true
+                visible: page.netMode === "own" && page.more.length > 0 && page.order.length < 8
+                spacing: page.u * 0.4
+                Repeater { model: page.more; Pick { required property var modelData; width: Math.min(implicitWidth, page.u * 16); leftPadding: page.u * 0.8; rightPadding: leftPadding; text: modelData[1]; onClicked: page.service.act("net order " + page.order.map(a => a[0]).concat(modelData[0]).join(",")) } }
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignTop
+            spacing: page.u * 0.7
+            Part {
+                title: "Your line"
+                RowLayout {
+                    visible: !!page.n.line
+                    Layout.fillWidth: true
+                    spacing: page.u * 1.6
+                    Repeater {
+                        model: page.n.line ? [[page.n.line.down + " Mbit/s", "download"], [page.n.line.up + " Mbit/s", "upload"]] : []
+                        ColumnLayout {
+                            id: way
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Words { text: way.modelData[0]; color: page.ink; font.pixelSize: page.u * 1.4; font.weight: Font.Bold }
+                            Words { text: way.modelData[1]; color: page.dim }
+                        }
+                    }
+                }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.n.line || page.testing ? page.dim : page.wait
+                    text: page.testing ? "Measuring. This takes about 20 seconds." : page.n.line ? `Measured ${Qt.formatDate(new Date(page.n.line.when * 1000), "dd.MM.yyyy")}. Test again after you change your internet contract or router.`
+                        : "Not measured yet. It happens by itself 3 minutes after the start of the PC, when nothing else uses the line, or now with the button." }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Pick { Layout.fillWidth: false; Layout.preferredWidth: page.u * 8; text: page.testing ? "Testing" : page.n.line ? "Test again" : "Test now"; enabled: !page.testing && !page.playing && page.n.online === true; onClicked: page.service.act("net test") }
+                    Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim; text: "Fills the line for 20 seconds, with Cloudflare's speed test. At 100 Mbit/s that is about 150 MB." }
+                }
+            }
+            Part {
+                title: "Big downloads wait"
+                QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Steam, Epic and update downloads wait while I play"; checked: page.hold
+                    onClicked: { page.service.act("net hold " + (page.hold ? "off" : "on")); checked = Qt.binding(() => page.hold) } }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim; text: "They keep 2 Mbit/s so nothing breaks off, and go on at full speed after the game." }
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignTop
+            spacing: page.u * 0.7
+            Part {
+                title: page.n.live ? "Right now" : page.n.last ? "Last game: " + page.n.last.game : "Ping"
+                Words { Layout.fillWidth: true; visible: !page.ping; wrapMode: Text.Wrap; color: page.dim; text: page.n.live ? "Measuring" : "Play a Steam game, then its numbers are here." }
+                RowLayout {
+                    visible: !!page.ping
+                    Layout.fillWidth: true
+                    spacing: page.u * 1.6
+                    Repeater {
+                        model: page.ping ? [[page.ping.now + " ms", page.n.live ? "ping now" : "ping at the end", page.ms(page.ping.now)], [page.ping.high + " ms", "highest", page.ms(page.ping.high)], [page.ping.lost + " %", "lost", page.ping.lost < 0.5 ? page.good : page.ping.lost < 2 ? page.wait : page.bad]] : []
+                        ColumnLayout {
+                            id: beat
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Words { text: beat.modelData[0]; color: beat.modelData[2]; font.pixelSize: page.u * 1.4; font.weight: Font.Bold }
+                            Words { text: beat.modelData[1]; color: page.dim }
+                        }
+                    }
+                }
+                Words { Layout.fillWidth: true; visible: !!page.n.live && page.n.live.shaped && page.netMode === "both"; color: page.ink; font.weight: Font.DemiBold
+                    text: page.n.live ? `Stream ${page.n.live.up[2]} Mbit/s, everything else ${(page.n.live.up[0] + page.n.live.up[1]).toFixed(1)} Mbit/s up` : "" }
+                Words { Layout.fillWidth: true; visible: !!page.ping; wrapMode: Text.Wrap; color: page.dim; text: "To a server near you. The game's own server can be further away." }
+            }
+            Part { title: "Set up by itself"; visible: page.setUp.length > 0; lines: page.setUp }
+            Part {
+                title: "Good to know"
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim; text: "Only while a Steam game runs, then everything is as before. As long as the line has room, every app keeps its full speed. Only the apps on this PC can take turns: a phone or TV that downloads at the same time is not in this list." }
+            }
+        }
+    }
+    GridLayout {
+        visible: !page.network
+        Layout.fillWidth: true
+        columns: page.across
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
         columnSpacing: page.u * 0.7
         rowSpacing: columnSpacing
         uniformCellWidths: true

@@ -7,6 +7,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.23 (2026-12-26)
+
+- Game Mode has a part "Network": while a Steam game runs, the apps on this PC take turns on the internet line. The game goes first, then voice chat and the stream, then the rest (`packages/floppaos-setup/gamenet.rs`, a service of its own). Four modes: Game and stream (default), Game only, Custom with your own order, Off. On a simulated line (40 up, 100 down) with a stream, an upload and a Steam download at once, the ping stays at 21 ms instead of 245 ms; measured on every change by `tools/netlab`.
+- Big downloads (Steam, Epic, system updates) wait while you play, with a switch. Cable or Wi-Fi is found by itself: Wi-Fi's power saving goes off, network cards report packets at once. The line is measured once by itself, or with a button. Everything goes back after the game.
+- Update FloppaOS: an update whose watcher ended was called "interrupted" although it went on and finished. The page follows it to its end now, and after a problem it looks again before it says that something went wrong.
+- Update FloppaOS looks for updates again when you come back to the page and every 5 minutes while it is open: "Everything is up to date" could be hours old.
+- Fixed: text on top of other text on the pages Update, Apps, Graphics card, More space and Numbers when a report or a problem made the page longer than the window.
+
 ## 0.6.22 (2026-12-26)
 
 - Fortnite mode for NVIDIA cards (GTX 16, RTX 20 and newer): it starts Ubuntu's kernel with NVIDIA's own driver, both signed by Canonical, because Epic's anti-cheat wants the driver signed by a known distribution too (new optional package `floppaos-fortnite-nvidia`, about 500 MB). The driver's other parts in the fitting version are laid over the installed ones only while Fortnite mode runs. Tested in a virtual PC with Secure Boot; not yet with a real NVIDIA card or Fortnite itself.

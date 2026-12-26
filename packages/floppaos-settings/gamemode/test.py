@@ -17,11 +17,20 @@ PC = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, amd=True, status=S
 UP = dict(TUNE, step=7, next_mv=70, next_mhz=280, crashed_at=6, memory=True, memory_mhz=50)
 IDLE = dict(STATUS, game=None, power=False, first=False, tuning=dict(TUNE, mode="off", clocks=False, watts=0))
 NVIDIA = dict(PC, maker="nvidia", name="NVIDIA GeForce RTX 4060", fans=dict(mode="hot", hot=86, all=[]), amd=False, card=None, status=dict(IDLE, ram=[["DDR4", 3200, 2400]]), slot=dict(bar=False, lanes=4, most=16), crash=dict(game="Discovery", time=int(time.time()) - 60, card=True))
+K = [["game", "Your game"], ["voice", "Voice chat (Discord, TeamSpeak, Mumble)"], ["stream", "Stream (Floppa Studio, OBS)"]]
+NET = dict(mode="both", order=K, known=K, apps=[["firefox", "firefox"], ["spotify", "spotify"]], hold=True, online=True, wifi=False, signal=None, line=dict(down=101, up=41, when=int(time.time())), last=None,
+           live=dict(game="THE FINALS", shaped=True, wifi_awake=None, card=50, held=8, up=[0.1, 0.4, 8.1, 0.2], down=[2, 3, 0, 0.3], ping=dict(now=14, usual=14, high=22, lost=0.0)))
+OWN = dict(NET, mode="own", order=[["spotify", "spotify"], K[0]], wifi=True, signal=-74, line=None, live=None, last=dict(game="THE FINALS", ping=dict(now=30, usual=20, high=90, lost=2.5)))
+PC["net"] = NET
 # name, facts, width, what has to be there, buttons to press and what they do
 CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "Recommended: -50 mV, +200 MHz"], {"One step more": "tune level 6", "One step less": "tune level 4", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 5", "Graphics card at full power in games": "tune off"}),
          ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["Level 7 of 12", "Faster, less safe: -70 mV, +280 MHz", "At a lower level", "1 problem"], {"Recommended": "tune level 5", "Faster video memory (try it)": "tune memory off"}),
          ("tall", PC, 2200, ["Overclock"], {}), ("small", PC, 800, ["Overclock"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE, tuning=IDLE["tuning"]), 1500, ["Waiting for a game"], {"Graphics card at full power in games": "tune power"}),
          ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
+         ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else"], {"Game only": "net mode game", "Test again": None, "Steam, Epic and update downloads wait while I play": "net hold off"}),
+         ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox"],
+          {"Test now": "net test", "Remove": "net order game", "Down": "net order game,spotify", "firefox": "net order spotify,game,firefox", "Off": "net mode off"}),
+         ("net-small", dict(PC, net=OWN), 800, ["Who goes first"], {}), ("net-tall", PC, 2200, ["Who goes first"], {}), ("net-off", dict(PC, net=dict(NET, mode="off", live=None)), 1500, ["Nothing about your internet is changed."], {}),
          ("dead", dict(PC, status=None), 1500, ["Not running. Restart the PC once."], {}), ("nothing", {}, 1500, [], {})]
 
 
@@ -54,7 +63,7 @@ for name, facts, width, there, press in CASES:
     warned = []
     v.engine().warnings.connect(lambda l: warned.extend(w.toString() for w in l))
     v.setColor(QColor("#0b0b0c"))
-    v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "wait": QColor("#f5c542"), "bad": QColor("#ff5c5c"), "unit": 20, "room": 1200 if name == "tall" else 0})
+    v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "wait": QColor("#f5c542"), "bad": QColor("#ff5c5c"), "unit": 20, "room": 1200 if name.endswith("tall") else 0, "network": name.startswith("net")})
     v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/GameModePage.qml")))
     assert not v.errors(), [e.toString() for e in v.errors()]
     root = v.rootObject()
@@ -67,7 +76,7 @@ for name, facts, width, there, press in CASES:
     s.changed.emit()
     QTest.qWait(150)   # only now the layout knows how high it is at this width
     h = max(int(root.property("implicitHeight")), root.property("room") or 0)
-    assert name != "tall" or h <= 1290, h
+    assert not name.endswith("tall") or h <= 1290, h
     root.setHeight(h)
     v.resize(width, int(h) + 10)
     QTest.qWait(100)
@@ -79,7 +88,7 @@ for name, facts, width, there, press in CASES:
         b = [i for i in all_items(root) if i.isVisible() and i.property("text") == text and i.metaObject().indexOfSignal("clicked()") >= 0][0]
         p = b.mapToScene(QPointF(min(b.width(), 40) / 2, b.height() / 2))
         QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(p.x()), int(p.y())))
-        assert s.did[-1:] == [what], (name, text, s.did)
+        assert what is None and not b.property("enabled") or s.did[-1:] == [what], (name, text, s.did)
     assert not warned, (name, warned)
     v.close()
 # a click shows at once, before anything is done

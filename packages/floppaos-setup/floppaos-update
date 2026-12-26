@@ -21,6 +21,8 @@ from pathlib import Path
 
 VERSION_FILE = Path(os.environ.get("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version"))
 LOG = Path(os.environ.get("FLOPPAOS_UPDATE_LOG", "/run/floppaos-update.log"))
+RUNS = Path(os.environ.get("FLOPPAOS_UPDATE_LOCK", "/run/floppaos-update.lock"))   # update-system holds it while it works
+RESULT = Path(os.environ.get("FLOPPAOS_UPDATE_RESULT", "/run/floppaos-update.result"))   # and leaves its exit code here
 RESTART = Path(os.environ.get("FLOPPAOS_RESTART_NEEDED", "/run/floppaos-restart-needed"))   # written by restart-needed
 BYTES = Path(os.environ.get("FLOPPAOS_UPDATE_BYTES", "/run/floppaos-update.bytes"))
 NEWS = Path(os.environ.get("FLOPPAOS_NEWS", "/usr/share/floppaos/news.txt"))
@@ -87,8 +89,12 @@ def news(since):
 
 def drives_change():
     """Is "More space for FloppaOS" at work? It holds this lock while it does something."""
+    return held("/run/floppaos-space.lock")
+
+
+def held(lock):
     try:
-        with open("/run/floppaos-space.lock") as f:
+        with open(lock) as f:
             fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
         return False
     except FileNotFoundError:
@@ -239,7 +245,7 @@ def facts():
     except OSError:
         before = None
     fresh = (news(before) if before and before != version() else []) or news(None)
-    return {"version": version(), "news": fresh, "restart": RESTART.exists(), "drives": drives_change(), "old": [{k: a[k] for k in ("id", "name", "icon")} for a in still_old().values()], "looked": looked(), "updated": updated()}
+    return {"version": version(), "news": fresh, "restart": RESTART.exists(), "drives": drives_change(), "running": held(RUNS), "old": [{k: a[k] for k in ("id", "name", "icon")} for a in still_old().values()], "looked": looked(), "updated": updated()}
 
 
 def check():
@@ -260,11 +266,11 @@ def look_for_updates(tries=3):
     for left in range(tries - 1, -1, -1):
         try:
             # with an end: a server that does not answer kept this searching for minutes
-            r = subprocess.run(["checkupdates", "--nocolor"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=45)
-        except subprocess.TimeoutExpired:
-            return {"found": "slow", "names": "", "output": ""}
+            r = subprocess.run(["timeout", "-k", "5", "45", "checkupdates", "--nocolor"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         except OSError as e:
             return {"found": "failed", "names": "", "output": str(e)}
+        if r.returncode in (124, 137):
+            return {"found": "slow", "names": "", "output": ""}
         names = [l.split()[0] for l in r.stdout.splitlines() if " -> " in l]
         if r.returncode == 2:
             return {"found": "none", "names": "", "output": ""}
@@ -275,18 +281,37 @@ def look_for_updates(tries=3):
     return {"found": "failed", "names": "", "output": r.stdout}
 
 
-def install():
-    """Lines like " 40% Downloading" say how far it is, all others are pacman's own."""
+class Running:
+    """An update somebody else started: looks like a Popen"""
+    returncode = None
+
+    def poll(self):
+        if not held(RUNS):
+            try:
+                self.returncode = int(RESULT.read_text())
+            except (OSError, ValueError):
+                self.returncode = 1
+        return self.returncode
+
+
+def install(follow=False):
+    """Lines like " 40% Downloading" say how far it is, all others are pacman's own. follow: one that runs already (or just ended)"""
+    if follow and not held(RUNS) and not (RESULT.exists() and BEFORE.exists() and RESULT.stat().st_mtime > BEFORE.stat().st_mtime):
+        print("error: It was interrupted. Press Update now to go on.")
+        return 1
+    follow = follow or held(RUNS)
     if drives_change():
         print("error: More space for FloppaOS is still working. Updates have to wait until it is done.")
         return 1
     try:
-        BEFORE.write_text(version())
-        old = LOG.stat().st_mtime_ns if LOG.exists() else None
+        if not follow:
+            BEFORE.write_text(version())
+        old = LOG.stat().st_mtime_ns if LOG.exists() and not follow else None
     except OSError:
         old = None
-    print("  0% Type your password in the window that opens", flush=True)
-    job = subprocess.Popen(["pkexec", HELPER])
+    if not follow:
+        print("  0% Type your password in the window that opens", flush=True)
+    job = Running() if follow else subprocess.Popen(["pkexec", HELPER])
     shown, said = 0, ""
     while True:
         over = job.poll() is not None
@@ -331,7 +356,7 @@ def main():
     elif what == "--check":
         print(json.dumps(check()))
     elif what == "--install":
-        return install()
+        return install("--follow" in sys.argv)
     elif what == "--reopen":
         reopen(sys.argv[2:])
     elif PAGE.exists():

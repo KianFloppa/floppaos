@@ -8,6 +8,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 - AMD graphics 0.4.5: turning "Show the FSR version on screen" off and on on the real PC (first time off needs one restart).
 - FINALS DATA: how long lobby ranks take now; the app's log has "lobby ranks: ... ms" for every reading.
 
+- Game Mode, Network (0.6.23, `gamenet.rs`): on the real PC with a game and a stream: does the page show the stream's Mbit/s, does Discord voice stay clean, is `tc qdisc` normal again after the game? Wi-Fi is not tested on a real card.
 - Game Mode 0.5.0 (`gamemode.rs`): on the real PC with a game running, System Settings, Game Mode shows which parts are on; the
   video memory part needs a kernel with the dmem controller. Log: `journalctl -u floppaos-gamemode`.
 - FINALS DATA 1.6.0: does the rebuilt tray menu work on KDE 6.8 (tested on KWin 5.27 only)? Its log says why the menu closed. The

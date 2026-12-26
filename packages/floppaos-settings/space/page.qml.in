@@ -188,7 +188,7 @@
     Box {
         id: files
         visible: page.choosing && !page.service.working && !page.finished && page.ask === null
-        Layout.minimumHeight: page.room - y
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
         title: page.offer ? "Clean up Windows" : "Make room on the Windows drive"
         Fine { text: page.offer ? "Only leftovers and games are listed. Windows, your programs and your own files stay as they are."
             : "Clean up Windows finds leftovers and Steam games. Videos and downloads you delete yourself with Open Windows drive; they only free space once you empty the trash. Leave the folders Windows, Program Files and ProgramData alone, or Windows and its programs stop working." }

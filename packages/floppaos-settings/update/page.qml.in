@@ -2,6 +2,13 @@
     // ---- Update FloppaOS
     readonly property real rows: 30    // about how high it is, in units
     Component.onCompleted: { service.look("--facts"); if (!service.working) service.look("--check") }
+    // an answer gets old: ask again when somebody comes back to the page, and every 5 minutes while it is open
+    function fresh() { if (!service.working && !service.looking && Date.now() / 1000 - (f.looked || 0) > 120) service.look("--check") }
+    onOpenChanged: if (open) fresh()
+    Timer { interval: 300000; running: page.open; repeat: true; onTriggered: page.fresh() }
+    // an update went wrong or was lost sight of: what counts is what a look afterwards finds
+    property int after: 0   // 1: looking, 2: looked
+    readonly property bool went: service.problem !== "" && !(after === 2 && f.found === "none")
     // open apps that still run their old version. The settings themselves hold nothing that could be lost, so they do it alone
     readonly property var old: f.old || []
     readonly property var others: old.filter(a => a.id !== "systemsettings")
@@ -11,6 +18,9 @@
     Connections {
         target: page.service
         function onChanged() {
+            if (page.after === 1 && !page.service.looking && !page.service.working) page.after = 2
+            // it still runs, but nobody follows it (the page was closed, or its helper ended)
+            if (page.f.running === true && !page.service.working && !page.service.looking) page.service.work(["--install", "--follow"])
             if (page.again && !page.service.working && page.old.some(a => a.id === "systemsettings")) { page.again = false; page.reopen(["systemsettings"]) }
         }
     }
@@ -20,7 +30,7 @@
     Timer { interval: 30000; running: page.open; repeat: true; onTriggered: page.now = Date.now() }
     Connections {
         target: page.service
-        function onDone(task, well) { if (task[0] === "--install") { page.again = well; if (well) page.service.look("--check") } }
+        function onDone(task, well) { if (task[0] === "--install") { page.again = well; page.service.look("--check"); page.after = 1 } }
     }
 
     function ago(time) {
@@ -35,12 +45,12 @@
     readonly property var state: {
         if (service.working && service.task[0] === "--reopen") return ["Starting apps again", ink, ""]
         if (service.working) return ["Updating FloppaOS", ink, "You can go on using the PC, and this window may be closed. Do not turn off the PC."]
-        if (service.problem !== "") return ["The update did not finish", bad, service.problem]
+        if (went) return ["The update did not finish", bad, service.problem]
         if (f.restart) return ["Restart the PC to finish", wait, "The update is installed. It counts from the next start on."]
-        if (service.looking && (f.found === undefined || f.found !== "some")) return ["Looking for updates", ink, "This stops by itself after 45 seconds."]
+        if (service.looking && (finished || f.found !== "some")) return ["Looking for updates", ink, "This stops by itself after 45 seconds."]
         switch (f.found) {
         case "some": return ["Updates available", wait, f.names]
-        case "none": return others.length ? ["Up to date, but some open apps are not", wait, "They run in their old version until they are opened again."] : ["Everything is up to date", good, finished ? "Done. No restart needed." : ""]
+        case "none": return others.length ? ["Up to date, but some open apps are not", wait, "They run in their old version until they are opened again."] : ["Everything is up to date", good, finished ? "Done. No restart needed." : "Looked " + ago(f.looked) + "."]
         case "drives": return ["More space for FloppaOS is still working", wait, "Updates have to wait until it is done."]
         case "slow": return ["The update servers did not answer", wait, "Nothing is wrong with your PC. Try again in a moment."]
         case "failed": return ["Could not look for updates", bad, "Check the internet connection, then try again."]
@@ -65,7 +75,7 @@
             Pick { visible: !page.service.working; enabled: !page.service.looking; text: page.service.looking ? "Looking" : "Check for updates"; onClicked: page.service.look("--check") }
         }
         Going {}
-        Report { what: page.service.working ? "" : page.service.problem }
+        Report { what: page.service.working || !page.went ? "" : page.service.problem }
     }
     Box {
         visible: page.others.length > 0 && !page.service.working
@@ -108,7 +118,7 @@
         }
     }
     Box {
-        Layout.minimumHeight: page.room - y
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
         title: page.details ? "Details" : page.f.version ? "New in " + page.f.version : ""
         Repeater {
             model: page.details ? [] : page.f.news || []

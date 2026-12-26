@@ -38,6 +38,8 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("update", "going", SOME, dict(working=True, percent=42, step="Installing 3 of 14: mesa", task=["--install"]), 1500, ["Updating FloppaOS", "Installing 3 of 14: mesa"], []),
          ("update", "restart", dict(UP, restart=True), {}, 1500, ["Restart the PC to finish"], [("Restart now", "restart")]),
          ("update", "bad", SOME, dict(problem="No room", task=["--install"]), 800, ["The update did not finish", "No room"], []),
+         ("update", "report", dict(SOME, report="FloppaOS 0.6.21, update\nKernel: 7\n" + "resolving dependencies\n" * 40), dict(problem="No room", output="a\nb", task=["--install"]), 2200, ["No room"], [("Send this error to FloppaOS", "report No room"), ("Show details", "")]),
+         ("update", "running", dict(UP, running=True), {}, 1500, [], [("Check for updates", "work --install --follow")]),
          ("update", "old", dict(UP, old=[dict(id="floppa-files", name="Floppa Files", icon=""), dict(id="floppa-notepad", name="Floppad", icon=""), dict(id="systemsettings", name="System Settings", icon="")]), {}, 2200,
           ["Up to date, but some open apps are not", "Floppad"], [("Restart app", "work --reopen floppa-files"), ("Restart all", "work --reopen floppa-files floppa-notepad")]),
          ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
@@ -155,6 +157,11 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
         s.changed.emit()
         QTest.qWait(60)
         assert not what or s.did[-1:] == [what], (page, name, text, s.did)
+    # a page that grew after a click: nothing may lie on top of something else, not even before the window knows its new height
+    v.grabWindow().save(f"{sys.argv[1]}/{page}-{name}-after.png")
+    for i in all_items(root):
+        if i.isVisible() and i.metaObject().indexOfProperty("sayColor") >= 0:   # a Box
+            assert i.height() >= i.implicitHeight() - 1, (page, name, "squeezed", i.height(), i.implicitHeight())
     if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu
         s.wanted.emit("Steam.desktop")
         QTest.qWait(50)

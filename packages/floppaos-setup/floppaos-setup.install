@@ -10,6 +10,6 @@ _gamemode() {
   [ -d /run/systemd/system ] && [ ! -d /run/archiso ] || return 0
   systemctl daemon-reload || true
   modprobe -q ntsync 2>/dev/null || true   # now, not only at the next start
-  systemctl restart floppaos-gamemode.service || true
+  systemctl restart floppaos-gamemode.service floppaos-gamenet.service || true
 }
 post_upgrade() { _apps; _gamemode; }

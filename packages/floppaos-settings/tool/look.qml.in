@@ -38,6 +38,7 @@ ColumnLayout {
         border.color: Qt.alpha(page.ink, 0.12)
         Layout.fillWidth: true
         Layout.fillHeight: true
+        Layout.minimumHeight: implicitHeight    // never squeezed: its lines would lie on top of the next box
         Layout.alignment: Qt.AlignTop
         implicitHeight: inside.implicitHeight + page.u * 1.6
         ColumnLayout {

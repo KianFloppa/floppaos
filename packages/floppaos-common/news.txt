@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.23
+Game Mode, Network: your game goes first on the internet line, your stream keeps its share
+Steam, Epic and update downloads wait while you play. Cable and Wi-Fi are set up by themselves
+Update FloppaOS no longer says something went wrong when the update went well
+"Everything is up to date" is checked again by itself, and texts don't lie on top of each other any more
 0.6.22
 Fortnite mode can be turned on with NVIDIA cards now. New: tell us if it works on yours
 0.6.21

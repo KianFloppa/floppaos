@@ -1,0 +1,30 @@
+# The network part of FloppaOS Game Mode (gamenet.rs). Switched in System Settings, Game Mode, Network.
+[Unit]
+Description=FloppaOS Game Mode, network
+ConditionPathExists=!/run/archiso
+After=network.target floppaos-gamemode.service
+
+[Service]
+# the parts of Linux that put packets in order. numifbs=0: no spare devices
+ExecStartPre=-+/usr/bin/modprobe -q ifb numifbs=0
+ExecStartPre=-+/usr/bin/modprobe -a -q sch_cake sch_ingress cls_flower cls_matchall act_mirred act_skbedit act_police
+ExecStart=/usr/lib/floppaos/gamenet daemon
+ExecStopPost=/usr/lib/floppaos/gamenet restore
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=floppaos-gamenet
+RuntimeDirectoryPreserve=restart
+StateDirectory=floppaos-gamenet
+# NET_ADMIN: the order of the packets. The other two: which open port belongs to which app (as "ss -p" shows it)
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryDenyWriteExecute=yes
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

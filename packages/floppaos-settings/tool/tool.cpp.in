@@ -238,6 +238,13 @@ private:
         read();
         // it ended without a word (switched off, killed): not on the first looks, the file may not be there yet
         const bool gone = !m_over && !alive() && ++m_quiet > 20;
+        // an update goes on without the one who watched it: follow it again, and hear how it ended
+        if (gone && m_task == QStringList{QStringLiteral("--install")}) {
+            m_follow.stop();
+            m_working = false;
+            work({QStringLiteral("--install"), QStringLiteral("--follow")});
+            return;
+        }
         if (m_over || gone) {
             m_follow.stop();
             m_working = false;
