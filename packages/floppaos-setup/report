@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A report about a problem, from the pages of System Settings. Never sent by itself: the page shows this exact text, and only
+the button sends it (functions/report.js keeps it for 30 days, without the sender's address).
+
+  report PAGE < what went wrong          prints {"report": text}
+  report --send < the text that was shown    prints {"sent": number} or {"sent": "", "unsent": why}"""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+TO = os.environ.get("FLOPPAOS_REPORT_TO", "https://floppaos.pages.dev/report")
+MOST = 8000
+
+
+def out(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=10, env={**os.environ, "LC_ALL": "C"}).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def without_names(text):
+    """Who somebody is goes away, the rest stays useful: home folders, the names of the user and the PC"""
+    text = re.sub(r"/home/[^/\s\"']+", "/home/(name)", text)
+    text = re.sub(r"(/run/media)/[^/\s\"']+", r"\1/(name)", text)
+    text = re.sub(r"(?i)(\\users\\)[^\\\s\"']+", r"\1(name)", text)
+    for name in {Path.home().name, socket.gethostname()} - {"", "root", "localhost", "floppaos", "user"}:
+        text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", "(name)", text)
+    return text
+
+
+def compose(page, problem):
+    try:
+        version = re.search(r'^VERSION_ID="?([^"\n]+)', Path("/etc/os-release").read_text(), re.M)[1]
+    except (OSError, TypeError):
+        version = "?"
+    cards = [l.split(": ", 1)[-1] for l in out("lspci").splitlines() if re.search(r"VGA|3D controller|Display", l)]
+    try:
+        ram = round(int(re.search(r"MemTotal:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1048576)
+    except (OSError, TypeError):
+        ram = 0
+    drives = out("lsblk", "-rno", "NAME,TYPE,SIZE,FSTYPE")   # no labels, no numbers that name one drive
+    drives = "\n".join(l for l in drives.splitlines() if not re.match(r"loop|zram", l))
+    return without_names(f"FloppaOS {version}, {page}\nKernel: {os.uname().release}\nGraphics: {', '.join(cards) or '?'}\nMemory: {ram} GB\n"
+                         f"Drives:\n{drives}\nWhat happened:\n{problem.strip()}").encode()[:MOST].decode(errors="ignore")
+
+
+def main():
+    said = sys.stdin.read()
+    if sys.argv[1:] == ["--send"]:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(TO, said.encode()[:MOST], {"Content-Type": "text/plain; charset=utf-8",
+                                                               "User-Agent": "FloppaOS"}), timeout=20) as r:
+                number = r.read(64).decode().strip()
+            if not re.fullmatch(r"[A-Z0-9]{6}", number):
+                raise ValueError("unexpected answer")
+            print(json.dumps({"sent": number, "unsent": ""}))
+        except (OSError, ValueError) as e:
+            print(json.dumps({"sent": "", "unsent": f"It could not be sent: {e}"}))
+    else:
+        print(json.dumps({"report": compose(re.sub(r"[^a-z]", "", (sys.argv + ["?"])[1]), said), "sent": "", "unsent": ""}))
+
+
+if __name__ == "__main__":
+    main()

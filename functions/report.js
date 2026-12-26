@@ -1,4 +1,5 @@
-// POST https://floppaos.pages.dev/report: a problem report that someone sent with the button in FloppaOS Dual Boot.
+// POST https://floppaos.pages.dev/report: a problem report that someone sent with the button in FloppaOS Dual Boot or on a
+// page of System Settings in FloppaOS (packages/floppaos-setup/report).
 //
 // Plain text, at most 8 KB. Goes to the private folder reports/ of the R2 bucket (functions/download/ never serves it), is
 // deleted after 30 days by the bucket's own rule, and is stored without the sender's IP address. The answer is a short
@@ -39,7 +40,7 @@ export async function onRequest({ request, env }) {
   if (request.headers.has("Origin")) return answer(403, "Only for the app");
   const text = await read(request);
   if (text === null) return answer(413, "Too long");
-  if (!text.startsWith("FloppaOS Dual Boot ")) return answer(400, "Not a report");
+  if (!text.startsWith("FloppaOS ")) return answer(400, "Not a report");
   const day = new Date().toISOString().slice(0, 10);
   const today = await env.RELEASES.list({ prefix: `reports/${day}/`, limit: PER_DAY });
   if (today.objects.length >= PER_DAY) return answer(429, "Too many reports today");

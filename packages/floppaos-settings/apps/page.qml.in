@@ -42,6 +42,7 @@
         Going {}
         Fine { visible: text !== ""; color: page.service.problem !== "" ? page.bad : page.good; font.weight: Font.DemiBold
             text: page.service.working ? "" : page.service.problem !== "" ? (page.about ? page.about + ": " : "") + page.service.problem : page.message }
+        Report { what: page.service.working ? "" : page.service.problem }
         RowLayout {
             visible: page.ask !== null && !page.service.working
             Layout.fillWidth: true

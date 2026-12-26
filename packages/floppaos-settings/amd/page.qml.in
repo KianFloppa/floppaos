@@ -2,7 +2,8 @@
     // ---- Graphics card
     readonly property real rows: 34    // about how high it is, in units
     readonly property bool known: f.rows !== undefined
-    readonly property bool finals: known && (f.finals.length > 0 || (f.can && f.antilag !== null))
+    readonly property bool finals: known && (f.finals.length > 0 || (f.can && !f.nv && f.antilag !== null))
+    readonly property string best: f.nv ? "DLSS" : "FSR"
     property string message: ""
     Component.onCompleted: { service.look("--facts"); service.live() }
     // the card right now, every 2 seconds while somebody looks: the last 2 minutes
@@ -14,7 +15,7 @@
     readonly property string sign: live ? { amd: "AMD MODE", nvidia: "NVIDIA MODE", intel: "INTEL MODE" }[live.maker] || "" : ""
     readonly property string sure: {
         if (!live) return ""
-        if (live.maker === "nvidia") return "NVIDIA's own driver, DLSS in games that have it, and Game Mode for your games."
+        if (live.maker === "nvidia") return "On: NVIDIA's own driver, " + (f.on ? "the newest DLSS" : "DLSS in games that have it") + (live.on ? ", and Game Mode for your games." : ".")
         if (live.maker !== "amd") return ""
         const l = ["the AMD driver"]
         if (f.on) l.push("the newest FSR 4")
@@ -63,6 +64,7 @@
     }
     Going { Layout.fillWidth: true }
     Fine { visible: text !== "" && !page.service.working; text: page.service.problem || page.message; color: page.service.problem ? page.bad : page.good; font.weight: Font.DemiBold }
+    Report { what: page.service.working || /^(Close|Start) Steam/.test(page.service.problem) ? "" : page.service.problem }
     GridLayout {
         Layout.fillWidth: true
         columns: page.width > page.unit * 66 ? 3 : page.width > page.unit * 42 ? 2 : 1
@@ -74,28 +76,28 @@
             say: page.verdict[0]
             sayColor: page.verdict[1]
             Repeater { model: page.f.rows || []; Line {} }
-            QQC2.Switch { visible: page.f.can === true; enabled: !page.service.working; font.pixelSize: page.u * 0.78; text: "Newest FSR in all Windows games"; checked: page.f.on === true
+            QQC2.Switch { visible: page.f.can === true; enabled: !page.service.working; font.pixelSize: page.u * 0.78; text: `Newest ${page.best} in all Windows games`; checked: page.f.on === true
                 onClicked: { page.go([page.f.on ? "--off" : "--on"]); checked = Qt.binding(() => page.f.on === true) } }
-            Fine { visible: page.f.can === true; text: "Games with FSR 3.1 get FSR 4. Installs GE-Proton for Steam (about 500 MB). The games' own folders stay as they are." }
+            Fine { visible: page.f.can === true; text: (page.f.nv ? "Games with DLSS get NVIDIA's newest version of it. NVIDIA's own updater brings it." : "Games with FSR 3.1 get FSR 4.") + " Installs GE-Proton for Steam (about 500 MB). The games' own folders stay as they are." }
         }
         Box {
             visible: page.finals
             title: "THE FINALS"
             say: page.f.runs ? "Running" : ""
             sayColor: page.good
-            QQC2.Switch { enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2" + (page.f.locked && page.f.antilag !== null ? (page.f.antilag ? ": on" : ": off") : ""); checked: page.f.antilag === true
+            QQC2.Switch { visible: !page.f.nv; enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2" + (page.f.locked && page.f.antilag !== null ? (page.f.antilag ? ": on" : ": off") : ""); checked: page.f.antilag === true
                 onClicked: { page.go(["--set-antilag", page.f.antilag ? "off" : "on"]); checked = Qt.binding(() => page.f.antilag === true) } }
-            Fine { text: page.f.locked ? "FINALS DATA has locked the game's settings. Unlock them there to change this."
+            Fine { visible: !page.f.nv; text: page.f.locked ? "FINALS DATA has locked the game's settings. Unlock them there to change this."
                 : page.f.pending ? `Goes ${page.f.antilag ? "on" : "off"} as soon as you close THE FINALS. Right now: Settings, Video in the game.`
                 : "Less delay between your mouse and the picture. If matches stutter, try it without." }
-            Pick { visible: page.f.locked === true; text: "Open FINALS DATA"; onClicked: page.service.start("floppaos-finals-data", []) }
+            Pick { visible: page.f.locked === true && !page.f.nv; text: "Open FINALS DATA"; onClicked: page.service.start("floppaos-finals-data", []) }
             Repeater { model: page.f.finals || []; Line {} }
             Pick { visible: page.f.on === true || page.f.label === true; enabled: !page.service.working
-                text: page.f.label ? "Remove the FSR text" : page.f.armed ? "Don't show it" : "Show the FSR version once"
+                text: page.f.label ? "Remove the FSR text" : page.f.armed ? "Don't show it" : `Show the ${page.best} version once`
                 onClicked: page.go(page.f.label ? ["--no-label"] : ["--show-fsr", page.f.armed ? "off" : "on"]) }
             Fine { visible: page.f.on === true || page.f.label === true
                 text: page.f.label ? "The text in the game comes from the launch options in Steam, at every start. Close Steam, then remove it here."
-                    : page.f.armed ? "Start a game now: small grey text, top left, in a match. FSR4 UPSCALE 4.x means FSR 4 runs."
+                    : page.f.armed ? "Start a game now: small grey text, in a match. " + (page.f.nv ? "It names the DLSS version that runs." : "Top left: FSR4 UPSCALE 4.x means FSR 4 runs.")
                     : "As text in the game, for one start only. After that it is gone by itself." + (page.f.runs ? " A text you see right now goes away when you close the game." : "") }
         }
         Box {
@@ -105,12 +107,12 @@
                 model: page.f.others || []
                 Line { onPressed: page.go(["--use", modelData[5]]) }
             }
-            Fine { visible: page.f.without > 0; text: `${page.f.without} more without FSR files` }
+            Fine { visible: page.f.without > 0; text: `${page.f.without} more without ${page.best} files` }
         }
     }
     Box {
         id: box
-        visible: page.card !== null
+        visible: !!page.card
         title: "Right now"
         RowLayout {
             Layout.fillWidth: true

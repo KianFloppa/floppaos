@@ -10,6 +10,8 @@ Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when 
   - writes the variables into the settings file of that Proton, which it reads at every start of a game, so a change needs no
     restart of the PC; PROTON_FSR4_UPGRADE is also set for everything else the user starts (other launchers).
 Nothing is ever put into a game's folder: anti-cheat programs check it.
+On an RTX card the same switch is for DLSS: PROTON_ENABLE_NGX_UPDATER=1 lets NVIDIA's own updater, a part of the driver, get the
+newest DLSS; games load it instead of the one they come with.
 
   floppaos-amd             opens the page Graphics card in System Settings
   floppaos-amd --facts | --quick    what that page shows, as JSON (--quick: only what changes while it is open)
@@ -18,6 +20,7 @@ Nothing is ever put into a game's folder: anti-cheat programs check it.
   floppaos-amd --antilag on|off    THE FINALS' own switch; waits until the game is closed, because it writes the file then
   floppaos-amd --set-antilag on|off | --show-fsr on|off | --no-label | --use GAME    the page's other buttons
 """
+import functools
 import hashlib
 import json
 import os
@@ -89,6 +92,7 @@ def card():
     return best
 
 
+@functools.cache
 def nvidia():
     """The rows for an NVIDIA card, [] without one"""
     kind, _, _ = out(os.environ.get("FLOPPAOS_NVIDIA", "/usr/lib/floppaos/nvidia-driver"), "--card").strip().partition(" ")
@@ -100,7 +104,8 @@ def nvidia():
         if name and driver and re.search(r"driverID\s*=\s*DRIVER_ID_NVIDIA_PROPRIETARY", part):
             return [("Graphics card", name[1].strip(), "Found", GOOD),
                     ("Driver", "The newest one comes with Update FloppaOS.", f"NVIDIA {driver[1]}", GOOD),
-                    ("DLSS", "Games that have it show it in their own settings.", "Ready", GOOD)]
+                    ("DLSS", "Games that have it show it in their own settings.", "Ready", GOOD) if "RTX" in name[1] else
+                    ("DLSS", "Only RTX cards can do it. Use FSR in your games.", "Not possible", None)]
     if kind == "old":
         return [("Graphics card", "NVIDIA, older than GTX 16.", "Found", None),
                 ("Driver", "NVIDIA's current driver no longer supports this card. The desktop works, games will not run well.", "Too old", BAD)]
@@ -326,21 +331,24 @@ def libraries():
 
 
 def look(folder):
-    """(FSR it comes with or "", has a Windows program): file names only, nothing is opened"""
-    best, windows = len(FSR_FILES), False
+    """(FSR or, on NVIDIA, DLSS it comes with or "", has a Windows program): file names only, nothing is opened"""
+    best, windows, dlss = len(FSR_FILES), False, False
     for _, _, names in os.walk(folder):
         for n in names:
             n = n.lower()
             windows = windows or n.endswith(".exe")
+            dlss = dlss or n == "nvngx_dlss.dll"
             if "ffx" in n or "fidelityfx" in n:
                 best = min([best] + [i for i, (p, _) in enumerate(FSR_FILES) if p.fullmatch(n)])
+    if geforce():
+        return ("DLSS" if dlss else ""), windows
     return (FSR_FILES[best][1] if best < len(FSR_FILES) else ""), windows
 
 
 def games():
     """[{id, name, text, good, act}] for installed Steam games, THE FINALS first. act: words for a button that gives this game
     our Proton, or """""
-    on, chosen, rows = is_on(), choices(), []
+    on, chosen, rows, best = is_on(), choices(), [], "DLSS" if geforce() else "FSR"
     for lib in libraries():
         for f in (lib / "steamapps").glob("appmanifest_*.acf"):
             try:
@@ -356,11 +364,18 @@ def games():
             row = {"id": app, "name": name, "good": None, "act": ""}
             if not exe and not prefix.exists():
                 if tool == TOOL and chosen.get(app) == TOOL:
-                    row["text"] = "Steam gets the Windows version, for the newest FSR"
+                    row["text"] = f"Steam gets the Windows version, for the newest {best}"
                 else:
-                    row["text"] = "Runs as a Linux game. That is right: its anti-cheat wants that" if app in STAY else "Linux version: the FSR inside can't be exchanged"
+                    row["text"] = "Runs as a Linux game. That is right: its anti-cheat wants that" if app in STAY else f"Linux version: the {best} inside can't be exchanged"
                     row["good"] = True if app in STAY else None
                     row["act"] = "Use the Windows version" if on and app not in STAY else ""
+            elif fsr == "DLSS":
+                if on and tool == TOOL:
+                    row.update(good=True, text="Gets the newest DLSS. Choose NVIDIA DLSS in the game's video settings")
+                elif on:
+                    row.update(good=False, text="Stays on its own DLSS: it has another Proton chosen in Steam", act="Use the newest DLSS")
+                else:
+                    row.update(good=False, text="Has DLSS. Turn on the switch above for the newest version")
             elif fsr in NEW:
                 if on and tool == TOOL:
                     row["good"] = True
@@ -371,7 +386,7 @@ def games():
                     row.update(good=False, text=f"Comes with FSR {fsr}. Turn on the switch above for the newest FSR 4")
             elif fsr:
                 row["text"] = f"Only has FSR {fsr}, which can't be raised to FSR 4"
-            elif app == FINALS:
+            elif app == FINALS and best == "FSR":
                 row["text"] = "Its FSR is not a file of its own. Switch on the FSR version on screen to see what runs"
                 if on and tool != TOOL:
                     row.update(good=False, text="Has another Proton chosen in Steam, so it keeps its own FSR", act="Use the newest FSR")
@@ -403,6 +418,14 @@ def old_mark():
 
 
 ONCE = "floppaos-show-fsr-once"
+def settings():
+    """For an RTX card the same file, but for DLSS"""
+    if not state().get("dlss"):
+        return SETTINGS
+    return (SETTINGS.replace("'PROTON_FSR4_UPGRADE': '1', 'PROTON_FSR4_INDICATOR': '0'", "'PROTON_ENABLE_NGX_UPDATER': '1', 'PROTON_DLSS_INDICATOR': '0'")
+            .replace("PROTON_FSR4_INDICATOR", "PROTON_DLSS_INDICATOR").replace("the FSR version", "the DLSS version"))
+
+
 SETTINGS = """# written by floppaos-amd (Graphics card in System Settings)
 import os
 import sys
@@ -423,7 +446,7 @@ except Exception:
 def write_settings(folder):
     """GE-Proton's own settings file. It runs it as a program at every start of a game."""
     new = folder / "user_settings.py.new"
-    new.write_text(SETTINGS)
+    new.write_text(settings())
     new.replace(folder / "user_settings.py")
 
 
@@ -483,14 +506,14 @@ def move_mark():
         now = (tools() / TOOL / "user_settings.py").read_text()
     except OSError:
         now = ""
-    if old_mark() or now != SETTINGS:
+    if old_mark() or now != settings():
         write_env()
         write_settings(tools() / TOOL)
 
 
 def write_env():
     ENV.parent.mkdir(parents=True, exist_ok=True)
-    ENV.write_text("# written by floppaos-amd (Graphics card in System Settings)\nPROTON_FSR4_UPGRADE=1\n")
+    ENV.write_text("# written by floppaos-amd (Graphics card in System Settings)\n" + ("PROTON_ENABLE_NGX_UPDATER=1\n" if state().get("dlss") else "PROTON_FSR4_UPGRADE=1\n"))
 
 
 def timer(on):
@@ -502,6 +525,7 @@ def turn_on(say=lambda text, percent: None):
         raise RuntimeError("Start Steam once and sign in, then try again.")
     if steam_runs():
         raise RuntimeError("Close Steam first (Steam menu, Exit), then try again.")
+    remember(dlss=geforce())   # which of the two the files are written for
     install(say)
     before = choices().get("0", "")
     if before != TOOL:
@@ -628,6 +652,19 @@ def finals_rows():
     row = next((g for g in games() if g["id"] == FINALS), None)
     ready = bool(row and row["good"])
     out = []
+    if geforce():
+        mode = d.get("DLSSMode", "")
+        if method.upper().startswith("DLSS"):
+            out.append(("Upscaling", "The game uses NVIDIA DLSS, and gets the newest one." if ready else "The game uses the DLSS it comes with.",
+                        f"DLSS, {mode}" if mode else "DLSS", GOOD if ready else BETTER))
+        elif method:
+            out.append(("Upscaling", "DLSS looks sharper on this card. Choose NVIDIA DLSS in the game's video settings.", method, BETTER))
+        reflex = next((v for k, v in d.items() if "reflex" in k.lower()), "")
+        if reflex:
+            off = reflex.lower() in ("off", "false", "0", "disabled")
+            out.append(("NVIDIA Reflex", "Less delay between your mouse and the picture. Turn it on in the game's video settings." if off
+                        else "Less delay between your mouse and the picture.", "Off" if off else "On", BETTER if off else GOOD))
+        return out
     if method.upper().startswith("FSR"):
         words = {"NativeAA": "Native AA"}.get(mode, mode)
         out.append(("Upscaling", "The game uses AMD FSR, and gets the newest FSR 4." if ready else "The game uses AMD FSR, but its own older version.",
@@ -641,10 +678,19 @@ def finals_rows():
     return out
 
 
+@functools.cache
+def geforce():
+    """An RTX card that runs with NVIDIA's own driver: it can do DLSS"""
+    return any("RTX" in r[1] for r in nvidia()[:1] if len(nvidia()) == 3 and nvidia()[2][0] == "DLSS")
+
+
 def facts():
     """[(title, text, state, how good)]"""
     if n := nvidia():
-        return n
+        if not geforce():
+            return n
+        return n[:-1] + [("Newest DLSS", f"Through {installed()}, which updates itself.", "On", GOOD) if is_on() else
+                         ("Newest DLSS", "Games use the DLSS they come with, often an old one.", "Off", BETTER)]
     c = card()
     if not c:
         return [("Graphics card", "No AMD or NVIDIA graphics card found.", "Missing", BAD)]
@@ -669,10 +715,10 @@ def quick():
 
 def everything():
     c, new = card(), bool(nvidia())
-    can = bool(c and not new and (c["series"] is None or c["series"] >= 2))
+    can = geforce() or bool(c and not new and (c["series"] is None or c["series"] >= 2))
     game = finals_rows() if can else []
     others = [g for g in games() if g["id"] != FINALS or not game] if can else []
-    return {**quick(), "can": can, "rows": facts(), "finals": game, "others": [[g["name"], g["text"], "Ready" if g["good"] else "", GOOD if g["good"] else None, g["act"], g["id"]] for g in others if g["text"]], "without": sum(not g["text"] for g in others)}
+    return {**quick(), "can": can, "nv": geforce(), "rows": facts(), "finals": game, "others": [[g["name"], g["text"], "Ready" if g["good"] else "", GOOD if g["good"] else None, g["act"], g["id"]] for g in others if g["text"]], "without": sum(not g["text"] for g in others)}
 
 
 def open_page():

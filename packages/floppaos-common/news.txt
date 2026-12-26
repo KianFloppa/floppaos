@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.21
+NVIDIA RTX cards: one switch gives your games the newest DLSS (System Settings, Graphics card)
+More space says exactly how to repair a Windows drive that has errors
+When something goes wrong, a button sends the error to FloppaOS. You see the text before
 0.6.20
 Game Mode shows the overclock bar and the fan choices again: they stayed hidden on real PCs
 AMD MODE or NVIDIA MODE: Game Mode and Graphics card say at the top what your card gets

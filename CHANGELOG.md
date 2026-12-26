@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.21 (2026-12-26)
+
+- NVIDIA RTX cards: "Newest DLSS in all Windows games" on the page Graphics card. It installs GE-Proton and lets NVIDIA's own updater bring the newest DLSS (`PROTON_ENABLE_NGX_UPDATER`); the games' folders stay as they are. The page also shows what THE FINALS uses (DLSS, Reflex) and can show the DLSS version once. Not tested on a real card yet.
+- More space: when the Windows drive has errors, the page says exactly how to repair them (`chkdsk C: /f`) instead of only "start Windows".
+- "Send this error to FloppaOS" on the pages Update, Apps, Graphics card, More space and Numbers: shows the exact text first and sends it only then. No names, deleted after 30 days.
+
 ## 0.6.20 (2026-12-26)
 
 - Fixed: the overclock bar, its buttons, the live numbers and the fan choices on the Game Mode page stayed hidden (0.6.14 to 0.6.19). The tests now load the pages the way a real PC does.

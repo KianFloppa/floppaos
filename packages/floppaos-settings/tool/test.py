@@ -24,6 +24,7 @@ CARD = dict(live=LIVE, can=True, on=True, runs=False, armed=False, antilag=True,
             finals=[["Upscaling", "The game uses AMD FSR, and gets the newest FSR 4.", "FSR, Quality", "good"]],
             others=[["Cyberpunk 2077", "Stays on its own FSR 3.1: it has another Proton chosen in Steam", "", "better", "Use the newest FSR", "1091500"], ["Old One", "Only has FSR 2, which can't be raised to FSR 4", "", None, "", "11"]], without=4)
 NV = dict(CARD, live=dict(LIVE, maker="nvidia", name="NVIDIA GeForce RTX 4060", card=None), can=False, on=False, antilag=None, finals=[], others=[], without=0, rows=[["Graphics card", "NVIDIA GeForce RTX 4060", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "NVIDIA 620.85.02", "good"]])
+DLSS = dict(NV, can=True, nv=True, on=True, antilag=False, rows=NV["rows"] + [["Newest DLSS", "Through GE-Proton99-1, which updates itself.", "On", "good"]], finals=[["Upscaling", "The game uses NVIDIA DLSS, and gets the newest one.", "DLSS, Quality", "good"], ["NVIDIA Reflex", "Less delay between your mouse and the picture.", "On", "good"]])
 NUM = dict(system=5.6e9, optional=3.1e9, own=412e9, cache=2.2e9, free=530e9, used=423e9, packages=900, optional_apps=9, fresh=[["5.3 GB", "on the disk"], ["0.9 GB", "of memory at the desktop"], ["3.7 s", "from Linux starting to the login screen"], ["0 %", "processor use when idle"]],
            now=[["6.1 GB", "of memory in use, your open apps included"], ["4.2 s", "from Linux starting to the login screen, last time"]])
 G = 1 << 30
@@ -43,7 +44,8 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
          ("amd", "amd", CARD, {}, 2200, ["AMD MODE", "On: the AMD driver, the newest FSR 4, Anti-Lag 2 in THE FINALS, overclock level 5 of 12.", "Everything is good", "4 more without FSR files", "2791 MHz"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
-         ("amd", "nvidia", NV, {}, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "NVIDIA 620.85.02"], []), ("amd", "locked", dict(CARD, locked=True), {}, 1500, ["Anti-Lag 2: on"], [("Open FINALS DATA", "start floppaos-finals-data"), ("Overclock", "start systemsettings")]), ("amd", "nothing", {}, {}, 1500, [], []),
+         ("amd", "nvidia", NV, {}, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "NVIDIA 620.85.02"], []),
+         ("amd", "dlss", DLSS, {}, 2200, ["On: NVIDIA's own driver, the newest DLSS, and Game Mode for your games."], [("Newest DLSS in all Windows games", "work --off"), ("Show the DLSS version once", "work --show-fsr on")]), ("amd", "locked", dict(CARD, locked=True), {}, 1500, ["Anti-Lag 2: on"], [("Open FINALS DATA", "start floppaos-finals-data"), ("Overclock", "start systemsettings")]), ("amd", "nothing", {}, {}, 1500, [], []),
          ("space", "choose", ROOM, {}, 2200, ["How much more space should FloppaOS get?", "100 GB more: FloppaOS 160 GB, Windows 600 GB", "Empty trash (3.0 GB)"],
           [("I have a backup of my important files", ""), ("Start", ""), ("Cancel", ""), ("Start", ""), ("Start now", "work --do /dev/a3 start 100")]),
          ("space", "trash", ROOM, {}, 1500, [], [("Empty trash (3.0 GB)", ""), ("Delete for good", "work --do /dev/a3 empty-trash")]), ("space", "full", FULL, {}, 1500, ["Windows needs more free space first"], [("Open Windows drive", "work --open-windows /dev/a3")]),
@@ -51,6 +53,8 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("space", "going", ROOM, dict(working=True, percent=37, step="Running for 3:20. This step: about 4 minutes left.", output="STAGE 0\nSTAGE 1", task=["--do", "/dev/a3", "start", "100"]), 1500, ["Making room for FloppaOS", "Check the Windows drive: done", "Rehearse the move"], []),
          ("space", "new", stage("new"), {}, 1500, ["FloppaOS runs from its new place"], [("Finish", "work --do - finish")]), ("space", "copied", stage("copied"), {}, 1500, ["Restart to finish"], [("Undo", "work --do - undo"), ("Restart", "restart")]),
          ("space", "failed", stage("failed"), {}, 1500, ["Not finished yet"], [("Try again", "work --do - again")]), ("space", "making", stage("making"), {}, 800, ["That did not work"], [("Undo", "work --do - undo")]),
+         ("space", "broken", dict(drive=dict(stage="none", error="The Windows drive has small errors in its list of files. Your files are most likely fine.\n\n1. Start Windows.\n2. Type  chkdsk C: /f", said="Cluster accounting failed"), report="FloppaOS 0.6.21, space\nKernel: 7\n" + "Drive\n" * 40), {}, 1500,
+          ["Not possible right now"], [("Send this error to FloppaOS", "report The Windows drive has small errors"), ("Send", "send FloppaOS 0.6.21, space")]),
          ("space", "error", stage("none", error="Start Windows, choose Restart there, then try again."), {}, 1500, ["Not possible right now"], [("Restart into Windows", "work --into-windows"), ("Read again", "look --facts")]), ("space", "nothing", {}, {}, 1500, ["Reading the drive"], []),
          ("numbers", "numbers", NUM, {}, 2200, ["The system itself takes 5.6 GB, less than 1 % of this disk", "6.1 GB"], [("Open Apps", "start systemsettings")]), ("numbers", "nothing", {}, {}, 1500, ["Counting"], [])]
 
@@ -83,6 +87,10 @@ class Service(QObject):
     @pyqtSlot(str, "QStringList")
     def start(self, what, _):
         self.did.append("start " + what)
+
+    @pyqtSlot(str, str)
+    def report(self, what, shown):
+        self.did.append(("send " + shown)[:27] if shown else ("report " + what)[:42].rstrip())
 
     @pyqtSlot()
     def live(self):

@@ -91,3 +91,15 @@ printf 'GPU0:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdriverInfo
 says() { if CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status > "$HOME/said"; grep -q "$4" "$HOME/said"; then echo "ok $1"; else echo "FAIL $1"; CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status; exit 1; fi; }
 says "NVIDIA running" "new 2882" vkn "Driver: NVIDIA 620.85.02"; says "NVIDIA name" "new 2882" vkn "NVIDIA GeForce RTX 4060"
 says "NVIDIA too old" "old 1b80" vk "no longer supports"; says "NVIDIA without a driver" "new 2882" vk "Not installed yet\|not running yet"; says "AMD stays AMD" none vk "RX 9060 XT"
+# DLSS: an RTX card gets the same switch, with NVIDIA's own updater
+CARD="new 2882" FLOPPAOS_VULKANINFO="$HOME/vkn" python3 - "$app" <<'P'
+import sys, importlib.util, importlib.machinery, tempfile, pathlib
+l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
+assert a.geforce() and a.facts()[-1][0] == "Newest DLSS"
+was = a.state(); a.remember(dlss=True); s = a.settings(); compile(s, "s", "exec"); a.remember(dlss=was.get("dlss"))
+assert "'PROTON_ENABLE_NGX_UPDATER': '1'" in s and "PROTON_DLSS_INDICATOR'] = '1'" in s and "FSR4" not in s
+d = pathlib.Path(tempfile.mkdtemp()); (d / "x.exe").touch(); (d / "nvngx_dlss.dll").touch(); (d / "amd_fidelityfx_dx12.dll").touch(); assert a.look(d) == ("DLSS", True)
+a.finals = lambda: {"ResolutionScalingMethod": "DLSS", "DLSSMode": "Quality", "NvReflexMode": "Off"}; r = a.finals_rows()
+assert r[0][2] == "DLSS, Quality" and r[1][2:] == ("Off", a.BETTER), r
+print("ok DLSS on RTX cards")
+P

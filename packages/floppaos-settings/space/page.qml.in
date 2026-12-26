@@ -180,6 +180,9 @@
         Going {}
         Fine { visible: page.service.working && page.service.task[0] === "--do"; text: "Do not turn off the PC. The settings may be closed, the work goes on."; color: page.wait; font.weight: Font.DemiBold }
         Fine { visible: text !== "" && !page.service.working; text: page.service.problem || page.message; color: page.service.problem ? page.bad : page.good; font.weight: Font.DemiBold }
+        // Windows that is only asleep is no error
+        Report { what: page.service.working || !page.known ? "" : page.service.problem || (page.d.error && !page.d.error.includes("only asleep") ? page.d.error + "\n" + (page.d.said || "") : "")
+            || (page.stage === "failed" || page.stage === "making" ? page.d.problem || "interrupted" : "") }
     }
     Sure {}
     Box {

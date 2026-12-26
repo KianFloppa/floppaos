@@ -89,4 +89,38 @@ ColumnLayout {
         Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.ink; text: page.service.step || "Working" }
         QQC2.ProgressBar { Layout.fillWidth: true; indeterminate: page.service.percent === 0; from: 0; to: 100; value: page.service.percent }
     }
+    // Something went wrong: shows what would be sent, and only then sends it
+    component Report: ColumnLayout {
+        id: report
+        property string what               // the problem, word for word; empty: nothing to report
+        property bool shown: false
+        onWhatChanged: shown = false
+        Layout.fillWidth: true
+        visible: what !== ""
+        spacing: page.u * 0.5
+        Pick { visible: !report.shown; text: "Send this error to FloppaOS"; onClicked: { report.shown = true; page.service.report(report.what, "") } }
+        Fine { visible: report.shown && !page.f.sent; text: "This is everything that gets sent. No name, no files. It is deleted after 30 days." }
+        Rectangle {
+            visible: report.shown && !page.f.sent
+            Layout.fillWidth: true
+            implicitHeight: Math.min(page.u * 14, words.implicitHeight + page.u)
+            radius: 8
+            color: Qt.alpha(page.ink, 0.05)
+            clip: true
+            Flickable {
+                anchors { fill: parent; margins: page.u * 0.5 }
+                contentHeight: words.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                Words { id: words; width: parent.width; wrapMode: Text.WrapAnywhere; font.family: "monospace"; color: page.dim; text: page.f.report || "Collecting" }
+            }
+        }
+        RowLayout {
+            visible: report.shown && !page.f.sent
+            spacing: page.u * 0.6
+            Pick { main: true; enabled: !!page.f.report; text: "Send"; onClicked: page.service.report("", page.f.report) }
+            Pick { text: "Cancel"; onClicked: report.shown = false }
+        }
+        Fine { visible: report.shown && !!page.f.unsent; text: page.f.unsent || ""; color: page.bad }
+        Fine { visible: report.shown && !!page.f.sent; text: `Sent. Its number: ${page.f.sent}`; color: page.good; font.weight: Font.DemiBold }
+    }
 @CONTENT@}

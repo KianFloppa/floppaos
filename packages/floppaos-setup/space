@@ -166,8 +166,10 @@ def windows_says(text):
         return ("Windows is only asleep: its \"Shut down\" keeps part of it for a faster start. Start Windows, choose Restart "
                 "(not Shut down) and pick FloppaOS in the menu.")
     if any(w in low for w in ("chkdsk", "inconsisten", "unclean", "dirty", "corrupt", "scheduled for check")):
-        return ("The Windows drive has errors. Start Windows, let it check the drive, choose Restart (not Shut down) and pick "
-                "FloppaOS in the menu.")
+        return ("The Windows drive has small errors in its list of files. Your files are most likely fine, but its size can't be "
+                "changed safely like this, and only Windows can repair it:\n\n1. Start Windows.\n2. Right-click the Start button, "
+                "choose Terminal (Admin), type  chkdsk C: /f  and confirm.\n3. Choose Restart (not Shut down). Windows repairs the "
+                "drive before it starts.\n4. Restart once more and pick FloppaOS in the menu.")
     if "bad sector" in low:
         return "The Windows drive has bad sectors. It is not safe to change its size."
     return None
@@ -192,7 +194,9 @@ def windows_size(win):
         text = info("--force")
     m = re.search(r"You might resize at (\d+) bytes", text)
     if not m:
-        raise Stop(windows_says(text) or "The Windows drive can't be read: " + (text.strip().splitlines() or ["?"])[-1])
+        e = Stop(windows_says(text) or "The Windows drive can't be read: " + (text.strip().splitlines() or ["?"])[-1])
+        e.said = text.strip()[-3000:]   # word for word, for a report
+        raise e
     return int(m.group(1)), int(m.group(1))
 
 
@@ -773,7 +777,7 @@ def main():
         try:
             print(json.dumps(status()))
         except Stop as e:
-            print(json.dumps({"stage": "none", "error": str(e)}))
+            print(json.dumps({"stage": "none", "error": str(e), "said": getattr(e, "said", "")}))
         return
     if what == "clean-list":   # reads only, also through space-status
         try:

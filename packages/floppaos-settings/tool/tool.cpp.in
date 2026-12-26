@@ -94,6 +94,24 @@ public:
         Q_EMIT changed();
     }
 
+    // A report about a problem (/usr/lib/floppaos/report): "" makes the text ("report" in the facts), otherwise exactly this text
+    // is sent ("sent": its number, or "unsent": why not). Only ever called by a button.
+    Q_INVOKABLE void report(const QString &problem, const QString &shown = {})
+    {
+        auto p = new QProcess(this);
+        connect(p, &QProcess::finished, this, [this, p] {
+            const QVariantMap now = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
+            for (auto i = now.cbegin(); i != now.cend(); ++i) {
+                m_facts[i.key()] = i.value();
+            }
+            p->deleteLater();
+            Q_EMIT changed();
+        });
+        p->start(QStringLiteral("/usr/lib/floppaos/report"), {shown.isEmpty() ? QStringLiteral("@PAGE@") : QStringLiteral("--send")});
+        p->write((shown.isEmpty() ? problem + QLatin1Char('\n') + m_output.right(4000) : shown).toUtf8());
+        p->closeWriteChannel();
+    }
+
     // The graphics card right now, from Game Mode's small tool: "live" in the facts
     Q_INVOKABLE void live()
     {
