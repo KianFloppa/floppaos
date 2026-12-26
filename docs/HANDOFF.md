@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.6.11, public image 0.6.11, Dual Boot 0.1.17, Floppa Files 0.1.7, FINALS DATA 1.9.0).
+Everything planned is released (FloppaOS 0.6.28, public image 0.6.28, Dual Boot 0.1.18, Floppa Studio 0.8.2, FINALS DATA 1.11.1 at finals-data.app).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether
@@ -16,14 +16,15 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
-- **Public since 26 December: image 0.6.11 and Dual Boot 0.1.17.** 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). The GitHub releases v0.6.0 and v0.6.11 are drafts until Kian publishes them (`release.yml`).
+- **Public since 27 December: image 0.6.28 and Dual Boot 0.1.18.** Before: 0.6.11 and 0.1.17. 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). v0.6.0 and v0.6.11 stayed drafts on GitHub.
 - **System Settings is our own build** (`packages/floppaos-settings`: `own.py` changes KDE's source, folders `home power mic gamemode fortnite about` are our pages, C++ and QML, each with a `test.py`; `amd update apps numbers space` share the engine in `tool/`: a page file `page.qml.in` each, and the programs `floppaos-amd`, `-update`, `-apps`, `-numbers`, `-space` in floppaos-setup answer in JSON). No window of its own is left. KDE's Users page and others are still KDE's. Branch `look` takes pictures of the real settings window.
 - Public since 25 December: image 0.6.0 and Dual Boot 0.1.15 (moves `$Mft` out of the way, shows the graphics card, button for updates). Windows Defender deleted 0.1.12 on one PC; `defender-check.yml` (branch `defender-check`) finds nothing. Signing: SignPath Foundation, not applied for yet. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
 - **Problem reports (Dual Boot 0.1.15).** People can send one with a button. They are in the private R2 bucket `floppaos-iso`, folder `reports/<day>/<number>.txt`, 30 days. Read them with the Cloudflare tools when somebody names a number.
 - **Floppa Files network drives and phones (0.6.3)** go through gvfs (`src/plat/net.rs` there, `tools/net-test.sh`). Phones were never tried with a real
   one. Dolphin went with 0.6.19 (Ark went with 0.6.12: Files 0.1.8 is the program for packed files).
-- **Tuning (0.6.12).** `gamemode.rs` never lowers itself after a crash any more (Kian: full power stays). Steps 0 to 12, 5 is Full speed, kept in
-  `/var/lib/floppaos-gamemode/level`; the last crash is in `crashed-at`. The steps above 5 and the memory (`m 1`) were only tested on a pretend card.
+- **Tuning (0.6.26).** Five named levels (Ultra efficient, Efficient, Recommended, Overclocked, Maximum; `RX_9000`, `RTX`, `RTX_50` in `gamemode.rs`),
+  kept in `/var/lib/floppaos-gamemode/stage*`. It never lowers itself after a crash (Kian: full power stays). NVIDIA goes through NVML. **Not yet seen on a real NVIDIA card.**
+- **Settings pages fit the window (0.6.28).** They only ever get smaller until the window changes its size (`refit`, `tighten`); `tool/fit.py` tests it.
 - **Fortnite mode (0.6.2).** `packages/floppaos-setup/fortnite` (tool), `floppaos-fortnite` (page), package `floppaos-fortnite` (Fedora's signed
   kernel and GRUB, unchanged). Secure Boot on = Fortnite mode, off = the normal start menu. Tested in a virtual PC (`fortnite-test.yml`); **not yet
   seen: Fortnite itself accepting it on a real PC.** The workflow tries Fedora's newest kernel every Monday and puts it on the branch
