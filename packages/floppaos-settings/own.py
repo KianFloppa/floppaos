@@ -51,6 +51,9 @@ swap("main.cpp",
       "        startupModule = parser.positionalArguments().constFirst();\n    }\n    startupModule = ours(startupModule);\n\n    if (!args.isEmpty()"),
      ("            startupModule = parser.positionalArguments().constFirst();\n        }\n\n        if (!startupModule",
       "            startupModule = parser.positionalArguments().constFirst();\n        }\n        startupModule = ours(startupModule);\n\n        if (!startupModule"))
+# the name other programs reach it by stays the same, whatever the address of our website
+swap("main.cpp", ("            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n",
+                  "            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n            aboutData.setOrganizationDomain(QByteArrayLiteral(\"kde.org\"));\n"))
 swap("kcmmetadatahelpers.h",
      ("    auto filter = [](const KPluginMetaData &data) {\n",
       "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own pages for these\n"

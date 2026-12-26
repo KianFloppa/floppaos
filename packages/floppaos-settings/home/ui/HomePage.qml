@@ -22,7 +22,7 @@ ColumnLayout {
         ["floppaos-amd", "Graphics card", "FSR, Anti-Lag, driver"], ["kcm_floppaos_fortnite", "Fortnite mode", "What Epic's anti-cheat needs"], ["kcm_floppaos_power", "Power", "Sleep, screen, start"],
         ["kcm_wallpaper", "Wallpaper", "Picture of the desktop"], ["floppaos-living", "Living desktop", "Clock and numbers"], ["floppaos-apps", "Apps", "Add and remove"],
         ["kcm_networkmanagement", "Internet", "Wi-Fi and cable"], ["kcm_bluetooth", "Bluetooth", "Headsets, controllers"], ["floppaos-space", "More space", "Take some from Windows"],
-        ["kcm_users", "Users", "Name, picture, password"], ["floppaos-update", "Update FloppaOS", ""], ["kcm_about-distro", "About this PC", "Parts and versions"]
+        ["kcm_users", "Users", "Name, picture, password"], ["floppaos-update", "Update FloppaOS", ""], ["kcm_floppaos_about", "About this PC", "Parts and versions"]
     ].map(p => ({ id: p[0], name: p[1], what: p[0] === "floppaos-update" && service.version !== "" ? "You have " + service.version : p[2], icon: service.icon(p[0]) })).filter(p => p.icon !== "")
     readonly property int down: Math.ceil(pages.length / across)
 

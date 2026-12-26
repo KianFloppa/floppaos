@@ -65,14 +65,14 @@ public:
         QString name = field(cpu, QStringLiteral("model name"));
         name.remove(QRegularExpression(QStringLiteral(" \\d+-Core Processor|\\(R\\)|\\(TM\\)| CPU")));
         l << row("Processor", name, QStringLiteral("%1 cores, %2 threads").arg(field(cpu, QStringLiteral("cpu cores"))).arg(cpu.count(QLatin1String("processor\t"))));
-        l << row("Graphics card", m_cards.isEmpty() ? QStringLiteral("...") : m_cards.join(QStringLiteral(", ")), m_driver);
+        l << row("Graphics card", m_cards.isEmpty() ? (m_vulkan.state() == QProcess::NotRunning ? QStringLiteral("Not found") : QStringLiteral("...")) : m_cards.join(QStringLiteral(", ")), m_driver);
         const double kib = field(text(QStringLiteral("/proc/meminfo")), QStringLiteral("MemTotal")).section(QLatin1Char(' '), 0, 0).toDouble();
         // the firmware keeps a little for itself: 31 GB usable are 32 GB built in
         const int gb = qRound(kib / 1048576), step = gb > 12 ? 4 : 1;
         l << row("Memory", QStringLiteral("%1 GB").arg((gb + step - 1) / step * step), QStringLiteral("%1 GB usable").arg(kib / 1048576, 0, 'f', 1));
         const QString dmi = QStringLiteral("/sys/class/dmi/id/");
         QString vendor = text(dmi + QStringLiteral("board_vendor"));
-        vendor.remove(QRegularExpression(QStringLiteral("(?i)tek computer inc\\.?|,? (inc|co)\\.?,?( ltd\\.?)?|micro-star international.*|technology")));
+        vendor.remove(QRegularExpression(QStringLiteral("(?i)tek computer inc\\.?|,? (inc|co|corporation|corp)\\b\\.?,?( ltd\\.?)?|micro-star international.*|technology")));
         l << row("Mainboard", QString(vendor.trimmed() + QLatin1Char(' ') + text(dmi + QStringLiteral("board_name"))).trimmed(), QStringLiteral("BIOS %1").arg(text(dmi + QStringLiteral("bios_version"))));
         const QDir blocks(QStringLiteral("/sys/block"));
         QStringList disks;
