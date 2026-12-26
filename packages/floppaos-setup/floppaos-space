@@ -13,8 +13,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QProcess, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPainter
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton,
-                             QSlider, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton,
+                             QScrollArea, QSlider, QVBoxLayout, QWidget)
 
 HELPER = os.environ.get("FLOPPAOS_SPACE_HELPER", "/usr/lib/floppaos/space")
 STATUS = os.environ.get("FLOPPAOS_SPACE_STATUS", "/usr/lib/floppaos/space-status")
@@ -111,6 +111,78 @@ class Pulse(QWidget):
         p.drawRoundedRect(int((self.at - 0.3) * self.width()), 0, int(self.width() * 0.3), self.height(), 2, 2)
 
 
+class Clean(QDialog):
+    """What can be deleted on the Windows drive, each with a tick"""
+
+    def __init__(self, parent, lines):
+        super().__init__(parent)
+        self.setWindowTitle("Clean up Windows")
+        self.resize(640, 560)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(20, 18, 20, 16)
+        top = QLabel("Only leftovers and games are listed. Windows, your programs and your own files stay as they are.")
+        top.setWordWrap(True)
+        box.addWidget(top)
+        inner = QWidget()
+        rows = QGridLayout(inner)
+        rows.setColumnStretch(0, 1)
+        rows.setVerticalSpacing(4)
+        self.ticks, n = [], 0
+        for games in (False, True):
+            part = [x for x in lines if x["id"].startswith("game-") == games]
+            if part:
+                head = QLabel("Steam games on the Windows drive" if games else "Leftovers")
+                f = head.font()
+                f.setBold(True)
+                head.setFont(f)
+                rows.addWidget(head, n, 0)
+                n += 1
+            for x in part:
+                tick = QCheckBox(x["name"].replace("&", "&&"))
+                tick.setChecked(x["on"])
+                tick.toggled.connect(self.count)
+                size = QLabel(self.nice(x["size"]))
+                size.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+                text = QLabel(x["text"])
+                text.setTextFormat(Qt.TextFormat.PlainText)
+                text.setWordWrap(True)
+                text.setIndent(26)
+                text.setStyleSheet("color: gray")
+                rows.addWidget(tick, n, 0)
+                rows.addWidget(size, n, 1)
+                rows.addWidget(text, n + 1, 0)
+                n += 2
+                self.ticks.append((tick, x))
+        rows.setRowStretch(n, 1)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setWidget(inner)
+        box.addWidget(area, 1)
+        line = QHBoxLayout()
+        line.addStretch()
+        no = QPushButton("Cancel")
+        no.clicked.connect(self.reject)
+        self.yes = QPushButton()
+        self.yes.clicked.connect(self.accept)
+        line.addWidget(no)
+        line.addWidget(self.yes)
+        box.addLayout(line)
+        self.count()
+
+    @staticmethod
+    def nice(n):
+        return f"{n / GIB:.1f} GB" if n >= GIB / 10 else f"{n / (1 << 20):.0f} MB"
+
+    def chosen(self):
+        return [x for t, x in self.ticks if t.isChecked()]
+
+    def count(self):
+        n = sum(x["size"] for x in self.chosen())
+        self.yes.setText(f"Delete {self.nice(n)}" if n else "Delete")
+        self.yes.setEnabled(bool(n))
+
+
 class Window(QWidget):
     def __init__(self, login):
         super().__init__()
@@ -147,6 +219,8 @@ class Window(QWidget):
 
         self.trash = QPushButton("Empty trash")
         self.trash.clicked.connect(self.empty_trash)
+        self.clean = QPushButton("Clean up Windows")
+        self.clean.clicked.connect(self.clean_look)
         self.open = QPushButton("Open Windows drive")
         self.open.clicked.connect(self.open_windows)
         self.again = QPushButton("Read again")
@@ -165,7 +239,7 @@ class Window(QWidget):
         self.version = QLabel(f"FloppaOS {version}")
         self.version.setEnabled(False)
         buttons = QHBoxLayout()
-        for b in (self.open, self.trash, self.again, self.windows):
+        for b in (self.clean, self.open, self.trash, self.again, self.windows):
             buttons.addWidget(b)
         buttons.addStretch()
         buttons.addWidget(self.back)
@@ -196,7 +270,7 @@ class Window(QWidget):
         self.bar.setVisible(bool(self.bar.parts) and not self.busy)
         for w in (self.slider, self.choice, self.backup):
             w.setVisible(choose)
-        for w in (self.open, self.again):
+        for w in (self.clean, self.open, self.again):
             w.setVisible(files)
         self.windows.hide()
         self.trash.setVisible(files and self.data.get("trash", 0) > 1 << 20)
@@ -258,8 +332,8 @@ class Window(QWidget):
         if not low and d["gap"] < GIB:
             low = 1
         self.bar.show_parts(("Windows", w["size"], w["used"], WINDOWS), ("FloppaOS", me["size"], me["used"], FLOPPAOS))
-        tip = ("Delete what you don't need on the Windows drive first: games, videos, downloads. Deleted files go to the "
-               "trash and only free space once you empty it. Leave the folders Windows, Program Files and ProgramData "
+        tip = ("Make room on the Windows drive first: Clean up Windows finds leftovers and Steam games. Videos and downloads you "
+               "delete yourself with Open Windows drive; they only free space once you empty the trash. Leave the folders Windows, Program Files and ProgramData "
                "alone, or Windows and its programs stop working.")
         if high < low:
             need = max(1, low - high)
@@ -403,6 +477,32 @@ class Window(QWidget):
         if QMessageBox.question(self, "Empty trash?", "The files in the trash of the Windows drive are deleted for "
                                 "good. This can't be undone.") == QMessageBox.StandardButton.Yes:
             self.work("Emptying the trash", ["empty-trash"], self.worked)
+
+    def clean_look(self):
+        self.bar.parts = []
+        self.page("Looking for leftovers on the Windows drive...", "This can take a minute. Nothing is deleted yet.")
+        self.run("pkexec", [STATUS, "clean-list"], self.clean_ask)
+
+    def clean_ask(self, _, out):
+        try:
+            d = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            d = {"error": "The Windows drive could not be read."}
+        if d.get("error"):
+            QMessageBox.warning(self, "Clean up Windows", d["error"])
+        elif not d["list"]:
+            QMessageBox.information(self, "Clean up Windows", "Nothing worth deleting was found. The Windows drive is clean.")
+        else:
+            w = Clean(self, d["list"])
+            if w.exec() == QDialog.DialogCode.Accepted:
+                return self.work("Cleaning up Windows", ["clean", *(x["id"] for x in w.chosen())], self.cleaned)
+        self.read()
+
+    def cleaned(self, code, out):
+        free = re.findall(r"^FREED (\d+)$", self.new_log(), re.M)
+        if not code and free:
+            QMessageBox.information(self, "Clean up Windows", f"Done. {Clean.nice(int(free[-1]))} more are free on the Windows drive.")
+        self.worked(code, out)
 
     def open_windows(self):
         where = self.data["windows"]["mounted"]

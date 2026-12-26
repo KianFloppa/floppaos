@@ -705,6 +705,60 @@ def empty_trash():
                 run("rm", "-rf", "--one-file-system", "--", t)
 
 
+class WindowsDrive:
+    """The Windows drive as a folder: where it is open already, or opened here and closed again"""
+
+    def __init__(self, write):
+        self.write, self.own = write, None
+
+    def __enter__(self):
+        _, _, _, _, win, _ = neighbours()
+        where = mounted(win["node"])
+        if where and not (self.write and os.statvfs(where[0]).f_flag & os.ST_RDONLY):
+            at = where[0]
+        else:
+            at = self.own = f"/run/floppaos-space/windows-{os.getpid()}"
+            os.makedirs(at, mode=0o700, exist_ok=True)
+            how = "rw" if self.write else "ro"
+            # the kernel's driver refuses a drive that Windows did not close; ntfs-3g opens it, and refuses to write when Windows is asleep
+            tries = [subprocess.run(["mount", "-t", t, "-o", how, win["node"], at], env=ENV, capture_output=True).returncode for t in ("ntfs3",)]
+            if tries[0] and subprocess.run(["mount", "-t", "ntfs-3g", "-o", how, win["node"], at], env=ENV, capture_output=True).returncode:
+                os.rmdir(at)
+                raise Stop("The Windows drive could not be opened. Start Windows, choose Restart (not Shut down) and pick FloppaOS in the menu.")
+        try:
+            with open(os.path.join(at, "hiberfil.sys"), "rb") as f:
+                asleep = f.read(4).lower() == b"hibr"
+        except OSError:
+            asleep = False
+        if asleep or self.write and os.statvfs(at).f_flag & os.ST_RDONLY:
+            self.__exit__()
+            raise Stop(windows_says("hibernated"))
+        return at
+
+    def __exit__(self, *_):
+        if self.own:
+            subprocess.run(["umount", self.own], env=ENV, capture_output=True)
+            try:
+                os.rmdir(self.own)
+            except OSError:
+                pass
+
+
+def clean_list():
+    import windows_clean
+    with WindowsDrive(write=False) as at:
+        return windows_clean.listing(at)
+
+
+def clean(wanted):
+    import windows_clean
+    step("Opening the Windows drive", 0)
+    with WindowsDrive(write=True) as at:
+        n = windows_clean.clean(at, wanted, lambda name, part: step(f"Deleting: {name}", int(5 + part * 90)))
+    log(f"FREED {n}")
+    step("Done", 100)
+
+
 def main():
     if os.geteuid() != 0:
         sys.exit("run as root")
@@ -720,6 +774,12 @@ def main():
             print(json.dumps(status()))
         except Stop as e:
             print(json.dumps({"stage": "none", "error": str(e)}))
+        return
+    if what == "clean-list":   # reads only, also through space-status
+        try:
+            print(json.dumps({"list": clean_list()}))
+        except Stop as e:
+            print(json.dumps({"error": str(e)}))
         return
     lock = open("/run/floppaos-space.lock", "w")
     try:
@@ -743,10 +803,12 @@ def main():
             again()
         elif what == "undo":
             undo()
+        elif what == "clean" and all(re.fullmatch(r"[a-z]+|game-\d+", x) for x in sys.argv[2:]):
+            clean(sys.argv[2:])
         elif what == "empty-trash":
             empty_trash()
         else:
-            sys.exit("usage: space status | start GB | move | again | finish | undo | empty-trash")
+            sys.exit("usage: space status | start GB | move | again | finish | undo | empty-trash | clean-list | clean THING...")
     except Stop as e:
         log("ERROR " + str(windows_says(str(e)) or e).replace("\n", "\\n"))   # one line for the window
         sys.exit(1)

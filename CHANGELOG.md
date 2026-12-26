@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.6 (2026-12-26)
+
+- More space for FloppaOS: a new button **Clean up Windows**. It lists leftovers on the Windows drive with their size (temporary files, downloaded updates, crash files, graphics and browser caches, old Windows versions, recycle bin) and Steam's games there, each with a tick. Links are never followed, only fixed places are looked at, and nothing happens while Windows is only asleep.
+
 ## 0.6.5 (2026-12-26)
 
 - Game Mode: when a game with Unreal Engine (like THE FINALS) crashes, its crash report is read. If it names the graphics card, the tuning goes back two steps by itself, as after a hang. The page shows the last crash and whether the card or the game was the reason.

@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.33
+pkgver=3.34
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -108,6 +108,7 @@ CFG
   install -Dm755 "${srcdir}/rehearsal.so" "${pkgdir}/usr/lib/floppaos/rehearsal.so"
   install -Dm755 "${startdir}/floppaos-space" "${pkgdir}/usr/bin/floppaos-space"
   install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
+  install -Dm644 "${startdir}/windows_clean.py" "${pkgdir}/usr/lib/floppaos/windows_clean.py"
   install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
   install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg" "${startdir}/floppaos-amd.svg"

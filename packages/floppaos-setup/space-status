@@ -1,4 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The sizes for the window "More space for FloppaOS": only reads, takes no arguments, so it asks for no password.
+# The sizes for the window "More space for FloppaOS": only reads, so it asks for no password. "clean-list": what could be
+# deleted on the Windows drive (names and sizes of fixed places and of Steam games, nothing else).
+[ "$1" = clean-list ] && exec /usr/lib/floppaos/space clean-list
 exec /usr/lib/floppaos/space status
