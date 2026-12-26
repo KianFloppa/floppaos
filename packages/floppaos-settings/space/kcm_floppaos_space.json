@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Make FloppaOS bigger and Windows smaller",
+        "Icon": "floppaos-space",
+        "Name": "More space"
+    },
+    "X-KDE-Keywords": "partition,partition size,disk,dual boot,space,resize,windows,storage,speicher",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 4
+}

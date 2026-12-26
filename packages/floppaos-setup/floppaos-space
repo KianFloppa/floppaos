@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""More space for FloppaOS: the window that makes FloppaOS bigger and Windows smaller, without reinstalling.
+"""More space for FloppaOS: what is behind the page More space in System Settings. It makes FloppaOS bigger and Windows smaller,
+without reinstalling. The work itself is done by /usr/lib/floppaos/space (pkexec); reading the sizes needs no password.
 
-It also opens the Windows drive, so files can be deleted there first. The work is done by /usr/lib/floppaos/space
-(pkexec); reading the sizes needs no password (space-status). --login: only opens when there is something to finish."""
+  floppaos-space                   opens the page
+  floppaos-space --login           opens it only when there is something to finish (after the restart in the middle of the work)
+  floppaos-space --facts | --clean-list    what the page shows, as JSON
+  floppaos-space --do DRIVE start GB | again | finish | undo | empty-trash | clean THING...    says how far it is
+  floppaos-space --open-windows DRIVE      opens the Windows drive in the file manager
+  floppaos-space --into-windows            restarts into Windows"""
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, Qt, QTimer
-from PyQt6.QtGui import QColor, QIcon, QPainter
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton,
-                             QScrollArea, QSlider, QVBoxLayout, QWidget)
-
 HELPER = os.environ.get("FLOPPAOS_SPACE_HELPER", "/usr/lib/floppaos/space")
 STATUS = os.environ.get("FLOPPAOS_SPACE_STATUS", "/usr/lib/floppaos/space-status")
 LOG = Path(os.environ.get("FLOPPAOS_SPACE_LOG", "/run/floppaos-space.log"))
-GIB = 1 << 30
-WINDOWS, FLOPPAOS = "#3b82c4", "#e8883a"
 # What the user sees of the helper's STEP lines: (start of the line, name, how long it takes)
 STAGES = [("Checking the Windows drive", "Check the Windows drive",
            "Reads the list of all files on the Windows drive. Nothing is changed yet."),
@@ -47,497 +46,137 @@ def moved_bytes(node):
     return None
 
 
-def gb(n):
-    return f"{n / GIB:.0f} GB"
+def asked(*what):
+    """The helper's answer: one line of JSON, the last one"""
+    try:
+        out = subprocess.run(["pkexec", STATUS, *what], capture_output=True, text=True).stdout
+        return json.loads(out.strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError):
+        return {"stage": "none", "error": "The drive could not be read."}
 
 
-class Bar(QWidget):
-    """The two drives next to each other: used space solid, free space light."""
+def do(node, what):
+    """Lines like " 40% Copy FloppaOS" say how far it is; "STAGE 2" which of the steps it is at; "FREED 123" what it brought."""
+    try:
+        old = LOG.stat().st_mtime_ns
+    except OSError:
+        old = None
 
-    def __init__(self):
-        super().__init__()
-        self.setMinimumHeight(58)
-        self.parts = []
-
-    def show_parts(self, *parts):
-        self.parts = parts   # (name, size, used, colour)
-        self.update()
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        total, x = sum(s for _, s, _, _ in self.parts) or 1, 0.0
-        for name, size, used, colour in self.parts:
-            w = 100 + (self.width() - 100 * len(self.parts)) * size / total   # wide enough for the name
-            light, solid = QColor(colour), QColor(colour)
-            light.setAlpha(70)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(light)
-            p.drawRoundedRect(int(x), 0, int(w) - 4, self.height(), 6, 6)
-            p.setBrush(solid)
-            p.drawRoundedRect(int(x), 0, max(6, int((w - 4) * min(1, used / size))), self.height(), 6, 6)
-            p.setPen(self.palette().windowText().color())
-            p.drawText(int(x) + 10, 0, int(w) - 16, self.height(), Qt.AlignmentFlag.AlignVCenter, f"{name}\n{gb(size)}")
-            x += w
-
-
-class Pulse(QWidget):
-    """A light that keeps running from left to right: the window is alive."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(4)
-        self.at = 0.0
-        self.timer = QTimer(self, interval=33, timeout=self.tick)
-
-    def tick(self):
-        self.at = (self.at + 0.012) % 1.3
-        self.update()
-
-    def showEvent(self, _):
-        self.timer.start()
-
-    def hideEvent(self, _):
-        self.timer.stop()
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setPen(Qt.PenStyle.NoPen)
-        dim = QColor(FLOPPAOS)
-        dim.setAlpha(45)
-        p.setBrush(dim)
-        p.drawRoundedRect(self.rect(), 2, 2)
-        p.setBrush(QColor(FLOPPAOS))
-        p.drawRoundedRect(int((self.at - 0.3) * self.width()), 0, int(self.width() * 0.3), self.height(), 2, 2)
-
-
-class Clean(QDialog):
-    """What can be deleted on the Windows drive, each with a tick"""
-
-    def __init__(self, parent, lines):
-        super().__init__(parent)
-        self.setWindowTitle("Clean up Windows")
-        self.resize(640, 560)
-        box = QVBoxLayout(self)
-        box.setContentsMargins(20, 18, 20, 16)
-        top = QLabel("Only leftovers and games are listed. Windows, your programs and your own files stay as they are.")
-        top.setWordWrap(True)
-        box.addWidget(top)
-        inner = QWidget()
-        rows = QGridLayout(inner)
-        rows.setColumnStretch(0, 1)
-        rows.setVerticalSpacing(4)
-        self.ticks, n = [], 0
-        for games in (False, True):
-            part = [x for x in lines if x["id"].startswith("game-") == games]
-            if part:
-                head = QLabel("Steam games on the Windows drive" if games else "Leftovers")
-                f = head.font()
-                f.setBold(True)
-                head.setFont(f)
-                rows.addWidget(head, n, 0)
-                n += 1
-            for x in part:
-                tick = QCheckBox(x["name"].replace("&", "&&"))
-                tick.setChecked(x["on"])
-                tick.toggled.connect(self.count)
-                size = QLabel(self.nice(x["size"]))
-                size.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
-                text = QLabel(x["text"])
-                text.setTextFormat(Qt.TextFormat.PlainText)
-                text.setWordWrap(True)
-                text.setIndent(26)
-                text.setStyleSheet("color: gray")
-                rows.addWidget(tick, n, 0)
-                rows.addWidget(size, n, 1)
-                rows.addWidget(text, n + 1, 0)
-                n += 2
-                self.ticks.append((tick, x))
-        rows.setRowStretch(n, 1)
-        area = QScrollArea()
-        area.setWidgetResizable(True)
-        area.setFrameShape(QScrollArea.Shape.NoFrame)
-        area.setWidget(inner)
-        box.addWidget(area, 1)
-        line = QHBoxLayout()
-        line.addStretch()
-        no = QPushButton("Cancel")
-        no.clicked.connect(self.reject)
-        self.yes = QPushButton()
-        self.yes.clicked.connect(self.accept)
-        line.addWidget(no)
-        line.addWidget(self.yes)
-        box.addLayout(line)
-        self.count()
-
-    @staticmethod
-    def nice(n):
-        return f"{n / GIB:.1f} GB" if n >= GIB / 10 else f"{n / (1 << 20):.0f} MB"
-
-    def chosen(self):
-        return [x for t, x in self.ticks if t.isChecked()]
-
-    def count(self):
-        n = sum(x["size"] for x in self.chosen())
-        self.yes.setText(f"Delete {self.nice(n)}" if n else "Delete")
-        self.yes.setEnabled(bool(n))
-
-
-class Window(QWidget):
-    def __init__(self, login):
-        super().__init__()
-        self.login, self.busy, self.data = login, False, {}
-        self.told = (None, 0.0)
-        self.setWindowTitle("More space for FloppaOS")
-        self.setWindowIcon(QIcon.fromTheme("floppaos-space"))
-        self.resize(620, 440)
-
-        self.title = QLabel("Reading the drive...")
-        f = self.title.font()
-        f.setPointSize(f.pointSize() + 6)
-        f.setBold(True)
-        self.title.setFont(f)
-        self.title.setWordWrap(True)
-        self.text = QLabel()
-        self.text.setWordWrap(True)
-        self.bar = Bar()
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.valueChanged.connect(self.moved)
-        self.choice = QLabel()
-        f = self.choice.font()
-        f.setPointSize(f.pointSize() + 2)
-        self.choice.setFont(f)
-        self.choice.setWordWrap(True)
-        self.backup = QCheckBox("I have a backup of my important files")
-        self.backup.toggled.connect(lambda on: self.go.setEnabled(on))
-        self.progress = QProgressBar()
-        self.progress.setFormat("%p% in total")   # of all steps, not of this one
-        self.pulse = Pulse()
-        self.alive = QLabel()
-        self.alive.setWordWrap(True)
-        self.node, self.since, self.seen = "", 0.0, (0.0, None)
-
-        self.trash = QPushButton("Empty trash")
-        self.trash.clicked.connect(self.empty_trash)
-        self.clean = QPushButton("Clean up Windows")
-        self.clean.clicked.connect(self.clean_look)
-        self.open = QPushButton("Open Windows drive")
-        self.open.clicked.connect(self.open_windows)
-        self.again = QPushButton("Read again")
-        self.again.clicked.connect(self.read)
-        self.windows = QPushButton("Restart into Windows")
-        self.windows.clicked.connect(self.into_windows)
-        self.back = QPushButton("Undo")
-        self.back.clicked.connect(self.undo)
-        self.go = QPushButton()
-        self.go.setDefault(True)
-        self.go.clicked.connect(self.act)
+    def log():
         try:
-            version = Path("/usr/share/floppaos/version").read_text().strip()
-        except OSError:
-            version = ""
-        self.version = QLabel(f"FloppaOS {version}")
-        self.version.setEnabled(False)
-        buttons = QHBoxLayout()
-        for b in (self.clean, self.open, self.trash, self.again, self.windows):
-            buttons.addWidget(b)
-        buttons.addStretch()
-        buttons.addWidget(self.back)
-        buttons.addWidget(self.go)
-
-        box = QVBoxLayout(self)
-        box.setContentsMargins(24, 24, 24, 20)
-        box.setSpacing(12)
-        for w in (self.title, self.bar, self.text, self.slider, self.choice, self.backup, self.progress, self.pulse, self.alive):
-            box.addWidget(w)
-        box.addStretch()
-        box.addLayout(buttons)
-        box.addWidget(self.version)
-        self.timer = QTimer(self, interval=300, timeout=self.follow)
-        self.read()
-
-    # ---- pages ----
-
-    def page(self, title, text="", go="", choose=False, back="", files=False):
-        self.title.setText(title)
-        self.text.setText(text)
-        self.text.setVisible(bool(text))
-        self.go.setText(go)
-        self.go.setVisible(bool(go))
-        self.go.setEnabled(bool(go) and (not choose or self.backup.isChecked()))
-        self.back.setText(back)
-        self.back.setVisible(bool(back))
-        self.bar.setVisible(bool(self.bar.parts) and not self.busy)
-        for w in (self.slider, self.choice, self.backup):
-            w.setVisible(choose)
-        for w in (self.clean, self.open, self.again):
-            w.setVisible(files)
-        self.windows.hide()
-        self.trash.setVisible(files and self.data.get("trash", 0) > 1 << 20)
-        self.trash.setText(f"Empty trash ({self.data.get('trash', 0) / GIB:.1f} GB)")
-        for w in (self.progress, self.pulse, self.alive):
-            w.setVisible(self.busy)
-
-    def read(self):
-        self.page("Reading the drive...")
-        self.run("pkexec", [STATUS], self.got)
-
-    def got(self, _, out):
-        try:
-            d = json.loads(out.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            d = {"stage": "none", "error": "The drive could not be read."}
-        self.data = d
-        self.node = d.get("windows", {}).get("node") or self.node
-        stage = d.get("stage")
-        if self.login:
-            if stage not in ("new", "old", "failed"):
-                return QApplication.quit()
-            self.login = False
-            self.show()
-        self.bar.parts = []
-        if stage == "new":
-            self.page("FloppaOS runs from its new place",
-                      "Look around for a moment: do your programs and files work? Then press Finish. It joins the old and "
-                      f"the new space, and FloppaOS has {gb(d['after'])}. This takes a few seconds and needs no restart.\n\n"
-                      "The old copy is deleted then. It is still complete now: restart and pick the second FloppaOS in "
-                      "the start menu if something is wrong.", "Finish")
-        elif stage == "old":
-            self.page("This is the old copy of FloppaOS",
-                      "The new one is ready: restart and pick the first FloppaOS in the start menu.\n\nIf the new one does "
-                      "not start, press Undo: FloppaOS stays here and Windows gets its space back.", "Restart", back="Undo")
-        elif stage == "copied":
-            self.page("Restart to finish",
-                      "FloppaOS is copied. At the next start it moves over by itself, which takes a few minutes. Then "
-                      "this window comes back.", "Restart", back="Undo")
-        elif stage == "failed":
-            self.page("Not finished yet", (d.get("problem") or "It was interrupted.") + "\n\nFloppaOS and Windows are unharmed, "
-                      "and the copy is still there. Try again uses it: only the part at the restart runs once more.\n\n"
-                      "Undo deletes the copy and gives the space back to Windows.", "Try again", back="Undo")
-        elif stage == "making":
-            self.page("That did not work", (d.get("problem") or "It was interrupted.") + "\n\nFloppaOS and Windows are "
-                      "unharmed. Undo gives the space back to Windows, then you can try again.", back="Undo")
-        elif d.get("error"):
-            self.page("Not possible right now", d["error"], files=False)
-            self.again.show()
-            self.windows.setVisible("Start Windows" in d["error"] and Path("/usr/lib/floppaos/restart-into").exists())
-        else:
-            self.choose()
-
-    def choose(self):
-        d = self.data
-        w, me = d["windows"], d["floppaos"]
-        # 0: Windows was made smaller by itself, and that free space is enough
-        low, high = -(-d["min"] // GIB), max(0, d["max"] // GIB)
-        if not low and d["gap"] < GIB:
-            low = 1
-        self.bar.show_parts(("Windows", w["size"], w["used"], WINDOWS), ("FloppaOS", me["size"], me["used"], FLOPPAOS))
-        tip = ("Make room on the Windows drive first: Clean up Windows finds leftovers and Steam games. Videos and downloads you "
-               "delete yourself with Open Windows drive; they only free space once you empty the trash. Leave the folders Windows, Program Files and ProgramData "
-               "alone, or Windows and its programs stop working.")
-        if high < low:
-            need = max(1, low - high)
-            self.page("Windows needs more free space first",
-                      f"FloppaOS can grow by {low} GB or more, because a full copy of it has to fit next to the old one. "
-                      f"For that, about {need} GB more have to be free on the Windows drive.\n\n{tip}", files=True)
-            return
-        self.slider.setRange(low, high)
-        self.slider.setValue(low if d["gap"] > 8 * GIB else min(high, max(low, 100)))
-        self.page("How much more space should FloppaOS get?", tip, "Start", choose=True, files=True)
-        self.moved()
-
-    def moved(self):
-        if "windows" not in self.data:
-            return
-        g, d = self.slider.value() * GIB, self.data
-        self.bar.show_parts(("Windows", d["windows"]["size"] - g, d["windows"]["used"], WINDOWS),
-                            ("FloppaOS", d["floppaos"]["size"] + d["gap"] + g, d["floppaos"]["used"], FLOPPAOS))
-        more = d["gap"] / GIB + self.slider.value()
-        how = "Uses the free space, Windows is not touched. " if not self.slider.value() else ""
-        self.choice.setText(f"{how}{more:.0f} GB more: FloppaOS {gb(d['floppaos']['size'] + d['gap'] + g)}, "
-                            f"Windows {gb(d['windows']['size'] - g)}")
-
-    # ---- actions ----
-
-    def run(self, program, args, done):
-        p = QProcess(self)
-        p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        p.finished.connect(lambda code, _: done(code, bytes(p.readAll()).decode(errors="replace")))
-        p.errorOccurred.connect(lambda e: e == QProcess.ProcessError.FailedToStart and done(127, f"{program} is missing"))
-        p.start(program, args)
-
-    def work(self, title, args, done):
-        self.busy = True
-        self.page(title, "Type your password in the window that opens.")
-        self.progress.setRange(0, 0)
-        self.alive.setText("")
-        self.since, self.seen = 0.0, (0.0, None)
-        try:
-            self.old_log = LOG.stat().st_mtime_ns
-        except OSError:
-            self.old_log = None
-        self.timer.start()
-        self.run("pkexec", [HELPER, *args], done)
-
-    def new_log(self):
-        try:
-            return "" if LOG.stat().st_mtime_ns == self.old_log else LOG.read_text(errors="replace")
+            return "" if LOG.stat().st_mtime_ns == old else LOG.read_text(errors="replace")
         except OSError:
             return ""
 
-    def follow(self):
-        text = self.new_log()
+    print("  0% Type your password in the window that opens", flush=True)
+    job = subprocess.Popen(["pkexec", HELPER, *what], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    began = seen_at = time.monotonic()
+    before, told, stage, said, rate = moved_bytes(node), (None, 0.0), None, "", None
+    while job.poll() is None:
+        time.sleep(0.5)
+        text = log()
         steps, percent = re.findall(r"^STEP (.*)$", text, re.M), re.findall(r"^PCT (\d+)$", text, re.M)
         if not steps:
-            return
-        now = next((i for i, st in enumerate(STAGES) if steps[-1].startswith(st[0])), None)
-        if now is None:
-            self.text.setText(steps[-1] + ". Do not turn off the PC.")
-        else:
-            rows = "".join(f"<p style='margin:3px 0; color:{'gray' if i > now else FLOPPAOS if i == now else 'palette(text)'}'>"
-                           + (f"<b>{i + 1}. {name}</b>" if i == now else f"{i + 1}. {name}{': done' if i < now else ''}") + "</p>"
-                           for i, (_, name, _) in enumerate(STAGES))
-            self.text.setText(rows + f"<p>{STAGES[now][2]}</p>")
-        if percent:
-            self.progress.setRange(0, 100)
-            self.progress.setValue(int(percent[-1]))
-        left = re.findall(r"^LEFT (\d+)$", text[text.rfind("STEP "):], re.M)
-        if left and (len(left), left[-1]) != self.told[0]:
-            self.told = ((len(left), left[-1]), time.monotonic())
-        # The end of a step can take far longer than its start promised: without a new estimate for 20 seconds, say so
-        self.show_alive(None if not left else -1 if time.monotonic() - self.told[1] > 20 else int(left[-1]))
-
-    def show_alive(self, left):
-        """Running time and what the disk does, twice a second at most."""
+            continue
         t = time.monotonic()
-        self.since = self.since or t
-        then, before = self.seen
-        if t - then < 1:
-            return
-        total = moved_bytes(self.node) if self.node else None
-        rate = None if total is None or before is None else max(0, total - before) / (t - then)
-        self.seen = (t, total)
-        m, sec = divmod(int(t - self.since), 60)
-        disk = "" if rate is None else (f" The disk is working: {rate / 1e6:.0f} MB per second." if rate > 5e5
-                                         else " The processor is working, the disk is quiet.")
-        wait = "" if left is None else " The last part of this step has no time estimate." if left < 0 else (" This step: less than a minute left." if left < 60 else
-                                         f" This step: about {round(left / 60)} minute{'s' if left >= 90 else ''} left.")
-        self.alive.setText(f"Running for {m}:{sec:02d}.{wait}{disk}\nDo not turn off the PC. Closing this window only hides it, "
-                           "the work goes on.")
-
-    def worked(self, code, out):
-        self.timer.stop()
-        self.busy = False
-        text = self.new_log()
+        now = next((i for i, st in enumerate(STAGES) if steps[-1].startswith(st[0])), None)
+        if now is not None and now != stage:
+            stage = now
+            print(f"STAGE {now}", flush=True)
+        left = re.findall(r"^LEFT (\d+)$", text[text.rfind("STEP "):], re.M)
+        if left and (len(left), left[-1]) != told[0]:
+            told = ((len(left), left[-1]), t)
+        if t - seen_at >= 1:
+            total = moved_bytes(node)
+            rate = None if total is None or before is None else max(0, total - before) / (t - seen_at)
+            before, seen_at = total, t
+        # The end of a step can take far longer than its start promised: without a new estimate for 20 seconds, say so
+        if not left:
+            wait = ""
+        elif t - told[1] > 20:
+            wait = " The last part of this step has no time estimate."
+        else:
+            n = int(left[-1])
+            wait = " This step: less than a minute left." if n < 60 else f" This step: about {round(n / 60)} minute{'s' if n >= 90 else ''} left."
+        disk = "" if rate is None else f" The disk is working: {rate / 1e6:.0f} MB per second." if rate > 5e5 else " The processor is working, the disk is quiet."
+        m, sec = divmod(int(t - began), 60)
+        line = f"{int(percent[-1]) if percent else 0:3d}% {'' if now is not None else steps[-1] + '. '}Running for {m}:{sec:02d}.{wait}{disk}"
+        if line != said:
+            said = line
+            print(line, flush=True)
+    text = log()
+    for freed in re.findall(r"^FREED \d+$", text, re.M)[-1:]:
+        print(freed)
+    if job.returncode and text:
         why = re.findall(r"^ERROR (.*)$", text, re.M)
-        if code and not text:
-            QMessageBox.information(self, self.windowTitle(), "Nothing was changed. The password was not accepted.")
-        elif code:
-            QMessageBox.warning(self, self.windowTitle(), why[-1].replace("\\n", "\n") if why else "It stopped with an error (/run/floppaos-space.log).")
-        self.read()
+        print("error: " + (why[-1].replace("\\n", " ") if why else "It stopped with an error (/run/floppaos-space.log)."))
+        return 1
+    return job.returncode and 126   # without a log it never began: the password
 
-    def act(self):
-        stage = self.data.get("stage")
-        if stage == "none":
-            n = self.slider.value()
-            more = f"{self.data['gap'] / GIB + n:.0f}"
-            ask = ((f"Windows becomes {n} GB smaller, FloppaOS {more} GB bigger.\n\nFirst Windows makes room and FloppaOS is "
-                    "copied. " if n else f"FloppaOS becomes {more} GB bigger. Windows is not touched.\n\nFirst FloppaOS is copied. ")
-                   + "Then you restart and it moves over. Keep the PC on, and plugged in if it is a laptop."
-                   + ("\n\nThe next time you start Windows it checks its drive once. That is normal." if n else ""))
-            b = QMessageBox(QMessageBox.Icon.Question, "Start?", ask, parent=self)
-            yes = b.addButton("Start", QMessageBox.ButtonRole.AcceptRole)
-            b.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
-            b.exec()
-            if b.clickedButton() is yes:
-                self.work(f"Making room: {more} GB more for FloppaOS", ["start", str(n)], self.worked)
-        elif stage == "failed":
-            self.work("Preparing the restart", ["again"], self.worked)
-        elif stage == "new":
-            self.work("Finishing", ["finish"], self.finished)
+
+def asleep(at):
+    """Is Windows' memory saved on this drive (sleep to disk, or "Shut down" with fast startup)?"""
+    try:
+        with open(Path(at, "hiberfil.sys"), "rb") as f:
+            return f.read(4).lower() in (b"hibr", b"rstr")
+    except OSError:
+        return False
+
+
+def open_windows(node):
+    def where():
+        out = subprocess.run(["findmnt", "-rno", "TARGET", "-S", node], capture_output=True, text=True).stdout.splitlines()
+        return out[0].encode().decode("unicode_escape").encode("latin-1").decode(errors="replace") if out else None
+
+    def options():
+        return subprocess.run(["findmnt", "-rno", "OPTIONS", "-S", node], capture_output=True, text=True).stdout.strip().split(",")
+
+    if not where():
+        said = ""
+        # The kernel's own driver refuses a drive that Windows did not close cleanly; "ntfs" is ntfs-3g, which can open most of
+        # them. Last way: only for looking.
+        for how in ([], ["-t", "ntfs"], ["-o", "ro"], ["-t", "ntfs", "-o", "ro"]):
+            r = subprocess.run(["udisksctl", "mount", "-b", node, *how], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            said += r.stdout
+            if where():
+                break
         else:
-            self.run("systemctl", ["reboot"], lambda *_: None)
-
-    def finished(self, code, out):
-        if code:
-            return self.worked(code, out)
-        self.timer.stop()
-        self.busy = False
-        self.bar.parts = []
-        self.page("Done", f"FloppaOS now has {gb(self.data['after'])}.")
-
-    def into_windows(self):
-        self.run("sh", ["-c", "pkexec /usr/lib/floppaos/restart-into windows && gdbus call --session --dest org.kde.Shutdown "
-                        "--object-path /Shutdown --method org.kde.Shutdown.logoutAndReboot"], lambda *_: None)
-
-    def undo(self):
-        self.work("Going back", ["undo"], self.worked)
-
-    def empty_trash(self):
-        if QMessageBox.question(self, "Empty trash?", "The files in the trash of the Windows drive are deleted for "
-                                "good. This can't be undone.") == QMessageBox.StandardButton.Yes:
-            self.work("Emptying the trash", ["empty-trash"], self.worked)
-
-    def clean_look(self):
-        self.bar.parts = []
-        self.page("Looking for leftovers on the Windows drive...", "This can take a minute. Nothing is deleted yet.")
-        self.run("pkexec", [STATUS, "clean-list"], self.clean_ask)
-
-    def clean_ask(self, _, out):
-        try:
-            d = json.loads(out.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            d = {"error": "The Windows drive could not be read."}
-        if d.get("error"):
-            QMessageBox.warning(self, "Clean up Windows", d["error"])
-        elif not d["list"]:
-            QMessageBox.information(self, "Clean up Windows", "Nothing worth deleting was found. The Windows drive is clean.")
-        else:
-            w = Clean(self, d["list"])
-            if w.exec() == QDialog.DialogCode.Accepted:
-                return self.work("Cleaning up Windows", ["clean", *(x["id"] for x in w.chosen())], self.cleaned)
-        self.read()
-
-    def cleaned(self, code, out):
-        free = re.findall(r"^FREED (\d+)$", self.new_log(), re.M)
-        if not code and free:
-            QMessageBox.information(self, "Clean up Windows", f"Done. {Clean.nice(int(free[-1]))} more are free on the Windows drive.")
-        self.worked(code, out)
-
-    def open_windows(self):
-        where = self.data["windows"]["mounted"]
-        if where:
-            return self.run("xdg-open", [where[0]], lambda *_: None)
-        self.run("udisksctl", ["mount", "-b", self.data["windows"]["node"]], self.opened)
-
-    def opened(self, code, out):
-        m = re.search(r" at (/.+?)\.?$", out.strip())
-        if code or not m:
-            why = out.strip().splitlines()[-1] if out.strip() else ""
-            QMessageBox.warning(self, self.windowTitle(), "The Windows drive could not be opened. If Windows was not "
-                                "shut down properly, start it once, choose Restart and pick FloppaOS in the menu.\n\n" + why)
-            return
-        self.data["windows"]["mounted"] = [m.group(1)]
-        self.run("xdg-open", [m.group(1)], lambda *_: None)
-
-    def closeEvent(self, event):
-        if self.busy:
-            event.ignore()
-            self.showMinimized()
+            print(said)
+            print("error: The Windows drive could not be opened. Start Windows once, choose Restart there (not Shut down), and pick FloppaOS in the menu.")
+            return 1
+    if asleep(where()) and "ro" not in options():
+        # Windows would write its old state over everything that is changed here
+        subprocess.run(["udisksctl", "unmount", "-b", node], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["udisksctl", "mount", "-b", node, "-o", "ro"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not where() or "ro" not in options():
+            print("error: Windows is only asleep. Start Windows, choose Restart there (not Shut down), and pick FloppaOS in the menu.")
+            return 1
+    if "ro" in options():
+        print("LOOK")   # the page says that nothing can be deleted
+    subprocess.Popen(["xdg-open", where()], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
 
 
 def main():
-    app = QApplication(sys.argv)
-    app.setApplicationName("floppaos-space")
-    app.setDesktopFileName("floppaos-space")
-    app.setQuitOnLastWindowClosed(True)
-    login = "--login" in sys.argv
-    if login and not Path("/var/lib/floppaos/space.json").exists():
-        return 0
-    w = Window(login)
-    if not login:
-        w.show()
-    return app.exec()
+    what, more = (sys.argv + [""])[1], sys.argv[2:]
+    if what == "--facts":
+        print(json.dumps({"drive": asked()}))
+    elif what == "--clean-list":
+        print(json.dumps({"clean": asked("clean-list")}))
+    elif what == "--do" and len(more) > 1:
+        return do(more[0], more[1:])
+    elif what == "--open-windows" and more:
+        return open_windows(more[0])
+    elif what == "--into-windows":
+        code = subprocess.run(["pkexec", "/usr/lib/floppaos/restart-into", "windows"]).returncode
+        if not code:
+            subprocess.run(["gdbus", "call", "--session", "--dest", "org.kde.Shutdown", "--object-path", "/Shutdown", "--method", "org.kde.Shutdown.logoutAndReboot"])
+        return code
+    else:
+        if what == "--login" and (not Path("/var/lib/floppaos/space.json").exists() or asked().get("stage") not in ("new", "old", "failed")):
+            return 0
+        os.execvp("systemsettings", ["systemsettings", "kcm_floppaos_space"])
+    return 0
 
 
 if __name__ == "__main__":

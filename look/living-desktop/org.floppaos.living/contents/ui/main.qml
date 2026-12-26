@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.ksysguard.sensors as Sensors
+import org.kde.plasma.plasma5support as Plasma5Support
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
 
@@ -67,10 +68,12 @@ WallpaperItem {
     Rate { id: up; sensor: upAll; running: upAll.enabled }
 
     readonly property var numbers: {
-        const list = [], add = (wanted, sensor, label, text, part) => {
-            if (wanted) list.push({ label: label, text: sensor && sensor.ready ? text(Number(sensor.value)) : "–", part: sensor && sensor.ready ? part(Number(sensor.value)) : 0 })
+        const list = [], add = (wanted, sensor, label, text, part, more) => {
+            if (wanted) list.push(Object.assign({ color: cfg.Colorful ? tint(colors[label]) : undefined, label: label, text: sensor && sensor.ready ? text(Number(sensor.value)) : "–", part: sensor && sensor.ready ? part(Number(sensor.value)) : 0 }, more || {}))
         }
         const percent = v => Math.round(v) + " %", degrees = v => Math.round(v) + " °C", gb = v => (v / 1073741824).toFixed(1) + " GB"
+        const colors = { "CPU": "#ff9a2e", "GPU": "#ff5d6c", "RAM": "#5aa9ff", "VRAM": "#b58cff", "CPU temp": "#ffc24a", "GPU temp": "#ff8a5c", "Down": "#3ee58f", "Up": "#4fd8ff" }
+        const light = 0.25 + cfg.Brightness / 100 * 0.75, tint = c => { const k = Qt.color(c); return Qt.rgba(k.r * light, k.g * light, k.b * light, 1) }
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
         add(cfg.ShowCpu, cpu, "CPU", percent, v => v / 100)
@@ -80,9 +83,25 @@ WallpaperItem {
         add(cfg.ShowCpuTemp, Number(cpuTemp.value) > 0 ? cpuTemp : null, "CPU temp", degrees, warm)
         add(cfg.ShowGpuTemp, card, "GPU temp", degrees, warm)
         const speed = v => v < 1000000 ? Math.round(v / 1000) + " KB/s" : (v / 1000000).toFixed(1) + " MB/s"
-        add(cfg.ShowNet, down, "Down", speed, v => v / 25000000)
-        add(cfg.ShowNet, up, "Up", speed, v => v / 5000000)
+        add(cfg.ShowNet, down, "Down", speed, v => v / 25000000, { arrow: "down", busy: down.value > 20000 })
+        add(cfg.ShowNet, up, "Up", speed, v => v / 5000000, { arrow: "up", busy: up.value > 20000 })
         return list
+    }
+
+    // ---- Game Mode: the service writes down which game runs ----
+    property string game: ""
+    property bool gameOn: false
+    Plasma5Support.DataSource {
+        engine: "executable"
+        readonly property string file: "cat /run/floppaos-gamemode/status"
+        connectedSources: root.cfg.ShowGame && root.running ? [file] : []
+        interval: 5000
+        onNewData: (source, data) => {
+            let on = false, name = ""
+            try { name = JSON.parse(data.stdout).game || ""; on = name !== "" } catch (e) { }
+            root.game = name
+            root.gameOn = on
+        }
     }
 
     // ---- time: on the minute ----
@@ -109,5 +128,7 @@ WallpaperItem {
         running: root.running
         numbers: root.numbers
         now: root.now
+        gameOn: root.cfg.ShowGame && root.gameOn
+        game: root.game
     }
 }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Shows the pages Update, Apps, Graphics card and Numbers in several states and clicks their buttons: python3 test.py <folder
+"""Shows the pages Update, Apps, Graphics card, More space and Numbers in several states and clicks their buttons: python3 test.py <folder
 for pictures>. Needs PyQt6 with QML."""
 import sys
 import tempfile
@@ -25,6 +25,11 @@ CARD = dict(can=True, on=True, runs=False, armed=False, antilag=True, pending=Fa
 NV = dict(CARD, can=False, on=False, antilag=None, finals=[], others=[], without=0, rows=[["Graphics card", "NVIDIA GeForce RTX 4060", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "NVIDIA 620.85.02", "good"]])
 NUM = dict(system=5.6e9, optional=3.1e9, own=412e9, cache=2.2e9, free=530e9, used=423e9, packages=900, optional_apps=9, fresh=[["5.3 GB", "on the disk"], ["0.9 GB", "of memory at the desktop"], ["3.7 s", "from Linux starting to the login screen"], ["0 %", "processor use when idle"]],
            now=[["6.1 GB", "of memory in use, your open apps included"], ["4.2 s", "from Linux starting to the login screen, last time"]])
+G = 1 << 30
+ROOM = dict(drive=dict(stage="none", windows=dict(node="/dev/a3", size=700 * G, used=300 * G, mounted=[]), floppaos=dict(size=60 * G, used=20 * G), min=22 * G, max=350 * G, gap=0, trash=3 * G))
+FULL = dict(drive=dict(ROOM["drive"], max=10 * G))
+CLEAN = dict(ROOM, clean=dict(list=[dict(id="update", name="Old Windows updates", text="Windows does not need them any more.", size=4 * G, on=True), dict(id="game-1", name="Some Game", text="Can be installed again in Steam.", size=80 * G, on=False)]))
+stage = lambda s, **k: dict(drive=dict(stage=s, after=160 * G, problem="Power was lost.", **k))
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
 CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),
          ("update", "some", SOME, {}, 1500, ["Updates available"], [("Update now", "work --install"), ("Show details", "")]),
@@ -38,6 +43,14 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
          ("amd", "amd", CARD, {}, 2200, ["Everything is good", "4 more without FSR files"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
          ("amd", "nvidia", NV, {}, 1500, ["NVIDIA 620.85.02"], []), ("amd", "nothing", {}, {}, 1500, [], []),
+         ("space", "choose", ROOM, {}, 2200, ["How much more space should FloppaOS get?", "100 GB more: FloppaOS 160 GB, Windows 600 GB", "Empty trash (3.0 GB)"],
+          [("I have a backup of my important files", ""), ("Start", ""), ("Cancel", ""), ("Start", ""), ("Start now", "work --do /dev/a3 start 100")]),
+         ("space", "trash", ROOM, {}, 1500, [], [("Empty trash (3.0 GB)", ""), ("Delete for good", "work --do /dev/a3 empty-trash")]), ("space", "full", FULL, {}, 1500, ["Windows needs more free space first"], [("Open Windows drive", "work --open-windows /dev/a3")]),
+         ("space", "clean", CLEAN, {}, 1500, [], [("Clean up Windows", "look --clean-list"), ("Delete 4.0 GB", "work --do /dev/a3 clean update")]),
+         ("space", "going", ROOM, dict(working=True, percent=37, step="Running for 3:20. This step: about 4 minutes left.", output="STAGE 0\nSTAGE 1", task=["--do", "/dev/a3", "start", "100"]), 1500, ["Making room for FloppaOS", "Check the Windows drive: done", "Rehearse the move"], []),
+         ("space", "new", stage("new"), {}, 1500, ["FloppaOS runs from its new place"], [("Finish", "work --do - finish")]), ("space", "copied", stage("copied"), {}, 1500, ["Restart to finish"], [("Undo", "work --do - undo"), ("Restart", "restart")]),
+         ("space", "failed", stage("failed"), {}, 1500, ["Not finished yet"], [("Try again", "work --do - again")]), ("space", "making", stage("making"), {}, 800, ["That did not work"], [("Undo", "work --do - undo")]),
+         ("space", "error", stage("none", error="Start Windows, choose Restart there, then try again."), {}, 1500, ["Not possible right now"], [("Restart into Windows", "work --into-windows"), ("Read again", "look --facts")]), ("space", "nothing", {}, {}, 1500, ["Reading the drive"], []),
          ("numbers", "numbers", NUM, {}, 2200, ["The system itself takes 5.6 GB, less than 1 % of this disk", "6.1 GB"], [("Open Apps", "start systemsettings")]), ("numbers", "nothing", {}, {}, 1500, ["Counting"], [])]
 
 
@@ -54,7 +67,7 @@ class Service(QObject):
     working = pyqtProperty(bool, lambda s: s.m.get("working", False), notify=changed)
     percent = pyqtProperty(int, lambda s: s.m.get("percent", 0), notify=changed)
     step = pyqtProperty(str, lambda s: s.m.get("step", ""), notify=changed)
-    output = pyqtProperty(str, lambda s: "", notify=changed)
+    output = pyqtProperty(str, lambda s: s.m.get("output", ""), notify=changed)
     problem = pyqtProperty(str, lambda s: s.m.get("problem", ""), notify=changed)
     task = pyqtProperty("QStringList", lambda s: s.m.get("task", []), notify=changed)
 
@@ -116,6 +129,7 @@ for page, name, facts, more, width, there, press in CASES:
         assert b, (page, name, text)
         p = b[0].mapToScene(QPointF(min(b[0].width(), 40) / 2, b[0].height() / 2))
         QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(p.x()), int(p.y())))
+        s.changed.emit()
         QTest.qWait(60)
         assert not what or s.did[-1:] == [what], (page, name, text, s.did)
     if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu

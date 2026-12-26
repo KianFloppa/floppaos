@@ -1,14 +1,14 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.43
+pkgver=3.44
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
 license=('GPL-3.0-or-later')
-depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'python-pyqt6' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
+depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub' 'ntsync-autoload')   # ntsync: Proton uses it by itself when the kernel part is loaded
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
@@ -114,7 +114,6 @@ CFG
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg" "${startdir}/floppaos-amd.svg"
   install -Dm644 "${startdir}/floppaos-space.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-space.svg"
   install -Dm644 "${startdir}/floppaos-space.desktop" "${pkgdir}/usr/share/applications/floppaos-space.desktop"
-  install -Dm644 "${startdir}/floppaos-space-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space-autostart.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-space.desktop"
   install -Dm644 "${startdir}/floppaos-space.service" "${pkgdir}/usr/lib/systemd/system/floppaos-space.service"
   install -d "${pkgdir}/usr/lib/systemd/system/system-update.target.wants"

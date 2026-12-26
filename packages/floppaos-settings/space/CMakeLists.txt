@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_space)
+set(PAGE space)
+set(COMMAND floppaos-space)
+set(FACTS --facts)
+include(../tool/page.cmake)

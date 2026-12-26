@@ -8,7 +8,7 @@ Rectangle {
     color: "black"
     clip: true
 
-    property string look: "corner"      // clock, corner, wander, outline
+    property string look: "corner"      // clock, corner, wander, outline, console
     property int place: 0               // corner: 0 bottom left, 1 bottom right, 2 top left, 3 top right
     property color accent: "#f58220"
     property real size: 1
@@ -21,6 +21,8 @@ Rectangle {
     property bool still: false          // a preview
     property rect free: Qt.rect(0, 0, width, height)   // without the taskbar
     property date now: new Date()
+    property bool gameOn: false          // Game Mode is at work
+    property string game
 
     readonly property real u: Math.min(free.width, free.height * 1.7) / 100 * size
     readonly property real s: still ? u * 2.5 : Math.max(12, u * 1.2)
@@ -29,7 +31,7 @@ Rectangle {
     readonly property color line: Qt.rgba(accent.r * (0.25 + brightness * 0.75), accent.g * (0.25 + brightness * 0.75), accent.b * (0.25 + brightness * 0.75), 1)
     readonly property string family: "Adwaita Sans"
     readonly property string time: Qt.formatTime(now, "hh:mm")
-    readonly property string day: Qt.locale().toString(now, Qt.locale().name.startsWith("de") ? "dddd, d. MMMM" : "dddd d MMMM")
+    readonly property string day: Qt.locale("en_GB").toString(now, "dddd d MMMM")   // English, like everything else here
 
     // once a minute everything glides to a slightly different place
     property point off: Qt.point(0, 0)
@@ -64,6 +66,20 @@ Rectangle {
         family: view.family
     }
 
+    // "GAME MODE ON" and the game. On a second screen it stays in sight while you play; it fades in once and then stands still
+    component Playing: Column {
+        spacing: view.s * 0.25
+        opacity: view.gameOn ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { enabled: !view.still; NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
+        Row {
+            spacing: view.s * 0.5
+            Rectangle { width: view.s * 0.55; height: width; radius: width / 2; color: view.line; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: "GAME MODE ON"; color: view.line; font.family: view.family; font.pixelSize: view.s; font.weight: Font.DemiBold; font.letterSpacing: view.s * 0.12 }
+        }
+        Text { visible: text !== ""; text: view.game; textFormat: Text.PlainText; color: view.dim; font.family: view.family; font.pixelSize: view.s }
+    }
+
     Item {
         id: area
         x: Math.round(view.free.x + (view.move ? view.off.x : 0))
@@ -85,6 +101,7 @@ Rectangle {
                     font.weight: Font.ExtraLight
                 }
                 Day { anchors.horizontalCenter: parent.horizontalCenter }
+                Playing { anchors.horizontalCenter: parent.horizontalCenter }
                 Item { width: 1; height: view.u * 3 }
                 List {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -105,6 +122,7 @@ Rectangle {
             y: Math.round(atTop ? edge : area.height - height - edge)
             sourceComponent: Column {
                 spacing: Math.round(view.s * 1.3)
+                Playing {}
                 Row {
                     visible: view.showTime || view.showDate
                     spacing: view.s * 0.8
@@ -136,6 +154,7 @@ Rectangle {
                     font.weight: Font.Light
                 }
                 Day {}
+                Playing {}
                 List {
                     width: columnWidth
                     spacing: Math.round(unit * 0.7)
@@ -179,6 +198,29 @@ Rectangle {
                     spacing: unit * 2
                     width: Math.min(area.width * 0.9, rowWidth)
                 }
+                Playing { anchors.horizontalCenter: parent.horizontalCenter }
+            }
+        }
+
+        Loader {
+            active: view.look === "console"
+            readonly property real edge: view.u * 3.4
+            x: Math.round(edge)
+            y: Math.round(view.still ? edge : area.height - height - edge)
+            sourceComponent: Console {
+                list: view.numbers
+                time: view.time
+                day: view.day
+                showTime: view.showTime
+                showDate: view.showDate
+                game: view.game
+                gameOn: view.gameOn
+                unit: Math.round(view.s * (view.still ? 0.8 : 1.05))
+                accent: view.line
+                ink: view.ink
+                dim: view.dim
+                still: view.still
+                running: view.running
             }
         }
     }

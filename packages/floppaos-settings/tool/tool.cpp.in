@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The engine behind the pages Update, Apps, Graphics card and Numbers. Each has a small program (@COMMAND@) that knows
+// The engine behind the pages Update, Apps, Graphics card, More space and Numbers. Each has a small program (@COMMAND@) that knows
 // and does everything; this only runs it. tool/page.cmake makes one plugin per page from this file.
 //
 // Work (an update, a download) must survive a closed window: it runs on its own and writes into a file, which this reads.
@@ -106,7 +106,12 @@ public:
         QProcess p;
         p.setProgram(QStringLiteral("/bin/sh"));
         // first line: its number, second: what it does, last: how it ended
+        // outside: a group of its own, so that whatever ends the settings does not end this
         p.setArguments(QStringList{QStringLiteral("-c"),
+                                   QStringLiteral("r='systemd-run --user --scope --quiet --collect'; $r true 2>/dev/null || r=; exec $r \"$@\""),
+                                   QStringLiteral("floppaos-run"),
+                                   QStringLiteral("/bin/sh"),
+                                   QStringLiteral("-c"),
                                    QStringLiteral("f=$1; shift; exec >\"$f\" 2>&1 </dev/null; echo $$; echo \"$*\"; '@COMMAND@' \"$@\"; echo \"exit $?\""),
                                    QStringLiteral("floppaos-page"),
                                    m_place + QStringLiteral(".log")}
@@ -195,7 +200,7 @@ private:
     {
         read();
         // it ended without a word (switched off, killed): not on the first looks, the file may not be there yet
-        const bool gone = !m_over && !alive() && ++m_quiet > 10;
+        const bool gone = !m_over && !alive() && ++m_quiet > 20;
         if (m_over || gone) {
             m_follow.stop();
             m_working = false;

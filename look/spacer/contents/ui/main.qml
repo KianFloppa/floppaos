@@ -24,10 +24,24 @@ PlasmoidItem {
         onNewData: (source, data) => disconnectSource(source)
     }
 
+    // Plasma gives every part of the taskbar a "Configure" entry. This one has nothing to configure: its window was empty
+    function noSettings() {
+        const a = Plasmoid.internalAction("configure")
+        if (a) {
+            a.visible = false
+            a.enabled = false
+        }
+    }
+    Component.onCompleted: noSettings()
+    Connections {
+        target: Plasmoid
+        function onContextualActionsAboutToShow() { root.noSettings() }
+    }
+
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
             text: "Task Manager"
-            icon.name: "utilities-system-monitor"
+            icon.name: "floppa-task-manager"
             // the comment makes every start a new source, so it also works while one is still open
             onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
         }

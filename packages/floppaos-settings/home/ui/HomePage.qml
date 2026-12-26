@@ -21,7 +21,7 @@ ColumnLayout {
         ["kcm_mouse", "Mouse", "Speed, DPI, polling rate"], ["kcm_keyboard", "Keyboard", "Layout and languages"], ["kcm_floppaos_gamemode", "Game Mode", "More speed in games"],
         ["kcm_floppaos_amd", "Graphics card", "FSR, Anti-Lag, driver"], ["kcm_floppaos_fortnite", "Fortnite mode", "What Epic's anti-cheat needs"], ["kcm_floppaos_power", "Power", "Sleep, screen, start"],
         ["kcm_wallpaper", "Wallpaper", "Picture of the desktop"], ["floppaos-living", "Living desktop", "Clock and numbers"], ["kcm_floppaos_apps", "Apps", "Add and remove"],
-        ["kcm_networkmanagement", "Internet", "Wi-Fi and cable"], ["kcm_bluetooth", "Bluetooth", "Headsets, controllers"], ["floppaos-space", "More space", "Take some from Windows"],
+        ["kcm_networkmanagement", "Internet", "Wi-Fi and cable"], ["kcm_bluetooth", "Bluetooth", "Headsets, controllers"], ["kcm_floppaos_space", "More space", "Take some from Windows"],
         ["kcm_users", "Users", "Name, picture, password"], ["kcm_floppaos_update", "Update FloppaOS", ""], ["kcm_floppaos_about", "About this PC", "Parts and versions"]
     ].map(p => ({ id: p[0], name: p[1], what: p[0] === "kcm_floppaos_update" && service.version !== "" ? "You have " + service.version : p[2], icon: service.icon(p[0]) })).filter(p => p.icon !== "")
     readonly property int down: Math.ceil(pages.length / across)

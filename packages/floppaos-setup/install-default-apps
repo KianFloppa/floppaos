@@ -62,6 +62,12 @@ if [ ! -e /var/lib/floppaos/removed-kinfocenter ] && [ -x /usr/lib/floppaos/driv
     : >/var/lib/floppaos/removed-kinfocenter
   fi
 fi
+# Once: the windows of FloppaOS written with it are pages of System Settings now. It stays when something else needs it.
+if [ ! -e /var/lib/floppaos/removed-pyqt ] && ! grep -q PyQt6 /usr/bin/floppaos-space; then
+  if ! pacman -Qqdt python-pyqt6 >/dev/null 2>&1 || pacman -Rns --noconfirm python-pyqt6; then
+    : >/var/lib/floppaos/removed-pyqt
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

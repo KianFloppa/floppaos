@@ -3,7 +3,7 @@ import QtQuick
 
 Flow {
     id: numbers
-    property var list: []           // [{label, text, part}]
+    property var list: []           // [{label, text, part, color, arrow: "up" | "down", busy}]
     property bool bars: true
     property real unit: 14          // size of the letters
     property real columnWidth: unit * 10
@@ -25,7 +25,7 @@ Flow {
             id: number
             required property int index
             readonly property var it: numbers.list[index] ?? ({ label: "", text: "", part: 0 })
-            width: numbers.bars ? numbers.columnWidth : label.width + value.width + numbers.unit * 0.5
+            width: numbers.bars ? numbers.columnWidth : label.width + value.width + numbers.unit * (number.it.arrow ? 1.7 : 0.5)
             height: Math.round(label.height + (numbers.bars ? numbers.unit * 0.65 : 0))
             Text {
                 id: label
@@ -33,6 +33,18 @@ Flow {
                 color: numbers.dim
                 font.family: numbers.family
                 font.pixelSize: numbers.unit
+            }
+            Loader {
+                active: !!number.it.arrow
+                anchors { left: label.right; leftMargin: numbers.unit * 0.35; verticalCenter: label.verticalCenter }
+                sourceComponent: Arrow {
+                    up: number.it.arrow === "up"
+                    unit: numbers.unit
+                    color: number.it.color ?? numbers.accent
+                    busy: number.it.busy === true
+                    text: number.it.text
+                    still: numbers.still
+                }
             }
             Digits {
                 id: value
@@ -52,7 +64,7 @@ Flow {
                 Rectangle {
                     height: parent.height
                     width: parent.width * Math.max(0, Math.min(1, number.it.part || 0))
-                    color: numbers.accent
+                    color: number.it.color ?? numbers.accent
                     Behavior on width {
                         enabled: !numbers.still
                         NumberAnimation { duration: 1200; easing.type: Easing.OutCubic }

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Partition size (more space)
-Comment=Make FloppaOS bigger and Windows smaller
-Exec=floppaos-space
-Icon=floppaos-space
-Terminal=false
-X-KDE-System-Settings-Parent-Category=system-administration
-X-KDE-Weight=3

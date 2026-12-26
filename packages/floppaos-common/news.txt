@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.17
+More space for FloppaOS is a page inside System Settings now and opens Windows drives that Windows did not close properly
+The window About System Settings shows our version and our page for problems
+The right-click menu of the taskbar has the right Task Manager icon and no useless Configure entry any more
+Living desktop: GAME MODE ON with the game, arrows that move with your downloads, a Console look and a color for each number
 0.6.16
 Update shows which open apps still run their old version and restarts them with one click; System Settings restarts itself
 About this PC shows how healthy your drives are, so the app Info Center is gone

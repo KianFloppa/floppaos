@@ -1,0 +1,222 @@
+
+    // ---- More space for FloppaOS
+    readonly property real rows: 30    // about how high it is, in units
+    readonly property real gib: 1073741824
+    readonly property var d: f.drive || {}
+    readonly property bool known: f.drive !== undefined
+    readonly property string stage: d.stage || ""
+    readonly property string node: d.windows ? d.windows.node : "-"
+    Component.onCompleted: service.look("--facts")
+    function gb(n) { return Math.round(n / gib) + " GB" }
+    function nice(n) { return n >= gib / 10 ? (n / gib).toFixed(1) + " GB" : Math.round(n / 1048576) + " MB" }
+
+    // 0: Windows was made smaller by itself, and that free space is enough
+    readonly property int low: !known || d.min === undefined ? 0 : Math.max(Math.ceil(d.min / gib), d.min <= 0 && d.gap < gib ? 1 : 0)
+    readonly property int high: !known || d.max === undefined ? 0 : Math.max(0, Math.floor(d.max / gib))
+    readonly property bool choosing: known && stage === "none" && !d.error
+    readonly property bool enough: choosing && high >= low
+    readonly property real wanted: enough ? slider.value * gib : 0
+    readonly property int more: enough ? Math.round((d.gap + wanted) / gib) : 0
+    property bool backup: false
+    property var ask: null              // [question, text, button, what to do]
+    property var offer: null            // what can be deleted on the Windows drive; null: not asked for
+    property var ticks: ({})
+    property string message: ""
+    property bool finished: false
+    readonly property var chosen: (offer || []).filter(x => ticks[x.id])
+
+    function go(what) { message = ""; ask = null; service.work(["--do", node].concat(what)) }
+    Connections {
+        target: page.service
+        function onDone(task, well) {
+            if (well && task[2] === "finish") page.finished = true
+            if (well && task[0] === "--open-windows" && page.service.output.includes("LOOK"))
+                page.message = "Opened, but only for looking: Windows did not close this drive properly. To delete files there, start Windows once and choose Restart (not Shut down)."
+            const freed = page.service.output.match(/FREED (\d+)/)
+            if (well && task[2] === "clean" && freed) page.message = `Done. ${page.nice(Number(freed[1]))} more are free on the Windows drive.`
+        }
+        function onChanged() {
+            const c = page.f.clean
+            if (!page.looking || page.service.looking || !c) return
+            page.looking = false
+            if (c.error) page.message = c.error
+            else if (!c.list.length) page.message = "Nothing worth deleting was found. The Windows drive is clean."
+            else { const t = {}; for (const x of c.list) if (x.on) t[x.id] = true; page.ticks = t; page.offer = c.list }
+        }
+    }
+    property bool looking: false
+
+    // which of the five steps the work is at
+    readonly property var steps: [["Check the Windows drive", "Reads the list of all files on the Windows drive. Nothing is changed yet."],
+        ["Rehearse the move", "Tries the whole move on a copy of the Windows drive's file list, to be sure that it works. Nothing is changed yet. The fuller the Windows drive is, the longer this takes: 10 minutes or more are normal."],
+        ["Make Windows smaller", "Moves files away from the end of the Windows drive, for real now. This takes longer than the rehearsal. The PC has to stay on."],
+        ["Prepare the new space", "This takes a few seconds."], ["Copy FloppaOS", "You can keep using the PC. This usually takes 5 to 20 minutes."]]
+    readonly property int at: { const m = service.output.match(/STAGE (\d)/g); return m ? Number(m[m.length - 1].slice(-1)) : -1 }
+    // [headline, color, text, button, what it does, second button, what that does]
+    readonly property var now: {
+        const doing = service.task[2]
+        if (service.working) return [service.task[0] === "--open-windows" ? "Opening the Windows drive" : { start: "Making room for FloppaOS", again: "Preparing the restart", finish: "Finishing", undo: "Going back", "empty-trash": "Emptying the trash", clean: "Cleaning up Windows" }[doing] || "Working", ink, "", "", "", "", ""]
+        if (!known) return ["Reading the drive", ink, "", "", "", "", ""]
+        const why = d.problem || "It was interrupted."
+        switch (stage) {
+        case "new": return ["FloppaOS runs from its new place", good, `Look around for a moment: do your programs and files work? Then press Finish. It joins the old and the new space, and FloppaOS has ${gb(d.after)}. This takes a few seconds and needs no restart.\n\nThe old copy is deleted then. It is still complete now: restart and pick the second FloppaOS in the start menu if something is wrong.`, "Finish", "finish", "", ""]
+        case "old": return ["This is the old copy of FloppaOS", wait, "The new one is ready: restart and pick the first FloppaOS in the start menu.\n\nIf the new one does not start, press Undo: FloppaOS stays here and Windows gets its space back.", "Restart", "restart", "Undo", "undo"]
+        case "copied": return ["Restart to finish", wait, "FloppaOS is copied. At the next start it moves over by itself, which takes a few minutes. Then this page comes back.", "Restart", "restart", "Undo", "undo"]
+        case "failed": return ["Not finished yet", bad, why + "\n\nFloppaOS and Windows are unharmed, and the copy is still there. Try again uses it: only the part at the restart runs once more.\n\nUndo deletes the copy and gives the space back to Windows.", "Try again", "again", "Undo", "undo"]
+        case "making": return ["That did not work", bad, why + "\n\nFloppaOS and Windows are unharmed. Undo gives the space back to Windows, then you can try again.", "", "", "Undo", "undo"]
+        }
+        if (finished) return ["Done", good, "FloppaOS has its new space.", "", "", "", ""]
+        if (d.error) return ["Not possible right now", wait, d.error, "", "", d.error.includes("Start Windows") ? "Restart into Windows" : "", "windows"]
+        if (!enough) return ["Windows needs more free space first", wait, `FloppaOS can grow by ${low} GB or more, because a full copy of it has to fit next to the old one. For that, about ${Math.max(1, low - high)} GB more have to be free on the Windows drive.`, "", "", "", ""]
+        return ["How much more space should FloppaOS get?", ink, "", "", "", "", ""]
+    }
+    function act(what) {
+        if (what === "restart") service.restart()
+        else if (what === "windows") service.work(["--into-windows"])
+        else go([what])
+    }
+
+    component Sure: Box {
+        Layout.fillHeight: false
+        visible: page.ask !== null && !page.service.working
+        title: page.ask ? page.ask[0] : ""
+        border.color: page.wait
+        Fine { text: page.ask ? page.ask[1] : ""; color: page.ink }
+        RowLayout {
+            spacing: page.u * 0.6
+            Pick { main: true; text: page.ask ? page.ask[2] : ""; onClicked: page.go(page.ask[3]) }
+            Pick { text: "Cancel"; onClicked: page.ask = null }
+        }
+    }
+
+    Box {
+        Layout.fillHeight: false
+        Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.now[0]; color: page.now[1]; font.pixelSize: page.u * 1.4; font.weight: Font.Bold }
+        Fine { visible: text !== ""; text: page.now[2]; color: page.ink }
+        // the two drives next to each other: used space solid, free space light
+        Row {
+            id: bar
+            visible: page.choosing && page.stage === "none" && !page.service.working && !page.finished
+            Layout.fillWidth: true
+            Layout.preferredHeight: page.u * 3.4
+            spacing: 4
+            readonly property var sides: !page.choosing ? [] : [["Windows", page.d.windows.size - page.wanted, page.d.windows.used, "#3b82c4"],
+                ["FloppaOS", page.d.floppaos.size + (page.enough ? page.d.gap + page.wanted : 0), page.d.floppaos.used, "#e8883a"]]
+            Repeater {
+                model: 2
+                Rectangle {
+                    id: side
+                    required property int index
+                    readonly property var it: bar.sides[index] || ["", 1, 0, "#444"]
+                    readonly property real all: bar.sides.reduce((n, x) => n + x[1], 0) || 1
+                    height: bar.height
+                    width: page.u * 6 + (bar.width - 4 - page.u * 12) * it[1] / all
+                    radius: 8
+                    color: Qt.alpha(it[3], 0.28)
+                    Rectangle { height: parent.height; width: Math.max(8, parent.width * Math.min(1, side.it[2] / side.it[1])); radius: 8; color: side.it[3] }
+                    Words { anchors { left: parent.left; leftMargin: page.u * 0.7; verticalCenter: parent.verticalCenter } text: side.it[0] + "\n" + page.gb(side.it[1]); color: "white"; font.weight: Font.DemiBold }
+                }
+            }
+        }
+        QQC2.Slider {
+            id: slider
+            visible: page.enough && !page.service.working && !page.finished
+            enabled: page.ask === null
+            Layout.fillWidth: true
+            from: page.low; to: Math.max(page.high, page.low + 0.001); stepSize: 1; snapMode: QQC2.Slider.SnapAlways
+            readonly property real first: !page.enough ? 0 : page.d.gap > 8 * page.gib ? page.low : Math.min(page.high, Math.max(page.low, 100))
+            onFirstChanged: value = first
+        }
+        Words {
+            visible: slider.visible
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: page.ink
+            font.pixelSize: page.u
+            font.weight: Font.DemiBold
+            text: !page.enough ? "" : (slider.value ? "" : "Uses the free space, Windows is not touched. ") + `${page.more} GB more: FloppaOS ${page.gb(page.d.floppaos.size + page.d.gap + page.wanted)}, Windows ${page.gb(page.d.windows.size - page.wanted)}`
+        }
+        RowLayout {
+            visible: slider.visible
+            Layout.fillWidth: true
+            QQC2.CheckBox { font.pixelSize: page.u * 0.78; text: "I have a backup of my important files"; checked: page.backup; onToggled: page.backup = checked }
+            Item { Layout.fillWidth: true }
+            Pick {
+                main: true
+                text: "Start"
+                enabled: page.backup && page.ask === null
+                onClicked: {
+                    const n = slider.value
+                    page.ask = ["Start?", (n ? `Windows becomes ${n} GB smaller, FloppaOS ${page.more} GB bigger.\n\nFirst Windows makes room and FloppaOS is copied. ` : `FloppaOS becomes ${page.more} GB bigger. Windows is not touched.\n\nFirst FloppaOS is copied. `)
+                        + "Then you restart and it moves over. Keep the PC on, and plugged in if it is a laptop." + (n ? "\n\nThe next time you start Windows it checks its drive once. That is normal." : ""), "Start now", ["start", String(n)]]
+                }
+            }
+        }
+        RowLayout {
+            visible: page.now[3] !== "" || page.now[5] !== ""
+            spacing: page.u * 0.6
+            Pick { visible: page.now[3] !== ""; main: true; text: page.now[3]; onClicked: page.act(page.now[4]) }
+            Pick { visible: page.now[5] !== ""; text: page.now[5]; onClicked: page.act(page.now[6]) }
+        }
+        // the steps of the big move
+        Repeater {
+            model: page.service.working && page.at >= 0 ? page.steps : []
+            RowLayout {
+                id: row
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                spacing: page.u * 0.6
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: page.u * 0.25; implicitWidth: page.u * 0.6; implicitHeight: implicitWidth; radius: width / 2
+                    color: row.index < page.at ? page.good : row.index === page.at ? page.wait : Qt.alpha(page.ink, 0.2) }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Words { text: row.modelData[0] + (row.index < page.at ? ": done" : ""); color: row.index > page.at ? page.dim : page.ink; font.weight: row.index === page.at ? Font.Bold : Font.Normal }
+                    Fine { visible: row.index === page.at; text: row.modelData[1] }
+                }
+            }
+        }
+        Going {}
+        Fine { visible: page.service.working && page.service.task[0] === "--do"; text: "Do not turn off the PC. The settings may be closed, the work goes on."; color: page.wait; font.weight: Font.DemiBold }
+        Fine { visible: text !== "" && !page.service.working; text: page.service.problem || page.message; color: page.service.problem ? page.bad : page.good; font.weight: Font.DemiBold }
+    }
+    Sure {}
+    Box {
+        id: files
+        visible: page.choosing && !page.service.working && !page.finished && page.ask === null
+        Layout.minimumHeight: page.room - y
+        title: page.offer ? "Clean up Windows" : "Make room on the Windows drive"
+        Fine { text: page.offer ? "Only leftovers and games are listed. Windows, your programs and your own files stay as they are."
+            : "Clean up Windows finds leftovers and Steam games. Videos and downloads you delete yourself with Open Windows drive; they only free space once you empty the trash. Leave the folders Windows, Program Files and ProgramData alone, or Windows and its programs stop working." }
+        Repeater {
+            model: page.offer || []
+            RowLayout {
+                id: thing
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: page.u * 0.6
+                QQC2.CheckBox { checked: page.ticks[thing.modelData.id] === true; onToggled: { const t = Object.assign({}, page.ticks); t[thing.modelData.id] = checked; page.ticks = t } }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Words { Layout.fillWidth: true; elide: Text.ElideRight; text: thing.modelData.name; color: page.ink; font.weight: Font.DemiBold }
+                    Fine { visible: text !== ""; text: thing.modelData.text }
+                }
+                Words { text: page.nice(thing.modelData.size); color: page.ink; font.weight: Font.DemiBold }
+            }
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Pick { visible: page.offer !== null; main: true; enabled: page.chosen.length > 0; text: page.chosen.length ? `Delete ${page.nice(page.chosen.reduce((n, x) => n + x.size, 0))}` : "Delete"
+                onClicked: { const l = page.chosen.map(x => x.id); page.offer = null; page.go(["clean"].concat(l)) } }
+            Pick { visible: page.offer !== null; text: "Cancel"; onClicked: page.offer = null }
+            Pick { visible: page.offer === null; enabled: !page.service.looking; text: page.looking ? "Looking for leftovers" : "Clean up Windows"; onClicked: { page.message = ""; page.looking = true; page.service.look("--clean-list") } }
+            Pick { visible: page.offer === null; text: "Open Windows drive"; onClicked: page.service.work(["--open-windows", page.node]) }
+            Pick { visible: page.offer === null && page.d.trash > 1048576; text: `Empty trash (${page.nice(page.d.trash || 0)})`
+                onClicked: page.ask = ["Empty trash?", "The files in the trash of the Windows drive are deleted for good. This can't be undone.", "Delete for good", ["empty-trash"]] }
+            Pick { visible: page.offer === null; enabled: !page.service.looking; text: "Read again"; onClicked: page.service.look("--facts") }
+        }
+    }
+    Pick { visible: page.known && !!page.d.error && !page.service.working; enabled: !page.service.looking; text: "Read again"; onClicked: page.service.look("--facts") }

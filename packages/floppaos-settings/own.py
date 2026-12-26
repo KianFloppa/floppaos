@@ -8,7 +8,7 @@ app = Path(sys.argv[1]) / "app"
 # KDE's page: ours
 OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
        "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode",
-       "floppaos-update": "kcm_floppaos_update", "floppaos-apps": "kcm_floppaos_apps", "floppaos-amd": "kcm_floppaos_amd", "floppaos-numbers": "kcm_floppaos_numbers"}
+       "floppaos-update": "kcm_floppaos_update", "floppaos-apps": "kcm_floppaos_apps", "floppaos-amd": "kcm_floppaos_amd", "floppaos-numbers": "kcm_floppaos_numbers", "floppaos-space": "kcm_floppaos_space"}
 
 
 def swap(name, *pairs):
@@ -53,6 +53,20 @@ swap("main.cpp",
      ("            startupModule = parser.positionalArguments().constFirst();\n        }\n\n        if (!startupModule",
       "            startupModule = parser.positionalArguments().constFirst();\n        }\n        startupModule = ours(startupModule);\n\n        if (!startupModule"))
 # the name other programs reach it by stays the same, whatever the address of our website
+# the About window: our bug page and version. The people whose program this was made from stay named (its license, the GPL, asks for
+# that), as credits and without their mail addresses: they have nothing to do with our problems.
+AUTHORS = [("Ben Cooksley", "Maintainer", "bcooksley@kde.org"), ("Marco Martin", "Author", "mart@kde.org"),
+           ("Mathias Soeken", "Developer", "msoeken@informatik.uni-bremen.de"),
+           ("Will Stephenson", "Internal module representation, internal module model", "wstephenson@kde.org")]
+BUGS = "https://github.com/KianFloppa/floppaos/issues"
+swap("main.cpp", ("".join(f'    aboutData.addAuthor(i18n("{n}"), i18n("{w}"), QStringLiteral("{m}"));\n' for n, w, m in AUTHORS),
+                  "    aboutData.addAuthor(QStringLiteral(\"KianFloppa\"), QStringLiteral(\"FloppaOS, its own pages and all changes\"));\n"
+                  + "".join(f'    aboutData.addCredit(QStringLiteral("{n}"), QStringLiteral("KDE\'s System Settings, which this was made from"));\n' for n, _, _ in AUTHORS)
+                  + f'    aboutData.setBugAddress(QByteArrayLiteral("{BUGS}"));\n'
+                  f'    aboutData.setCustomAuthorText(QStringLiteral("Something is wrong? {BUGS}"), QStringLiteral("Something is wrong? <a href=\\"{BUGS}\\">Tell us here</a>."));\n'
+                  '    if (QFile version(QStringLiteral("/usr/share/floppaos/version")); version.open(QIODevice::ReadOnly)) {\n'
+                  '        aboutData.setVersion(version.readAll().trimmed());\n    }\n'),
+     ("int main(int argc, char *argv[])\n", "#include <QFile>\n\nint main(int argc, char *argv[])\n"))
 swap("main.cpp", ("            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n",
                   "            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n            aboutData.setOrganizationDomain(QByteArrayLiteral(\"kde.org\"));\n"))
 swap("kcmmetadatahelpers.h",

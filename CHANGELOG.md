@@ -7,6 +7,15 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.17 (2026-12-26)
+
+- **More space** is a page inside the settings window, the last of FloppaOS's own windows that was missing there. The program that changes the drives (`space`) is the same as before. PyQt, which only these windows needed, is no longer installed and goes when nothing else uses it.
+- Open Windows drive also works when Windows did not close the drive properly: it tries ntfs-3g after the kernel's own driver, and only opens the drive for looking when Windows is asleep on it.
+- The window About System Settings: FloppaOS's version, our page for problems instead of KDE's, and the people behind KDE's System Settings as credits.
+- Right-click on the empty part of the taskbar: Task Manager has its own icon, and the entry "Configure FloppaOS taskbar space", which opened an empty window, is gone.
+- **Living desktop:** shows "GAME MODE ON" and the game while Game Mode works (can be switched off), and arrows next to Down and Up that move when something comes through. New look "Console", new color green, new switch "Each number in its own color". The date is English like the rest.
+- Updates and other work started in the settings run in a place of their own, so nothing that ends the settings can end them.
+
 ## 0.6.16 (2026-12-26)
 
 - **Update** lists the open apps that still run in their old version, with a button to restart each or all of them. System Settings starts itself again after an update that changed it.

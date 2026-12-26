@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The pages Update, Apps, Graphics card and Numbers: this frame (colors, sizes, a box with lines) and, where the last line
+// The pages Update, Apps, Graphics card, More space and Numbers: this frame (colors, sizes, a box with lines) and, where the last line
 // stands, the page's own file page.qml.in. Only Qt's own parts, so they can be looked at without KDE (test.py).
 import QtQuick
 import QtQuick.Controls as QQC2

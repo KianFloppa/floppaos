@@ -22,21 +22,23 @@ ColumnLayout {
     property alias cfg_ShowCpuTemp: cpuTemp.checked
     property alias cfg_ShowGpuTemp: gpuTemp.checked
     property alias cfg_ShowNet: net.checked
+    property alias cfg_ShowGame: game.checked
+    property alias cfg_Colorful: colorful.checked
     property alias cfg_Move: move.checked
     property alias cfg_Pause: pause.checked
     spacing: Kirigami.Units.largeSpacing
 
-    readonly property var example: [[cpu, "CPU", "24 %", 0.24], [gpu, "GPU", "61 %", 0.61], [ram, "RAM", "12.6 GB", 0.4], [vram, "VRAM", "5.1 GB", 0.32],
-        [cpuTemp, "CPU temp", "48 °C", 0.33], [gpuTemp, "GPU temp", "57 °C", 0.46], [net, "Down", "3.2 MB/s", 0.13], [net, "Up", "240 KB/s", 0.05]]
-        .filter(n => n[0].checked).map(n => ({ label: n[1], text: n[2], part: n[3] }))
+    readonly property var example: [[cpu, "CPU", "24 %", 0.24, "", "#ff9a2e"], [gpu, "GPU", "61 %", 0.61, "", "#ff5d6c"], [ram, "RAM", "12.6 GB", 0.4, "", "#5aa9ff"], [vram, "VRAM", "5.1 GB", 0.32, "", "#b58cff"],
+        [cpuTemp, "CPU temp", "48 °C", 0.33, "", "#ffc24a"], [gpuTemp, "GPU temp", "57 °C", 0.46, "", "#ff8a5c"], [net, "Down", "3.2 MB/s", 0.13, "down", "#3ee58f"], [net, "Up", "240 KB/s", 0.05, "up", "#4fd8ff"]]
+        .filter(n => n[0].checked).map(n => ({ label: n[1], text: n[2], part: n[3], arrow: n[4], busy: true, color: colorful.checked ? n[5] : undefined }))
 
     GridLayout {
         Layout.alignment: Qt.AlignHCenter
-        columns: root.width > 760 ? 4 : 2
+        columns: root.width > 950 ? 5 : root.width > 570 ? 3 : 2
         columnSpacing: Kirigami.Units.largeSpacing
         rowSpacing: Kirigami.Units.largeSpacing
         Repeater {
-            model: [["clock", "Clock"], ["corner", "Corner"], ["wander", "Wander"], ["outline", "Outline"]]
+            model: [["clock", "Clock"], ["corner", "Corner"], ["wander", "Wander"], ["outline", "Outline"], ["console", "Console"]]
             QQC2.AbstractButton {
                 id: pick
                 required property var modelData
@@ -92,7 +94,7 @@ ColumnLayout {
         RowLayout {
             Kirigami.FormData.label: "Color:"
             Repeater {
-                model: ["#f58220", "#eceae7", "#5aa9ff", "#3ecfae", "#ff5d6c", "#b58cff"]
+                model: ["#f58220", "#eceae7", "#5aa9ff", "#3ecfae", "#39ff88", "#ff5d6c", "#b58cff"]
                 QQC2.AbstractButton {
                     id: swatch
                     required property string modelData
@@ -112,6 +114,10 @@ ColumnLayout {
                 id: other
                 dialogTitle: "Your own color"
             }
+        }
+        QQC2.CheckBox {
+            id: colorful
+            text: "Each number in its own color"
         }
         QQC2.Slider {
             Kirigami.FormData.label: "Size:"
@@ -139,6 +145,7 @@ ColumnLayout {
             QQC2.CheckBox { id: gpuTemp; text: "GPU temperature" }
             QQC2.CheckBox { id: ram; text: "RAM" }
             QQC2.CheckBox { id: vram; text: "VRAM (graphics memory)" }
+            QQC2.CheckBox { id: game; text: "GAME MODE ON during a game" }
             QQC2.CheckBox { id: net; text: "Internet, down and up" }
         }
 

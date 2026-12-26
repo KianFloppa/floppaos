@@ -47,7 +47,7 @@ no BitLocker on C:. 15 GB stay free for Windows. Making FloppaOS smaller again i
 
 ## Files
 
-`packages/floppaos-setup/`: `space` (does the work, as root), `floppaos-space` (window), `space-status` (reads the sizes, no
+`packages/floppaos-setup/`: `space` (does the work, as root), `floppaos-space` (what is behind the page More space, `packages/floppaos-settings/space`), `space-status` (reads the sizes, no
 password), `floppaos-space.service` (the move at the restart, systemd's offline update mode). Log: `/run/floppaos-space.log`,
 and `journalctl -b -1 -u floppaos-space` for the move. The old partition table: `/var/lib/floppaos/partitions-before.txt`.
 
