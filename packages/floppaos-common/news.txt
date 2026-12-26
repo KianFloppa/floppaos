@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.4
+Floppa Files: Windows drives open now, also when Windows is only half shut down
 0.6.3
 Floppa Files: network drives and phones, in the list on the left
 Graphics card: the FSR text in a game can be removed when it comes from Steam's launch options

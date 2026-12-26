@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.4 (2026-12-26)
+
+- Floppa Files 0.1.6: Windows drives open even when Windows did not close them ("fast startup"). If Windows is asleep on the drive, it opens for looking only and the app says how to change that. The password is asked once.
+
 ## 0.6.3 (2026-12-26)
 
 - Floppa Files 0.1.5: network drives (Windows shares, SSH, FTP, WebDAV) and phones by cable, in the list on the left.
