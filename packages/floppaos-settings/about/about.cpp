@@ -73,7 +73,7 @@ public:
         const QString dmi = QStringLiteral("/sys/class/dmi/id/");
         QString vendor = text(dmi + QStringLiteral("board_vendor"));
         vendor.remove(QRegularExpression(QStringLiteral("(?i)tek computer inc\\.?|,? (inc|co)\\.?,?( ltd\\.?)?|micro-star international.*|technology")));
-        l << row("Mainboard", (vendor.trimmed() + QLatin1Char(' ') + text(dmi + QStringLiteral("board_name"))).trimmed(), QStringLiteral("BIOS %1").arg(text(dmi + QStringLiteral("bios_version"))));
+        l << row("Mainboard", QString(vendor.trimmed() + QLatin1Char(' ') + text(dmi + QStringLiteral("board_name"))).trimmed(), QStringLiteral("BIOS %1").arg(text(dmi + QStringLiteral("bios_version"))));
         const QDir blocks(QStringLiteral("/sys/block"));
         QStringList disks;
         for (const QString &d : blocks.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
