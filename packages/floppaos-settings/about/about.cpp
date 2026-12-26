@@ -6,6 +6,9 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScreen>
@@ -19,6 +22,8 @@ class About : public KQuickConfigModule
     Q_PROPERTY(QString updated READ updated CONSTANT)
     // [[name, value, more]]
     Q_PROPERTY(QVariantList parts READ parts NOTIFY changed)
+    // [[name, good | bad | unknown, what]]
+    Q_PROPERTY(QVariantList drives READ drives NOTIFY changed)
     Q_PROPERTY(QVariantList software READ software NOTIFY changed)
 
 public:
@@ -44,6 +49,11 @@ public:
             m_cards = names;
             Q_EMIT changed();
         });
+        connect(&m_drives, &QProcess::finished, this, [this] {
+            m_health = QJsonDocument::fromJson(m_drives.readAllStandardOutput()).object().value(QLatin1String("drives")).toArray().toVariantList();
+            Q_EMIT changed();
+        });
+        m_drives.start(QStringLiteral("/usr/lib/floppaos/drive-health"), {});
         m_vulkan.start(QStringLiteral("vulkaninfo"), {QStringLiteral("--summary")});
         m_plasma.start(QStringLiteral("plasmashell"), {QStringLiteral("--version")});
         connect(&m_plasma, &QProcess::finished, this, [this] {
@@ -52,6 +62,7 @@ public:
         });
     }
 
+    QVariantList drives() const { return m_health; }
     QString version() const { return text(QStringLiteral("/usr/share/floppaos/version")); }
     QString updated() const { return text(QStringLiteral("/usr/share/floppaos/updated")); }
 
@@ -101,6 +112,9 @@ public:
     Q_INVOKABLE void copy() const
     {
         QString t = QStringLiteral("FloppaOS ") + version() + QLatin1Char('\n');
+        for (const QVariant &d : m_health) {
+            t += QStringLiteral("Drive ") + d.toList().value(0).toString() + QStringLiteral(": ") + d.toList().value(1).toString() + QStringLiteral(", ") + d.toList().value(2).toString() + QLatin1Char('\n');
+        }
         for (const QVariant &r : parts() + software()) {
             const QVariantList v = r.toList();
             t += v[0].toString() + QStringLiteral(": ") + v[1].toString() + (v[2].toString().isEmpty() ? QString() : QStringLiteral(" (") + v[2].toString() + QLatin1Char(')')) + QLatin1Char('\n');
@@ -122,7 +136,8 @@ private:
         return QVariantList{QString::fromLatin1(name), value, more};
     }
 
-    QProcess m_vulkan, m_plasma;
+    QVariantList m_health;
+    QProcess m_drives, m_vulkan, m_plasma;
     QStringList m_cards;
     QString m_driver, m_desktop;
 };

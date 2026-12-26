@@ -10,6 +10,8 @@ ColumnLayout {
     property Component picture          // shows an icon, by its name in "source"
     property color ink
     property color dim
+    property color good
+    property color bad
     property real unit: 18
 
     spacing: unit
@@ -42,7 +44,7 @@ ColumnLayout {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.unit }
                     spacing: page.unit * 0.25
                     QQC2.Label { text: fact.modelData[0]; color: page.dim }
-                    QQC2.Label { Layout.fillWidth: true; text: fact.modelData[1]; color: page.ink; font.pixelSize: page.unit * 1.05 * facts.big; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    QQC2.Label { Layout.fillWidth: true; text: fact.modelData[1]; color: fact.modelData[3] ?? page.ink; font.pixelSize: page.unit * 1.05 * facts.big; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
                     QQC2.Label { Layout.fillWidth: true; text: fact.modelData[2]; visible: text !== ""; color: page.dim; wrapMode: Text.Wrap }
                 }
             }
@@ -81,5 +83,10 @@ ColumnLayout {
         }
     }
     Facts { list: page.service.parts; big: 1.15 }
+    Facts {
+        visible: page.service.drives.length > 0
+        most: 4
+        list: page.service.drives.map(d => [d[0], d[1] === "good" ? "Healthy" : d[1] === "bad" ? "Failing: copy your files now" : "Says nothing about its health", d[2], d[1] === "good" ? page.good : d[1] === "bad" ? page.bad : page.ink])
+    }
     Facts { list: page.service.software; most: 4 }
 }

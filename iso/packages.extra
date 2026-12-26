@@ -79,14 +79,12 @@ gamescope
 lib32-gamemode
 zram-generator
 
-# Everyday apps that Windows has out of the box (decision 20): pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
+# Everyday apps that Windows has out of the box (decision 20): pictures, PDFs, text, calculator, videos, file-manager thumbnails
 7zip
 unzip
 kcalc
-kinfocenter
 kdegraphics-thumbnailers
 ffmpegthumbs
-plasma-disks
 # Bluetooth (wireless controllers, headsets) and power profiles (Plasma's power menu); services on in iso/airootfs
 bluez
 bluez-utils

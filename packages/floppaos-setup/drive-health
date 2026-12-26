@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""How the built-in drives are doing, as they say themselves (SMART), asked from udisks, which runs anyway. No password.
+
+  drive-health          JSON for the page About this PC: [[name, "good" | "bad" | "unknown", what]]
+  drive-health --warn   at login and once a day (floppaos-user-defaults): a message, only when a drive says it is failing"""
+import json
+import os
+import subprocess
+import sys
+
+U = "org.freedesktop.UDisks2"
+
+
+def ask(*call):
+    run = [os.environ.get("FLOPPAOS_BUSCTL", "busctl"), "--json=short", "--timeout=8", "call", U, *call]
+    return json.loads(subprocess.run(run, capture_output=True, text=True, timeout=12, check=True).stdout)["data"][0]
+
+
+def drives():
+    out = []
+    for path, parts in sorted(ask("/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects").items()):
+        get = lambda part, key, other=None: parts.get(f"{U}.{part}", {}).get(key, {}).get("data", other)
+        if f"{U}.Drive" not in parts or get("Drive", "Removable") or get("Drive", "ConnectionBus") in ("usb", "sdio") or not get("Drive", "Size"):
+            continue
+        name = " ".join((get("Drive", "Model") or "Drive").split())
+        state, said = "unknown", []
+        if f"{U}.NVMe.Controller" in parts and get("NVMe.Controller", "SmartUpdated"):
+            warnings = get("NVMe.Controller", "SmartCriticalWarning", [])
+            state = "bad" if warnings else "good"
+            # the drive only gets hot: that is not a broken one
+            if warnings and set(warnings) <= {"temperature"}:
+                state = "good"
+            said += [f"{get('NVMe.Controller', 'SmartTemperature') - 273} °C"] * bool(get("NVMe.Controller", "SmartTemperature"))
+            hours = get("NVMe.Controller", "SmartPowerOnHours", 0)
+            try:
+                used = ask(path, f"{U}.NVMe.Controller", "SmartGetAttributes", "a{sv}", "0").get("percent_used", {}).get("data")
+                said += [f"{used} % of its life used"] * (used is not None)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                pass
+        elif get("Drive.Ata", "SmartSupported") and get("Drive.Ata", "SmartEnabled") and get("Drive.Ata", "SmartUpdated"):
+            state = "bad" if get("Drive.Ata", "SmartFailing") else "good"
+            said += [f"{get('Drive.Ata', 'SmartTemperature') - 273:.0f} °C"] * bool(get("Drive.Ata", "SmartTemperature"))
+            hours = get("Drive.Ata", "SmartPowerOnSeconds", 0) // 3600
+        else:
+            hours = 0
+        said += [f"{hours:,} hours on".replace(",", " ")] * bool(hours)
+        out.append([name, state, ", ".join(said)])
+    return out
+
+
+def main():
+    try:
+        found = drives()
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        found = []
+    if sys.argv[1:] != ["--warn"]:
+        print(json.dumps({"drives": found}))
+        return
+    bad = [name for name, state, _ in found if state == "bad"]
+    if bad:
+        subprocess.run(["notify-send", "-a", "FloppaOS", "-u", "critical", "-i", "drive-harddisk", "A drive is failing",
+                        f"{', '.join(bad)} says that it will break soon. Copy your important files to another drive now."])
+
+
+if __name__ == "__main__":
+    main()

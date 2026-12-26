@@ -31,6 +31,8 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("update", "going", SOME, dict(working=True, percent=42, step="Installing 3 of 14: mesa", task=["--install"]), 1500, ["Updating FloppaOS", "Installing 3 of 14: mesa"], []),
          ("update", "restart", dict(UP, restart=True), {}, 1500, ["Restart the PC to finish"], [("Restart now", "restart")]),
          ("update", "bad", SOME, dict(problem="No room", task=["--install"]), 800, ["The update did not finish", "No room"], []),
+         ("update", "old", dict(UP, old=[dict(id="floppa-files", name="Floppa Files", icon=""), dict(id="floppa-notepad", name="Floppad", icon=""), dict(id="systemsettings", name="System Settings", icon="")]), {}, 2200,
+          ["Up to date, but some open apps are not", "Floppad"], [("Restart app", "work --reopen floppa-files"), ("Restart all", "work --reopen floppa-files floppa-notepad")]),
          ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
          ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),

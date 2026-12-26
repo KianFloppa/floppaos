@@ -1,6 +1,9 @@
 #!/bin/bash
 # Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
 # FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
+# At every login: looks at the drives after two minutes and then once a day, and only says something when one is failing
+[ ! -x /usr/lib/floppaos/drive-health ] || [ -d /run/archiso ] ||
+  systemd-run --user --quiet --collect --unit=floppaos-drive-health --on-active=2min --on-unit-active=1d /usr/lib/floppaos/drive-health --warn 2>/dev/null
 # Taskbars that already exist, once: the empty part is FloppaOS's own (Task Manager on right-click), and the app icons
 # take only the room they need. KDE lets them fill the taskbar, so a right-click on the "empty" part hit them instead.
 taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-2"

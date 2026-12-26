@@ -12,6 +12,8 @@ KCM.SimpleKCM {
         service: kcm
         ink: Kirigami.Theme.textColor
         dim: Kirigami.Theme.disabledTextColor
+        good: Kirigami.Theme.positiveTextColor
+        bad: Kirigami.Theme.negativeTextColor
         unit: Kirigami.Units.gridUnit
         picture: Component { Kirigami.Icon { } }
     }

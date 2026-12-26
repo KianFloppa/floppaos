@@ -19,6 +19,7 @@ class Service(QObject):
     version = pyqtProperty(str, lambda s: "0.6.11", constant=True)
     updated = pyqtProperty(str, lambda s: "26 December 2026", constant=True)
     parts = pyqtProperty("QVariantList", lambda s: PARTS, notify=changed)
+    drives = pyqtProperty("QVariantList", lambda s: [["Samsung SSD 990 PRO 1TB", "good", "41 °C, 5 % of its life used, 3 200 hours on"], ["Old HDD", "bad", "38 °C"]], notify=changed)
     software = pyqtProperty("QVariantList", lambda s: SOFT, notify=changed)
 
     @pyqtSlot()
@@ -32,7 +33,7 @@ for name, w in (("wide", 2200), ("narrow", 700)):
     v.setColor(QColor("#000000"))
     icon = QQmlComponent(v.engine())
     icon.setData(b'import QtQuick\nRectangle { property string source; radius: 8; color: "#ee7a2a" }', QUrl())
-    v.setInitialProperties({"service": s, "picture": icon, "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "unit": 22, "width": w})
+    v.setInitialProperties({"service": s, "picture": icon, "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "bad": QColor("#ff5c5c"), "unit": 22, "width": w})
     v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/AboutPage.qml")))
     assert not v.errors(), [e.toString() for e in v.errors()]
     v.setResizeMode(QQuickView.ResizeMode.SizeViewToRootObject)

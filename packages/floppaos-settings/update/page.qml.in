@@ -2,13 +2,25 @@
     // ---- Update FloppaOS
     readonly property real rows: 30    // about how high it is, in units
     Component.onCompleted: { service.look("--facts"); if (!service.working) service.look("--check") }
+    // open apps that still run their old version. The settings themselves hold nothing that could be lost, so they do it alone
+    readonly property var old: f.old || []
+    readonly property var others: old.filter(a => a.id !== "systemsettings")
+    property bool again: false
+    function reopen(list) { service.work(["--reopen"].concat(list)) }
+    Timer { interval: 5000; running: page.open && page.old.length > 0 && !page.service.working; repeat: true; onTriggered: page.service.look("--facts") }
+    Connections {
+        target: page.service
+        function onChanged() {
+            if (page.again && !page.service.working && page.old.some(a => a.id === "systemsettings")) { page.again = false; page.reopen(["systemsettings"]) }
+        }
+    }
     readonly property bool finished: !service.working && service.task[0] === "--install" && service.problem === "" && service.percent > 0
     property bool details: false
     property real now: Date.now()
     Timer { interval: 30000; running: page.open; repeat: true; onTriggered: page.now = Date.now() }
     Connections {
         target: page.service
-        function onDone(task, well) { if (well) page.service.look("--check") }
+        function onDone(task, well) { if (task[0] === "--install") { page.again = well; if (well) page.service.look("--check") } }
     }
 
     function ago(time) {
@@ -21,13 +33,14 @@
     }
     // [headline, color, text]
     readonly property var state: {
+        if (service.working && service.task[0] === "--reopen") return ["Starting apps again", ink, ""]
         if (service.working) return ["Updating FloppaOS", ink, "You can go on using the PC, and this window may be closed. Do not turn off the PC."]
         if (service.problem !== "") return ["The update did not finish", bad, service.problem]
         if (f.restart) return ["Restart the PC to finish", wait, "The update is installed. It counts from the next start on."]
         if (service.looking && (f.found === undefined || f.found !== "some")) return ["Looking for updates", ink, "This stops by itself after 45 seconds."]
         switch (f.found) {
         case "some": return ["Updates available", wait, f.names]
-        case "none": return ["Everything is up to date", good, finished ? "Done. No restart needed." : ""]
+        case "none": return others.length ? ["Up to date, but some open apps are not", wait, "They run in their old version until they are opened again."] : ["Everything is up to date", good, finished ? "Done. No restart needed." : ""]
         case "drives": return ["More space for FloppaOS is still working", wait, "Updates have to wait until it is done."]
         case "slow": return ["The update servers did not answer", wait, "Nothing is wrong with your PC. Try again in a moment."]
         case "failed": return ["Could not look for updates", bad, "Check the internet connection, then try again."]
@@ -52,6 +65,28 @@
             Pick { visible: !page.service.working; enabled: !page.service.looking; text: page.service.looking ? "Looking" : "Check for updates"; onClicked: page.service.look("--check") }
         }
         Going {}
+    }
+    Box {
+        visible: page.others.length > 0 && !page.service.working
+        Layout.fillHeight: false
+        title: "Open in their old version"
+        Repeater {
+            model: page.others
+            RowLayout {
+                id: app
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: page.u * 0.6
+                Loader { sourceComponent: page.picture; Layout.preferredWidth: page.u * 1.8; Layout.preferredHeight: page.u * 1.8; onLoaded: item.source = app.modelData.icon }
+                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: app.modelData.name; color: page.ink; font.weight: Font.DemiBold }
+                Pick { text: "Restart app"; onClicked: page.reopen([app.modelData.id]) }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Fine { text: "Save your work in them first." }
+            Pick { visible: page.others.length > 1; main: true; text: "Restart all"; onClicked: page.reopen(page.others.map(a => a.id)) }
+        }
     }
     GridLayout {
         Layout.fillWidth: true

@@ -54,6 +54,14 @@ if [ ! -e /var/lib/floppaos/removed-ark ] && command -v 7z >/dev/null 2>&1 && pa
     : >/var/lib/floppaos/removed-ark
   fi
 fi
+# Once: Info Center only repeats what "About this PC" says, and plasma-disks' warning about a failing drive is drive-health now.
+if [ ! -e /var/lib/floppaos/removed-kinfocenter ] && [ -x /usr/lib/floppaos/drive-health ]; then
+  old=$(for p in plasma-disks kinfocenter; do pacman -Qq "$p" 2>/dev/null; done)
+  # shellcheck disable=SC2086
+  if [ -z "$old" ] || pacman -Rns --noconfirm $old; then
+    : >/var/lib/floppaos/removed-kinfocenter
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

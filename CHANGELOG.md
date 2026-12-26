@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.16 (2026-12-26)
+
+- **Update** lists the open apps that still run in their old version, with a button to restart each or all of them. System Settings starts itself again after an update that changed it.
+- **About this PC** shows the health, temperature and age of the built-in drives, as they report it themselves. Info Center (kinfocenter) and plasma-disks are no longer installed and go with this update; the warning about a failing drive is our own now (`drive-health`, two minutes after login and once a day).
+
 ## 0.6.15 (2026-12-26)
 
 - **Update FloppaOS, Apps, Graphics card and FloppaOS in numbers** are pages inside the settings window and use its whole width. Their four windows (Python and Qt) are gone; what is left are small programs without a window that only run when a page asks. All four pages share one engine (`packages/floppaos-settings/tool`).

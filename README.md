@@ -3,7 +3,7 @@
 A Windows 11-style gaming Linux: KDE Plasma 6 with a Windows-like taskbar and start menu, pure-black colours for OLED
 screens, and its own apps and settings.
 
-<!--gen status-->**Newest version: 0.6.15** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
+<!--gen status-->**Newest version: 0.6.16** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
 Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `25cc0ff1aab8edf5483c7ceeadc45edfd0cf6e928577593f588f673bdecc3293`<!--/gen-->); release notes:
 <!--gen iso-->[0.6.11](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.11)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).

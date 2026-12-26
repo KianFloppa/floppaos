@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.42
+pkgver=3.43
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -58,6 +58,7 @@ package() {
   # System Settings, bigger on large screens: found before /usr/bin/systemsettings
   install -Dm755 "${startdir}/systemsettings" "${pkgdir}/usr/local/bin/systemsettings"
   install -Dm644 "${startdir}/floppaos_about.py" "${pkgdir}/usr/lib/floppaos/floppaos_about.py"
+  install -Dm755 "${startdir}/drive-health" "${pkgdir}/usr/lib/floppaos/drive-health"
   # The service for mobile modems (SIM cards) only starts when there is one
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/system/ModemManager.service.d/floppaos.conf" <<'CFG'
 [Unit]
