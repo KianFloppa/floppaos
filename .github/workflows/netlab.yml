@@ -1,0 +1,15 @@
+# Measures Game Mode's network ideas on a simulated home line (tools/netlab). By hand or on the branch netlab.
+name: netlab
+on: {push: {branches: [netlab]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq iperf3 ethtool >/dev/null
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null || echo "RES|no extra modules package"
+          for m in sch_cake sch_netem sch_tbf sch_ingress ifb tcp_bbr act_mirred cls_matchall; do sudo modprobe $m || echo "RES|no module $m"; done
+      - run: sudo bash tools/netlab/lab.sh 2>&1 | tee out.txt; grep -c RES out.txt
