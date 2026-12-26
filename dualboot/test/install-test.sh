@@ -63,7 +63,7 @@ vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
 vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4; shot 05-apps
-[ -z "${APPS:-}" ] || { vm click 342,161 click 342,215 sleep 1; shot 05-apps-ticked; }  # Discord and FINALS DATA
+[ -z "${APPS:-}" ] || { vm click 342,188 click 342,242 sleep 1; shot 05-apps-ticked; }  # Discord and FINALS DATA
 vm $N sleep 4; shot 06-secureboot
 [ -z "${SECUREBOOT:-}" ] || { vm click 341,179 sleep 1; shot 06-secureboot-ticked; }
 vm $N sleep 4; shot 07-summary
