@@ -10,6 +10,11 @@ if [ -e /run/floppaos-space.lock ] && ! flock -n -s /run/floppaos-space.lock tru
   echo "error: More space for FloppaOS is still working"
   exit 1
 fi
+# Fortnite mode on NVIDIA lays its own driver parts over /usr/lib: nothing can be installed there
+if findmnt -n /usr/lib 2>/dev/null | grep -q floppaos-fortnite; then
+  echo "error: Updates need the normal FloppaOS. Turn Secure Boot off in the PC's settings and restart"
+  exit 1
+fi
 conf=${FLOPPAOS_PACMAN_CONF:-/etc/pacman.conf} mirrors=${FLOPPAOS_MIRRORS:-/etc/pacman.d/mirrorlist} cache=${FLOPPAOS_CACHE:-/var/cache/pacman/pkg}
 got=/run/floppaos-update.bytes work=$(mktemp -d)
 trap 'rm -rf "$work" "$got"' EXIT

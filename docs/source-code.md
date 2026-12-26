@@ -29,7 +29,7 @@ time is in the release notes.
 The FloppaOS image is built with [`iso/build.sh`](../iso/build.sh) from Arch Linux's packages and FloppaOS's
 own; the GitHub Action [`iso`](../.github/workflows/iso.yml) shows every step.
 
-**Fortnite mode** (optional package `floppaos-fortnite`) contains Fedora's kernel and GRUB unchanged. Their source packages are linked in
+**Fortnite mode** (optional package `floppaos-fortnite`) contains Fedora's kernel and GRUB unchanged, and `floppaos-fortnite-nvidia` Ubuntu's kernel, shim, GRUB and NVIDIA's open modules. Their source packages are linked in
 [CREDITS.md](../CREDITS.md), and the offer below covers them too.
 
 ## Written offer

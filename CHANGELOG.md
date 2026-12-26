@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.22 (2026-12-26)
+
+- Fortnite mode for NVIDIA cards (GTX 16, RTX 20 and newer): it starts Ubuntu's kernel with NVIDIA's own driver, both signed by Canonical, because Epic's anti-cheat wants the driver signed by a known distribution too (new optional package `floppaos-fortnite-nvidia`, about 500 MB). The driver's other parts in the fitting version are laid over the installed ones only while Fortnite mode runs. Tested in a virtual PC with Secure Boot; not yet with a real NVIDIA card or Fortnite itself.
+- Fortnite mode says when it can't work: cards NVIDIA's driver no longer supports, PCs that only know Microsoft's key from 2023, and PCs that also have Ubuntu on the same start partition.
+
 ## 0.6.21 (2026-12-26)
 
 - NVIDIA RTX cards: "Newest DLSS in all Windows games" on the page Graphics card. It installs GE-Proton and lets NVIDIA's own updater bring the newest DLSS (`PROTON_ENABLE_NGX_UPDATER`); the games' folders stay as they are. The page also shows what THE FINALS uses (DLSS, Reflex) and can show the DLSS version once. Not tested on a real card yet.

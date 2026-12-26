@@ -1,0 +1,13 @@
+# Fortnite mode on NVIDIA: the parts of the driver that fit the signed kernel, before anything uses the card
+[Unit]
+Description=NVIDIA driver parts for Fortnite mode
+ConditionKernelCommandLine=floppaos.fortnite=1
+DefaultDependencies=no
+After=local-fs.target
+Before=sysinit.target shutdown.target nvidia-persistenced.service
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/floppaos-fortnite/driver

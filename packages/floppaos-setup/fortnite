@@ -6,10 +6,12 @@
 
 It becomes the first entry in the PC's start order and decides at every start:
 Secure Boot off: straight on to the normal FloppaOS start menu, as before. Secure Boot on: Fortnite mode.
+With an NVIDIA card it is Ubuntu's kernel, signed by Canonical, because only that comes with a signed NVIDIA driver
+(packages/floppaos-fortnite-nvidia; Ubuntu's own shim and GRUB with it, which looks for its menu in EFI/ubuntu).
 The normal kernel, its start menu and Windows are not touched. No key is added to the PC.
 
   fortnite status            what is there and what is missing (JSON, for the window; any user)
-  fortnite on                root: gets the package floppaos-fortnite and makes the start entry
+  fortnite on                root: gets the package floppaos-fortnite (or -nvidia) and makes the start entry
   fortnite update            root: the start files again (pacman hook)
   fortnite next              root: start it at the next start, once
   fortnite forget-key        root: asks to remove this PC's own Secure Boot key, prints the code for the blue screen
@@ -28,9 +30,11 @@ OWN = ROOT / "usr/lib/floppaos-fortnite"
 BOOT = ROOT / "boot/floppaos-fortnite"
 SHIM = ROOT / "usr/share/floppaos-shim"
 STATE = ROOT / "var/lib/floppaos-fortnite"
+UBUNTU = "EFI/ubuntu/grub.cfg"   # the one place where Ubuntu's signed GRUB looks for its menu
 NAME, FOLDER, MARK = "FloppaOS Fortnite", "EFI/FloppaOSFortnite", "floppaos.fortnite=1"
-OPTIONS = f"lockdown=integrity sysctl.kernel.kexec_load_disabled=1 iommu.passthrough=0 intel_iommu=on selinux=0 {MARK}"
-KNOWN_KEYS = ("Fedora Secure Boot CA", "fedoraca")   # shim brings the second one itself: its owner is called that
+OPTIONS = f"lockdown=integrity sysctl.kernel.kexec_load_disabled=1 iommu.passthrough=0 intel_iommu=on selinux=0 apparmor=0 {MARK}"
+# shim brings one itself: Fedora's owner is called "fedoraca"
+KNOWN_KEYS = ("Fedora Secure Boot CA", "fedoraca", "Canonical Ltd. Master Certificate Authority")
 OWN_KEY = "FloppaOS Secure Boot key"
 
 
@@ -89,6 +93,23 @@ def cards():
     return out
 
 
+def nvidia():
+    """"new", "old" (no current driver) or "" """
+    ids = [int(text(d.relative_to(ROOT) / "device") or "0", 16) for d in (ROOT / "sys/bus/pci/devices").glob("*")
+           if text(d.relative_to(ROOT) / "class").startswith("0x03") and text(d.relative_to(ROOT) / "vendor") == "0x10de"]
+    return "" if not ids else "new" if max(ids) >= 0x1e00 else "old"
+
+
+def old_microsoft_key():
+    """Ubuntu's shim carries Microsoft's signature from 2011. True, False (this PC only knows the newer one) or None (can't be read)"""
+    db = variable("db")
+    return b"Microsoft Corporation UEFI CA 2011" in db if db else None
+
+
+def package():
+    return "floppaos-fortnite-nvidia" if nvidia() == "new" else "floppaos-fortnite"
+
+
 def status():
     line = text("proc/cmdline")
     enrolled = keys()
@@ -99,7 +120,7 @@ def status():
         "tpm": text("sys/class/tpm/tpm0/tpm_version_major") == "2",
         # in use, or (the normal kernel leaves Intel's off) at least switched on in the PC's settings
         "iommu": any((ROOT / "sys/class/iommu").glob("*")) or MARK not in line.split() and any((ROOT / "sys/firmware/acpi/tables" / t).exists() for t in ("DMAR", "IVRS")),
-        "nvidia": "0x10de" in cards(), "amd": "0x1002" in cards(),
+        "nvidia": bool(nvidia()), "old_card": nvidia() == "old", "no_start": nvidia() == "new" and old_microsoft_key() is False, "amd": "0x1002" in cards(),
         "own_key": any(k.startswith(OWN_KEY) for k in enrolled),
         "other_keys": [k for k in enrolled if not k.startswith(KNOWN_KEYS) and not k.startswith(OWN_KEY)],
         "installed": (OWN / "vmlinuz").is_file(), "on": (STATE / "on").is_file(), "error": text(STATE.relative_to(ROOT) / "error"),
@@ -144,6 +165,17 @@ def options(normal):
     out = re.compile(r"^(lockdown|lsm|security|selinux|apparmor|iommu|iommu\.\S+|intel_iommu|amd_iommu|module\.sig_enforce|"
                      r"sysctl\.kernel\.kexec_load_disabled|floppaos\.fortnite)(=|$)")
     return " ".join([w for w in normal.split() if not out.match(w)] + [OPTIONS])
+
+
+def ubuntu():
+    return (OWN / "shimx64.efi").is_file()
+
+
+def ours(f):
+    try:
+        return "# Made by FloppaOS" in f.read_text(errors="replace")[:200]
+    except OSError:
+        return False
 
 
 def menu(uuid, folder, line, firmware, version, windows):
@@ -205,6 +237,8 @@ def build():
         raise Problem("FloppaOS's own start file was not found on the start partition")
     if re.search("luks|crypto", run("grub-probe", "--target=abstraction", "/boot")):
         raise Problem("Fortnite mode does not work with an encrypted drive yet")
+    if ubuntu() and (efi / UBUNTU).is_file() and not ours(efi / UBUNTU):
+        raise Problem("Ubuntu is installed on this PC too, and Fortnite mode for NVIDIA cards needs the same place on the start partition")
     folder, normal, firmware = normal_line(Path("/boot/grub/grub.cfg").read_text())
     BOOT.mkdir(mode=0o700, exist_ok=True)
     image = BOOT / f"initramfs-{version}.img"
@@ -214,12 +248,17 @@ def build():
     put(OWN / "vmlinuz", BOOT / f"vmlinuz-{version}")
     d = efi / FOLDER
     d.mkdir(parents=True, exist_ok=True)
-    for name, source in (("shimx64.efi", SHIM), ("mmx64.efi", SHIM), ("grubx64.efi", OWN)):
+    shim = OWN if ubuntu() else SHIM
+    for name, source in (("shimx64.efi", shim), ("mmx64.efi", shim), ("grubx64.efi", OWN)):
         put(source / name, d / name)
     windows = "($efi)/EFI/Microsoft/Boot/bootmgfw.efi" if (efi / "EFI/Microsoft/Boot/bootmgfw.efi").is_file() else ""
     uuid = run("grub-probe", "--target=fs_uuid", "/boot").strip()
     # the menu last: only now everything it names is there
-    put(menu(uuid, folder, options(normal), firmware, version, windows).encode(), d / "grub.cfg")
+    text_of_it = menu(uuid, folder, options(normal), firmware, version, windows).encode()
+    put(text_of_it, d / "grub.cfg")
+    if ubuntu():
+        (efi / UBUNTU).parent.mkdir(parents=True, exist_ok=True)
+        put(text_of_it, efi / UBUNTU)
     for f in BOOT.iterdir():
         if version not in f.name:
             f.unlink()
@@ -248,16 +287,19 @@ def on():
     s = status()
     if not s["uefi"]:
         raise Problem("This PC starts the old way (BIOS). Fortnite needs UEFI")
-    if s["nvidia"]:
-        raise Problem("Fortnite mode does not work with NVIDIA cards yet")
-    if shutil.disk_usage("/").free < 2 << 30:
-        raise Problem("Not enough space: 2 GB must be free")
+    if s["old_card"]:
+        raise Problem("NVIDIA's current driver does not support this card any more")
+    if s["no_start"]:
+        raise Problem("This PC only starts systems with Microsoft's key from 2023. Ubuntu's signed start file does not have it yet")
+    room = 4 if s["nvidia"] else 2
+    if shutil.disk_usage("/").free < room << 30:
+        raise Problem(f"Not enough space: {room} GB must be free")
     STATE.mkdir(parents=True, exist_ok=True)
     (STATE / "on").write_text("")
     try:
         if not s["installed"]:
             # a full update with it: Arch-based systems must not install on top of an outdated package list
-            run("pacman", "-Syu", "--needed", "--noconfirm", "--noprogressbar", "--color", "never", "floppaos-fortnite", quiet=False)
+            run("pacman", "-Syu", "--needed", "--noconfirm", "--noprogressbar", "--color", "never", package(), quiet=False)
             if text(STATE.relative_to(ROOT) / "error"):   # its hook has already called "update"
                 raise Problem(text(STATE.relative_to(ROOT) / "error"))
         if s["installed"] or not entries():
@@ -273,11 +315,18 @@ def off():
         raise Problem("Turn Secure Boot off in the PC's settings first. With it on, only Fortnite mode starts")
     for n in entries():
         run("efibootmgr", "-q", "-b", n, "-B")
-    shutil.rmtree(esp() / FOLDER, ignore_errors=True)
+    efi = esp()
+    shutil.rmtree(efi / FOLDER, ignore_errors=True)
+    if ours(efi / UBUNTU):
+        (efi / UBUNTU).unlink()
+        try:
+            (efi / UBUNTU).parent.rmdir()
+        except OSError:
+            pass   # something else is in there
     shutil.rmtree(BOOT, ignore_errors=True)
     shutil.rmtree(STATE, ignore_errors=True)
     if (OWN / "vmlinuz").is_file():
-        run("pacman", "-Rn", "--noconfirm", "floppaos-fortnite")
+        run("pacman", "-Rn", "--noconfirm", run("pacman", "-Qqo", str(OWN / "vmlinuz")).strip())
 
 
 def forget_key():

@@ -15,7 +15,8 @@ RUN = dict(SET, secure_boot=True, running=True, lockdown=True, kexec_off=True, b
 # name, state, headline, what the button does
 CASES = [("new", NEW, "Off", "on"), ("bios", SET, "Now the PC's settings", "firmware"), ("ready", dict(SET, secure_boot=True), "Ready", "next"), ("running", RUN, "Everything Fortnite asks for is on", "epic"),
          ("open", dict(RUN, bpf=False), "Not everything is right yet", ""), ("key", dict(SET, own_key=True), "One key has to go", "forget-key"),
-         ("blue", dict(SET, own_key=True, removing_key=True), "Restart once", "restart"), ("nvidia", dict(NEW, nvidia=True), "Not with NVIDIA cards yet", ""),
+         ("blue", dict(SET, own_key=True, removing_key=True), "Restart once", "restart"), ("nvidia", dict(NEW, nvidia=True), "Off", "on"), ("oldcard", dict(NEW, nvidia=True, old_card=True), "Not possible with this card", ""),
+         ("newkey", dict(NEW, nvidia=True, no_start=True), "Not possible on this PC yet", ""), ("nvrun", dict(RUN, nvidia=True), "Everything Fortnite asks for is on", "epic"),
          ("old", dict(NEW, uefi=False), "Not possible on this PC", ""), ("wrong", dict(SET, error="No room"), "Something went wrong", "on"), ("nothing", {}, "Looking at this PC", "")]
 
 

@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Lays the driver parts that fit Fortnite mode's kernel over the installed, newer ones. Only in memory: after a restart into the
+# normal FloppaOS everything is as before. /usr/lib can't be written meanwhile, so updates wait for the normal FloppaOS.
+set -e
+grep -qw floppaos.fortnite=1 /proc/cmdline || exit 0
+lay=/usr/share/floppaos-fortnite
+modprobe overlay
+for l in lib lib32; do
+  [ -d "/usr/$l" ] && ! findmnt -n "/usr/$l" >/dev/null || continue
+  mount -t overlay -o "ro,lowerdir=$lay/$l:/usr/$l" floppaos-fortnite "/usr/$l"
+done
+# the list programs find libraries with: one for this start only
+mkdir -p /run/floppaos-fortnite
+ldconfig -X -C /run/floppaos-fortnite/ld.so.cache
+findmnt -n /etc/ld.so.cache >/dev/null || mount --bind /run/floppaos-fortnite/ld.so.cache /etc/ld.so.cache

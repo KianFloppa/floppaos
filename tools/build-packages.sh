@@ -8,7 +8,7 @@
 #  - FloppaOS's own (packages/floppaos-*): small; built every time, without installing dependencies
 #    (they depend on each other, and pacman cannot install those from Arch's servers). Their few build
 #    tools (librsvg, plymouth, grub and noto-fonts for floppaos-defaults, rust for floppaos-setup) are installed by the workflows' "Tools" step.
-#    floppaos-fortnite downloads 250 MB, floppaos-theme-parts and floppaos-mouse take minutes and rarely change: they are kept in the cache as well.
+#    floppaos-fortnite downloads 250 MB, floppaos-fortnite-nvidia 700 MB, floppaos-theme-parts and floppaos-mouse take minutes and rarely change: they are kept in the cache as well.
 #  - Compiled third-party packages (every other folder, e.g. packages/calamares): their build dependencies
 #    are installed with pacman, and the built package is kept in the cache folder under a fingerprint of
 #    the package folder. The slow compile only happens again when that folder changes.
@@ -73,7 +73,7 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "::warning::${name} did not build"
     fi
-  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]]; then
     (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
   else
@@ -84,7 +84,7 @@ for dir in "${ROOT}"/packages/*/; do
       copy_packages "${cached}" "${OUT}"
     else
       echo "${name}: compiling (fingerprint ${key}, not in the cache)"
-      deps=--syncdeps; [[ "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite ]] || deps=--nodeps
+      deps=--syncdeps; [[ "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
       (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
       kept="${cached}"

@@ -1,0 +1,101 @@
+# FloppaOS: what Fortnite mode starts on PCs with an NVIDIA card (packages/floppaos-setup/fortnite). Epic's Easy Anti-Cheat v2 wants
+# every kernel module signed by a known distribution too, NVIDIA's driver included. Fedora does not sign that one, Canonical does.
+# So this is Ubuntu's kernel with its modules and NVIDIA's open ones, Ubuntu's boot loaders, all byte for byte as Canonical (and
+# Microsoft) signed them. Nothing in here may be changed or stripped: the signatures would be gone.
+# NVIDIA's driver only works with programs' parts of exactly the same version, and Arch has a newer one. The fitting ones are
+# in /usr/share/floppaos-fortnite and are laid over /usr/lib only while Fortnite mode runs (overlay, floppaos-fortnite-driver.service).
+# A newer one: tools/fortnite-kernel-nvidia.py
+pkgname=floppaos-fortnite-nvidia
+_kernel=7.3.0-23-generic
+_driver=620.73.04
+_series="${_driver%%.*}"
+pkgver=7.3.0.23+620.73.04
+pkgrel=1
+pkgdesc="FloppaOS: Ubuntu's signed kernel, NVIDIA driver and boot loaders, for Fortnite mode"
+arch=('x86_64')
+url="https://ubuntu.com"
+license=('GPL-2.0-only' 'GPL-3.0-or-later' 'MIT' 'BSD-2-Clause' 'custom:NVIDIA')
+depends=('floppaos-setup' 'mkinitcpio' 'kmod' 'efibootmgr' 'grub' 'nvidia-utils')
+conflicts=('floppaos-fortnite')
+options=('!strip' '!debug' '!lto')
+_u=https://archive.ubuntu.com/ubuntu
+source=("${_u}/pool/main/l/linux-signed/linux-image-7.3.0-23-generic_7.3.0-23.23_amd64.deb"
+        "${_u}/pool/main/l/linux/linux-modules-7.3.0-23-generic_7.3.0-23.23_amd64.deb"
+        "${_u}/pool/main/s/shim-signed/shim-signed_1.59+15.8-0ubuntu2_amd64.deb"
+        "${_u}/pool/main/g/grub2-signed/grub-efi-amd64-signed_1.215+2.14-2ubuntu1_amd64.deb"
+        "${_u}/pool/restricted/l/linux-restricted-signatures/linux-modules-nvidia-620-open-7.3.0-23-generic_7.3.0-23.23_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/nvidia-firmware-620-620.73.04_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-gl-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-compute-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-cfg1-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-decode-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-encode-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-extra-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-fbc1-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/nvidia-utils-620_620.73.04-0ubuntu0.26.10.1_amd64.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-gl-620_620.73.04-0ubuntu0.26.10.1_i386.deb"
+        "${_u}/pool/restricted/n/nvidia-graphics-drivers-620/libnvidia-compute-620_620.73.04-0ubuntu0.26.10.1_i386.deb")
+sha512sums=('5fdf28b9f0f8d7c4f1ad95238e874ca0b20508b3e09d16a32c40534db7627afb022e4abb27594915baee34577dc969d563b13454f227fca063ea0e993b6de1bb'
+            '641749a43e03c85b7108e55fd848ed15b1cf95f80b310eaa089ba99fda8aaad0deed3c5c30055bfd77a1da05acffeb03e211371e15d600993316a1e9d5ba850a'
+            'f7b77794e4ceac082816b0e51b57f79ffdf4479ef792fb989a4341861610b7a6919f09df0fe0cede2f16210e6f7444d12234463d4b674f2d8784885a9d4ad56e'
+            '8af9fd4c15fca3c528bb4eccc7a0c02831f55b22b80f9b8649952c2ebcec11294e098b9e7b36ae7d11eba934e4adac56f21e63df819d7b4e2880eb26c4475b41'
+            'e35e3e2e7ae957942ee63ee68de2f6ef9c6e9b50c1704eb072c79e3c4677a72ba6e9818b6681233b9a2317239ace122f10a879d31853b3ca1ee99c9b877f4434'
+            '585129fcb17f9d8b8ffd43a7af325b43f8f87ad6e3f8d3946eed8c37a47aaef30b784f1650720a770dae44e50fbe3fade3a88d68859bc5670e1a5a3250f3fc9c'
+            '1192ba7841e082df5d0e65574c3eac7f52dabcb6578e94c72d32de51fad2a19e1e5449e1eb23882c88a60ed34ace20feb560cd999db28b59478fd20bfea4bb03'
+            '3b4e66e8bcfc6222b0fa7169fd89c2fa6fbe7b1694abb1170e097ebacd4ccf23c6b78e8738b7d5674a3b630d21c84748932ea04470a07157194643584145294a'
+            '5aa18a1eaa28b97582d247971db5f1c6c29e699763c5002c60ec18b7e1a83b80257eccc5be5c0238899db40029cb1f6320d9f7c14cd50006db9cededea4f225f'
+            '297a5a91441752f9b3be364bcf51e7e0dbcf8aeb57497a4052ad8c356d51621118c6e69bbbb5f880c89e99e664705da0d2cdefbe6a41be18edad35ba3facffab'
+            '3b49cbe12fe8a3f5d0a0bad13391b0ca13c8b65e36cdd8b3a64837551cd3f325d02470b7214c3158d27a351fd16e513145e672cebbd79ca00197de3eced5a5db'
+            '6b8a1c3d054f65bd29a6d6c87e432cfa4ac76c3e3d9ac187c0222880eaa791965ab5046e01c6dbdb1c67cbde09bbb535f85d7ed02dafedbc6e38d8a7d7412fd7'
+            '792bb8c900e5eeba7b6f22719a16feef90395f00791865ad2a1868e2f669e2be94818798b3db4bf377ef8eafa3c42dbea5b29b525828c56ddbf6a8ff47d3f94b'
+            '544b205b810b72c8505b937d7940583dd23b9c662168c332e3f63ba0fc557d59e35e122b277df3deb6bc5e453127c3f1b290fbd168d4067c64b35ab0a472952f'
+            '92a6fa48e10afe4ee5a79ffea55684bd261b4312a9861235d99713929eaa7c49a513174fcdb4dd5f3e01e02bb47204c1a5bdfb3436aef08644e956c0cd742c8a'
+            'c0ba8a649a4281ac19743b939640136fb0f2386a271508dd3fbbbe2daeaeacbfcde9db4f93ac79cf2c8786c27ac58a5010d2eca7fce38a3f0f3b2bec686ee4cc')
+noextract=("${source[@]##*/}")
+
+package() {
+  local v="${_kernel}" own="${pkgdir}/usr/lib/floppaos-fortnite" lay="${pkgdir}/usr/share/floppaos-fortnite" x="${srcdir}/x" m f d
+  rm -rf "${x}"
+  for f in "${noextract[@]}"; do   # every .deb into a folder of its own
+    d="${x}/${f%%_*}"; [[ "${f}" != *_i386.deb ]] || d="${d}-32"
+    mkdir -p "${d}"
+    bsdtar -xOf "${srcdir}/${f}" 'data.tar*' | bsdtar -xf - -C "${d}"
+  done
+  m="${pkgdir}/usr/lib/modules/${v}"
+  install -d "${m}" "${own}" "${lay}/lib" "${lay}/lib32"
+  for d in "${x}/linux-modules-${v}" "${x}/linux-modules-nvidia-${_series}-open-${v}"; do
+    for f in "${d}/lib/modules/${v}" "${d}/usr/lib/modules/${v}"; do [ ! -d "${f}" ] || cp -a --no-preserve=ownership "${f}/." "${m}/"; done
+  done
+  rm -rf "${m}/build" "${m}/source" "${m}/initrd" "${m}/vdso"
+  install -m644 "${x}/linux-image-${v}/boot/vmlinuz-${v}" "${own}/vmlinuz"
+  echo "${v}" > "${own}/version"
+  install -m644 "${x}/shim-signed/usr/lib/shim/shimx64.efi.signed.latest" "${own}/shimx64.efi"
+  install -m644 "${x}/shim-signed/usr/lib/shim/mmx64.efi" "${own}/mmx64.efi"
+  install -m644 "${x}/grub-efi-amd64-signed/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed" "${own}/grubx64.efi"
+  # only this kernel looks here, so it never gets in the way of Arch's nvidia-utils
+  f="$(find "${x}/nvidia-firmware-${_series}-${_driver}" -type d -path "*/firmware/nvidia/${_driver}")"
+  install -Dm644 -t "${pkgdir}/usr/lib/firmware/${v}/nvidia/${_driver}" "${f}"/*.bin
+  # What games and the desktop need of the driver. Not: OpenCL, ray tracing for Blender (OptiX), debuggers
+  for d in "${x}"/{lib,}nvidia-*-${_series}{,-32}; do
+    [ -d "${d}" ] || continue
+    [[ "${d}" == *-32 ]] && f=lib32 || f=lib
+    for s in "${d}"/usr/lib/{x86_64,i386}-linux-gnu; do [ ! -d "${s}" ] || cp -a --no-preserve=ownership "${s}/." "${lay}/${f}/"; done
+  done
+  find "${lay}" \( -name '*tileiras*' -o -name '*nvvm*' -o -name '*opencl*' -o -name '*cudadebugger*' -o -name '*fmdrv*' -o -name '*imex*' -o -name '*pkcs11*' \
+    -o -name '*nvoptix*' -o -name '*vksc*' -o -name 'libnvidia-egl-*' \) -delete
+  rm -f "${lay}/lib32/"{libcuda,libnvidia-ptxjitcompiler}*
+  for f in ntsync uinput xpad hid-playstation btusb amdgpu overlay nvidia nvidia-drm nvidia-modeset; do
+    [ -n "$(find "${m}/kernel" -name "${f}.ko*" -print -quit)" ] || grep -q "/${f}\.ko" "${m}/modules.builtin" || { echo "The module ${f} is missing"; return 1; }
+  done
+  for f in lib/libGLX_nvidia.so.0 lib/libEGL_nvidia.so.0 lib/libnvidia-ml.so.1 lib/libnvidia-allocator.so.1 lib/gbm/nvidia-drm_gbm.so lib/nvidia/wine/nvngx.dll lib32/libGLX_nvidia.so.0; do
+    [ -e "${lay}/${f}" ] || { echo "${f} is missing"; return 1; }
+  done
+  install -Dm644 "${startdir}/../floppaos-fortnite/96-floppaos-fortnite.hook" "${pkgdir}/usr/share/libalpm/hooks/96-floppaos-fortnite.hook"
+  install -Dm644 "${startdir}/floppaos-fortnite-driver.service" "${pkgdir}/usr/lib/systemd/system/floppaos-fortnite-driver.service"
+  install -d "${pkgdir}/usr/lib/systemd/system/sysinit.target.wants"
+  ln -s ../floppaos-fortnite-driver.service "${pkgdir}/usr/lib/systemd/system/sysinit.target.wants/floppaos-fortnite-driver.service"
+  install -Dm755 "${startdir}/driver" "${own}/driver"
+  for d in "linux-image-${v}" shim-signed grub-efi-amd64-signed libnvidia-gl-${_series}; do
+    install -Dm644 "${x}/${d}/usr/share/doc/${d}/copyright" "${pkgdir}/usr/share/licenses/${pkgname}/${d}"
+  done
+}

@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.22
+Fortnite mode can be turned on with NVIDIA cards now. New: tell us if it works on yours
 0.6.21
 NVIDIA RTX cards: one switch gives your games the newest DLSS (System Settings, Graphics card)
 More space says exactly how to repair a Windows drive that has errors

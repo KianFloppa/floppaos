@@ -21,8 +21,9 @@ ColumnLayout {
         if (!known) return ["Looking at this PC", wait, "", "", ""]
         if (service.working) return ["Working", wait, "This can take a few minutes. The page may be closed.", "", ""]
         if (!s.uefi) return ["Not possible on this PC", bad, "It starts the old way (BIOS). Fortnite needs UEFI.", "", ""]
-        if (s.nvidia) return ["Not with NVIDIA cards yet", bad, "Fortnite mode works with AMD and Intel graphics for now.", "", ""]
-        if (!(s.on && s.installed)) return ["Off", wait, "Turning it on downloads about 250 MB and adds a second way to start. Your normal FloppaOS stays exactly as it is: it starts whenever Secure Boot is off.", "Turn on Fortnite mode", "on"]
+        if (s.old_card) return ["Not possible with this card", bad, "NVIDIA's current driver does not support it any more.", "", ""]
+        if (s.no_start && !s.on) return ["Not possible on this PC yet", bad, "It only starts systems with Microsoft's key from 2023. The signed start file for NVIDIA cards does not have it yet.", "", ""]
+        if (!(s.on && s.installed)) return ["Off", wait, `Turning it on downloads about ${s.nvidia ? "500" : "250"} MB and adds a second way to start. Your normal FloppaOS stays exactly as it is: it starts whenever Secure Boot is off.` + (s.nvidia ? "\n\nNew for NVIDIA cards and not yet tested on a real one. If there is no picture: turn Secure Boot off again and everything is as before." : ""), "Turn on Fortnite mode", "on"]
         if (s.error) return ["Something went wrong", bad, s.error, "Try again", "on"]
         if (s.own_key && !s.removing_key) return ["One key has to go", bad, "It was made for \"Secure Boot\" in the FloppaOS installer. Without it, Secure Boot on always means Fortnite mode.", "Remove the key", "forget-key"]
         if (s.own_key) return ["Restart once", wait, "A blue screen appears. Press any key, choose \"Delete MOK\", Continue, Yes, type the code, then Reboot.", "Restart", "restart"]
@@ -39,14 +40,13 @@ ColumnLayout {
             ["Secure Boot", "The PC only starts signed systems. A switch in the PC's settings (BIOS).", s.secure_boot ? "On" : "Off", s.secure_boot ? good : bad],
             ["TPM 2.0", "A security chip. AMD calls it fTPM, Intel PTT. A switch in the PC's settings.", s.tpm ? "On" : "Not found", s.tpm ? good : bad],
             ["IOMMU", "Keeps cheating hardware out of the memory. In the PC's settings: IOMMU or SVM on AMD, VT-d on Intel.", s.iommu ? "On" : "Not found", s.iommu ? good : bad],
-            ["Signed kernel", "FloppaOS starts with Fedora's kernel. Epic accepts its signature.", s.running ? "Running" : s.on && s.installed ? "Ready" : "Not set up", s.running || s.on && s.installed && !s.secure_boot ? good : s.on && s.installed ? wait : bad]]
+            ["Signed kernel", `FloppaOS starts with ${s.nvidia ? "Ubuntu's kernel and NVIDIA driver, signed by Canonical" : "Fedora's kernel"}. Epic accepts ${s.nvidia ? "that" : "its"} signature.`, s.running ? "Running" : s.on && s.installed ? "Ready" : "Not set up", s.running || s.on && s.installed && !s.secure_boot ? good : s.on && s.installed ? wait : bad]]
         if (s.running) {
             const ok = s.lockdown && s.kexec_off && s.bpf
             l.push(["Kernel protection", "Lockdown, no kexec, BPF. That is what the Fortnite error messages are about.", ok ? "On" : "Incomplete", ok ? good : bad])
         }
         if (s.own_key || s.other_keys.length)
             l.push(["Keys", "A key made on this PC is stored in its start list. The anti-cheat does not accept that: " + (s.other_keys.length ? s.other_keys.join(", ") : "FloppaOS's own key for Secure Boot"), s.removing_key ? "Goes at the next start" : "Has to go", s.removing_key ? wait : bad])
-        if (s.nvidia) l.push(["Graphics card", "The signed kernel has no NVIDIA driver yet.", "NVIDIA: not yet", bad])
         return l
     }
 

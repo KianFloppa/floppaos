@@ -26,7 +26,12 @@ THE FINALS has no Linux version and Embark does not plan one, so its FSR can onl
 - **Fortnite mode (0.6.2).** `packages/floppaos-setup/fortnite` (tool), `floppaos-fortnite` (page), package `floppaos-fortnite` (Fedora's signed
   kernel and GRUB, unchanged). Secure Boot on = Fortnite mode, off = the normal start menu. Tested in a virtual PC (`fortnite-test.yml`); **not yet
   seen: Fortnite itself accepting it on a real PC.** The workflow tries Fedora's newest kernel every Monday and puts it on the branch
-  `fortnite-kernel` when it starts: merge that. NVIDIA: refused for now (Fedora's kernel has no signed driver).
+  `fortnite-kernel` when it starts: merge that. NVIDIA (0.6.22): package `floppaos-fortnite-nvidia`, Ubuntu's kernel, shim, GRUB and NVIDIA's open
+  modules, all signed by Canonical. Ubuntu's GRUB reads its menu only from `EFI/ubuntu`. The driver's libraries in the same version lie in
+  `/usr/share/floppaos-fortnite` and go over `/usr/lib` as an overlay in Fortnite mode only (`driver`), so `/usr/lib` is read-only there and updates are
+  refused. Newer one: `tools/fortnite-kernel-nvidia.py`, Mondays on the branch `fortnite-kernel-nvidia`. **No real NVIDIA card seen yet.**
+- **DLSS (0.6.21).** `floppaos-amd` does for RTX cards what it does for FSR: GE-Proton with `PROTON_ENABLE_NGX_UPDATER=1` (`dlss` in its state file).
+- **Reports from System Settings (0.6.21).** `packages/floppaos-setup/report`, button `Report` in `tool/look.qml.in`; same place as Dual Boot's (below).
 - **NVIDIA (0.6.0).** The image carries the driver's packages (`iso/build.sh`, 465 MB, `/usr/share/floppaos/nvidia`), the installer
   installs them when there is a card (`installer/target-cleanup.sh`, `nvidia-driver --from`); `floppaunpack` leaves them out on other
   PCs. Cards put in later: `floppaos-nvidia.service` with internet. Secure Boot: Arch's kernel loads unsigned modules (no

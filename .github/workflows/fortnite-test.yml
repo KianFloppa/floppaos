@@ -1,9 +1,9 @@
 # Fortnite mode: builds the package with Fedora's signed kernel and starts it in a virtual PC with Secure Boot
-# (tools/fortnite-test). "newest": looks for a newer Fedora kernel first and puts it on the branch fortnite-kernel when it works.
+# (tools/fortnite-test). "newest": looks for a newer Fedora kernel first and puts it on the branch fortnite-kernel (or fortnite-kernel-nvidia) when it works.
 name: fortnite-test
 on:
   push:
-    paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-setup/fortnite', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', '.github/workflows/fortnite-test.yml']
+    paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-fortnite-nvidia/**', 'packages/floppaos-setup/fortnite', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', 'tools/fortnite-kernel-nvidia.py', '.github/workflows/fortnite-test.yml']
   schedule:
     - cron: "41 3 * * 1"   # weekly: security fixes
   workflow_dispatch:
@@ -15,6 +15,7 @@ jobs:
   start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {kind: ['', nvidia]}}
     steps:
       - uses: actions/checkout@v6
       - name: Tools
@@ -23,20 +24,25 @@ jobs:
           sudo pip install --break-system-packages virt-firmware >/dev/null
           sudo apparmor_parser -R /etc/apparmor.d/usr.bin.swtpm || true   # or the made-up TPM may not write into the test folder
       - name: Newest kernel
-        if: inputs.newest || github.event_name == 'schedule'
+        if: matrix.kind == '' && (inputs.newest || github.event_name == 'schedule')
         run: bash tools/fortnite-kernel.sh; git diff
+      - name: Newest kernel for NVIDIA
+        if: matrix.kind == 'nvidia' && (inputs.newest || github.event_name == 'schedule')
+        run: python3 tools/fortnite-kernel-nvidia.py; git diff
       - name: Checksums
         if: ${{ !inputs.newest && github.event_name != 'schedule' }}
         run: |
           if grep -q SKIP packages/floppaos-fortnite/PKGBUILD; then . <(grep -E '^_(kernel|grub)=' packages/floppaos-fortnite/PKGBUILD); bash tools/fortnite-kernel.sh "$_kernel" "$_grub"; fi
           grep -A5 "^sha512sums" packages/floppaos-fortnite/PKGBUILD | sed "s/^/SUM /"
       - name: Virtual PC
-        run: sudo bash tools/fortnite-test/vm-test.sh /mnt/work
+        run: sudo bash tools/fortnite-test/vm-test.sh /mnt/work ${{ matrix.kind }}
       - if: failure()
         run: for f in /mnt/work/serial-*.log; do echo "== $f"; sudo tr '\r' '\n' < $f | tail -80; done || true
       - name: Keep the newer one
         if: inputs.newest || github.event_name == 'schedule'
+        env: {KIND: "${{ matrix.kind }}"}
         run: |
           git diff --quiet && exit 0
           git config user.name floppaos; git config user.email floppaos@users.noreply.github.com
-          git checkout -B fortnite-kernel; git commit -qam "Fortnite mode: Fedora kernel $(sed -n 's/^_kernel=//p' packages/floppaos-fortnite/PKGBUILD)"; git push -f origin fortnite-kernel
+          b="fortnite-kernel${KIND:+-$KIND}"; git checkout -B "$b"
+          git commit -qam "Fortnite mode: kernel $(sed -n 's/^_kernel=//p' "packages/floppaos-fortnite${KIND:+-$KIND}/PKGBUILD")"; git push -f origin "$b"
