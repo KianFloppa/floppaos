@@ -1,0 +1,4 @@
+#!/bin/sh
+# NetworkManager starts this after every change: the choices of the page Wi-Fi & Internet, again for the new connection.
+[ "$2" = up ] && [ -e "/sys/class/net/$1/phy80211" ] && exec /usr/lib/floppaos/internet apply "$1"
+exit 0
