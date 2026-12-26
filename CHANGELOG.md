@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.14 (2026-12-26)
+
+- Game Mode's page shows every click at once. Until now it waited for the service, which looks every 4 seconds, and jumped back meanwhile. Fast clicks are collected, only the last one counts.
+- The button Full speed never disappears, and the steps in the bar can be clicked. Text and boxes grow with the window, so a large screen is used to the bottom.
+- Switching the overclock off and on is instant: only the very first time builds the start image. The chosen level stays.
+
 ## 0.6.13 (2026-12-26)
 
 - **Game Mode** opens inside the settings window and uses its whole width, like Power and Fortnite mode: tuning with a bar for the steps and the card's live numbers, the last game, what is on while you play, and what could be faster. The small Rust tool looks at the PC instead of a Python program.

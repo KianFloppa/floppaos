@@ -773,31 +773,26 @@ fn tuning_text(t: Tuned) -> String {
 fn set_tuning(what: &str) -> Res<()> {
     fs::create_dir_all(at("/etc/floppaos"))?;
     fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
-    let level = match what {
-        "back" => Some(steps() - 1),
-        "more" => Some(steps() + 1),
-        "full" => Some(STEPS),
-        _ => None,
-    };
+    let level = what.strip_prefix("level ").and_then(|n| n.parse::<i32>().ok());
     if let Some(level) = level {
         store(LEVEL, &format!("{}\n", level.clamp(0, MOST_STEPS)));
         let _ = fs::remove_file(at(CRASHED));
         return Ok(());
     }
-    if what == "memory" {
-        // on <-> off
-        if fs::remove_file(at(MEMORY)).is_err() {
-            fs::write(at(MEMORY), "")?;
-        }
+    if what == "memory on" {
+        return Ok(fs::write(at(MEMORY), "")?);
+    }
+    if what == "memory off" {
+        let _ = fs::remove_file(at(MEMORY));
         return Ok(());
     }
     let had = at(MODPROBE).exists();
     if what == "off" {
         let _ = fs::remove_file(at(TUNE));
-        let _ = fs::remove_file(at(MODPROBE));
-        for f in [LEVEL, OLD_LEVEL, CRASHED, MEMORY] {
-            let _ = fs::remove_file(at(f));
-        }
+        // The kernel's permission stays: alone it changes nothing, and taking it away meant building the start image, twice for
+        // off and on, and a restart. The level stays too.
+        let _ = fs::remove_file(at(CRASHED));
+        let _ = fs::remove_file(at(OLD_LEVEL));
     } else {
         let now = mask().ok_or("no AMD graphics card")?;
         fs::write(at(TUNE), "power\n")?;
@@ -1023,8 +1018,8 @@ fn page() -> String {
     }
     let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
     let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
-    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
-        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), at("/dev/ntsync").exists())
+    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), at("/dev/ntsync").exists())
 }
 
 // ---------------------------------------------------------------- the service
@@ -1117,8 +1112,8 @@ fn main() {
             }
         }
         "tune" => {
-            let what = std::env::args().nth(2).unwrap_or_default();
-            if !matches!(what.as_str(), "off" | "power" | "back" | "more" | "full" | "memory") {
+            let what = std::env::args().skip(2).collect::<Vec<_>>().join(" ");
+            if !matches!(what.as_str(), "off" | "power" | "memory on" | "memory off") && !what.strip_prefix("level ").is_some_and(|n| n.parse::<u8>().is_ok()) {
                 std::process::exit(2);
             }
             if let Err(e) = set_tuning(&what) {

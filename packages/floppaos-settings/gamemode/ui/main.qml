@@ -4,6 +4,7 @@ import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
 KCM.SimpleKCM {
+    id: root
     title: "Game Mode"
     implicitWidth: Kirigami.Units.gridUnit * 40
     implicitHeight: Kirigami.Units.gridUnit * 30
@@ -16,5 +17,6 @@ KCM.SimpleKCM {
         wait: Kirigami.Theme.neutralTextColor
         bad: Kirigami.Theme.negativeTextColor
         unit: Kirigami.Units.gridUnit
+        room: root.height - Kirigami.Units.gridUnit * 4
     }
 }

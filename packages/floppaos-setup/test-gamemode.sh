@@ -68,18 +68,18 @@ crash() { game $1 8700; sleep 1.2; [ -z "$2" ] || echo "$2" > "$CR/CrashContext.
 crash 87 '<CrashType>Crash</CrashType>access violation'; is "the game's own crash" "$(noted)" no
 crash 88 '<CrashType>GPUCrash</CrashType>'; is "a crash report that names the card" "$(noted)" 5; rm "$W"
 sleep 1; crash 89 ''; is "an old report counts once" "$(noted)" no
-echo 5 > "$W"; "$T/gm" tune back; is "one step back by hand" "$(cat "$L") $(noted)" "4 no"
-"$T/gm" tune more; "$T/gm" tune more; "$T/gm" tune more; "$T/gm" tune memory
+echo 5 > "$W"; "$T/gm" tune level 4; is "one step back by hand" "$(cat "$L") $(noted)" "4 no"
+"$T/gm" tune level 7; "$T/gm" tune memory on
 od="$(printf '%s' "$od" | sed 's/^OD_VDDGFX_OFFSET:/OD_MCLK:\n0: 97Mhz\n1: 1259MHz\n&/;s/^VDDGFX_OFFSET/MCLK: 97Mhz 1500Mhz\n&/')"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
 game 85 8500; sleep 1.2; is "above full speed" "$(said 'less_mv|next_mhz|memory')" "70 280 true "; next 85
 echo 0x1002 > "$D/vendor"; echo 16 > "$D/max_link_width"; echo 8 > "$D/current_link_width"; echo 8573157376 > "$D/mem_info_vis_vram_total"; echo 160000000 > "$H/power1_cap_default"
 mkdir -p "$R/h/.local/share/Steam"; ln -s "$R/s/steamapps" "$R/h/.local/share/Steam/steamapps"
 is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 7"
-for _ in 1 2 3 4 5 6 7 8; do "$T/gm" tune more; done; is "never more than the most" "$(cat "$L")" 12
-"$T/gm" tune full; "$T/gm" tune memory; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"
+"$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 12
+"$T/gm" tune level 5; "$T/gm" tune memory off; "$T/gm" tune level x && exit 1; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"
 game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 5; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: written down, still full speed" "$(cat "$L") $(noted) $(cap)" "5 5 160000000"
 echo find > "$R/etc/floppaos/gpu-tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"next_mv":[0-9]*' | tr '\n' ' ')" '"mode":"power" "next_mv":50 '
-"$T/gm" tune off; is "off leaves nothing" "$(ls "$R/etc/modprobe.d" "$F" | grep -cE 'amdgpu|level|crashed' || true)" 0; game 78 6000; sleep 1.2
+"$T/gm" tune off; is "the page knows at once" "$(HOME=/h "$T/gm" page | grep -o '"tuning":{"mode":"[a-z]*"' | tail -1)" '"tuning":{"mode":"off"'; is "off: only the kernel's permission stays" "$(ls "$R/etc/floppaos" "$R/etc/modprobe.d" | grep -E 'gpu')" floppaos-amdgpu.conf; game 78 6000; sleep 1.2
 kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"
 # An NVIDIA card: its numbers come from the driver's library (here a made-up one), next to the processor's own graphics
 cat > "$T/nvml.c" <<'C'

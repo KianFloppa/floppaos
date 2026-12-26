@@ -13,11 +13,21 @@ ColumnLayout {
     property color wait
     property color bad
     property real unit: 18
+    property real room: 0               // height to fill
+    readonly property int across: width > unit * 66 ? 3 : width > unit * 42 ? 2 : 1
+    // everything grows when there is more room than it needs
+    readonly property real u: unit * Math.max(1, Math.min(1.5, across === 3 ? room / (unit * 38) : 1, width / (unit * 24 * across)))
     readonly property var f: service.facts
     readonly property bool known: f.on !== undefined
-    readonly property bool on: f.on === true
+    readonly property var wish: service.wanted
+    readonly property bool on: wish.on ?? f.on === true
     readonly property var s: f.status || ({})
-    readonly property var t: s.tuning || ({ mode: "off" })
+    // what is set comes from the tool at once; what the card does right now comes from the service
+    readonly property var t: {
+        const live = s.tuning || {}, now = Object.assign({ mode: "off" }, f.tuning || live)
+        for (const k of ["watts", "less_mv", "clocks", "fan", "held", "memory_mhz"]) if (live[k] !== undefined) now[k] = live[k]
+        return Object.assign(now, wish)
+    }
     readonly property var c: f.card || null
     readonly property bool playing: !!s.game
     readonly property bool tuned: t.mode !== "off" && !t.lact && t.step !== undefined
@@ -101,7 +111,7 @@ ColumnLayout {
         l.push(["Game clocks", "The card keeps its clocks up between frames instead of saving power.", ...(t.clocks ? ["On", good] : active ? ["Set by hand", dim] : ready)])
         return l
     }
-    readonly property var now: c ? [[c.busy + " %", "busy"], [c.clock + " MHz", "clock"], [c.watts + " W", "power"], [c.heat + " °C", c.spot ? "hottest spot " + c.spot + " °C" : "heat"], [c.rpm + " rpm", "fan"]] : []
+    readonly property var now: c ? [[c.busy + " %", "busy"], [c.clock + " MHz", "clock"], [c.watts + " W", "power"], [c.heat + " °C", c.spot ? "spot " + c.spot + " °C" : "heat"], [c.rpm + " rpm", "fan"]] : []
     readonly property color warm: !c ? good : c.heat >= 95 || c.spot >= 108 ? bad : c.heat >= 90 || c.spot >= 101 ? wait : good
     readonly property var verdict: {
         const all = during.concat(last, check, tuning)
@@ -110,20 +120,37 @@ ColumnLayout {
         return b ? [b + (b > 1 ? " problems" : " problem"), bad] : w ? [w + (w > 1 ? " things" : " thing") + " could be better", wait] : ["Everything is good", good]
     }
 
-    spacing: unit * 0.8
+    spacing: u * 0.8
+
+    component Words: QQC2.Label { font.pixelSize: page.u * 0.78 }
 
     component Line: RowLayout {
         id: line
         required property var modelData
         Layout.fillWidth: true
-        spacing: page.unit * 0.8
+        spacing: page.u * 0.8
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
-            QQC2.Label { Layout.fillWidth: true; text: line.modelData[0]; color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
-            QQC2.Label { Layout.fillWidth: true; text: line.modelData[1]; color: page.dim; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+            Words { Layout.fillWidth: true; text: line.modelData[0]; color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Words { Layout.fillWidth: true; text: line.modelData[1]; color: page.dim; wrapMode: Text.Wrap; textFormat: Text.PlainText }
         }
-        QQC2.Label { Layout.maximumWidth: page.unit * 9; text: line.modelData[2]; color: line.modelData[3]; font.weight: Font.DemiBold; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight }
+        Words { Layout.maximumWidth: page.u * 9; text: line.modelData[2]; color: line.modelData[3]; font.weight: Font.DemiBold; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight }
+    }
+    component Pick: QQC2.AbstractButton {
+        id: pick
+        property bool on: false
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: page.u * 2.1
+        opacity: enabled ? 1 : 0.4
+        background: Rectangle {
+            radius: 8
+            color: pick.on ? Qt.alpha(page.good, 0.18) : Qt.alpha(page.ink, pick.down ? 0.2 : pick.hovered ? 0.13 : 0.07)
+            border.color: pick.on || pick.visualFocus ? page.good : Qt.alpha(page.ink, 0.15)
+            border.width: pick.on ? 2 : 1
+        }
+        contentItem: Words { text: pick.text; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
     }
     component Part: Rectangle {
         id: part
@@ -136,105 +163,123 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.alignment: Qt.AlignTop
-        implicitHeight: inside.implicitHeight + page.unit * 1.6
+        implicitHeight: inside.implicitHeight + page.u * 1.6
         ColumnLayout {
             id: inside
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: page.unit * 0.8 }
-            spacing: page.unit * 0.6
-            QQC2.Label { Layout.fillWidth: true; text: part.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: page.ink; font.pixelSize: page.unit; font.weight: Font.DemiBold }
-            ColumnLayout { id: above; Layout.fillWidth: true; spacing: page.unit * 0.5; visible: children.length > 0 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: page.u * 0.8 }
+            spacing: page.u * 0.6
+            Words { Layout.fillWidth: true; text: part.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: page.ink; font.pixelSize: page.u * 1.05; font.weight: Font.DemiBold }
+            ColumnLayout { id: above; Layout.fillWidth: true; spacing: page.u * 0.5; visible: visibleChildren.length > 0 }
             Repeater { id: list; Line {} }
         }
     }
 
     Flow {
         Layout.fillWidth: true
-        spacing: page.unit * 1.2
-        QQC2.Switch { id: main; text: "On with every Steam game"; enabled: page.known && !page.service.working; checked: page.on; onClicked: { page.service.act(page.on ? "off" : "on"); checked = Qt.binding(() => page.on) } }
-        QQC2.Label { height: main.height; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; textFormat: Text.PlainText
+        spacing: page.u * 1.2
+        QQC2.Switch { id: main; font.pixelSize: page.u * 0.78; text: "On with every Steam game"; enabled: page.known; checked: page.on; onClicked: { page.service.act(page.on ? "off" : "on"); checked = Qt.binding(() => page.on) } }
+        Words { height: main.height; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; textFormat: Text.PlainText
             text: !page.known ? "" : !page.on ? "Off" : page.playing ? "On for " + page.s.game : page.f.status ? "Waiting for a game" : "Not running. Restart the PC once."
             color: page.playing && page.on ? page.good : page.on && !page.f.status ? page.wait : page.ink }
-        QQC2.Label { height: main.height; verticalAlignment: Text.AlignVCenter; visible: page.known; text: page.verdict[0]; color: page.verdict[1]; font.weight: Font.DemiBold }
-        QQC2.Label { height: main.height; verticalAlignment: Text.AlignVCenter; visible: text !== ""; text: page.service.note; color: page.wait }
+        Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: page.known; text: page.verdict[0]; color: page.verdict[1]; font.weight: Font.DemiBold }
+        Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: text !== ""; text: page.service.note; color: page.wait }
     }
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width > page.unit * 66 ? 3 : page.width > page.unit * 42 ? 2 : 1
-        columnSpacing: page.unit * 0.7
+        columns: page.across
+        Layout.minimumHeight: page.room - y
+        columnSpacing: page.u * 0.7
         rowSpacing: columnSpacing
         uniformCellWidths: true
 
         Part {
-            title: "Graphics card tuning"
+            title: "Overclock"
             visible: page.f.amd === true && page.on && page.s.tuning !== undefined
             lines: page.tuning
-            QQC2.Switch { id: full; text: "Full speed"; enabled: !page.service.working && !page.t.lact; checked: page.t.mode !== "off"
-                onClicked: { page.service.act(page.t.mode !== "off" ? "tune off" : "tune power"); checked = Qt.binding(() => page.t.mode !== "off") } }
-            QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Graphics card at full power in games"; enabled: !page.t.lact; checked: page.t.mode !== "off"
+                    onClicked: { page.service.act(page.t.mode !== "off" ? "tune off" : "tune power"); checked = Qt.binding(() => page.t.mode !== "off") } }
+                QQC2.BusyIndicator { visible: page.service.working; running: visible; implicitWidth: page.u * 1.4; implicitHeight: implicitWidth }
+            }
+            Words { Layout.fillWidth: true; visible: !page.tuned; wrapMode: Text.Wrap; color: page.dim
                 text: page.t.lact ? "LACT is installed and looks after the card. Uninstall it in Apps to use this."
-                    : page.tuned ? "Only while a game runs. The chip stays under 90 °C. It never gets weaker by itself. Every card is different: go up one step at a time while your games stay stable."
                     : "More power, less voltage and higher clocks while a game runs. The chip stays under 90 °C." }
-            QQC2.Label { Layout.fillWidth: true; visible: page.tuned && !page.t.ready; wrapMode: Text.Wrap; color: page.wait; font.weight: Font.DemiBold; text: "Restart the PC once, then everything is on." }
+            Words { Layout.fillWidth: true; visible: page.tuned && !page.t.ready; wrapMode: Text.Wrap; color: page.wait; font.weight: Font.DemiBold
+                text: page.service.working ? "Getting it ready. This can take a minute, only this once." : "Restart the PC once, then everything is on." }
             ColumnLayout {
                 visible: page.tuned
                 Layout.fillWidth: true
-                spacing: page.unit * 0.5
-                QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: page.t.step >= page.t.full_step ? page.good : page.wait
-                    readonly property int over: page.tuned ? page.t.step - page.t.full_step : 0
-                    text: page.tuned ? (over === 0 ? "Full speed" : over > 0 ? "Full speed +" + over : "Weaker than Full speed (" + over + ")") + `: ${page.t.next_mv} mV less, ${page.t.next_mhz} MHz more` : "" }
-                RowLayout {                                       // the steps as a bar: green up to Full speed, yellow above
+                spacing: page.u * 0.5
+                readonly property int over: page.tuned ? page.t.step - page.t.full_step : 0
+                RowLayout {
+                    Layout.fillWidth: true
+                    Words { font.pixelSize: page.u * 1.5; font.weight: Font.Bold; color: parent.parent.over < 0 ? page.wait : page.good
+                        text: parent.parent.over === 0 ? "Full speed" : parent.parent.over > 0 ? "Full speed +" + parent.parent.over : "Full speed " + parent.parent.over }
+                    Words { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; color: page.ink; font.weight: Font.DemiBold
+                        text: page.tuned ? `-${page.t.step * 10} mV, +${page.t.step * 40} MHz` : "" }
+                }
+                RowLayout {                                       // the steps: green up to Full speed, yellow above. A click goes there
                     Layout.fillWidth: true
                     spacing: 3
                     Repeater {
                         model: page.tuned ? page.t.most_step : 0
-                        Rectangle {
+                        QQC2.AbstractButton {
+                            id: stage
                             required property int index
+                            objectName: "step" + (index + 1)
                             Layout.fillWidth: true
-                            implicitHeight: page.unit * 0.4
-                            radius: 2
-                            color: index >= page.t.step ? Qt.alpha(page.ink, 0.12) : index < page.t.full_step ? page.good : page.wait
+                            implicitHeight: page.u * 1.5
+                            onClicked: page.service.act("tune level " + (index + 1))
+                            background: Rectangle {
+                                radius: 4
+                                color: stage.index >= page.t.step ? Qt.alpha(page.ink, stage.hovered ? 0.25 : 0.1) : Qt.alpha(stage.index < page.t.full_step ? page.good : page.wait, stage.hovered ? 0.8 : 1)
+                            }
                         }
                     }
                 }
-                Flow {
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: page.unit * 0.4
-                    enabled: !page.service.working
-                    QQC2.Button { text: "One step less"; enabled: page.tuned && page.t.step > 0; onClicked: page.service.act("tune back") }
-                    QQC2.Button { text: "One step more"; enabled: page.tuned && page.t.step < page.t.most_step; onClicked: page.service.act("tune more") }
-                    QQC2.Button { text: "Back to Full speed"; visible: page.tuned && page.t.step !== page.t.full_step; onClicked: page.service.act("tune full") }
+                    spacing: page.u * 0.4
+                    Pick { text: "One step less"; enabled: page.tuned && page.t.step > 0; onClicked: page.service.act("tune level " + (page.t.step - 1)) }
+                    Pick { text: "Full speed"; on: page.t.step === page.t.full_step; onClicked: page.service.act("tune level " + page.t.full_step) }
+                    Pick { text: "One step more"; enabled: page.tuned && page.t.step < page.t.most_step; onClicked: page.service.act("tune level " + (page.t.step + 1)) }
                 }
-                QQC2.Switch { text: "Faster video memory (try it)"; enabled: !page.service.working; checked: page.t.memory === true
-                    onClicked: { page.service.act("tune memory"); checked = Qt.binding(() => page.t.memory === true) } }
+                QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Faster video memory (try it)"; checked: page.t.memory === true
+                    onClicked: { page.service.act(page.t.memory === true ? "tune memory off" : "tune memory on"); checked = Qt.binding(() => page.t.memory === true) } }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.playing ? page.wait : page.dim
+                    text: page.playing ? "Changes count from the next game on." : "Only while a game runs, under 90 °C, and never weaker by itself. Go up one step at a time while your games stay stable." }
             }
-            Flow {
+            RowLayout {
                 Layout.fillWidth: true
                 visible: page.now.length > 0
-                spacing: page.unit
+                spacing: page.u * 0.6
                 Repeater {
                     model: page.now
-                    Column {
+                    ColumnLayout {
                         id: number
                         required property var modelData
                         required property int index
-                        QQC2.Label { text: number.modelData[0]; color: number.index === 3 ? page.warm : page.ink; font.weight: Font.DemiBold; font.pixelSize: page.unit }
-                        QQC2.Label { text: number.modelData[1]; color: page.dim }
+                        spacing: 0
+                        Layout.fillWidth: true
+                        Words { text: number.modelData[0]; color: number.index === 3 ? page.warm : page.ink; font.weight: Font.DemiBold; font.pixelSize: page.u }
+                        Words { text: number.modelData[1]; color: page.dim; font.pixelSize: page.u * 0.7 }
                     }
                 }
             }
-        }
-        Part {
-            title: page.s.last ? "Last game: " + page.s.last.game : "Your last game"
-            lines: page.last
-            QQC2.Label { Layout.fillWidth: true; visible: !page.last.length; wrapMode: Text.Wrap; color: page.dim; text: "Play a Steam game for a few minutes, then its numbers are here." }
         }
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
-            spacing: page.unit * 0.7
-            Part { title: "While you play"; visible: page.during.length > 0; lines: page.during; Layout.fillHeight: false }
-            Part { title: "Could something be faster?"; lines: page.check }
+            spacing: page.u * 0.7
+            Part {
+                title: page.s.last ? "Last game: " + page.s.last.game : "Your last game"
+                lines: page.last
+                Words { Layout.fillWidth: true; visible: !page.last.length; wrapMode: Text.Wrap; color: page.dim; text: "Play a Steam game for a few minutes, then its numbers are here." }
+            }
+            Part { title: "While you play"; visible: page.during.length > 0; lines: page.during }
         }
+        Part { title: "Could something be faster?"; lines: page.check }
     }
 }
