@@ -220,6 +220,29 @@ fn count_memory() {
     }
 }
 
+/// The game (with Steam) gets three times the processor time of any other single program when all cores are busy. The desktop
+/// and sound are in another group above and keep theirs.
+fn processor_first(g: &Game) -> bool {
+    let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else {
+        return false;
+    };
+    // only a group of its own, inside the one for programs: never the whole session
+    if !group.contains("/app.slice/") {
+        return false;
+    }
+    let file = format!("{CG}{group}/cpu.weight");
+    // systemd only hands out shares where something asked for them: ask for the programs, when their group has one itself
+    if let (false, Some((above, _))) = (at(&file).exists(), group.rsplit_once('/'))
+        && at(&format!("{CG}{above}/cpu.weight")).exists()
+    {
+        let _ = fs::write(at(&format!("{CG}{above}/cgroup.subtree_control")), "+cpu");
+    }
+    match read(&file) {
+        Some(old) if old.trim() == "100" => change(&file, "300", "100"),
+        _ => false, // not there, or somebody chose it
+    }
+}
+
 fn protect_memory(g: &Game) -> bool {
     let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else {
         return false;
@@ -390,21 +413,32 @@ fn ram_text() -> String {
 // ---------------------------------------------------------------- tuning of AMD graphics cards, off unless switched on
 //
 // "power" (on the page: Full speed): the power limit goes to the highest value the card itself allows, 50 mV less voltage
-// leaves more of that for speed, and the clock may go 200 MHz higher (what owners of these cards report as running). It does not search for a card's limit: that differs from game to game. Should the card or
-// the PC hang, it goes two steps back, for good.
+// leaves more of that for speed, and the clock may go 200 MHz higher (what owners of these cards report as running). It does
+// not search for a card's limit: that differs from game to game. From there the user goes up or down, one step at a time.
+// It never gets weaker by itself (up to 0.6.11 it did, after a crash): a crash is only written down, and the page shows it.
 // Everything is only set while a game runs, and the card forgets it at every restart. So a bad value can't keep a PC from
 // starting. The kernel only allows any of it with the "overdrive" bit of amdgpu.ppfeaturemask, which needs a restart.
 
 const TUNE: &str = "/etc/floppaos/gpu-tuning";
 const MODPROBE: &str = "/etc/modprobe.d/floppaos-amdgpu.conf";
 const MASK: &str = "/sys/module/amdgpu/parameters/ppfeaturemask";
-const FOUND: &str = "/var/lib/floppaos-gamemode/tuning";
+/// The user's own number of steps. The file of 0.6.11 and older had another name ("tuning") and may have been lowered by a
+/// crash, without anyone asking for it: it no longer counts, so everybody starts at full speed again.
+const LEVEL: &str = "/var/lib/floppaos-gamemode/level";
+const OLD_LEVEL: &str = "/var/lib/floppaos-gamemode/tuning";
+/// The steps at the last crash that has to do with the card
+const CRASHED: &str = "/var/lib/floppaos-gamemode/crashed-at";
+const MEMORY: &str = "/etc/floppaos/gpu-memory";
 const RUNNING: &str = "/var/lib/floppaos-gamemode/tuning-running";
 const OVERDRIVE: u32 = 0x4000;
 const STEP_MV: i32 = 10;
 const STEP_MHZ: i32 = 40;
 /// 50 mV less: most cards run with that
 const STEPS: i32 = 5;
+/// 120 mV less and 480 MHz more. The driver itself would take far more, but no card is known to run with it.
+const MOST_STEPS: i32 = 12;
+/// In the driver's own counting. GDDR6 moves 16 bits per count: 50 are 0.8 Gbit/s more, on a card with 20 about 4 %.
+const MEMORY_MHZ: i32 = 50;
 /// The temperature people see (the chip's edge) stays under 90 degrees, and the hottest spot, which is always a good deal
 /// warmer and made for about 110, under 100: from HOT on it gets less power, under COOL more again. Never less than normal.
 const SPOT_MORE: u64 = 10;
@@ -428,9 +462,13 @@ fn mask() -> Option<u32> {
     }
 }
 
-/// How many steps of 10 mV less: five, or fewer after a crash.
+/// How many steps of 10 mV less: five, or what the user chose.
 fn steps() -> i32 {
-    read(FOUND).and_then(|t| t.split_whitespace().next()?.parse().ok()).unwrap_or(STEPS).clamp(0, STEPS)
+    read(LEVEL).and_then(|t| t.trim().parse().ok()).unwrap_or(STEPS).clamp(0, MOST_STEPS)
+}
+
+fn crashed_at() -> i32 {
+    read(CRASHED).and_then(|t| t.trim().parse().ok()).unwrap_or(0)
 }
 
 /// On the drive at once: this has to survive the very crash it is about.
@@ -447,9 +485,8 @@ fn store(path: &str, text: &str) {
 }
 
 fn crashed(step: i32) {
-    let left = (step - 2).max(0);
-    println!("tuning: {} mV less was too much, {} from now on", step * STEP_MV, left * STEP_MV);
-    store(FOUND, &format!("{left}\n"));
+    println!("tuning: a crash with {} mV less and {} MHz more", step * STEP_MV, step * STEP_MHZ);
+    store(CRASHED, &format!("{step}\n"));
 }
 
 /// The PC went off or hung in the middle of a tuned game (a normal shutdown takes the note away).
@@ -498,6 +535,7 @@ struct Tuned {
     less_mv: i32,
     more_mhz: i32,
     step: i32,
+    memory_mhz: i32,
     normal_w: u64,
     most_w: u64,
     /// at the last look
@@ -600,6 +638,15 @@ fn clock_offset(table: &str) -> Option<i32> {
     l.next()?.trim().to_lowercase().trim_end_matches("mhz").parse().ok()
 }
 
+/// The memory's highest clock and how far the driver lets it go: "OD_MCLK:\n0: 97Mhz\n1: 1259MHz", "OD_RANGE: ... MCLK: 97Mhz 1500Mhz"
+fn memory_clock(table: &str) -> Option<(i32, i32)> {
+    let mhz = |w: &str| w.to_lowercase().trim_end_matches("mhz").parse::<i32>().ok();
+    let (now, range) = table.split_once("OD_RANGE")?;
+    let now = now.lines().skip_while(|l| !l.trim_start().starts_with("OD_MCLK")).skip(1).find_map(|l| l.trim().strip_prefix("1:"))?;
+    let most = range.lines().find_map(|l| l.trim_start().strip_prefix("MCLK:"))?;
+    Some((mhz(now.trim())?, mhz(most.split_whitespace().last()?)?))
+}
+
 /// "OD_RANGE: ... VDDGFX_OFFSET: -200mv 0mv" -> -200
 fn lowest_offset(table: &str) -> Option<i32> {
     let l = table.split("OD_RANGE").nth(1)?.lines().find(|l| l.trim_start().starts_with("VDDGFX_OFFSET"))?;
@@ -673,6 +720,9 @@ fn tune(load: &Load) -> Tuned {
         (t.fan, t.fan_normal, t.fan_most) = (now, now, most.min(FAN_MOST));
     }
     let od = format!("{dir}/pp_od_clk_voltage");
+    let memory = read(&od).as_deref().and_then(memory_clock).filter(|_| at(MEMORY).exists());
+    // before the rest, which is one "c" (use it) for everything
+    let faster = |now: i32, most: i32| fs::write(at(&od), format!("m 1 {}\n", (now + MEMORY_MHZ).min(most))).is_ok();
     if step > 0
         && let Some(table) = read(&od)
         && let Some(lowest) = lowest_offset(&table)
@@ -691,14 +741,18 @@ fn tune(load: &Load) -> Tuned {
             if mhz > 0 && !clock {
                 set("r\n"); // nothing half-set
             }
+            if let Some((now, most)) = memory {
+                faster(now, most);
+            }
             if set(&format!("vo {mv}\n")) && set("c\n") {
                 // what the card says afterwards counts, not what was asked for
                 t.more_mhz = if clock { read(&od).as_deref().and_then(clock_offset).unwrap_or(0) } else { 0 };
                 (t.less_mv, t.step) = (-mv, step);
+                t.memory_mhz = memory.zip(read(&od).as_deref().and_then(memory_clock)).map_or(0, |(old, new)| new.0 - old.0);
             }
         }
     }
-    println!("tuning: {} W, {} mV less, {} MHz more", t.watts, t.less_mv, t.more_mhz);
+    println!("tuning: {} W, {} mV less, {} MHz more, memory {} MHz more", t.watts, t.less_mv, t.more_mhz, t.memory_mhz);
     t
 }
 
@@ -712,23 +766,39 @@ fn learn(t: Tuned, hung: bool) {
 
 fn tuning_text(t: Tuned) -> String {
     let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks)
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"step\":{},\"full_step\":{STEPS},\"most_step\":{MOST_STEPS},\"crashed_at\":{},\"memory\":{},\"memory_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, steps(), crashed_at(), at(MEMORY).exists(), t.memory_mhz, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
 fn set_tuning(what: &str) -> Res<()> {
     fs::create_dir_all(at("/etc/floppaos"))?;
     fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
-    if what == "back" {
-        store(FOUND, &format!("{}\n", (steps() - 1).max(0)));
+    let level = match what {
+        "back" => Some(steps() - 1),
+        "more" => Some(steps() + 1),
+        "full" => Some(STEPS),
+        _ => None,
+    };
+    if let Some(level) = level {
+        store(LEVEL, &format!("{}\n", level.clamp(0, MOST_STEPS)));
+        let _ = fs::remove_file(at(CRASHED));
+        return Ok(());
+    }
+    if what == "memory" {
+        // on <-> off
+        if fs::remove_file(at(MEMORY)).is_err() {
+            fs::write(at(MEMORY), "")?;
+        }
         return Ok(());
     }
     let had = at(MODPROBE).exists();
     if what == "off" {
         let _ = fs::remove_file(at(TUNE));
         let _ = fs::remove_file(at(MODPROBE));
-        let _ = fs::remove_file(at(FOUND));
+        for f in [LEVEL, OLD_LEVEL, CRASHED, MEMORY] {
+            let _ = fs::remove_file(at(f));
+        }
     } else {
         let now = mask().ok_or("no AMD graphics card")?;
         fs::write(at(TUNE), "power\n")?;
@@ -901,12 +971,12 @@ fn quoted(s: &str) -> String {
     format!("\"{inner}\"")
 }
 
-fn tell(game: Option<&str>, done: [bool; 4], ram: &str, last: &str, tuned: Tuned) {
+fn tell(game: Option<&str>, done: [bool; 5], ram: &str, last: &str, tuned: Tuned) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
-        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(notices_split_locks()), tuning_text(tuned)
+        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"first\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
+        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(done[4]), b(notices_split_locks()), tuning_text(tuned)
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
     let _ = fs::rename(at(&format!("{RUN}/status.new")), at(&format!("{RUN}/status")));
@@ -919,7 +989,7 @@ fn daemon() {
     let mut last = read(LAST).map(|t| t.trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
     after_a_crash();
     let idle = Tuned::default();
-    tell(None, [false; 4], &ram, &last, idle);
+    tell(None, [false; 5], &ram, &last, idle);
     let mut watch = Watch::default();
     let mut shown = tuning_text(idle);
     loop {
@@ -927,13 +997,13 @@ fn daemon() {
         let t = tuning_text(idle);
         if t != shown {
             shown = t;
-            tell(None, [false; 4], &ram, &last, idle);
+            tell(None, [false; 5], &ram, &last, idle);
         }
         count_memory();
         if let Some(g) = watch.look() {
             let hold = power(&g.name);
-            let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d()];
-            println!("on: {} (power {}, split lock {}, video memory {}, x3d {})", g.name, done[0], done[1], done[2], done[3]);
+            let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d(), processor_first(&g)];
+            println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {})", g.name, done[0], done[1], done[2], done[3], done[4]);
             let mut load = Load::new();
             let already = card_hung(); // an old report says nothing about this game
             let mut tuned = tune(&load);
@@ -964,7 +1034,7 @@ fn daemon() {
             drop(hold);
             restore();
             learn(tuned, hung || blamed(&g, since));
-            tell(None, [false; 4], &ram, &last, idle);
+            tell(None, [false; 5], &ram, &last, idle);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
         }
@@ -985,7 +1055,7 @@ fn main() {
         }
         "tune" => {
             let what = std::env::args().nth(2).unwrap_or_default();
-            if !matches!(what.as_str(), "off" | "power" | "back") {
+            if !matches!(what.as_str(), "off" | "power" | "back" | "more" | "full" | "memory") {
                 std::process::exit(2);
             }
             if let Err(e) = set_tuning(&what) {
@@ -1062,6 +1132,9 @@ mod tests {
         assert_eq!(lowest_offset(t), Some(-200));
         assert_eq!((highest_clock(t), clock_offset(t)), (Some(1000), Some(0)));
         assert_eq!(lowest_offset("OD_VDDGFX_OFFSET:\n0mV\n"), None);
+        assert_eq!(memory_clock(t), None);
+        let t = "OD_SCLK_OFFSET:\n0Mhz\nOD_MCLK:\n0: 97Mhz\n1: 1259MHz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET:    -500Mhz       1000Mhz\nMCLK:      97Mhz       1500Mhz\n";
+        assert_eq!(memory_clock(t), Some((1259, 1500)));
     }
     #[test]
     fn stays_under_90_degrees() {

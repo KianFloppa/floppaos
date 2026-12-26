@@ -1,21 +1,21 @@
 # FloppaOS: Floppa Files, the file manager (github.com/KianFloppa/floppa-files, folder app). Released Linux build, pinned to
 # one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-files
-pkgver=0.1.7
+pkgver=0.1.8
 pkgrel=1
 pkgdesc="Floppa Files: the FloppaOS file manager"
 arch=('x86_64')
 url="https://floppafilemanager.pages.dev"
 license=('MIT')
-depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'libarchive' 'udisks2' 'util-linux' 'xdg-utils' 'shared-mime-info'
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'libarchive' '7zip' 'udisks2' 'util-linux' 'xdg-utils' 'shared-mime-info'
          'ntfs-3g'  # Windows drives that Windows did not close: the kernel's own driver refuses them
          'gvfs' 'gvfs-smb' 'gvfs-mtp' 'gvfs-gphoto2' 'gvfs-afc' 'libsecret')  # network drives and phones
 optdepends=('ffmpeg: previews of videos' 'noto-fonts-cjk: Chinese, Japanese and Korean names')
 options=('!strip' '!debug')
-_commit=9e6ff3ec8e851b94875b6f3ac172c4a3e655e729
+_commit=c86c485c1eae064c209bd3094a2014fc63b36671
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-files/${_commit}/app"
 source=("floppa-files-${pkgver}::${_raw}/site/floppa-files-linux-x86_64" "floppa-files.png::${_raw}/assets/icon256.png")
-sha256sums=('679cb08e93f225da7d14e80069624f396272c7dd03dbde62c16e29d0ecbe9742'
+sha256sums=('c155d2ab5517e58674d122615787b2be532579e1d281ee977723cc26a56df035'
             '4985491e2039c28546b3acba5abec5793f49b9cb67d3953e350223934064e9c1')
 
 package() {

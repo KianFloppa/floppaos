@@ -79,8 +79,7 @@ gamescope
 lib32-gamemode
 zram-generator
 
-# Everyday apps that Windows has out of the box (decision 20): archives, pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
-ark
+# Everyday apps that Windows has out of the box (decision 20): pictures, PDFs, text, calculator, videos, system information, file-manager thumbnails
 7zip
 unzip
 kcalc

@@ -7,6 +7,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+
+## 0.6.12 (2026-12-26)
+
+- Game Mode never lowers the graphics card tuning by itself any more. Until now a hang, a PC that went off or a crash report that named the card took two steps away for good (20 mV and 80 MHz) and only the small print showed it. Everyone starts at Full speed again (50 mV less, 200 MHz more, highest power limit). A crash is written down and shown, with the level it happened at.
+- New buttons: one step more or less (10 mV and 40 MHz each), up to 120 mV less and 480 MHz more, and back to Full speed. New switch for about 4 % faster video memory, off unless somebody tries it.
+- While a game runs, it gets three times the processor time of any other single program when all cores are busy. The desktop and sound keep theirs.
+- Game Mode's window opens as high as its three parts need, not twice as high.
+- Floppa Files 0.1.8 opens packed files from the browser and other programs, and unpacks 7z and rar files with a password. Ark is no longer installed and goes with this update.
 - New install image 0.6.11 and Dual Boot 0.1.17, which installs it.
 
 ## 0.6.11 (2026-12-26)

@@ -1,5 +1,20 @@
 [Default Applications]
 inode/directory=floppa-files.desktop;org.kde.dolphin.desktop
+application/zip=floppa-files.desktop
+application/x-7z-compressed=floppa-files.desktop
+application/vnd.rar=floppa-files.desktop
+application/x-rar=floppa-files.desktop
+application/x-tar=floppa-files.desktop
+application/x-compressed-tar=floppa-files.desktop
+application/x-xz-compressed-tar=floppa-files.desktop
+application/x-bzip2-compressed-tar=floppa-files.desktop
+application/x-bzip-compressed-tar=floppa-files.desktop
+application/x-zstd-compressed-tar=floppa-files.desktop
+application/gzip=floppa-files.desktop
+application/x-xz=floppa-files.desktop
+application/zstd=floppa-files.desktop
+application/x-bzip2=floppa-files.desktop
+application/vnd.ms-cab-compressed=floppa-files.desktop
 text/plain=floppa-notepad.desktop
 text/x-log=floppa-notepad.desktop
 text/markdown=floppa-notepad.desktop

@@ -20,7 +20,9 @@ THE FINALS has no Linux version and Embark does not plan one, so its FSR can onl
 - Public since 25 December: image 0.6.0 and Dual Boot 0.1.15 (moves `$Mft` out of the way, shows the graphics card, button for updates). Windows Defender deleted 0.1.12 on one PC; `defender-check.yml` (branch `defender-check`) finds nothing. Signing: SignPath Foundation, not applied for yet. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
 - **Problem reports (Dual Boot 0.1.15).** People can send one with a button. They are in the private R2 bucket `floppaos-iso`, folder `reports/<day>/<number>.txt`, 30 days. Read them with the Cloudflare tools when somebody names a number.
 - **Floppa Files network drives and phones (0.6.3)** go through gvfs (`src/plat/net.rs` there, `tools/net-test.sh`). Phones were never tried with a real
-  one. Next: when that works, Dolphin and Ark can go.
+  one. Next: when that works, Dolphin can go too (Ark went with 0.6.12: Files 0.1.8 is the program for packed files).
+- **Tuning (0.6.12).** `gamemode.rs` never lowers itself after a crash any more (Kian: full power stays). Steps 0 to 12, 5 is Full speed, kept in
+  `/var/lib/floppaos-gamemode/level`; the last crash is in `crashed-at`. The steps above 5 and the memory (`m 1`) were only tested on a pretend card.
 - **Fortnite mode (0.6.2).** `packages/floppaos-setup/fortnite` (tool), `floppaos-fortnite` (page), package `floppaos-fortnite` (Fedora's signed
   kernel and GRUB, unchanged). Secure Boot on = Fortnite mode, off = the normal start menu. Tested in a virtual PC (`fortnite-test.yml`); **not yet
   seen: Fortnite itself accepting it on a real PC.** The workflow tries Fedora's newest kernel every Monday and puts it on the branch

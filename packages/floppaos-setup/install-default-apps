@@ -48,6 +48,12 @@ if [ ! -e /var/lib/floppaos/removed-okular ] && pacman -Qq floppa-browser >/dev/
     : >/var/lib/floppaos/removed-okular
   fi
 fi
+# Once: Floppa Files opens and unpacks packed files itself (7z and rar with a password since 0.1.8), so Ark goes.
+if [ ! -e /var/lib/floppaos/removed-ark ] && command -v 7z >/dev/null 2>&1 && pacman -Q floppaos-files 2>/dev/null | awk '{exit system("test $(vercmp " $2 " 0.1.8) -ge 0")}'; then
+  if ! pacman -Qq ark >/dev/null 2>&1 || pacman -Rns --noconfirm ark; then
+    : >/var/lib/floppaos/removed-ark
+  fi
+fi
 # Once: kwallet-pam only unlocks KDE Wallet at login, and FloppaOS has the wallet off.
 if [ ! -e /var/lib/floppaos/removed-kwallet-pam ]; then
   if ! pacman -Qq kwallet-pam >/dev/null 2>&1 || pacman -Rns --noconfirm kwallet-pam; then

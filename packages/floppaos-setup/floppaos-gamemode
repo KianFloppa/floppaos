@@ -54,6 +54,8 @@ def rows(s):
         out.append(("Video memory for the game", f"When the {gb} GB are full, other programs make room, not the game.", *state("vram")))
     else:
         out.append(("Video memory for the game", "This graphics card or Linux version can't protect it.", "Not available", None))
+    if s.get("first"):
+        out.append(("Processor time first", "When every core is busy, the game gets three times as much as any other program.", "On", GOOD))
     if s.get("x3d"):
         out.append(("X3D cache first", "The game runs on the half of the processor with the big cache.", "On", GOOD))
     return out
@@ -213,7 +215,7 @@ def speed_check(s, screens):
 
 
 ABOUT_TUNE = ("The highest power limit, 50 mV less voltage, 200 MHz more clock and a faster fan, for as long as a game runs. The chip stays under 90 °C, its hottest spot under 100 °C. "
-              "If the card ever hangs, or a game's crash report names it, it goes back two steps by itself.")
+              "It never gets weaker by itself. Every card is different: go up one step at a time while your games stay stable.")
 
 
 def the_card():
@@ -242,6 +244,10 @@ def tuning_rows(t):
             text = f"{normal} W is already the most this card allows."
         state = (f"{cap} W now", GOOD if cap > normal or most <= normal else BETTER) if game and t["ready"] else ("Ready", GOOD) if t["ready"] else ("After the next restart", BETTER)
         out.append(("Power limit", text, *state))
+    if on and t.get("crashed_at"):
+        now = f"Crashed {'at this level' if t['crashed_at'] == t['step'] else 'at another level'}"
+        out.append(("Last crash with tuning", f"With {t['crashed_at'] * 10} mV less and {t['crashed_at'] * 40} MHz more, the card hung, the PC went off or the crash report named the card. "
+                    "Nothing was changed. If it comes back, go one step down.", now, BAD if t["crashed_at"] <= t["step"] else BETTER))
     if on:
         try:
             table = (card / "pp_od_clk_voltage").read_text()
@@ -261,6 +267,9 @@ def tuning_rows(t):
         if mhz:
             state = ("After the next restart", BETTER) if not t["ready"] else (f"{int(mhz[1]):+d} MHz now", GOOD if int(mhz[1]) > 0 else BETTER) if game else ("Ready", GOOD)
             out.append(("Highest clock", f"In games it may go {t.get('next_mhz', 0)} MHz higher, when power and heat allow it.", *state))
+        if t.get("memory"):
+            state = ("After the next restart", BETTER) if not t["ready"] else (f"{t['memory_mhz']:+d} MHz now", GOOD if t["memory_mhz"] > 0 else BETTER) if game else ("Ready", GOOD)
+            out.append(("Faster video memory", "About 4 % more. If FPS drop or the picture flickers, turn it off.", *state))
         out.append(("Game clocks", "The card keeps its clocks up between frames instead of saving power.", *(("On", GOOD) if t.get("clocks") else ("Set by hand", None) if game else ("Ready", GOOD))))
     clock = round(number(hw / "freq1_input") / 1e6)
     power = watt("power1_average") or watt("power1_input")
@@ -283,6 +292,12 @@ def tuning_state(t):
     if t.get("watts"):
         return f"Now: {t['watts']} W power limit" + (f", {t['less_mv']} mV less voltage" if t.get("less_mv") else "") + (". Held back to stay under 90 °C" if t.get("held") else ""), True
     return ("On, for as long as the game runs.", True) if t.get("clocks") or t.get("watts") else ("Ready, starts with the next game.", True)
+
+
+def level_text(t):
+    step, full = t["step"], t["full_step"]
+    name = "Full speed" if step == full else f"Full speed +{step - full}" if step > full else f"Weaker than Full speed ({step - full})"
+    return f"{name}: {t['next_mv']} mV less, {t['next_mhz']} MHz more, highest power limit"
 
 
 def text_line(text):
@@ -345,12 +360,23 @@ class Window(QWidget):
 
         self.tune = QCheckBox("Full speed")
         self.tune.clicked.connect(lambda on: self.root("tune", "power" if on else "off"))
-        self.back = QPushButton("That was unstable: one step back")
-        self.back.clicked.connect(lambda: self.root("tune", "back"))
+        self.level = heading("", 1)
+        self.level.setWordWrap(True)
+        self.steps = QWidget()
+        line = QHBoxLayout(self.steps)
+        line.setContentsMargins(0, 0, 0, 0)
+        self.less, self.full, self.more = (QPushButton(n) for n in ("One step less", "Back to Full speed", "One step more"))
+        for b, what in ((self.less, "back"), (self.full, "full"), (self.more, "more")):
+            b.clicked.connect(lambda _, what=what: self.root("tune", what))
+            line.addWidget(b)
+        line.addStretch(1)
+        self.memory = QCheckBox("Faster video memory (try it)")
+        self.memory.clicked.connect(lambda: self.root("tune", "memory"))
         self.tune_now = text_line("")
         self.game = Card("While you play", text_line("Everything goes back to normal when you quit. It never touches the game itself."))
         self.tuning = Card("Graphics card tuning", self.tune, text_line(ABOUT_TUNE), self.tune_now)
-        self.tuning.layout().addWidget(self.back, 0, Qt.AlignmentFlag.AlignLeft)
+        for i, w in enumerate((self.level, self.steps, self.memory)):
+            self.tuning.layout().insertWidget(2 + i, w)
         self.last_title = heading("Your last game", 3)
         self.last_title.setTextFormat(Qt.TextFormat.PlainText)
         self.last_title.setWordWrap(True)
@@ -415,7 +441,15 @@ class Window(QWidget):
         if t:
             self.tune.setChecked(t["mode"] != "off")
             self.tune.setEnabled(not t["lact"])
-            self.back.setVisible(t["mode"] != "off" and t["ready"] and t["next_mv"] > 0)
+            for w in (self.level, self.steps, self.memory):
+                w.setVisible(t["mode"] != "off" and not t["lact"] and "step" in t)
+            if "step" in t:
+                self.level.setText(level_text(t))
+                self.level.setStyleSheet(GREEN if t["step"] >= t["full_step"] else ORANGE)
+                self.less.setEnabled(t["step"] > 0)
+                self.full.setVisible(t["step"] != t["full_step"])
+                self.more.setEnabled(t["step"] < t["most_step"])
+                self.memory.setChecked(t["memory"])
             text, good = tuning_state(t)
             self.tune_now.setText(text)
             self.tune_now.setVisible(bool(text))
@@ -460,7 +494,7 @@ class Window(QWidget):
     def root(self, *what):
         self.switch.setEnabled(False)
         self.tuning.setEnabled(False)
-        self.note.setText("Working. This can take a minute." if what[0] == "tune" and what[1] != "back" else "")
+        self.note.setText("Working. This can take a minute." if what[0] == "tune" and what[1] in ("power", "off") else "Counts from the next game on." if what[0] == "tune" else "")
         self.work.start("pkexec", [TOOL, *what])
         if not self.work.waitForStarted(3000):
             self.changed(1)
@@ -468,7 +502,7 @@ class Window(QWidget):
     def changed(self, code, *_):
         self.switch.setEnabled(True)
         self.tuning.setEnabled(True)
-        self.note.setText("" if code == 0 else "That could not be switched.")
+        self.note.setText(("Counts from the next game on." if "Counts" in self.note.text() else "") if code == 0 else "That could not be switched.")
         self.shown = None
         QTimer.singleShot(400, self.fill)
         QTimer.singleShot(4500, self.fill)   # the service looks every 4 seconds
@@ -492,6 +526,8 @@ if __name__ == "__main__":
     area.setWidget(w)
     area.setWindowTitle(w.windowTitle())
     width = min(1760, room.width() - 40)
+    w.resize(width, 400)
+    w.place()   # side by side first, or the height is the one of three parts below each other
     area.resize(width, min(w.layout().totalHeightForWidth(width) + 24, room.height() - 60))   # as high as the texts
     area.show()
     sys.exit(app.exec())
