@@ -7,6 +7,17 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.25 (2026-12-26)
+
+- Game Mode: all other open apps step back during a game. They only get the processor time that the game leaves (`cpu.idle`), so they go on working, but the game never waits for them. Voice chat, the stream, Floppa StreamChat, FINALS DATA and music are excepted. `tools/cpulab` measures what that is worth on every change.
+- Game Mode: Linux doesn't tidy up its memory in the middle of a game, and with 16 GB or more games get big memory pages. Everything goes back after the game.
+- Finished shaders of games get up to 12 GB (before: 1 GB), so games don't stutter again because the oldest were thrown away. Counts from the next sign-in on.
+- Overclock: level 7 is the end (-70 mV, +280 MHz on RX 9000), for every card. Everything above crashed on the first card it was tried on, with good temperatures. Who had more is on 7 now. The bar shows in red from which level on the card has crashed.
+- Overclock knows the card: RX 9000 get less voltage and more clock, RX 7000 only less voltage, older ones only more power. The page shows only what the card can do.
+- Overclock for NVIDIA cards: the highest power limit and a higher clock (20 MHz per level, RTX 50: 40), faster video memory as a switch, under 90 °C, everything back after the game. Through NVIDIA's own driver library (NVML), without a restart. Tested with a pretend card only, not on a real one yet.
+- Right-click on the taskbar: "Restart taskbar" (`packages/floppaos-setup/taskbar.rs`). Also with Win+Ctrl+Shift+B, because a frozen taskbar opens no menu, and by itself after Linux had to reset the graphics card. Windows and games stay open. One that hangs is ended after 3 seconds.
+- Floppa Studio 0.8.1: finds your setup on the Windows drive by itself and copies it over, and banners in new shapes.
+
 ## 0.6.24 (2026-12-26)
 
 - Living desktop during a game: OVERCLOCK LEVEL next to GAME MODE ON, how long you play, and signs with a green, yellow or red light: NETWORK OPTIMIZED with the chosen mode (NETWORK READY while nobody plays), CONNECTION STABLE / UNSTABLE / PACKET LOSS / CONNECTION LOST, LIVE with the stream's Mbit/s, DOWNLOADS WAIT. A sign that can't be known is left out. Ping and packet loss are two new numbers (a switch in Wallpaper). The look "Wander" can no longer leave the screen.

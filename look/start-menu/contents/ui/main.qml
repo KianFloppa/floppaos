@@ -258,6 +258,11 @@ PlasmoidItem {
             onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
         },
         PlasmaCore.Action {
+            text: "Restart taskbar"
+            icon.name: "view-refresh"
+            onTriggered: executable.connectSource("systemctl --user --no-block start floppaos-taskbar.service #" + Date.now())
+        },
+        PlasmaCore.Action {
             text: i18n("Edit Applications…")
             icon.name: "kmenuedit"
             visible: Plasmoid.immutability !== PlasmaCore.Types.SystemImmutable

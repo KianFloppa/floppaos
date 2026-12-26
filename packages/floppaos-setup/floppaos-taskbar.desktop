@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Restart taskbar
+Exec=/usr/bin/systemctl --user --no-block start floppaos-taskbar.service
+Icon=view-refresh
+Terminal=false
+StartupNotify=false
+NoDisplay=true
+X-KDE-Shortcuts=Meta+Ctrl+Shift+B

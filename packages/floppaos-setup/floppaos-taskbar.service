@@ -1,0 +1,7 @@
+# Restart the taskbar (taskbar.rs)
+[Unit]
+Description=Restart the taskbar
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/taskbar

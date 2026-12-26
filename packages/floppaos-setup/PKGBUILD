@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.51
+pkgver=3.52
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -19,6 +19,7 @@ optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
 build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamemode" "${startdir}/gamemode.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamenet" "${startdir}/gamenet.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar" "${startdir}/taskbar.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -37,6 +38,11 @@ package() {
   install -Dm755 "${startdir}/floppaos-amd" "${pkgdir}/usr/bin/floppaos-amd"
   install -Dm644 "${startdir}/floppaos-amd.desktop" "${pkgdir}/usr/share/applications/floppaos-amd.desktop"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-amd.service" "${startdir}/floppaos-amd.timer"
+  # the taskbar again after it froze (taskbar.rs): its menu, Win+Ctrl+Shift+B, and by itself after a reset of the graphics card
+  install -Dm755 "${srcdir}/taskbar" "${pkgdir}/usr/lib/floppaos/taskbar"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-taskbar{,-reset}.service
+  install -Dm644 -t "${pkgdir}/usr/lib/udev/rules.d" "${startdir}/90-floppaos-taskbar.rules"
+  install -Dm644 -t "${pkgdir}/usr/share/applications" "${startdir}/floppaos-taskbar.desktop"
   # Game Mode: a small service that makes the PC faster while a Steam game runs (gamemode.rs), and its switch
   install -Dm755 "${srcdir}/gamemode" "${pkgdir}/usr/lib/floppaos/gamemode"
   # its network part (gamenet.rs)

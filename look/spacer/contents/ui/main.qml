@@ -44,6 +44,11 @@ PlasmoidItem {
             icon.name: "floppa-task-manager"
             // the comment makes every start a new source, so it also works while one is still open
             onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
+        },
+        PlasmaCore.Action {
+            text: "Restart taskbar"
+            icon.name: "view-refresh"
+            onTriggered: executable.connectSource("systemctl --user --no-block start floppaos-taskbar.service #" + Date.now())
         }
     ]
 }

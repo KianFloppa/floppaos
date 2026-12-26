@@ -1,5 +1,11 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.25
+Game Mode: other open apps only get the processor time your game leaves. Voice, stream and music don't wait
+Fewer stutters: no memory cleanup during a game, and room for 12 GB of finished shaders
+Overclock ends at level 7 now: everything above crashed. New: it works with NVIDIA cards too
+Taskbar frozen? Right-click it, "Restart taskbar", or press Win+Ctrl+Shift+B
+Floppa Studio copies your setup from the Windows drive by itself, and banners can be narrow or tall
 0.6.24
 Living desktop while you play: network optimized, connection stable or not, live stream, overclock level, time played
 Ping and packet loss are new numbers on it (System Settings, Wallpaper)

@@ -17,7 +17,9 @@
 //!   3. Video memory: the game's memory is protected, so other programs are moved out first when the card is full
 //!      (the kernel's dmem cgroup controller).
 //!   4. Ryzen X3D processors with two halves: the half with the big cache first.
-//!   5. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
+//!   5. All other apps only get the processor time the game leaves (voice, stream and music excepted).
+//!   6. Memory: no tidying up in the middle of a game, big pages.
+//!   7. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
 //! It never touches the game: it reads the process list and writes settings of the system.
 use std::collections::HashMap;
 use std::fs;
@@ -139,6 +141,7 @@ fn change(path: &str, value: &str, old: &str) -> bool {
 }
 
 fn restore() {
+    restore_nvidia();
     // backwards, so the oldest value wins should a path be in there twice
     for (path, old) in kept().into_iter().rev() {
         if at(&path).exists()
@@ -244,6 +247,64 @@ fn processor_first(g: &Game) -> bool {
         Some(old) if old.trim() == "100" => change(&file, "300", "100"),
         _ => false, // not there, or somebody chose it
     }
+}
+
+/// Apps that must not wait: voice, the stream and what belongs to it, music. By the name of their program
+const LIVE: [&str; 21] = [
+    "discord", "vesktop", "webcord", "ts3client", "teamspeak", "mumble", "obs", "floppa-studio", "floppa-streamchat", "floppa-stream", "finals-data",
+    "floppaos-finals", "easyeffects", "spotify", "vlc", "mpv", "strawberry", "elisa", "floppa-media", "gamescope", "steam",
+];
+fn is_live(name: &str) -> bool {
+    let n = name.trim().rsplit('/').next().unwrap_or("").to_lowercase();
+    LIVE.iter().any(|w| n == *w || (w.len() > 4 && n.starts_with(w)))
+}
+
+/// All other open apps step back: the kernel gives them only the processor time that the game leaves (cpu.idle, a class of its
+/// own below everybody else). They go on working, a video on the second screen too, but the game never waits for them.
+/// Called again and again, for apps that are opened during the game. Returns how many step back.
+fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -> usize {
+    let own = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from)));
+    let Some((above, own)) = own.as_deref().and_then(|c| c.rsplit_once('/')).filter(|(a, _)| a.ends_with("/app.slice")) else { return 0 };
+    let mut groups: Vec<String> = fs::read_dir(at(&format!("{CG}{above}"))).into_iter().flatten().flatten().filter(|e| e.path().join("cpu.idle").exists())
+        .map(|e| format!("{above}/{}", e.file_name().to_string_lossy())).filter(|p| !p.ends_with(&format!("/{own}"))).collect();
+    // the desktop's own background work: the search for files and the like
+    if let Some((user, _)) = above.rsplit_once('/') {
+        groups.push(format!("{user}/background.slice"));
+    }
+    groups.retain(|p| !already.contains(p));
+    for group in groups {
+        let file = format!("{CG}{group}/cpu.idle");
+        // somebody who gave it a share of its own wanted that
+        let usual = read(&format!("{CG}{group}/cpu.weight")).is_some_and(|w| w.trim() == "100") && read(&file).is_some_and(|i| i.trim() == "0");
+        let pids = read(&format!("{CG}{group}/cgroup.procs")).unwrap_or_default();
+        let live = pids.lines().any(|p| {
+            let exe = fs::read_link(at(&format!("/proc/{p}/exe"))).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+            is_live(&read(&format!("/proc/{p}/comm")).unwrap_or_default()) || is_live(&exe)
+        });
+        if usual && !live && change(&file, "1", "0") {
+            already.insert(group);
+        }
+    }
+    already.len()
+}
+
+/// Linux tidies up its memory in the background, which can hold a game up for a moment. Not during a game (as SteamOS does it).
+/// With enough memory games also get big pages, which are found faster than many small ones.
+fn calm_memory() -> bool {
+    let to = |path: &str, value: &str| read(path).is_some_and(|old| old.trim() == value || change(path, value, old.trim()));
+    let mut ok = to("/proc/sys/vm/compaction_proactiveness", "0");
+    ok &= to("/proc/sys/vm/watermark_boost_factor", "0");
+    to("/proc/sys/kernel/nmi_watchdog", "0"); // a guard for servers, it wakes every core
+    let gb = read("/proc/meminfo").and_then(|t| t.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) >> 20;
+    let huge = "/sys/kernel/mm/transparent_hugepage/enabled";
+    // "always [madvise] never": the word in brackets is the current one
+    if gb >= 15
+        && let Some(now) = read(huge).and_then(|t| Some(t.split_once('[')?.1.split_once(']')?.0.to_string()))
+        && now == "madvise"
+    {
+        ok &= change(huge, "always", &now);
+    }
+    ok
 }
 
 fn protect_memory(g: &Game) -> bool {
@@ -438,8 +499,9 @@ const STEP_MV: i32 = 10;
 const STEP_MHZ: i32 = 40;
 /// 50 mV less: most cards run with that
 const STEPS: i32 = 5;
-/// 120 mV less and 480 MHz more. The driver itself would take far more, but no card is known to run with it.
-const MOST_STEPS: i32 = 12;
+/// 70 mV less and 280 MHz more. The driver itself would take far more, but on the first card it was tried on (RX 9060 XT)
+/// everything above crashed, with good temperatures. Other cards are not known to be better, so it is the end for all.
+const MOST_STEPS: i32 = 7;
 /// In the driver's own counting. GDDR6 moves 16 bits per count: 50 are 0.8 Gbit/s more, on a card with 20 about 4 %.
 const MEMORY_MHZ: i32 = 50;
 /// The temperature people see (the chip's edge) stays under 90 degrees, and the hottest spot, which is always a good deal
@@ -485,6 +547,29 @@ fn store(path: &str, text: &str) {
     if let Err(e) = go() {
         eprintln!("{path}: {e}");
     }
+}
+
+/// What one step is on this card: (mV less, MHz more). 0: the card can't change that.
+/// AMD: RX 9000 have both. RX 7000 only take less voltage, their clock then rises by itself. Older ones only get more power.
+/// NVIDIA: there is no voltage to set, a higher clock at the same voltage is the same thing. Their steps are smaller: level 5 is
+/// 100 MHz, what nearly every card runs with (RTX 50: 200, they have much more room), level 7 is 140 and 280.
+fn per_step() -> (i32, i32) {
+    static KNOWN: std::sync::OnceLock<(i32, i32)> = std::sync::OnceLock::new();
+    if let Some(k) = KNOWN.get() {
+        return *k;
+    }
+    if at("/sys/module/nvidia").exists() {
+        let name = maker().1;
+        let is = (0, if name.contains("RTX 50") { 40 } else { 20 });
+        return if name.is_empty() { is } else { *KNOWN.get_or_init(|| is) };
+    }
+    let dir = fs::read_dir(at("/sys/class/drm")).into_iter().flatten().flatten().map(|e| e.path().join("device"));
+    // the card with the most memory, as everywhere here
+    let best = dir.filter_map(|d| Some((fs::read_to_string(d.join("mem_info_vram_total")).ok()?.trim().parse::<u64>().ok()?, d))).max();
+    let table = best.and_then(|(_, d)| fs::read_to_string(d.join("pp_od_clk_voltage")).ok()).filter(|t| t.contains("OD_RANGE"));
+    // no table yet: it comes with the restart after switching it on
+    let Some(t) = table else { return (STEP_MV, STEP_MHZ) };
+    *KNOWN.get_or_init(|| (if lowest_offset(&t).is_some() { STEP_MV } else { 0 }, if highest_clock(&t).is_some() { STEP_MHZ } else { 0 }))
 }
 
 fn crashed(step: i32) {
@@ -590,6 +675,17 @@ fn steer_fan(now: u64, normal: u64, most: u64, heat: u64) -> u64 {
 
 /// While the game runs: as much power as the heat allows, and the fan helps first.
 fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
+    if let (Some(n), true) = (&load.nvidia, t.watts > 0) {
+        // its fan has a good curve of its own; only the power has to follow the heat
+        let h = n.ask(c"nvmlDeviceGetTemperature", Some(0));
+        let want = if h == 0 { t.normal_w } else { steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }) };
+        t.heat = h;
+        if want == t.watts || !n.set_power(want * 1000) {
+            return false;
+        }
+        t.watts = want;
+        return true;
+    }
     let (Some(temp), true) = (&load.gpu_temp, t.watts > 0) else { return false };
     let hw = temp.trim_end_matches("/temp1_input");
     let now = heat(hw);
@@ -697,6 +793,9 @@ fn tune(load: &Load) -> Tuned {
     if mode == "off" || at("/run/lactd.sock").exists() {
         return t;
     }
+    if let Some(n) = &load.nvidia {
+        return tune_nvidia(n);
+    }
     let (Some(busy), Some(temp)) = (&load.gpu_file, &load.gpu_temp) else { return t };
     let dir = busy.trim_end_matches("/gpu_busy_percent");
     let hw = temp.trim_end_matches("/temp1_input");
@@ -758,6 +857,57 @@ fn tune(load: &Load) -> Tuned {
     t
 }
 
+/// NVIDIA's memory counts both edges: 600 are 300 MHz in the tools for Windows, a value nearly every card takes
+const NVIDIA_MEMORY_MHZ: i32 = 600;
+/// What an NVIDIA card had before: "power in mW, clock, memory". Its driver keeps what was set until the next restart of the PC
+const NVIDIA_BEFORE: &str = "/run/floppaos-gamemode/nvidia";
+
+fn tune_nvidia(n: &Nvidia) -> Tuned {
+    let mut t = Tuned::default();
+    let now = n.ask(c"nvmlDeviceGetPowerManagementLimit", None);
+    let (clock, memory) = (n.offset(GRAPHICS), n.offset(VIDEO_MEMORY));
+    let before = format!("{now} {} {}\n", clock.map_or(0, |c| c.0), memory.map_or(0, |m| m.0));
+    if fs::write(at(NVIDIA_BEFORE), before).is_err() {
+        return t; // never change what can't be put back
+    }
+    let step = steps();
+    store(RUNNING, &format!("{step}\n"));
+    // laptops often don't let anybody change it
+    let most = n.most_power();
+    if now > 0 {
+        let up = most > now && n.set_power(most);
+        (t.normal_w, t.most_w) = (now / 1000, if up { most / 1000 } else { now / 1000 });
+        t.watts = t.most_w;
+    }
+    // what the card says afterwards counts, not what was asked for
+    let add = |kind: u32, was: Option<(i32, i32)>, mhz: i32| match was {
+        Some((old, most)) if mhz > 0 && n.set_offset(kind, (old + mhz).min(most)) => n.offset(kind).map_or(0, |o| o.0 - old),
+        _ => 0,
+    };
+    t.more_mhz = add(GRAPHICS, clock, step * per_step().1);
+    if at(MEMORY).exists() {
+        t.memory_mhz = add(VIDEO_MEMORY, memory, NVIDIA_MEMORY_MHZ);
+    }
+    if t.more_mhz > 0 {
+        t.step = step;
+    }
+    println!("tuning: {} W (normally {}), {} MHz more, memory {} MHz more", t.watts, t.normal_w, t.more_mhz, t.memory_mhz);
+    t
+}
+
+fn restore_nvidia() {
+    let Some(old) = read(NVIDIA_BEFORE) else { return };
+    let v: Vec<i64> = old.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+    if let (Some(n), &[power, clock, memory]) = (Nvidia::open(), v.as_slice()) {
+        n.set_offset(GRAPHICS, clock as i32);
+        n.set_offset(VIDEO_MEMORY, memory as i32);
+        if power > 0 {
+            n.set_power(power as u64);
+        }
+    }
+    let _ = fs::remove_file(at(NVIDIA_BEFORE));
+}
+
 /// The game is over.
 fn learn(t: Tuned, hung: bool) {
     let _ = fs::remove_file(at(RUNNING));
@@ -767,9 +917,11 @@ fn learn(t: Tuned, hung: bool) {
 }
 
 fn tuning_text(t: Tuned) -> String {
-    let ready = mask().is_some_and(|m| m & OVERDRIVE != 0);
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"step\":{},\"full_step\":{STEPS},\"most_step\":{MOST_STEPS},\"crashed_at\":{},\"memory\":{},\"memory_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * STEP_MV, steps() * STEP_MHZ, steps(), crashed_at(), at(MEMORY).exists(), t.memory_mhz, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks)
+    let nvidia = at("/sys/module/nvidia").exists();
+    let ready = nvidia || mask().is_some_and(|m| m & OVERDRIVE != 0);
+    let (mv, mhz) = per_step();
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"step\":{},\"full_step\":{STEPS},\"most_step\":{MOST_STEPS},\"crashed_at\":{},\"memory\":{},\"memory_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{},\"nvidia\":{nvidia},\"step_mv\":{mv},\"step_mhz\":{mhz},\"normal_w\":{},\"most_w\":{},\"more_mhz\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * mv, steps() * mhz, steps(), crashed_at(), at(MEMORY).exists(), t.memory_mhz, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks, t.normal_w, t.most_w, t.more_mhz)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -792,12 +944,24 @@ fn set_tuning(what: &str) -> Res<()> {
     let had = at(MODPROBE).exists();
     if what == "off" {
         let _ = fs::remove_file(at(TUNE));
+        let _ = fs::remove_file(at("/etc/systemd/system/floppaos-gamemode.service.d/nvidia.conf")); // counts from the next start on
         // The kernel's permission stays: alone it changes nothing, and taking it away meant building the start image, twice for
         // off and on, and a restart. The level stays too.
         let _ = fs::remove_file(at(CRASHED));
         let _ = fs::remove_file(at(OLD_LEVEL));
+    } else if at("/sys/module/nvidia").exists() {
+        fs::write(at(TUNE), "power\n")?;
+        // NVIDIA's driver lets nobody change the card without this right. The service only gets it when somebody wants the overclock
+        let dir = "/etc/systemd/system/floppaos-gamemode.service.d";
+        fs::create_dir_all(at(dir))?;
+        fs::write(at(&format!("{dir}/nvidia.conf")), "# FloppaOS, Game Mode: overclock of an NVIDIA card\n[Service]\nCapabilityBoundingSet=CAP_SYS_ADMIN\n")?;
+        if std::env::var_os("FLOPPAOS_GAMEMODE_ROOT").is_none() {
+            for args in [&["daemon-reload"][..], &["try-restart", UNIT]] {
+                let _ = std::process::Command::new("/usr/bin/systemctl").args(args).status();
+            }
+        }
     } else {
-        let now = mask().ok_or("no AMD graphics card")?;
+        let now = mask().ok_or("no AMD or NVIDIA graphics card")?;
         fs::write(at(TUNE), "power\n")?;
         if now & OVERDRIVE == 0 {
             fs::create_dir_all(at("/etc/modprobe.d"))?;
@@ -925,6 +1089,48 @@ unsafe extern "C" {
     fn dlopen(file: *const std::ffi::c_char, flags: i32) -> usize;
     fn dlsym(lib: usize, name: *const std::ffi::c_char) -> usize;
     fn dlclose(lib: usize) -> i32;
+}
+/// nvmlClockOffset_v1_t: how much faster (or slower) a clock runs than the card's own curve says
+#[repr(C)]
+#[derive(Default)]
+struct Offset { version: u32, kind: u32, pstate: u32, mhz: i32, least: i32, most: i32 }
+const GRAPHICS: u32 = 0;
+const VIDEO_MEMORY: u32 = 2;
+
+/// Changing the card. Works on Wayland too: it goes to the driver, not through the screen
+impl Nvidia {
+    fn call_offset(&self, name: &std::ffi::CStr, o: &mut Offset) -> bool {
+        let Some(f) = self.find(name) else { return false };
+        unsafe { std::mem::transmute::<usize, extern "C" fn(usize, *mut Offset) -> i32>(f)(self.card, o) == 0 }
+    }
+    fn new_offset(kind: u32) -> Offset {
+        Offset { version: std::mem::size_of::<Offset>() as u32 | 1 << 24, kind, ..Default::default() }
+    }
+    /// (now, the most the driver takes)
+    fn offset(&self, kind: u32) -> Option<(i32, i32)> {
+        let mut o = Nvidia::new_offset(kind);
+        self.call_offset(c"nvmlDeviceGetClockOffsets", &mut o).then_some((o.mhz, o.most))
+    }
+    fn set_offset(&self, kind: u32, mhz: i32) -> bool {
+        let mut o = Nvidia::new_offset(kind);
+        o.mhz = mhz;
+        self.call_offset(c"nvmlDeviceSetClockOffsets", &mut o)
+    }
+    /// In milliwatts, 0: it doesn't say
+    fn most_power(&self) -> u64 {
+        let Some(f) = self.find(c"nvmlDeviceGetPowerManagementLimitConstraints") else { return 0 };
+        let (mut least, mut most) = (0u32, 0u32);
+        let ok = unsafe { std::mem::transmute::<usize, extern "C" fn(usize, *mut u32, *mut u32) -> i32>(f)(self.card, &mut least, &mut most) };
+        if ok == 0 { most.into() } else { 0 }
+    }
+    fn set_power(&self, mw: u64) -> bool {
+        let Some(f) = self.find(c"nvmlDeviceSetPowerManagementLimit") else { return false };
+        let code = unsafe { std::mem::transmute::<usize, extern "C" fn(usize, u32) -> i32>(f)(self.card, mw as u32) };
+        if code != 0 {
+            eprintln!("NVIDIA: the power limit was not taken (code {code})");
+        }
+        code == 0
+    }
 }
 impl Nvidia {
     fn open() -> Option<Nvidia> {
@@ -1179,12 +1385,16 @@ fn started(g: &Game) -> Option<u64> {
     Some(boot + ticks / 100)
 }
 
-fn tell(game: Option<(&str, u64)>, done: [bool; 5], ram: &str, last: &str, tuned: Tuned) {
+/// What is on for the game that runs
+#[derive(Default, Clone, Copy)]
+struct Done { power: bool, split_lock: bool, vram: bool, x3d: bool, first: bool, memory: bool, quiet: usize }
+
+fn tell(game: Option<(&str, u64)>, done: Done, ram: &str, last: &str, tuned: Tuned) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"since\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"first\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
-        game.map_or("null".into(), |g| quoted(g.0)), game.map_or(0, |g| g.1), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(done[4]), b(notices_split_locks()), tuning_text(tuned)
+        "{{\"game\":{},\"since\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"first\":{},\"calm\":{},\"quiet\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
+        game.map_or("null".into(), |g| quoted(g.0)), game.map_or(0, |g| g.1), b(done.power), b(done.split_lock), b(done.vram), b(done.x3d), b(done.first), b(done.memory), done.quiet, b(notices_split_locks()), tuning_text(tuned)
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
     let _ = fs::rename(at(&format!("{RUN}/status.new")), at(&format!("{RUN}/status")));
@@ -1197,7 +1407,7 @@ fn daemon() {
     let mut last = read(LAST).map(|t| t.trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
     after_a_crash();
     let idle = Tuned::default();
-    tell(None, [false; 5], &ram, &last, idle);
+    tell(None, Done::default(), &ram, &last, idle);
     let mut watch = Watch::default();
     let mut shown = tuning_text(idle);
     loop {
@@ -1205,13 +1415,15 @@ fn daemon() {
         let t = tuning_text(idle);
         if t != shown {
             shown = t;
-            tell(None, [false; 5], &ram, &last, idle);
+            tell(None, Done::default(), &ram, &last, idle);
         }
         count_memory();
         if let Some(g) = watch.look() {
             let hold = power(&g.name);
-            let done = [hold.is_some(), split_lock(), protect_memory(&g), x3d(), processor_first(&g)];
-            println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {})", g.name, done[0], done[1], done[2], done[3], done[4]);
+            let mut back = std::collections::HashSet::new();
+            let mut done = Done { power: hold.is_some(), split_lock: split_lock(), memory: calm_memory(), vram: protect_memory(&g), x3d: x3d(), first: processor_first(&g), quiet: 0 };
+            done.quiet = others_step_back(&g, &mut back);
+            println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {}, memory {}, {} apps step back)", g.name, done.power, done.split_lock, done.vram, done.x3d, done.first, done.memory, done.quiet);
             let mut load = Load::new();
             let already = card_hung(); // an old report says nothing about this game
             let mut tuned = tune(&load);
@@ -1225,6 +1437,11 @@ fn daemon() {
                 load.look();
                 hung |= !already && card_hung();
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
+                let quiet = others_step_back(&g, &mut back);
+                if quiet != done.quiet {
+                    done.quiet = quiet;
+                    tell(Some((&g.name, began)), done, &ram, &last, tuned);
+                }
                 let fan = tuned.fan;
                 if mind_the_heat(&load, &mut tuned) || tuned.fan != fan {
                     tell(Some((&g.name, began)), done, &ram, &last, tuned);
@@ -1245,7 +1462,7 @@ fn daemon() {
             drop(hold);
             restore();
             learn(tuned, hung || blamed(&g, since));
-            tell(None, [false; 5], &ram, &last, idle);
+            tell(None, Done::default(), &ram, &last, idle);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
         }
@@ -1308,6 +1525,17 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn who_must_not_wait() {
+        for yes in ["Discord\n", "/opt/floppa-studio/bin/obs", "obs", "mpv", "/usr/lib/floppa-streamchat", "floppaos-finals"] {
+            assert!(is_live(yes), "{yes}");
+        }
+        for no in ["firefox", "/opt/floppa-browser/chrome", "obsidian", "mpvpaper", "", "dolphin"] {
+            assert!(!is_live(no), "{no}");
+        }
+    }
+
     fn cmd(a: &[&str]) -> Vec<u8> {
         a.join("\0").into_bytes()
     }

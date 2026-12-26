@@ -1,7 +1,7 @@
 # FloppaOS: makes the FloppaOS look the default for every NEW user account (ISO only).
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
-pkgver=0.12
+pkgver=0.13
 pkgrel=1
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
@@ -32,6 +32,12 @@ CFG
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/baloofilerc" <<'CFG'
 [General]
 only basic indexing=true
+CFG
+  # Games keep their finished shaders: the usual 1 GB is full after a few big games, then they stutter again while the same ones
+  # are made once more. Mesa (AMD, Intel) and NVIDIA.
+  install -Dm644 /dev/stdin "${pkgdir}/usr/lib/environment.d/60-floppaos-shaders.conf" <<'CFG'
+MESA_SHADER_CACHE_MAX_SIZE=12G
+__GL_SHADER_DISK_CACHE_SIZE=12884901888
 CFG
   # No KDE background part that asks for donations.
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/kded6rc" <<'CFG'

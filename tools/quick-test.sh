@@ -13,6 +13,7 @@ in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-
 check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos-setup floppaos-files; do (cd $p && sudo -u b makepkg --nodeps --noconfirm) || exit 1; done'
 check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup,files}/*.pkg.tar.zst'
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
+check "Taskbar restart: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-taskbar.sh'
 check "the updater: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-update.sh'
 check "NVIDIA driver step: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-nvidia.sh'
 check "NVIDIA: the packages exist and fit together, the open drivers stay out" 'pacman -Sp --needed nvidia-open nvidia-utils >/dev/null && modprobe -c | grep -x "blacklist nouveau" && systemctl is-enabled floppaos-nvidia'

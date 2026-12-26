@@ -25,7 +25,7 @@ ColumnLayout {
     // what is set comes from the tool at once; what the card does right now comes from the service
     readonly property var t: {
         const live = s.tuning || {}, now = Object.assign({ mode: "off" }, f.tuning || live)
-        for (const k of ["watts", "less_mv", "clocks", "fan", "held", "memory_mhz"]) if (live[k] !== undefined) now[k] = live[k]
+        for (const k of ["normal_w", "most_w", "more_mhz", "watts", "less_mv", "clocks", "fan", "held", "memory_mhz"]) if (live[k] !== undefined) now[k] = live[k]
         return Object.assign(now, wish)
     }
     readonly property var c: f.card || null
@@ -40,9 +40,9 @@ ColumnLayout {
         const l = [["Performance mode", "Asks Power for Performance while you play. After the game your own choice is back.", ...st("power")],
             s.cpu_notices_split_locks ? ["No kernel brake", "Linux slows some Windows games down on purpose, a protection meant for servers.", ...st("split_lock")]
                                       : ["No kernel brake", "Some newer processors slow certain games down on purpose. Yours does not.", "Not needed", good],
-            gb ? ["Video memory for the game", `When the ${gb} GB are full, other programs make room, not the game.`, ...st("vram")]
+            gb ? ["Video memory for the game", `When the ${gb} GB are full, other programs make room, not the game.${s.calm ? " Linux tidies up its memory after the game." : ""}`, ...st("vram")]
                : ["Video memory for the game", "This graphics card or Linux version can't protect it.", "Not available", dim]]
-        if (s.first) l.push(["Processor time first", "When every core is busy, the game gets three times as much as any other program.", "On", good])
+        if (s.first) l.push(["Processor time first", (s.quiet ? `${s.quiet} open app${s.quiet > 1 ? "s" : ""} only get${s.quiet > 1 ? "" : "s"} what the game leaves. ` : "The game gets three times as much as any other program. ") + "Voice, stream and music don't wait.", "On", good])
         if (s.x3d) l.push(["X3D cache first", "The game runs on the half of the processor with the big cache.", "On", good])
         return l
     }
@@ -99,13 +99,23 @@ ColumnLayout {
     // processor and case fans, when the mainboard lets us
     readonly property var fans: f.fans || { mode: "hot", all: [] }
     readonly property string fanMode: wish.fans ?? fans.mode
+    // older AMD cards only take more power: for them there are no levels
+    readonly property bool levels: t.step_mv !== 0 || t.step_mhz !== 0
+    // what a level is on this card: "-50 mV, +200 MHz"
+    function offsets(level) { return [t.step_mv && `-${level * t.step_mv} mV`, t.step_mhz && `+${level * t.step_mhz} MHz`].filter(x => x).join(", ") || "more power" }
     // The numbers come from the card itself
     readonly property var tuning: {
-        if (!c || !tuned) return []
+        if (!tuned || !c && !t.nvidia) return []
         const l = [], active = t.clocks || t.watts > 0, later = ["After the next restart", wait], ready = ["Ready", good]
         const say = (text, fine) => !t.ready ? later : active ? [text, fine ? good : wait] : ready
-        if (t.crashed_at) l.push(["Last crash with tuning", `At ${t.crashed_at * 10} mV less and ${t.crashed_at * 40} MHz more, the card hung, the PC went off or the crash report named the card. Nothing was changed. If it comes back, go one step down.`,
+        if (t.crashed_at) l.push(["Last crash with tuning", `At level ${t.crashed_at} (${offsets(t.crashed_at)}), the card hung, the PC went off or the crash report named the card. Nothing was changed. If it comes back, go one step down.`,
             t.crashed_at === t.step ? "At this level" : t.crashed_at < t.step ? "At a lower level" : "At a higher level", t.crashed_at <= t.step ? bad : wait])
+        if (t.nvidia) {
+            l.push(["Power limit", !t.watts ? "Goes to the most this card allows." : t.most_w > t.normal_w ? `Normally ${t.normal_w} W, in games up to ${t.most_w} W.` : `${t.normal_w} W is already the most this card allows.`, ...say(`${t.watts} W now`, true)])
+            l.push(["Higher clock", "At the same voltage, so every watt gives more speed.", ...say(`+${t.more_mhz} MHz now`, t.more_mhz > 0 || !t.step)])
+            if (t.memory) l.push(["Faster video memory", "If FPS drop or the picture flickers, turn it off.", ...say(`+${t.memory_mhz} MHz now`, t.memory_mhz > 0)])
+            return l
+        }
         const normal = c.normal || c.cap
         if (normal) l.push(["Power limit", c.most > normal ? `Normally ${normal} W, in games up to ${c.most} W (${Math.round(100 * (c.most - normal) / normal)} % more).` : `${normal} W is already the most this card allows.`, ...say(`${c.cap} W now`, c.cap > normal || c.most <= normal)])
         l.push(t.ready && c.mv === null ? ["Voltage", "This card can't change it.", "Not available", dim] : ["Voltage", "Less voltage leaves more room for higher clocks.", ...say(`${c.mv} mV now`, c.mv < 0)])
@@ -121,11 +131,11 @@ ColumnLayout {
         const maker = { amd: "AMD MODE", nvidia: "NVIDIA MODE", intel: "INTEL MODE" }[f.maker] || ""
         if (!on) return [maker && maker + " OFF", "Turn on the switch below, then your games get everything this PC has.", dim]
         const when = playing ? "On right now: " : "Ready for the next game: "
-        if (f.maker !== "amd") return [maker, when + "performance mode, video memory and processor time for the game" + (fans.all.length ? ", fans" : "") + ".", good]
+        if (f.maker !== "amd" && f.maker !== "nvidia") return [maker, when + "performance mode, video memory and processor time for the game" + (fans.all.length ? ", fans" : "") + ".", good]
         if (t.lact) return [maker, "LACT looks after the card instead of Game Mode.", wait]
         if (!tuned) return [maker, "The overclock is off. Turn it on for more FPS.", wait]
         if (!t.ready) return [maker, "Restart the PC once, then everything is on.", wait]
-        return [maker, when + `overclock level ${t.step} of ${t.most_step}, highest power limit, game clocks, video memory and processor time for the game` + (fans.all.length ? ", fans" : "") + ".", t.crashed_at ? wait : good]
+        return [maker, when + `overclock level ${t.step} of ${t.most_step}, highest power limit, ${f.maker === "amd" ? "game clocks, " : ""}video memory and processor time for the game` + (fans.all.length ? ", fans" : "") + ".", t.crashed_at ? wait : good]
     }
     // ---- the network part (/usr/lib/floppaos/gamenet)
     property bool network: false            // which half of the page is open
@@ -412,7 +422,7 @@ ColumnLayout {
 
         Part {
             title: "Overclock"
-            visible: page.f.amd === true && page.on && page.s.tuning !== undefined
+            visible: (page.f.amd === true || page.f.maker === "nvidia") && page.on && page.s.tuning !== undefined
             lines: page.tuning
             RowLayout {
                 Layout.fillWidth: true
@@ -422,7 +432,7 @@ ColumnLayout {
             }
             Words { Layout.fillWidth: true; visible: !page.tuned; wrapMode: Text.Wrap; color: page.dim
                 text: page.t.lact ? "LACT is installed and looks after the card. Uninstall it in Apps to use this."
-                    : "More power, less voltage and higher clocks while a game runs. The chip stays under 90 °C." }
+                    : (page.t.nvidia ? "More power and higher clocks" : "More power, less voltage and higher clocks") + " while a game runs. The chip stays under 90 °C." }
             Words { Layout.fillWidth: true; visible: page.tuned && !page.t.ready; wrapMode: Text.Wrap; color: page.wait; font.weight: Font.DemiBold
                 text: page.service.working ? "Getting it ready. This can take a minute, only this once." : "Restart the PC once, then everything is on." }
             ColumnLayout {
@@ -431,14 +441,16 @@ ColumnLayout {
                 spacing: page.u * 0.5
                 readonly property int over: page.tuned ? page.t.step - page.t.full_step : 0
                 ColumnLayout {
+                    visible: page.levels
                     spacing: 0
                     Layout.fillWidth: true
                     Words { font.pixelSize: page.u * 1.5; font.weight: Font.Bold; color: parent.parent.over > 0 ? page.wait : page.good
                         text: page.tuned ? `Level ${page.t.step} of ${page.t.most_step}` : "" }
                     Words { Layout.fillWidth: true; elide: Text.ElideRight; color: page.ink; font.weight: Font.DemiBold
-                        text: page.tuned ? (parent.parent.over === 0 ? "Recommended: " : parent.parent.over > 0 ? "Faster, less safe: " : "Slower, safer: ") + `-${page.t.step * 10} mV, +${page.t.step * 40} MHz` : "" }
+                        text: page.tuned ? (parent.parent.over === 0 ? "Recommended: " : parent.parent.over > 0 ? "Faster, less safe: " : "Slower, safer: ") + page.offsets(page.t.step) : "" }
                 }
                 RowLayout {                                       // the steps: green up to what most cards run with, yellow above. A click goes there
+                    visible: page.levels
                     Layout.fillWidth: true
                     spacing: 3
                     Repeater {
@@ -452,13 +464,16 @@ ColumnLayout {
                             onClicked: page.service.act("tune level " + (index + 1))
                             background: Rectangle {
                                 radius: 4
-                                color: stage.index >= page.t.step ? Qt.alpha(page.ink, stage.hovered ? 0.25 : 0.1) : Qt.alpha(stage.index < page.t.full_step ? page.good : page.wait, stage.hovered ? 0.8 : 1)
+                                // red: from here on the card has crashed
+                                color: page.t.crashed_at > 0 && stage.index + 1 >= page.t.crashed_at ? Qt.alpha(page.bad, stage.index < page.t.step ? 1 : stage.hovered ? 0.5 : 0.3)
+                                    : stage.index >= page.t.step ? Qt.alpha(page.ink, stage.hovered ? 0.25 : 0.1) : Qt.alpha(stage.index < page.t.full_step ? page.good : page.wait, stage.hovered ? 0.8 : 1)
                             }
                         }
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: page.levels
                     spacing: page.u * 0.4
                     Pick { text: "One step less"; enabled: page.tuned && page.t.step > 0; onClicked: page.service.act("tune level " + (page.t.step - 1)) }
                     Pick { text: "Recommended"; on: page.t.step === page.t.full_step; onClicked: page.service.act("tune level " + page.t.full_step) }
@@ -467,7 +482,7 @@ ColumnLayout {
                 QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Faster video memory (try it)"; checked: page.t.memory === true
                     onClicked: { page.service.act(page.t.memory === true ? "tune memory off" : "tune memory on"); checked = Qt.binding(() => page.t.memory === true) } }
                 Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.playing ? page.wait : page.dim
-                    text: page.playing ? "Changes count from the next game on." : "Only while a game runs, under 90 °C, and never weaker by itself. More to the right is faster, until games crash: every card is different. Go up one step at a time." }
+                    text: page.playing ? "Changes count from the next game on." : !page.levels ? "Only while a game runs, under 90 °C, and never weaker by itself. This card takes more power, but no other clock or voltage." : "Only while a game runs, under 90 °C, and never weaker by itself. More to the right is faster, until games crash: every card is different. Go up one step at a time." }
             }
             RowLayout {
                 Layout.fillWidth: true

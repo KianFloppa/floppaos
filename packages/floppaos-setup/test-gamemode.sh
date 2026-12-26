@@ -13,6 +13,9 @@ printf 'flags\t\t: fpu bus_lock_detect sse\n' > "$R/proc/cpuinfo"; echo "$card 8
 p=""; echo "cpu memory" > "$C/cgroup.subtree_control"
 IFS=/; for d in ${S#/}; do p="$p/$d"; echo "cpu memory" > "$C$p/cgroup.subtree_control"; echo "$card 0" > "$C$p/dmem.low"; done; unset IFS; echo 100 > "$C$S/cpu.weight"
 echo steam > "$R/proc/10/comm"
+O="${S%/*}/app-browser@2.service" V="${S%/*}/app-discord@3.service" BG="${G%/*}/background.slice"; for x in "$O:21:chrome" "$V:22:Discord" "$BG:23:baloo_file"; do IFS=: read -r g p n <<< "$x"; mkdir -p "$C$g" "$R/proc/$p"; echo 100 > "$C$g/cpu.weight"; echo 0 > "$C$g/cpu.idle"; echo "$p" > "$C$g/cgroup.procs"; echo "$n" > "$R/proc/$p/comm"; done
+idle() { echo "$(cat "$C$O/cpu.idle") $(cat "$C$V/cpu.idle") $(cat "$C$BG/cpu.idle")"; }; mkdir -p "$R/proc/sys/vm" "$R/sys/kernel/mm/transparent_hugepage"; echo 20 > "$R/proc/sys/vm/compaction_proactiveness"; echo 15000 > "$R/proc/sys/vm/watermark_boost_factor"; echo 1 > "$R/proc/sys/kernel/nmi_watchdog"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"; echo "MemTotal: 32000000 kB" > "$R/proc/meminfo"
+mem() { echo "$(cat "$R/proc/sys/vm/compaction_proactiveness") $(cat "$R/proc/sys/vm/watermark_boost_factor") $(cat "$R/proc/sys/kernel/nmi_watchdog") $(cat "$R/sys/kernel/mm/transparent_hugepage/enabled")"; }
 B="$R/sys/class/hwmon/hwmon4"; mkdir -p "$B"; echo nct6799 > "$B/name"; for n in 1 2 3; do echo 900 > "$B/fan${n}_input"; echo 9$n > "$B/pwm$n"; echo 5 > "$B/pwm${n}_enable"; done; echo 0 > "$B/fan3_input"
 fans() { local f; for f in pwm1 pwm1_enable pwm2 pwm2_enable pwm3; do echo -n "$(cat "$B/$f") "; done; }
 D="$R/sys/class/drm/card1/device"; mkdir -p "$D/hwmon/hwmon3" "$R/sys/class/hwmon/hwmon1"; echo 8573157376 > "$D/mem_info_vram_total"; echo 61 > "$D/gpu_busy_percent"
@@ -42,12 +45,15 @@ is "game: split lock, x3d" "$(split) $(x3d)" "0 cache"
 is "game: its video memory is protected" "$(low)" "$card 8573157376"
 is "game: the processor has 91 degrees, all fans that turn go up" "$(fans)" "255 1 255 1 93 "
 is "game: processor time" "$(cat "$C$S/cpu.weight")" 300
+is "game: browser and background step back, voice does not" "$(idle)" "1 0 1"
+is "game: memory is left alone" "$(mem)" "0 0 0 always"
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
 sleep 6.5
 python3 -c "import json,sys; d=json.loads(sys.argv[1])['last']; assert (d['gpu'],d['gpu_hot'],d['cpu_hot'])==(61,68,91),d" "$("$T/gm" status)"; echo "ok load and heat during the game"
 rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd") $(cat "$C$S/cpu.weight")" "1 frequency $card 0 1 100"
+is "game over: nobody steps back any more" "$(idle)" "0 0 0"; is "game over: memory as before" "$(mem)" "20 15000 1 madvise"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"
 is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 "$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6
 echo 88000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.6; is "hot: up" "$(fans)" "255 1 255 1 93 "; echo 70000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.8; is "cool for a moment: they stay" "$(fans)" "255 1 255 1 93 "; sleep 1.6; is "cool for longer: back" "$(fans)" "91 5 92 5 93 "; is "the page sees them" "$("$T/gm" page | grep -o '"fans":{[^}]*}')" '"fans":{"mode":"hot","all":[[900,35],[900,36]],"hot":86}'; rm -r "$R/proc/79"; sleep 0.8
@@ -83,7 +89,7 @@ mkdir -p "$R/h/.local/share/Steam"; ln -s "$R/s/steamapps" "$R/h/.local/share/St
 echo 0x7590 > "$D/device"; echo 0xc0 > "$D/revision"; mkdir -p "$R/usr/share/libdrm"; printf '1.0.0\n7590,\tC1,\tAMD Radeon Other\n7590,\tC0,\tAMD Radeon RX 9060 XT\n' > "$R/usr/share/libdrm/amdgpu.ids"
 is "the card has a name" "$("$T/gm" page | grep -o '"maker":"[a-z]*","name":"[^"]*"')" '"maker":"amd","name":"AMD Radeon RX 9060 XT"'
 is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 7"
-"$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 12
+"$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 7
 "$T/gm" tune level 5; "$T/gm" tune memory off; "$T/gm" tune level x && exit 1; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"
 game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 5; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: written down, still full speed" "$(cat "$L") $(noted) $(cap)" "5 5 160000000"
 echo find > "$R/etc/floppaos/gpu-tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"next_mv":[0-9]*' | tr '\n' ' ')" '"mode":"power" "next_mv":50 '
@@ -98,9 +104,24 @@ int nvmlDeviceGetUtilizationRates(void *d, unsigned *u) { u[0] = 77; u[1] = 40; 
 int nvmlDeviceGetTemperature(void *d, unsigned k, unsigned *t) { *t = 66; return ok(d) || k; }
 int nvmlDeviceGetClockInfo(void *d, unsigned k, unsigned *c) { *c = 2500; return ok(d) || k; }
 int nvmlDeviceGetPowerUsage(void *d, unsigned *p) { *p = 140500; return ok(d); }
+#include <stdio.h>
+#include <stdlib.h>
+/* what is set goes into a file, as a card keeps it over the end of the program */
+static void state(int *v, int put) { FILE *f = fopen(getenv("NV"), put ? "w" : "r"); if (!f) return; if (put) fprintf(f, "%d %d %d\n", v[0], v[1], v[2]); else if (fscanf(f, "%d %d %d", v, v + 1, v + 2) != 3) v[0] = -1; fclose(f); }
+struct o { unsigned version, type, pstate; int mhz, min, max; };
+int nvmlDeviceGetPowerManagementLimit(void *d, unsigned *p) { int v[3]; state(v, 0); *p = v[0]; return ok(d); }
+int nvmlDeviceGetPowerManagementLimitConstraints(void *d, unsigned *a, unsigned *b) { *a = 100000; *b = 170000; return ok(d); }
+int nvmlDeviceSetPowerManagementLimit(void *d, unsigned p) { int v[3]; if (p > 170000) return 2; state(v, 0); v[0] = p; state(v, 1); return ok(d); }
+int nvmlDeviceGetClockOffsets(void *d, struct o *o) { int v[3]; if (o->version != 0x1000018 || o->pstate) return 25; state(v, 0); o->mhz = v[o->type ? 2 : 1]; o->min = -1000; o->max = 1000; return ok(d); }
+int nvmlDeviceSetClockOffsets(void *d, struct o *o) { int v[3]; if (o->version != 0x1000018 || o->pstate || o->mhz > 1000) return 25; state(v, 0); v[o->type ? 2 : 1] = o->mhz; state(v, 1); return ok(d); }
 C
 gcc -shared -fPIC -o "$T/nvml.so" "$T/nvml.c"; mkdir -p "$R/sys/module/nvidia"; rm -rf "$R/proc/78"
-FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; game 90 9000; sleep 8
+export NV="$T/nv"; echo "115000 0 0" > "$NV"; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; game 90 9000; sleep 8
 is "NVIDIA: load, heat, clock and power during the game" "$("$T/gm" status | grep -o '"last":{[^}]*}' | grep -oE '"(gpu|gpu_hot|mhz|watts)":[0-9]*' | tr '\n' ' ')" '"gpu":77 "gpu_hot":66 "mhz":2500 "watts":140 '
+rm -r "$R/proc/90"; sleep 1; nv() { cat "$NV"; }; is "NVIDIA: the overclock is off by itself" "$(nv)" "115000 0 0"
+"$T/gm" tune power; "$T/gm" tune level 5; is "NVIDIA: the service gets the right for it, no restart needed" "$(tail -1 "$R/etc/systemd/system/floppaos-gamemode.service.d/nvidia.conf") $("$T/gm" status | grep -c '"ready":true')" "CapabilityBoundingSet=CAP_SYS_ADMIN 1"
+game 92 9200; sleep 1.2; is "NVIDIA: all the power and 100 MHz more" "$(nv) $(said 'step_mv|step_mhz|normal_w|most_w|more_mhz')" "170000 100 0 0 20 115 170 100 "; rm -r "$R/proc/92"; sleep 1; is "NVIDIA: as before after the game" "$(nv)" "115000 0 0"
+"$T/gm" tune memory on; "$T/gm" tune level 7; game 93 9300; sleep 1.2; is "NVIDIA: the highest level, faster memory" "$(nv)" "170000 140 600"; kill -9 $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" restore; is "NVIDIA: the service was killed, all back" "$(nv)" "115000 0 0"; rm -r "$R/proc/93"
+"$T/gm" tune memory off; "$T/gm" tune off; mkdir "$R/proc/90"; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1
 kill $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML=/none "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; rm -r "$R/proc/90"; game 91 9100; sleep 1.2; is "NVIDIA without its library: Game Mode works all the same" "$(split)" 0
 kill $gm

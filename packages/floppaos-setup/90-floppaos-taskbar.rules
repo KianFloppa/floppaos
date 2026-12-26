@@ -1,0 +1,2 @@
+# After a crash and reset of the graphics card the taskbar often stays frozen: restart it (taskbar.rs looks if it was the card)
+ACTION=="add", SUBSYSTEM=="devcoredump", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="floppaos-taskbar-reset.service"
