@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Power
+Comment=Screen, sleep and power button
+Exec=floppaos-power
+Icon=floppaos-power
+Terminal=false
+Categories=System;Settings;
+Keywords=power;sleep;suspend;standby;screen;battery;energy;lid;dim;performance;

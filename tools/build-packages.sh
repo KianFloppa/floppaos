@@ -54,11 +54,12 @@ for dir in "${ROOT}"/packages/*/; do
     continue
   fi
   echo "::group::${name}"
-  if [ "${name}" = floppaos-mouse ]; then
+  if [ "${name}" = floppaos-mouse ] || [ "${name}" = floppaos-settings ]; then
     # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
     # the other packages still publish and PCs keep KDE's own Mouse page.
     # Kept until the folder or KDE's version changes: compiling it takes a minute.
-    key="$(fingerprint "${name}")-$(pacman -Si plasma-desktop | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
+    kde=plasma-desktop; [ "${name}" = floppaos-mouse ] || kde=systemsettings
+    key="$(fingerprint "${name}")-$(pacman -Si "${kde}" | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
     kept="${CACHE:+${CACHE}/${name}-${key}}"
     if [ -n "${kept}" ] && compgen -G "${kept}/*.pkg.tar.zst" >/dev/null; then
       echo "${name}: using the kept build (${key})"
@@ -67,7 +68,7 @@ for dir in "${ROOT}"/packages/*/; do
       copy_packages "${dir}" "${OUT}"
       keep_build
     else
-      echo "::warning::floppaos-mouse did not build"
+      echo "::warning::${name} did not build"
     fi
   elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite ]]; then
     (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm)

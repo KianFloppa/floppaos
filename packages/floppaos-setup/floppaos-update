@@ -33,7 +33,7 @@ def version():
 
 
 SYSTEM = "FloppaOS system"
-NAMES = {"floppaos-files": "Floppa Files", "floppaos-task-manager": "Task Manager", "floppaos-mouse": "Mouse settings", "floppaos-look": "Taskbar and look",
+NAMES = {"floppaos-files": "Floppa Files", "floppaos-task-manager": "Task Manager", "floppaos-mouse": "Mouse settings", "floppaos-settings": "System Settings", "floppaos-look": "Taskbar and look",
          "floppaos-theme-parts": "Taskbar and look", "floppaos-shot": "Floppa Shot", "floppaos-notepad": "Floppad",
          "floppaos-media": "Floppa Media", "floppaos-launcher": "Floppa Launcher", "floppaos-chat": "FloppaChat",
          "floppaos-streamchat": "Floppa StreamChat", "floppaos-finals-data": "FINALS DATA", "floppa-studio": "Floppa Studio",

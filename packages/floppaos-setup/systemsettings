@@ -8,4 +8,9 @@ if [ -z "$QT_SCALE_FACTOR" ]; then
     break
   done
 fi
+# FloppaOS's own (package floppaos-settings); KDE's if it is not there, or misses a library in the middle of an update
+own=/usr/lib/floppaos/settings/systemsettings
+if [ -x "$own" ] && ! ldd "$own" 2>/dev/null | grep -q "not found"; then
+  exec "$own" "$@"
+fi
 exec /usr/bin/systemsettings "$@"

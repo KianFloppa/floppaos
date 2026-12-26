@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Power: the sign on every power button. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <path d="M22.500 20.500a17 17 0 1 0 19 0" fill="none" stroke="url(#o)" stroke-width="5.500" stroke-linecap="round"/>
+  <path d="M32 13v18" stroke="#ff9a35" stroke-width="5.500" stroke-linecap="round"/>
+</svg>

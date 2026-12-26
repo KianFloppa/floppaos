@@ -56,6 +56,7 @@ floppaos-files
 floppaos-launcher
 floppaos-chat
 floppaos-mouse
+floppaos-settings
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD
 floppaos-no-online-accounts
