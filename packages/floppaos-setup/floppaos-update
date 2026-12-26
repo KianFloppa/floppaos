@@ -305,7 +305,10 @@ class Window(QWidget):
             wait = RESTART.exists()
             detail = f"<b>New in {html.escape(now)}</b><ul>{fresh}</ul>" if fresh else ""
             if not wait and re.search(r"^upgrading floppaos-(look|theme-parts)\.\.\.", self.new_log(), re.M):
-                detail += "<p>The start menu and the desktop show their changes after you sign in again.</p>"
+                # the desktop and the start menu go on running in their old version until they are started again; open
+                # windows are not part of them and stay
+                QProcess.startDetached("systemctl", ["--user", "try-restart", "plasma-plasmashell.service"])
+                detail += "<p>The desktop and the start menu were loaded again and show their changes now.</p>"
             self.state("Done. Restart the PC to finish." if wait else "Done. No restart needed.", detail, restart=wait)
         elif code in (126, 127) and not self.new_log():
             self.state("Nothing was changed.", out.strip() or "The password was not accepted.", update=True)

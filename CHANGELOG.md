@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.10 (2026-12-26)
+
+- "Update FloppaOS" loads the desktop and the start menu again by itself when they changed. Before, their changes only showed after signing in again.
+- Dual Boot 0.1.16 (Windows app): when Windows gives up while making its drive smaller ("There are not enough resources to complete the operation", report YPCBZW), it goes on in smaller steps, moves the file list, puts the free space together, and gives the drive its old size back if nothing helps. It also stays away from the last tenth of what Windows promises, and the report lists what was tried.
+
 ## 0.6.9 (2026-12-26)
 
 - Power is a page inside the System Settings window now (`packages/floppaos-settings/power`, C++ and QML), not a program of its own. It opens in about 25 ms instead of 110 and needs 5 MB instead of 61 (measured in the cloud).

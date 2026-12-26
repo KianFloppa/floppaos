@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.10
+Changes to the desktop and the start menu show right after an update, without signing in again
 0.6.9
 Power opens inside System Settings now, uses the whole width and is there at once
 0.6.8
