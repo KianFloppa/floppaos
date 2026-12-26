@@ -7,8 +7,7 @@ pkgdesc="FINALS DATA: THE FINALS ranks and leaderboards"
 arch=('x86_64')
 license=('MIT')
 depends=('floppaos-setup' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'dbus' 'curl'
-         'pipewire-audio' 'gst-plugins-good'  # its sounds, and the music page
-         'tesseract' 'tesseract-data-eng')  # lobby ranks: reads the names on the scoreboard
+         'pipewire-audio' 'gst-plugins-good')  # its sounds, and the music page
 options=('!strip' '!debug')
 source=("info.json::https://thefinals-data.pages.dev/app/version.json")
 sha256sums=('SKIP')

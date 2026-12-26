@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.8
+Files: search by kind, size and date or inside files, and a preview with Alt+P
+FINALS DATA: lobby ranks read far more names with its own text reader
 0.6.7
 System Settings is our own app now: own icon, no Help button that leads to other websites
 New Power page: Always ready, Normal or Save power with one click

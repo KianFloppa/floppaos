@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.8 (2026-12-26)
+
+- Floppa Files 0.1.7: search by kind, size and date and inside text and Office files; preview of the selected file with Alt+P.
+- FINALS DATA 1.9.0: its own text reader for lobby ranks, so `tesseract` is not a dependency any more.
+
 ## 0.6.7 (2026-12-26)
 
 - System Settings is our own program now (new package `floppaos-settings`): built from KDE's source with our name, icon and start page, without the Help button and without links to other projects' websites. KDE's own stays installed and starts by itself when ours can't.
