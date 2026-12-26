@@ -38,6 +38,10 @@ fn compose(pc: &Pc, problem: &str, windows: &str) -> String {
             d.free / GIB, d.size.saturating_sub(d.min) / GIB, yes(d.healthy), yes(d.locked),
             if d.blocked_by.is_empty() { "nothing named" } else { &d.blocked_by }, if d.min_error.is_empty() { String::new() } else { format!(", error: {}", d.min_error) });
     }
+    let notes = crate::shrink::notes();
+    if !notes.is_empty() {
+        t += &format!("What was tried:\n{notes}");
+    }
     let mut t = without_names(&t);
     let mut end = t.len().min(8000);
     while !t.is_char_boundary(end) {

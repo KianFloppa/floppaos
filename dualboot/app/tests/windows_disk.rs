@@ -1,7 +1,7 @@
 //! The real thing on a real Windows, on a virtual disk made by .github/workflows/dualboot-app.yml:
 //! download, shrink, partition, copy, clean up, remove. Needs admin rights and FLOPPA_TEST_DISK=<disk number>.
 #![cfg(windows)]
-use dualboot::{check, disk, efi, mft, pagefile, report, steps, GIB, MIB};
+use dualboot::{check, disk, efi, mft, pagefile, report, shrink, steps, GIB, MIB};
 use std::path::Path;
 
 fn hash(file: &str) -> String {
@@ -52,6 +52,29 @@ fn file_list_in_the_way() {
     assert!(moved > 0 && steps::max_root(&free) > 0 && free.min < stuck.min / 2);
     // Nothing left to move: says so instead of pretending
     assert!(steps::move_file_list(&free).is_err());
+    assert_eq!(hash("T:\\data.bin"), before);
+    no_errors("T");
+}
+
+/// More than Windows can do: it tries in steps, gives up, and the drive has its old size and all its files.
+#[test]
+#[ignore]
+fn gives_the_old_size_back() {
+    let n: u32 = std::env::var("FLOPPA_TEST_DISK").expect("FLOPPA_TEST_DISK").parse().unwrap();
+    let before = hash("T:\\data.bin");
+    mft::move_to_end("T").unwrap(); // the file list is in the way, as on the PC of report YPCBZW
+    let d = disk::probe(Some(n)).unwrap().drives.into_iter().find(|d| d.letter == "T").unwrap();
+    println!("{d:#?}");
+    let e = shrink::shrink(&d, 20 * MIB, &|a, p| println!("{a} {p}")).unwrap_err();
+    println!("{e:#}\n{}", shrink::notes());
+    assert!(format!("{e:#}").contains("old size again") && !shrink::notes().is_empty());
+    assert_eq!(disk::size_of(n, &d.guid).unwrap(), d.size);
+    // the same drive, 60 GB smaller: gets there by moving the file list
+    let to = d.size - 60 * GIB;
+    shrink::shrink(&d, to, &|a, p| println!("{a} {p}")).unwrap();
+    println!("{}", shrink::notes());
+    assert_eq!(disk::size_of(n, &d.guid).unwrap(), to);
+    disk::grow(n, &d.guid, d.size).unwrap();
     assert_eq!(hash("T:\\data.bin"), before);
     no_errors("T");
 }

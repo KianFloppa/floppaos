@@ -11,6 +11,7 @@ pub mod pagefile;
 pub mod payload;
 pub mod progress;
 pub mod report;
+pub mod shrink;
 pub mod steps;
 pub mod update;
 

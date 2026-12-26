@@ -51,6 +51,8 @@ pub fn max_root(d: &Drive) -> u64 {
     }
     let can_shrink = d.size.saturating_sub(d.min);
     let spare = d.free.saturating_sub(KEEP_FREE);
+    // Windows promises more than it can do close to its limit (report YPCBZW)
+    let can_shrink = can_shrink - (can_shrink / 10).min(20 * GIB);
     let max = can_shrink.min(spare).saturating_sub(LIVE + 4 * MIB) / GIB * GIB;
     if max >= MIN_ROOT { max } else { 0 }
 }
@@ -196,7 +198,13 @@ pub fn prepare(dir: &Path, d: &Drive, esp: &str, root: u64, pause: Vec<String>, 
     for letter in &pause {
         disk::pause_bitlocker(letter).context("BitLocker could not be paused")?;
     }
-    disk::resize(d.disk, &d.guid, d.size, plan.win_size).context("Windows could not make the drive smaller")?;
+    if let Err(e) = crate::shrink::shrink(d, plan.win_size, say) {
+        // The drive has its old size: nothing is left to undo, so the next try starts fresh
+        if disk::size_of(d.disk, &d.guid).is_ok_and(|n| n == d.size) && resume_bitlocker(dir, &mut s).is_ok() {
+            forget(dir)?;
+        }
+        return Err(e);
+    }
 
     say("Making the FloppaOS partition", 0.3);
     s.live = Some(disk::create(d.disk, plan.live_offset, LIVE, disk::BASIC_TYPE)?);
