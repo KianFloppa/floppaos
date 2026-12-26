@@ -26,8 +26,8 @@ ColumnLayout {
     property alias cfg_Pause: pause.checked
     spacing: Kirigami.Units.largeSpacing
 
-    readonly property var example: [[cpu, "Processor", "24 %", 0.24], [gpu, "Graphics", "61 %", 0.61], [ram, "Memory", "12.6 GB", 0.4], [vram, "Video memory", "5.1 GB", 0.32],
-        [cpuTemp, "Processor heat", "48 °C", 0.33], [gpuTemp, "Graphics heat", "57 °C", 0.46], [net, "Download", "3.2 MB/s", 0.13]]
+    readonly property var example: [[cpu, "CPU", "24 %", 0.24], [gpu, "GPU", "61 %", 0.61], [ram, "RAM", "12.6 GB", 0.4], [vram, "VRAM", "5.1 GB", 0.32],
+        [cpuTemp, "CPU temp", "48 °C", 0.33], [gpuTemp, "GPU temp", "57 °C", 0.46], [net, "Down", "3.2 MB/s", 0.13], [net, "Up", "240 KB/s", 0.05]]
         .filter(n => n[0].checked).map(n => ({ label: n[1], text: n[2], part: n[3] }))
 
     GridLayout {
@@ -57,7 +57,7 @@ ColumnLayout {
                         brightness: 0.45 + root.cfg_Brightness / 100 * 0.5
                         showTime: timeBox.checked
                         showDate: dateBox.checked
-                        numbers: root.example
+                        numbers: root.example.slice(0, 4)
                     }
                     Rectangle {
                         width: parent.width
@@ -133,13 +133,13 @@ ColumnLayout {
             columnSpacing: Kirigami.Units.gridUnit * 1.5
             QQC2.CheckBox { id: timeBox; text: "Time" }
             QQC2.CheckBox { id: dateBox; text: "Date" }
-            QQC2.CheckBox { id: cpu; text: "Processor" }
-            QQC2.CheckBox { id: cpuTemp; text: "Processor heat" }
-            QQC2.CheckBox { id: gpu; text: "Graphics" }
-            QQC2.CheckBox { id: gpuTemp; text: "Graphics heat" }
-            QQC2.CheckBox { id: ram; text: "Memory" }
-            QQC2.CheckBox { id: vram; text: "Video memory" }
-            QQC2.CheckBox { id: net; text: "Download" }
+            QQC2.CheckBox { id: cpu; text: "CPU" }
+            QQC2.CheckBox { id: cpuTemp; text: "CPU temperature" }
+            QQC2.CheckBox { id: gpu; text: "GPU" }
+            QQC2.CheckBox { id: gpuTemp; text: "GPU temperature" }
+            QQC2.CheckBox { id: ram; text: "RAM" }
+            QQC2.CheckBox { id: vram; text: "VRAM (graphics memory)" }
+            QQC2.CheckBox { id: net; text: "Internet, down and up" }
         }
 
         Item { Kirigami.FormData.isSection: true }

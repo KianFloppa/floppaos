@@ -64,7 +64,8 @@ for dir in "${ROOT}"/packages/*/; do
     if [ -n "${kept}" ] && compgen -G "${kept}/*.pkg.tar.zst" >/dev/null; then
       echo "${name}: using the kept build (${key})"
       copy_packages "${kept}" "${OUT}"
-    elif (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm); then
+    elif { [ "${name}" = floppaos-mouse ] || pacman -S --needed --noconfirm systemsettings git cmake extra-cmake-modules python >/dev/null; } &&
+      (cd "${dir}" && deps=--syncdeps; [ "${name}" = floppaos-mouse ] || deps=--nodeps; sudo -u builder makepkg --force "${deps}" --noconfirm); then
       copy_packages "${dir}" "${OUT}"
       keep_build
     else

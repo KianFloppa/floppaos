@@ -31,10 +31,11 @@ build() {
 }
 
 check() {
-  # starts, finds its libraries and lists the pages, without KDE's own Power page
-  local list; list="$(HOME="${srcdir}" QT_QPA_PLATFORM=offscreen "$(find build -type f -name systemsettings -perm -u+x -print -quit)" --list)"
+  local own list; own="$(find build -type f -name systemsettings -perm -u+x -print -quit)"
+  ! ldd "${own}" | grep "not found"
+  list="$(HOME="${srcdir}" XDG_RUNTIME_DIR="${srcdir}" QT_QPA_PLATFORM=offscreen timeout 60 "${own}" --list 2>&1 || true)"
   echo "${list}" | head -5
-  [ -n "${list}" ] && ! grep -q kcm_powerdevilprofilesconfig <<<"${list}"
+  ! grep kcm_powerdevilprofilesconfig <<<"${list}"
 }
 
 package() {

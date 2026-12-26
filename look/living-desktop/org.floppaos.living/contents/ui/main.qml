@@ -61,7 +61,10 @@ WallpaperItem {
     Reading { id: gpu2; sensorId: "gpu/gpu2/temperature"; wanted: root.cfg.ShowGpuTemp }
     Reading { id: ram; sensorId: "memory/physical/used"; wanted: root.cfg.ShowRam }
     Reading { id: ramAll; sensorId: "memory/physical/total"; wanted: root.cfg.ShowRam }
-    Reading { id: net; sensorId: "network/all/download"; wanted: root.cfg.ShowNet }
+    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet; updateRateLimit: 1000 }
+    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet; updateRateLimit: 1000 }
+    Rate { id: down; sensor: downAll; running: downAll.enabled }
+    Rate { id: up; sensor: upAll; running: upAll.enabled }
 
     readonly property var numbers: {
         const list = [], add = (wanted, sensor, label, text, part) => {
@@ -70,13 +73,15 @@ WallpaperItem {
         const percent = v => Math.round(v) + " %", degrees = v => Math.round(v) + " °C", gb = v => (v / 1073741824).toFixed(1) + " GB"
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
-        add(cfg.ShowCpu, cpu, "Processor", percent, v => v / 100)
-        add(cfg.ShowGpu, gpu, "Graphics", percent, v => v / 100)
-        add(cfg.ShowRam, ram, "Memory", gb, v => ramAll.ready ? v / Number(ramAll.value) : 0)
-        add(cfg.ShowVram, vram, "Video memory", gb, v => vramAll.ready ? v / Number(vramAll.value) : 0)
-        add(cfg.ShowCpuTemp, Number(cpuTemp.value) > 0 ? cpuTemp : null, "Processor heat", degrees, warm)
-        add(cfg.ShowGpuTemp, card, "Graphics heat", degrees, warm)
-        add(cfg.ShowNet, net, "Download", v => (v / 1000000).toFixed(1) + " MB/s", v => v / 25000000)
+        add(cfg.ShowCpu, cpu, "CPU", percent, v => v / 100)
+        add(cfg.ShowGpu, gpu, "GPU", percent, v => v / 100)
+        add(cfg.ShowRam, ram, "RAM", gb, v => ramAll.ready ? v / Number(ramAll.value) : 0)
+        add(cfg.ShowVram, vram, "VRAM", gb, v => vramAll.ready ? v / Number(vramAll.value) : 0)
+        add(cfg.ShowCpuTemp, Number(cpuTemp.value) > 0 ? cpuTemp : null, "CPU temp", degrees, warm)
+        add(cfg.ShowGpuTemp, card, "GPU temp", degrees, warm)
+        const speed = v => v < 1000000 ? Math.round(v / 1000) + " KB/s" : (v / 1000000).toFixed(1) + " MB/s"
+        add(cfg.ShowNet, down, "Down", speed, v => v / 25000000)
+        add(cfg.ShowNet, up, "Up", speed, v => v / 5000000)
         return list
     }
 

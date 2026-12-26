@@ -6,7 +6,7 @@ Flow {
     property var list: []           // [{label, text, part}]
     property bool bars: true
     property real unit: 14          // size of the letters
-    property real columnWidth: unit * 13
+    property real columnWidth: unit * 10
     property color accent
     property color ink
     property color dim
