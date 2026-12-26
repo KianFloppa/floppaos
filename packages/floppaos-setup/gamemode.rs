@@ -810,6 +810,107 @@ fn set_tuning(what: &str) -> Res<()> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- the fans on the mainboard (processor and case)
+//
+// The BIOS keeps control of them. All this does is to turn them up while a game runs: to the top when the processor gets close
+// to the heat at which it slows itself down (95 degrees on most), or all the time when the user wants that. Never down: a fan
+// is only given back to the BIOS. After a hard crash the BIOS takes over at the next start of the PC anyway.
+
+const FANS: &str = "/etc/floppaos/fans";
+const CPU_HOT: u64 = 86;
+const CPU_COOL: u64 = 78;
+/// How many looks (4 seconds each) it has to stay cool, so the fans don't go up and down all the time
+const COOL_LOOKS: u32 = 8;
+
+/// "hot": when the processor gets hot, "full": all the time in games, "bios": never
+fn fans_mode() -> &'static str {
+    match read(FANS).unwrap_or_default().trim() {
+        "full" => "full",
+        "bios" => "bios",
+        _ => "hot",
+    }
+}
+
+/// Fans that turn and that the mainboard lets us set: (folder and number, turns a minute, 0 to 255)
+fn board_fans() -> Vec<(String, u64, u64)> {
+    let mut out = vec![];
+    for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
+        let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
+        if !read(&format!("{dir}/name")).is_some_and(|n| n.starts_with("nct6") || n.starts_with("it8")) {
+            continue;
+        }
+        for n in 1..=8 {
+            if let (Some(rpm @ 1..), Some(pwm), Some(_)) = (num(&format!("{dir}/fan{n}_input")), num(&format!("{dir}/pwm{n}")), num(&format!("{dir}/pwm{n}_enable"))) {
+                out.push((format!("{dir}/pwm{n}"), rpm, pwm));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+#[derive(Default)]
+struct Fans {
+    /// what the BIOS had: (file, 0 to 255, its mode)
+    ours: Vec<(String, String, String)>,
+    cool: u32,
+}
+
+impl Fans {
+    /// Should they be at the top now?
+    fn want(&mut self, mode: &str, heat: u64) -> bool {
+        match mode {
+            "full" => true,
+            "bios" => false,
+            _ if heat >= CPU_HOT => {
+                self.cool = 0;
+                true
+            }
+            _ if self.ours.is_empty() => false,
+            _ => {
+                self.cool = if heat > 0 && heat < CPU_COOL { self.cool + 1 } else { 0 };
+                self.cool < COOL_LOOKS
+            }
+        }
+    }
+    /// True when something changed
+    fn look(&mut self, heat: u64) -> bool {
+        let want = self.want(fans_mode(), heat);
+        if want == !self.ours.is_empty() {
+            return false;
+        }
+        if !want {
+            for (file, pwm, mode) in self.ours.drain(..) {
+                let _ = fs::write(at(&file), pwm);
+                let _ = fs::write(at(&format!("{file}_enable")), mode);
+            }
+            self.cool = 0;
+            println!("fans: back to the BIOS");
+            return true;
+        }
+        for (file, _, _) in board_fans() {
+            let enable = format!("{file}_enable");
+            let (Some(pwm), Some(mode)) = (read(&file), read(&enable)) else { continue };
+            let (pwm, mode) = (pwm.trim().to_string(), mode.trim().to_string());
+            // noted first, so they also go back when this service ends; put back from the last to the first
+            if change(&enable, "1", &mode) && change(&file, "255", &pwm) {
+                self.ours.push((file, pwm, mode));
+            } else {
+                let _ = fs::write(at(&enable), &mode);
+            }
+        }
+        if !self.ours.is_empty() {
+            println!("fans: {} at the top, the processor has {heat} degrees", self.ours.len());
+        }
+        !self.ours.is_empty()
+    }
+}
+
+fn fans_text() -> String {
+    let all: Vec<String> = board_fans().iter().map(|(_, rpm, pwm)| format!("[{rpm},{}]", pwm * 100 / 255)).collect();
+    format!("{{\"mode\":\"{}\",\"all\":[{}],\"hot\":{CPU_HOT}}}", fans_mode(), all.join(","))
+}
+
 // ---------------------------------------------------------------- how busy and how hot, while a game runs
 
 /// NVIDIA's library for the card's numbers (NVML). It comes with the driver, so it is only looked for while a game runs.
@@ -999,6 +1100,16 @@ fn last_crash() -> Option<(String, u64, bool)> {
     Some((game, time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs(), card_in_report(&String::from_utf8_lossy(&text))))
 }
 
+fn cpu_heat() -> u64 {
+    for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
+        let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
+        if read(&format!("{dir}/name")).is_some_and(|n| matches!(n.trim(), "k10temp" | "zenpower" | "coretemp")) {
+            return num(&format!("{dir}/temp1_input")).unwrap_or(0) / 1000;
+        }
+    }
+    0
+}
+
 fn page() -> String {
     let status = read(&format!("{RUN}/status")).filter(|t| t.trim().starts_with('{')).unwrap_or("null".into());
     // next to an NVIDIA card there is nothing of AMD to look at, and asking its library every 2 seconds costs too much
@@ -1018,8 +1129,8 @@ fn page() -> String {
     }
     let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
     let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
-    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
-        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), at("/dev/ntsync").exists())
+    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), fans_text(), cpu_heat(), at("/dev/ntsync").exists())
 }
 
 // ---------------------------------------------------------------- the service
@@ -1066,12 +1177,14 @@ fn daemon() {
             let already = card_hung(); // an old report says nothing about this game
             let mut tuned = tune(&load);
             let mut hung = false;
+            let mut fans = Fans::default();
             let since = std::time::SystemTime::now();
             tell(Some(&g.name), done, &ram, &last, tuned);
             while runs(&g) {
                 std::thread::sleep(EVERY);
                 load.look();
                 hung |= !already && card_hung();
+                fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let fan = tuned.fan;
                 if mind_the_heat(&load, &mut tuned) || tuned.fan != fan {
                     tell(Some(&g.name), done, &ram, &last, tuned);
@@ -1122,6 +1235,14 @@ fn main() {
             }
         }
         "page" => println!("{}", page()),
+        "fans" => {
+            let what = std::env::args().nth(2).unwrap_or_default();
+            if !matches!(what.as_str(), "hot" | "full" | "bios") {
+                std::process::exit(2);
+            }
+            let done = fs::create_dir_all(at("/etc/floppaos")).and_then(|_| fs::write(at(FANS), format!("{what}\n")));
+            std::process::exit(if done.is_ok() { 0 } else { 1 });
+        }
         "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
         "on" | "off" => {
             // the service itself checks for this file (ConditionPathExists), so "off" also holds after a restart and an update
@@ -1237,6 +1358,19 @@ mod tests {
             assert!(slow > 0.3 || w == 200, "{slow}: {w} W, fan {fan} %, {t}");
             assert!(slow > 0.35 || w > 165, "{slow}: {w} W, fan {fan} %, {t}");
         }
+    }
+    #[test]
+    fn board_fans_go_up_and_come_back_calmly() {
+        let mut f = Fans::default();
+        assert!(!f.want("hot", 85) && f.want("hot", 86) && !f.want("bios", 99) && f.want("full", 30));
+        f.ours.push(("x".into(), "90".into(), "5".into()));
+        assert!(f.want("hot", 80)); // in between: stay
+        for _ in 1..COOL_LOOKS {
+            assert!(f.want("hot", 70));
+        }
+        assert!(!f.want("hot", 70));
+        f.cool = 5;
+        assert!(f.want("hot", 0)); // no reading: stay
     }
     #[test]
     fn the_fan_is_there_in_time() {

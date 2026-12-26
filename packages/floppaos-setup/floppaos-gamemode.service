@@ -6,6 +6,8 @@ ConditionPathExists=!/run/archiso
 After=dbus.socket
 
 [Service]
+# the drivers of the mainboard's fans (Nuvoton and ITE chips). Not every board has one of them: then there is nothing to do
+ExecStartPre=-+/usr/bin/modprobe -a -q nct6775 it87
 ExecStart=/usr/lib/floppaos/gamemode daemon
 ExecStopPost=/usr/lib/floppaos/gamemode restore
 Restart=on-failure

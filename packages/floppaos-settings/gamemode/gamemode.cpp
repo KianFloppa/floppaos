@@ -17,7 +17,7 @@ class GameMode : public KQuickConfigModule
     Q_PROPERTY(QVariantList screens READ screens NOTIFY changed)
     Q_PROPERTY(bool working READ working NOTIFY changed)
     Q_PROPERTY(QString note READ note NOTIFY changed)
-    // what was clicked and is not done yet: on, mode, step, memory. The page shows it at once
+    // what was clicked and is not done yet: on, mode, step, memory, fans. The page shows it at once
     Q_PROPERTY(QVariantMap wanted READ wanted NOTIFY changed)
 
 public:
@@ -62,12 +62,12 @@ public:
     QVariantMap wanted() const { return m_wanted; }
     // clang-format on
 
-    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off". Clicks during a change wait
+    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off", "fans hot", "fans full", "fans bios". Clicks during a change wait
     // for it; only the last one of a kind counts.
     Q_INVOKABLE void act(const QString &what)
     {
         const QStringList w = what.split(QLatin1Char(' '));
-        const QString kind = w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
+        const QString kind = w[0] == QLatin1String("fans") ? w[0] : w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
         m_wanted[kind] = w.size() == 1 ? QVariant(what == QLatin1String("on")) : w.size() == 2 ? QVariant(w[1]) : w[1] == QLatin1String("level") ? QVariant(w[2].toInt()) : QVariant(w[2] == QLatin1String("on"));
         m_queue.removeIf([&](const auto &q) { return q.first == kind; });
         m_queue.append({kind, w});

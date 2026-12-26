@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.18 (2026-12-26)
+
+- Game Mode controls the processor and case fans on mainboards with a Nuvoton or ITE chip that Linux can set (drivers nct6775 and it87): from 86 °C on they go to the top at once and stay there until the processor was under 78 °C for half a minute. Choices on the page: when it gets hot, always full in games, or left to the BIOS. Fans are never turned below what the BIOS wants, and get back to it after the game. Tested with a pretend mainboard only.
+
 ## 0.6.17 (2026-12-26)
 
 - **More space** is a page inside the settings window, the last of FloppaOS's own windows that was missing there. The program that changes the drives (`space`) is the same as before. PyQt, which only these windows needed, is no longer installed and goes when nothing else uses it.

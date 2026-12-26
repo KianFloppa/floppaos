@@ -96,6 +96,9 @@ ColumnLayout {
         l.push(f.ntsync ? ["Windows timing (ntsync)", "Linux does the timing of Windows games itself.", "On", good] : ["Windows timing (ntsync)", "Loads at the next start of the PC.", "After the next restart", wait])
         return l
     }
+    // processor and case fans, when the mainboard lets us
+    readonly property var fans: f.fans || { mode: "hot", all: [] }
+    readonly property string fanMode: wish.fans ?? fans.mode
     // The numbers come from the card itself
     readonly property var tuning: {
         if (!c || !tuned) return []
@@ -279,8 +282,33 @@ ColumnLayout {
                 lines: page.last
                 Words { Layout.fillWidth: true; visible: !page.last.length; wrapMode: Text.Wrap; color: page.dim; text: "Play a Steam game for a few minutes, then its numbers are here." }
             }
+            Part {
+                title: "Processor and case fans"
+                visible: page.on
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim
+                    text: !page.fans.all.length ? "This mainboard doesn't let Linux set its fans. Its own fan settings are in the BIOS, for example as Q-Fan or Smart Fan."
+                        : page.fanMode === "bios" ? "The BIOS decides alone."
+                        : page.fanMode === "full" ? "At the top for as long as a game runs. Loud, but as cool as it gets."
+                        : `The BIOS decides, but from ${page.fans.hot} °C on they go to the top at once, before the processor slows itself down.` }
+                RowLayout {
+                    visible: page.fans.all.length > 0
+                    Layout.fillWidth: true
+                    spacing: page.u * 0.4
+                    Pick { text: "When it gets hot"; on: page.fanMode === "hot"; onClicked: page.service.act("fans hot") }
+                    Pick { text: "Always full"; on: page.fanMode === "full"; onClicked: page.service.act("fans full") }
+                    Pick { text: "BIOS"; on: page.fanMode === "bios"; onClicked: page.service.act("fans bios") }
+                }
+                Words { Layout.fillWidth: true; visible: page.fans.all.length > 0; wrapMode: Text.Wrap; color: page.ink; font.weight: Font.DemiBold
+                    text: `Processor ${page.f.cpu || 0} °C, fans ` + page.fans.all.map(x => `${x[0]} rpm (${x[1]} %)`).join(", ") }
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.alignment: Qt.AlignTop
+            spacing: page.u * 0.7
+            Part { title: "Could something be faster?"; lines: page.check }
             Part { title: "While you play"; visible: page.during.length > 0; lines: page.during }
         }
-        Part { title: "Could something be faster?"; lines: page.check }
     }
 }

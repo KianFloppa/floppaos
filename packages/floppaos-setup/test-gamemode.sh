@@ -13,6 +13,8 @@ printf 'flags\t\t: fpu bus_lock_detect sse\n' > "$R/proc/cpuinfo"; echo "$card 8
 p=""; echo "cpu memory" > "$C/cgroup.subtree_control"
 IFS=/; for d in ${S#/}; do p="$p/$d"; echo "cpu memory" > "$C$p/cgroup.subtree_control"; echo "$card 0" > "$C$p/dmem.low"; done; unset IFS; echo 100 > "$C$S/cpu.weight"
 echo steam > "$R/proc/10/comm"
+B="$R/sys/class/hwmon/hwmon4"; mkdir -p "$B"; echo nct6799 > "$B/name"; for n in 1 2 3; do echo 900 > "$B/fan${n}_input"; echo 9$n > "$B/pwm$n"; echo 5 > "$B/pwm${n}_enable"; done; echo 0 > "$B/fan3_input"
+fans() { local f; for f in pwm1 pwm1_enable pwm2 pwm2_enable pwm3; do echo -n "$(cat "$B/$f") "; done; }
 D="$R/sys/class/drm/card1/device"; mkdir -p "$D/hwmon/hwmon3" "$R/sys/class/hwmon/hwmon1"; echo 8573157376 > "$D/mem_info_vram_total"; echo 61 > "$D/gpu_busy_percent"
 echo 68000 > "$D/hwmon/hwmon3/temp1_input"; echo k10temp > "$R/sys/class/hwmon/hwmon1/name"; echo 91125 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 cat > "$T/ppd.py" <<'P'
@@ -38,6 +40,7 @@ game() {
 game 77 5000; sleep 1.2
 is "game: split lock, x3d" "$(split) $(x3d)" "0 cache"
 is "game: its video memory is protected" "$(low)" "$card 8573157376"
+is "game: the processor has 91 degrees, all fans that turn go up" "$(fans)" "255 1 255 1 93 "
 is "game: processor time" "$(cat "$C$S/cpu.weight")" 300
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
@@ -45,6 +48,9 @@ sleep 6.5
 python3 -c "import json,sys; d=json.loads(sys.argv[1])['last']; assert (d['gpu'],d['gpu_hot'],d['cpu_hot'])==(61,68,91),d" "$("$T/gm" status)"; echo "ok load and heat during the game"
 rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd") $(cat "$C$S/cpu.weight")" "1 frequency $card 0 1 100"
+is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"
+"$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6
+echo 88000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.6; is "hot: up" "$(fans)" "255 1 255 1 93 "; echo 70000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.8; is "cool for a moment: they stay" "$(fans)" "255 1 255 1 93 "; sleep 1.6; is "cool for longer: back" "$(fans)" "91 5 92 5 93 "; is "the page sees them" "$("$T/gm" page | grep -o '"fans":{[^}]*}')" '"fans":{"mode":"hot","all":[[900,35],[900,36]],"hot":86}'; rm -r "$R/proc/79"; sleep 0.8
 game 78 6000; sleep 1.2; is "second game" "$(split)" 0
 # tuning
 H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/power1_cap_max"; mkdir -p "$R/sys/module/amdgpu/parameters" "$R/var/lib/floppaos-gamemode" "$R/sys/class/devcoredump"
