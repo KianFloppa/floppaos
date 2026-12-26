@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
-        with: {name: install-test-APPS, path: shots, run-id: "51890507371", github-token: "${{ github.token }}"}
+        with: {name: install-test-APPS, path: shots, run-id: "51895884722", github-token: "${{ github.token }}"}
       - run: |
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1; find shots -type f | head -40
           for f in $(find shots -name '05-apps*.png') $(find shots -name '01-welcome.png'); do convert "$f" -quality 80 /tmp/s.jpg; echo "PIC $(basename "$f")"; base64 -w0 /tmp/s.jpg | fold -w 3000 | sed 's/^/B64 /'; echo "END"; done
