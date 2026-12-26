@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.3 (2026-12-26)
+
+- Floppa Files 0.1.5: network drives (Windows shares, SSH, FTP, WebDAV) and phones by cable, in the list on the left.
+- AMD graphics: when the FSR text in a game comes from the launch options in Steam, the page says so and removes it there. Before, the text could not be switched off in that case.
+
 ## 0.6.2 (2026-12-26)
 
 - **Fortnite mode** (System Settings). Epic's anti-cheat (EAC v2) only accepts a kernel signed by a known distribution. With Secure Boot on, FloppaOS now starts with Fedora's signed kernel, lockdown, no kexec and a translating IOMMU; with Secure Boot off everything is as before. No key is added to the PC. The page shows in green and red what is missing and has one button for the next step. Tested in a virtual PC with Secure Boot and a TPM; whether Fortnite itself accepts it is not known yet. AMD and Intel graphics only.

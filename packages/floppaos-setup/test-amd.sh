@@ -54,6 +54,14 @@ P
   is 1 "at the start it was asked for" A=1; is 0 "gone at the next one" A=1; arm 1; arm 0; is 0 "taken back" A=1
   echo 'user_settings = {"PROTON_FSR4_UPGRADE": "1", "PROTON_FSR4_INDICATOR": "1"}' > "$U"; echo PROTON_FSR4_INDICATOR=1 >> "$E"; run --status >/dev/null; is 0 "stuck from an older version: gone" A=1
   grep -q INDICATOR "$E" && { echo "FAIL still in the session"; exit 1; }
+  # the text switched on in Steam's own launch options: only those words go
+  L="$S/userdata/77/config"; mkdir -p "$L"; printf '"UserLocalConfigStore"\n{\n\t"apps"\n\t{\n\t\t"2073850"\n\t\t{\n\t\t\t"LaunchOptions"\t\t"PROTON_FSR4_UPGRADE=1 PROTON_FSR4_INDICATOR=1 A=\\"x y\\" %%command%% -dx12"\n\t\t}\n\t\t"5"\n\t\t{\n\t\t\t"LaunchOptions"\t\t"PROTON_FSR4_INDICATOR=0 %%command%%"\n\t\t\t"Name"\t\t"FSR_WATERMARK=1"\n\t\t}\n\t}\n}\n' > "$L/localconfig.vdf"; cp "$L/localconfig.vdf" "$HOME/lc"
+  python3 - "$app" "$L/localconfig.vdf" "$HOME/lc" <<'P'
+import sys, importlib.util, importlib.machinery
+l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
+old = open(sys.argv[3]).read(); assert a.label_in_steam()
+a.take_label_out(); assert open(sys.argv[2]).read() == old.replace("PROTON_FSR4_INDICATOR=1 ", "") and not a.label_in_steam(); print("ok the text is out of Steam's launch options, the rest stays")
+P
   echo old > "$T/floppaos-version"; run --update | tail -1; test -s "$U"; [ ! -e "$T/start" ] && echo "ok a new Proton gets the file too"
   # THE FINALS' own settings
   D="$G/compatdata/2073850/pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient"; mkdir -p "$D"; I="$D/GameUserSettings.ini"
