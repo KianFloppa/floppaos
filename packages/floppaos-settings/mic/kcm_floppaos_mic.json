@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Make your microphone louder",
+        "Icon": "audio-input-microphone",
+        "Name": "Microphone"
+    },
+    "X-KDE-Keywords": "microphone,mic,louder,boost,gain,volume,quiet,recording,voice,discord,double",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 58
+}
