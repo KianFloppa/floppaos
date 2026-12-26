@@ -1,6 +1,6 @@
 # Handoff, 25 December 2026
 
-Everything planned is released (FloppaOS 0.6.1, public image 0.4.0, Dual Boot 0.1.11, Floppa Shot 1.2.2, FINALS DATA 1.6.0).
+Everything planned is released (FloppaOS 0.6.11, public image 0.6.11, Dual Boot 0.1.17, Floppa Files 0.1.7, FINALS DATA 1.9.0).
 Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `only=MEASURE`). Only a real PC with the game can show:
 
 - Done 25 December: THE FINALS on Kian's RX 9060 XT shows `FSR4 UPSCALE 4.1.1 DRS 1.50X SOURCE: LOCAL`, so FSR 4 runs. Not known: whether
@@ -15,6 +15,8 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
+- **Public since 26 December: image 0.6.11 and Dual Boot 0.1.17.** 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). The GitHub releases v0.6.0 and v0.6.11 are drafts until Kian publishes them (`release.yml`).
+- **System Settings is our own build** (`packages/floppaos-settings`: `own.py` changes KDE's source, folders `home power mic fortnite about` are our pages, C++ and QML, each with a `test.py`). Still separate programs: Game Mode, Graphics card, Living desktop, Apps, More space, Update, Numbers. KDE's Users page and others are still KDE's. Branch `look` takes pictures of the real settings window.
 - Public since 25 December: image 0.6.0 and Dual Boot 0.1.15 (moves `$Mft` out of the way, shows the graphics card, button for updates). Windows Defender deleted 0.1.12 on one PC; `defender-check.yml` (branch `defender-check`) finds nothing. Signing: SignPath Foundation, not applied for yet. The GitHub release page v0.6.0 is a draft until Kian publishes it (text: `docs/releases/0.6.0.md`).
 - **Problem reports (Dual Boot 0.1.15).** People can send one with a button. They are in the private R2 bucket `floppaos-iso`, folder `reports/<day>/<number>.txt`, 30 days. Read them with the Cloudflare tools when somebody names a number.
 - **Floppa Files network drives and phones (0.6.3)** go through gvfs (`src/plat/net.rs` there, `tools/net-test.sh`). Phones were never tried with a real

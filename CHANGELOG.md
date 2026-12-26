@@ -7,6 +7,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- New install image 0.6.11 and Dual Boot 0.1.17, which installs it.
+
 ## 0.6.11 (2026-12-26)
 
 - System Settings starts with our own page: everything people need most as large tiles over the whole window, animation speed, and one or two clicks for files. It replaces KDE's Quick Settings with its choice of Breeze.
