@@ -18,8 +18,8 @@ UP = dict(TUNE, step=7, next_mv=70, next_mhz=280, crashed_at=6, memory=True, mem
 IDLE = dict(STATUS, game=None, power=False, first=False, tuning=dict(TUNE, mode="off", clocks=False, watts=0))
 NVIDIA = dict(PC, amd=False, card=None, status=dict(IDLE, ram=[["DDR4", 3200, 2400]]), slot=dict(bar=False, lanes=4, most=16), crash=dict(game="Discovery", time=int(time.time()) - 60, card=True))
 # name, facts, width, what has to be there, buttons to press and what they do
-CASES = [("playing", PC, 1500, ["On for THE FINALS", "Everything is good", "-50 mV, +200 MHz"], {"One step more": "tune level 6", "One step less": "tune level 4", "Full speed": "tune level 5", "Graphics card at full power in games": "tune off"}),
-         ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["Full speed +2", "-70 mV, +280 MHz", "At a lower level", "1 problem"], {"Full speed": "tune level 5", "Faster video memory (try it)": "tune memory off"}),
+CASES = [("playing", PC, 1500, ["On for THE FINALS", "Everything is good", "Recommended: -50 mV, +200 MHz"], {"One step more": "tune level 6", "One step less": "tune level 4", "Recommended": "tune level 5", "Graphics card at full power in games": "tune off"}),
+         ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["Level 7 of 12", "Faster, less safe: -70 mV, +280 MHz", "At a lower level", "1 problem"], {"Recommended": "tune level 5", "Faster video memory (try it)": "tune memory off"}),
          ("tall", PC, 2200, ["Overclock"], {}), ("small", PC, 800, ["Overclock"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE, tuning=IDLE["tuning"]), 1500, ["Waiting for a game"], {"Graphics card at full power in games": "tune power"}),
          ("nvidia", NVIDIA, 1500, ["Slow", "Last crash", "2 problems"], {}), ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
          ("dead", dict(PC, status=None), 1500, ["Not running. Restart the PC once."], {}), ("nothing", {}, 1500, [], {})]
@@ -86,5 +86,5 @@ v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "unit": 20})
 v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/GameModePage.qml")))
 s.w = {"step": 9}
 s.changed.emit()
-assert "Full speed +4" in [i.property("text") for i in all_items(v.rootObject())]
+assert "Level 9 of 12" in [i.property("text") for i in all_items(v.rootObject())]
 print("ok")

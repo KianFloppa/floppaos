@@ -10,7 +10,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.6.14 (2026-12-26)
 
 - Game Mode's page shows every click at once. Until now it waited for the service, which looks every 4 seconds, and jumped back meanwhile. Fast clicks are collected, only the last one counts.
-- The button Full speed never disappears, and the steps in the bar can be clicked. Text and boxes grow with the window, so a large screen is used to the bottom.
+- "Full speed" was a misleading name, because higher steps are faster. The page now says "Level 5 of 12", and that level is called Recommended. The steps in the bar can be clicked. Text and boxes grow with the window, so a large screen is used to the bottom.
 - Switching the overclock off and on is instant: only the very first time builds the start image. The chosen level stays.
 
 ## 0.6.13 (2026-12-26)

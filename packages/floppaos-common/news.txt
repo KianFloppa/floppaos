@@ -1,7 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
 0.6.14
-Game Mode reacts at once to every click, "Full speed" always stays there, and the page fills the whole screen
+Game Mode reacts at once to every click, fills the whole screen, and says plainly how high the overclock is: level 5 of 12
 0.6.13
 Game Mode is a page right inside System Settings now, with a bar that shows how far your overclock goes
 0.6.12

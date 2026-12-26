@@ -212,14 +212,15 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: page.u * 0.5
                 readonly property int over: page.tuned ? page.t.step - page.t.full_step : 0
-                RowLayout {
+                ColumnLayout {
+                    spacing: 0
                     Layout.fillWidth: true
-                    Words { font.pixelSize: page.u * 1.5; font.weight: Font.Bold; color: parent.parent.over < 0 ? page.wait : page.good
-                        text: parent.parent.over === 0 ? "Full speed" : parent.parent.over > 0 ? "Full speed +" + parent.parent.over : "Full speed " + parent.parent.over }
-                    Words { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight; color: page.ink; font.weight: Font.DemiBold
-                        text: page.tuned ? `-${page.t.step * 10} mV, +${page.t.step * 40} MHz` : "" }
+                    Words { font.pixelSize: page.u * 1.5; font.weight: Font.Bold; color: parent.parent.over > 0 ? page.wait : page.good
+                        text: page.tuned ? `Level ${page.t.step} of ${page.t.most_step}` : "" }
+                    Words { Layout.fillWidth: true; elide: Text.ElideRight; color: page.ink; font.weight: Font.DemiBold
+                        text: page.tuned ? (parent.parent.over === 0 ? "Recommended: " : parent.parent.over > 0 ? "Faster, less safe: " : "Slower, safer: ") + `-${page.t.step * 10} mV, +${page.t.step * 40} MHz` : "" }
                 }
-                RowLayout {                                       // the steps: green up to Full speed, yellow above. A click goes there
+                RowLayout {                                       // the steps: green up to what most cards run with, yellow above. A click goes there
                     Layout.fillWidth: true
                     spacing: 3
                     Repeater {
@@ -242,13 +243,13 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: page.u * 0.4
                     Pick { text: "One step less"; enabled: page.tuned && page.t.step > 0; onClicked: page.service.act("tune level " + (page.t.step - 1)) }
-                    Pick { text: "Full speed"; on: page.t.step === page.t.full_step; onClicked: page.service.act("tune level " + page.t.full_step) }
+                    Pick { text: "Recommended"; on: page.t.step === page.t.full_step; onClicked: page.service.act("tune level " + page.t.full_step) }
                     Pick { text: "One step more"; enabled: page.tuned && page.t.step < page.t.most_step; onClicked: page.service.act("tune level " + (page.t.step + 1)) }
                 }
                 QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Faster video memory (try it)"; checked: page.t.memory === true
                     onClicked: { page.service.act(page.t.memory === true ? "tune memory off" : "tune memory on"); checked = Qt.binding(() => page.t.memory === true) } }
                 Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.playing ? page.wait : page.dim
-                    text: page.playing ? "Changes count from the next game on." : "Only while a game runs, under 90 °C, and never weaker by itself. Go up one step at a time while your games stay stable." }
+                    text: page.playing ? "Changes count from the next game on." : "Only while a game runs, under 90 °C, and never weaker by itself. More to the right is faster, until games crash: every card is different. Go up one step at a time." }
             }
             RowLayout {
                 Layout.fillWidth: true
