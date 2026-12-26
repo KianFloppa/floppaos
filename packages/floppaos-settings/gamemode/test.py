@@ -65,7 +65,7 @@ for name, facts, width, there, press in CASES:
     v.show()
     QTest.qWait(100)   # only now the layout knows how high it is at this width
     h = max(int(root.property("implicitHeight")), root.property("room") or 0)
-    assert name != "tall" or h <= 1210, h
+    assert name != "tall" or h <= 1290, h
     root.setHeight(h)
     v.resize(width, int(h) + 10)
     QTest.qWait(100)

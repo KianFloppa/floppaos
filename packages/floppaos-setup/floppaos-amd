@@ -11,13 +11,14 @@ Proton, github.com/GloriousEggroll/proton-ge-custom) brings the newest one when 
     restart of the PC; PROTON_FSR4_UPGRADE is also set for everything else the user starts (other launchers).
 Nothing is ever put into a game's folder: anti-cheat programs check it.
 
-  floppaos-amd             the window
+  floppaos-amd             opens the page Graphics card in System Settings
+  floppaos-amd --facts | --quick    what that page shows, as JSON (--quick: only what changes while it is open)
   floppaos-amd --status    the same facts as text
   floppaos-amd --on | --off | --update    without a window (--update: weekly, floppaos-amd.timer)
   floppaos-amd --antilag on|off    THE FINALS' own switch; waits until the game is closed, because it writes the file then
+  floppaos-amd --set-antilag on|off | --show-fsr on|off | --no-label | --use GAME    the page's other buttons
 """
 import hashlib
-import html
 import json
 import os
 import re
@@ -29,13 +30,6 @@ import time
 import urllib.request
 from pathlib import Path
 
-sys.path.append("/usr/lib/floppaos")
-try:
-    from floppaos_about import line as about
-except ImportError:
-    def about():
-        return ""
-
 HOME = Path.home()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 ENV = CONF / "environment.d/60-floppaos-fsr.conf"
@@ -46,7 +40,6 @@ API = "https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/la
 FINALS = "2073850"
 # how a line is doing: green, yellow, red; None only informs
 GOOD, BETTER, BAD = "good", "better", "bad"
-COLOR = {GOOD: "color: #3ddc84", BETTER: "color: #f5c542", BAD: "color: #ff5c5c", None: "color: #a0a0a8"}
 SPACE = 3 * 1024 ** 3   # download plus unpacked
 
 
@@ -665,6 +658,25 @@ def facts():
     return rows
 
 
+def quick():
+    """What changes while the page is open: the game was started or closed, or its menu changed something"""
+    return {"on": is_on(), "runs": finals_runs(), "armed": armed(), "antilag": antilag(), "pending": state().get("antilag") is not None,
+            "locked": finals_locked(), "label": label_in_steam()}
+
+
+def everything():
+    c, new = card(), bool(nvidia())
+    can = bool(c and not new and (c["series"] is None or c["series"] >= 2))
+    game = finals_rows() if can else []
+    others = [g for g in games() if g["id"] != FINALS or not game] if can else []
+    return {**quick(), "can": can, "rows": facts(), "finals": game, "others": [[g["name"], g["text"], "Ready" if g["good"] else "", GOOD if g["good"] else None, g["act"], g["id"]] for g in others if g["text"]], "without": sum(not g["text"] for g in others)}
+
+
+def open_page():
+    """The page in System Settings (packages/floppaos-settings/amd)"""
+    os.execvp("systemsettings", ["systemsettings", "kcm_floppaos_amd"])
+
+
 def main():
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     say = lambda text, percent: print(f"{percent:3d}% {text}", flush=True)
@@ -678,6 +690,18 @@ def main():
             print(f"THE FINALS Anti-Lag 2: { {True: 'on', False: 'off'}.get(antilag(), 'not known')}")
             for g in games():
                 print(f"  {g['name']}: {g['text'] or 'no FSR found'}")
+        elif arg == "--facts":
+            print(json.dumps(everything()))
+        elif arg == "--quick":
+            print(json.dumps(quick()))
+        elif arg == "--set-antilag" and sys.argv[2:] in (["on"], ["off"]):
+            set_antilag(sys.argv[2] == "on")
+        elif arg == "--show-fsr" and sys.argv[2:] in (["on"], ["off"]):
+            arm(sys.argv[2] == "on")
+        elif arg == "--no-label":
+            take_label_out()
+        elif arg == "--use" and len(sys.argv) == 3 and sys.argv[2].isdigit():
+            choose({sys.argv[2]: TOOL})
         elif arg == "--on":
             turn_on(say)
         elif arg == "--off":
@@ -688,285 +712,11 @@ def main():
             if is_on() and not steam_runs():
                 print("updated" if install(say) else "already the newest")
         else:
-            return window()
+            open_page()
     except (RuntimeError, OSError, ValueError, StopIteration, KeyError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {e}")
         return 1
     return 0
-
-
-def window():
-    from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-    from PyQt6.QtGui import QIcon
-    from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                                 QVBoxLayout, QWidget)
-
-    class Work(QThread):
-        step = pyqtSignal(str, int)
-        end = pyqtSignal(str)
-
-        def __init__(self, job):
-            super().__init__()
-            self.job = job
-
-        def run(self):
-            last = [0.0]
-
-            def say(text, percent):
-                if time.monotonic() - last[0] > 0.2 or percent > 80:
-                    last[0] = time.monotonic()
-                    self.step.emit(text, percent)
-            try:
-                self.job(say)
-                self.end.emit("")
-            except Exception as e:   # shown to the user, whatever it is
-                self.end.emit(str(e) or type(e).__name__)
-
-    def line(text, bold=0, wrap=True):
-        w = QLabel(text)
-        w.setWordWrap(wrap)
-        if bold:
-            f = w.font()
-            f.setPointSize(f.pointSize() + bold)
-            f.setBold(True)
-            w.setFont(f)
-        return w
-
-    class Card(QFrame):
-        def __init__(self, title, window):
-            super().__init__(window)
-            self.setObjectName("card")
-            self.setStyleSheet("#card { background: #141416; border: 1px solid #2a2a2d; border-radius: 10px }")
-            self.box = QVBoxLayout(self)
-            self.box.setContentsMargins(18, 14, 18, 14)
-            self.box.setSpacing(8)
-            self.box.addWidget(line(title, 3))
-            self.grid = None
-
-        def table(self, rows):
-            """title and text left, state in its color or a button right"""
-            if self.grid is None:
-                self.grid = QGridLayout()
-                self.grid.setHorizontalSpacing(16)
-                self.grid.setVerticalSpacing(9)
-                self.grid.setColumnStretch(0, 1)
-                self.box.addLayout(self.grid)
-            while self.grid.count():
-                self.grid.takeAt(0).widget().deleteLater()
-            for i, (title, text, now, good) in enumerate(rows):
-                a = line(f"<b>{html.escape(title)}</b><br>{html.escape(text)}")
-                if callable(good):
-                    b = QPushButton(now)
-                    b.clicked.connect(lambda _, do=good: do())
-                else:
-                    b = line(now, wrap=False)
-                    b.setTextFormat(Qt.TextFormat.PlainText)
-                    b.setStyleSheet(COLOR[good])
-                self.grid.addWidget(a, i, 0)
-                self.grid.addWidget(b, i, 1, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
-
-    class Window(QWidget):
-        def __init__(self):
-            super().__init__()
-            self.setWindowTitle("Graphics card")
-            self.work = None
-            self.shown = None
-            box = QVBoxLayout(self)
-            box.setContentsMargins(24, 18, 24, 14)
-            box.setSpacing(12)
-            top = QHBoxLayout()
-            self.verdict = line("", 2, wrap=False)
-            top.addWidget(line("Graphics card", 8, wrap=False))
-            top.addStretch(1)
-            top.addWidget(self.verdict)
-            box.addLayout(top)
-
-            self.pc = Card("Your graphics card", self)
-            self.pc.table([])
-            self.fsr = QCheckBox("Newest FSR in all Windows games")
-            self.fsr.clicked.connect(self.switch)
-            self.about = line("Games with FSR 3.1 get FSR 4. Installs GE-Proton for Steam (about 500 MB). The games' own folders stay as they are.")
-            self.pc.box.addSpacing(6)
-            self.pc.box.addWidget(self.fsr)
-            self.pc.box.addWidget(self.about)
-            self.pc.box.addStretch(1)
-
-            self.finals = Card("THE FINALS", self)
-            self.lag = QCheckBox("Anti-Lag 2")
-            self.lag.clicked.connect(self.switch_lag)
-            self.lag_text = line("")
-            self.finals.box.addWidget(self.lag)
-            self.finals.box.addWidget(self.lag_text)
-            self.finals.table([])
-            self.finals.box.addSpacing(6)
-            self.once = QPushButton()
-            self.once.clicked.connect(self.show_once)
-            self.once_text = line("")
-            self.finals.box.addWidget(self.once, 0, Qt.AlignmentFlag.AlignLeft)
-            self.finals.box.addWidget(self.once_text)
-            self.finals.box.addStretch(1)
-
-            self.other = Card("Your other games", self)
-            self.other.table([])
-            self.other_text = line("")
-            self.other_text.setStyleSheet(COLOR[None])
-            self.other.box.addWidget(self.other_text)
-            self.other.box.addStretch(1)
-
-            self.cards = QGridLayout()
-            self.cards.setSpacing(12)
-            box.addLayout(self.cards, 1)
-            self.columns = 0
-            self.bar = QProgressBar()
-            self.bar.hide()
-            box.addWidget(self.bar)
-            self.text = line("")
-            box.addWidget(self.text)
-            foot = line(about())
-            foot.setEnabled(False)
-            box.addWidget(foot)
-            self.fill()
-            self.timer = QTimer(self, interval=3000, timeout=self.look)
-            self.timer.start()
-
-        def look(self):
-            """The game was started or closed, or its menu changed something"""
-            f = finals_file()
-            now = (finals_runs(), armed(), f and f.stat().st_mtime_ns, state().get("antilag"))
-            if self.work is None and not self.window().isMinimized() and now != self.shown:
-                self.shown = now
-                self.fill()
-
-        def resizeEvent(self, event):
-            super().resizeEvent(event)
-            self.place()
-
-        def place(self):
-            all_cards = [c for c in (self.pc, self.finals, self.other) if not c.isHidden()]
-            n = max(1, min(len(all_cards), self.width() // 380))
-            if (n, len(all_cards)) == self.columns:
-                return
-            self.columns = (n, len(all_cards))
-            while self.cards.count():
-                self.cards.takeAt(0)
-            for i in range(3):
-                self.cards.setColumnStretch(i, 1 if i < n else 0)
-            for i, c in enumerate(all_cards):
-                self.cards.addWidget(c, i // n, i % n)
-
-        def fill(self):
-            c, on, rows = card(), is_on(), facts()
-            can = bool(c and not nvidia() and (c["series"] is None or c["series"] >= 2))
-            self.pc.setVisible(True)
-            self.pc.table(rows)
-            for w in (self.fsr, self.about):
-                w.setVisible(can)
-            self.fsr.setChecked(on)
-
-            game, lag, runs = (finals_rows(), antilag(), finals_runs()) if can else ([], None, False)
-            self.finals.setVisible(bool(game) or lag is not None)
-            self.finals.table(game)
-            self.lag.setChecked(bool(lag))
-            self.lag.setEnabled(lag is not None and not finals_locked())
-            text = "Less delay between your mouse and the picture. If matches stutter, try it without."
-            if finals_locked():
-                text = "FINALS DATA has locked the game's settings. Unlock them there to change this."
-            elif state().get("antilag") is not None:
-                text = f"Goes {'on' if lag else 'off'} as soon as you close THE FINALS. Right now: Settings, Video in the game."
-            self.lag_text.setText(text)
-            stuck = can and label_in_steam()
-            self.once.setVisible(can and on or stuck)
-            self.once_text.setVisible(can and on or stuck)
-            self.once.setText("Remove the FSR text" if stuck else "Don't show it" if armed() else "Show the FSR version once")
-            self.once_text.setText("The text in the game comes from the launch options in Steam, at every start. Close Steam, then remove it here." if stuck else
-                                   "Start a game now: small grey text, top left, in a match. FSR4 UPSCALE 4.x means FSR 4 runs." if armed() else
-                                   "As text in the game, for one start only. After that it is gone by itself."
-                                   + (" A text you see right now goes away when you close the game." if runs else ""))
-
-            others = [g for g in games() if g["id"] != FINALS or not game] if can else []
-            table = []
-            for g in (g for g in others if g["text"]):
-                if g["act"]:
-                    table.append((g["name"], g["text"], g["act"], lambda g=g: self.start(lambda say: choose({g["id"]: TOOL}), f"Done. Start Steam, then {g['name']}.")))
-                else:
-                    table.append((g["name"], g["text"], "Ready" if g["good"] else "", GOOD if g["good"] else None))
-            self.other.setVisible(bool(others))
-            self.other.table(table)
-            left = sum(not g["text"] for g in others)
-            self.other_text.setText(f"{left} more without FSR files" if left else "")
-            self.place()
-            marks = [r[3] for r in rows + game if not callable(r[3])]
-            bad, better = marks.count(BAD), marks.count(BETTER)
-            self.verdict.setText(f"{bad} problem{'s' * (bad > 1)}" if bad else f"{better} thing{'s' * (better > 1)} could be better" if better else "Everything is good")
-            self.verdict.setStyleSheet(COLOR[BAD if bad else BETTER if better else GOOD])
-
-        def note(self, text):
-            self.text.setText(text)
-
-        def start(self, job, done):
-            for w in (self.pc, self.finals, self.other):
-                w.setEnabled(False)
-            self.bar.setRange(0, 0)
-            self.bar.show()
-            self.note("Working...")
-            self.work = Work(job)
-            self.work.step.connect(lambda t, p: (self.bar.setRange(0, 100 if p else 0), self.bar.setValue(p), self.note(t)))
-            self.work.end.connect(lambda error: self.finished(error, done))
-            self.work.start()
-
-        def finished(self, error, done):
-            self.work.wait()
-            self.work = None
-            self.bar.hide()
-            for w in (self.pc, self.finals, self.other):
-                w.setEnabled(True)
-            self.fill()
-            self.note(error or done)
-
-        def switch_lag(self, on):
-            try:
-                set_antilag(on)
-                self.note("" if finals_runs() else f"Anti-Lag 2 is {'on' if on else 'off'} from the next start of THE FINALS.")
-            except (RuntimeError, OSError) as e:
-                self.note(str(e))
-            self.fill()
-
-        def show_once(self):
-            if label_in_steam():
-                return self.start(lambda say: take_label_out(), "Removed. The text is gone from the next start of the game.")
-            try:
-                arm(not armed())
-                self.note("")
-            except OSError as e:
-                self.note(str(e))
-            self.fill()
-
-        def switch(self, on):
-            self.fsr.setChecked(not on)   # changes when it is done
-            if on:
-                self.start(turn_on, "On.")
-            else:
-                self.start(lambda say: turn_off(), "Off. Steam uses its own Proton again after you sign in again.")
-
-        def closeEvent(self, event):
-            if self.work:   # in the middle of the download
-                event.ignore()
-                self.showMinimized()
-
-    app = QApplication(sys.argv[:1])
-    app.setApplicationName("floppaos-amd")
-    app.setDesktopFileName("floppaos-amd")
-    app.setWindowIcon(QIcon.fromTheme("floppaos-amd"))
-    room = app.primaryScreen().availableGeometry()
-    if room.width() >= 1400 and room.height() >= 900:   # easier to read where there is room
-        f = app.font()
-        f.setPointSizeF(f.pointSizeF() * 1.15)
-        app.setFont(f)
-    w = Window()
-    width = min(1500, room.width() - 40)
-    w.resize(width, min(w.layout().totalHeightForWidth(width) + 24, room.height() - 60))   # as high as the texts
-    w.show()
-    return app.exec()
 
 
 if __name__ == "__main__":

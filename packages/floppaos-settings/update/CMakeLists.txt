@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_update)
+set(PAGE update)
+set(COMMAND floppaos-update)
+set(FACTS --facts)
+include(../tool/page.cmake)

@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The pages Update, Apps, Graphics card and Numbers: this frame (colors, sizes, a box with lines) and, where the last line
+// stands, the page's own file page.qml.in. Only Qt's own parts, so they can be looked at without KDE (test.py).
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: page
+    required property var service       // tool.cpp.in
+    property Component picture          // shows an icon, by its name in "source"
+    property color accent
+    property color ink
+    property color dim
+    property color good
+    property color wait
+    property color bad
+    property real unit: 18
+    property real room: 0               // height to fill
+    property bool open: true            // somebody looks at it
+    // everything grows when there is more room than it needs
+    readonly property real u: unit * Math.max(1, Math.min(1.4, room / (unit * rows), width / (unit * 66)))
+    readonly property var f: service.facts
+    readonly property var tone: ({ good: good, better: wait, bad: bad })
+
+    spacing: u * 0.8
+
+    component Words: QQC2.Label { font.pixelSize: page.u * 0.78; textFormat: Text.PlainText }
+    component Fine: Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim }
+    component Box: Rectangle {
+        id: box
+        property string title
+        property string say                 // on the right of the title
+        property color sayColor: page.dim
+        default property alias content: inside.data
+        radius: 10
+        color: Qt.alpha(page.ink, 0.045)
+        border.color: Qt.alpha(page.ink, 0.12)
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.alignment: Qt.AlignTop
+        implicitHeight: inside.implicitHeight + page.u * 1.6
+        ColumnLayout {
+            id: inside
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: page.u * 0.8 }
+            spacing: page.u * 0.6
+            RowLayout {
+                visible: box.title !== ""
+                Layout.fillWidth: true
+                Words { Layout.fillWidth: true; text: box.title; elide: Text.ElideRight; color: page.ink; font.pixelSize: page.u * 1.05; font.weight: Font.DemiBold }
+                Words { text: box.say; color: box.sayColor; font.weight: Font.DemiBold }
+            }
+        }
+    }
+    // [name, what it is, state, good | better | bad | null, words for a button]
+    component Line: RowLayout {
+        id: line
+        required property var modelData
+        signal pressed()
+        Layout.fillWidth: true
+        spacing: page.u * 0.8
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            Words { Layout.fillWidth: true; text: line.modelData[0]; color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Fine { visible: text !== ""; text: line.modelData[1] }
+        }
+        Words { visible: !line.modelData[4]; Layout.maximumWidth: page.u * 9; text: line.modelData[2]; color: page.tone[line.modelData[3]] ?? page.dim; font.weight: Font.DemiBold; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight }
+        Pick { visible: !!line.modelData[4]; text: line.modelData[4] || ""; onClicked: line.pressed() }
+    }
+    component Pick: QQC2.AbstractButton {
+        id: pick
+        property bool main: false
+        implicitHeight: page.u * 2
+        leftPadding: page.u; rightPadding: page.u
+        opacity: enabled ? 1 : 0.4
+        background: Rectangle {
+            radius: 8
+            color: pick.main ? Qt.alpha(page.accent, pick.down ? 0.5 : pick.hovered ? 0.4 : 0.28) : Qt.alpha(page.ink, pick.down ? 0.2 : pick.hovered ? 0.13 : 0.07)
+            border.color: pick.main || pick.visualFocus ? page.accent : Qt.alpha(page.ink, 0.15)
+        }
+        contentItem: Words { text: pick.text; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+    }
+    // how far the work is
+    component Going: ColumnLayout {
+        Layout.fillWidth: true
+        visible: page.service.working
+        spacing: page.u * 0.4
+        Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.ink; text: page.service.step || "Working" }
+        QQC2.ProgressBar { Layout.fillWidth: true; indeterminate: page.service.percent === 0; from: 0; to: 100; value: page.service.percent }
+    }
+@CONTENT@}

@@ -4,7 +4,7 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=8
+pkgrel=9
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -15,7 +15,7 @@ options=(!debug)
 source=(own.py floppaos-settings.svg floppaos-power.svg floppaos-fortnite.svg)
 sha256sums=(SKIP SKIP SKIP SKIP)
 
-_pages=(home power mic gamemode fortnite about)   # folders here, each one page of the settings
+_pages=(home power mic gamemode amd fortnite update apps numbers about)   # folders here, each one page of the settings
 
 _version() { pacman -Q systemsettings | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
 
@@ -28,6 +28,7 @@ prepare() {
   # our own pages, right in the settings window
   local page
   for page in "${_pages[@]}"; do rm -rf "${page}"; cp -r "${startdir}/${page}" .; done
+  rm -rf tool; cp -r "${startdir}/tool" .   # what four of them share
 }
 
 build() {
@@ -55,7 +56,7 @@ check() {
     list="$(HOME="${srcdir}/test" XDG_RUNTIME_DIR="${srcdir}/test/run" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen \
       QT_QUICK_BACKEND=software timeout 12 dbus-run-session "${own}" "${page}" 2>&1 || true)"
     echo "--- ${page}:"; echo "${list}" | tail -30
-    if grep -E "kcm_floppaos_.*(rror|not found)|(Power|Mic|GameMode|Fortnite|Home|About)Page|ui/main.qml|Could not find plugin" <<<"${list}"; then return 1; fi
+    if grep -E "kcm_floppaos_.*(rror|not found)|(Power|Mic|GameMode|Amd|Update|Apps|Numbers|Fortnite|Home|About)Page|ui/main.qml|Could not find plugin" <<<"${list}"; then return 1; fi
   done
   for page in "${_pages[@]}"; do grep "kcm_floppaos_${page}" <<<"${list}"; done
 }

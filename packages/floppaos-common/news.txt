@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.15
+Update FloppaOS, Apps, Graphics card and Numbers are pages inside System Settings now, not windows of their own
+Update shows when it last looked for updates and when the last one was installed
 0.6.14
 Game Mode reacts at once to every click, fills the whole screen, and says plainly how high the overclock is: level 5 of 12
 0.6.13

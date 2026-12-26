@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Shows the pages Update, Apps, Graphics card and Numbers in several states and clicks their buttons: python3 test.py <folder
+for pictures>. Needs PyQt6 with QML."""
+import sys
+import tempfile
+import time
+from pathlib import Path
+from PyQt6.QtCore import QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColor
+from PyQt6.QtQml import QQmlComponent
+from PyQt6.QtQuick import QQuickView
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+HERE = Path(__file__).parent
+NOW = int(time.time())
+UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW - 30, updated=NOW - 86400 * 3, found="none", names="", output="")
+SOME = dict(UP, found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
+APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS DATA", "Calculator")],
+            missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], updates=dict(steam="1.2-3"), looked="some")
+CARD = dict(can=True, on=True, runs=False, armed=False, antilag=True, pending=False, locked=False, label=False,
+            rows=[["Graphics card", "AMD Radeon RX 9060 XT", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "Mesa 26.3.3", "good"], ["Newest FSR", "Through GE-Proton99-1, which updates itself.", "On", "good"]],
+            finals=[["Upscaling", "The game uses AMD FSR, and gets the newest FSR 4.", "FSR, Quality", "good"]],
+            others=[["Cyberpunk 2077", "Stays on its own FSR 3.1: it has another Proton chosen in Steam", "", "better", "Use the newest FSR", "1091500"], ["Old One", "Only has FSR 2, which can't be raised to FSR 4", "", None, "", "11"]], without=4)
+NV = dict(CARD, can=False, on=False, antilag=None, finals=[], others=[], without=0, rows=[["Graphics card", "NVIDIA GeForce RTX 4060", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "NVIDIA 620.85.02", "good"]])
+NUM = dict(system=5.6e9, optional=3.1e9, own=412e9, cache=2.2e9, free=530e9, used=423e9, packages=900, optional_apps=9, fresh=[["5.3 GB", "on the disk"], ["0.9 GB", "of memory at the desktop"], ["3.7 s", "from Linux starting to the login screen"], ["0 %", "processor use when idle"]],
+           now=[["6.1 GB", "of memory in use, your open apps included"], ["4.2 s", "from Linux starting to the login screen, last time"]])
+# page, name, facts, other values, width, what has to be there, [(button, what it does)]
+CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),
+         ("update", "some", SOME, {}, 1500, ["Updates available"], [("Update now", "work --install"), ("Show details", "")]),
+         ("update", "going", SOME, dict(working=True, percent=42, step="Installing 3 of 14: mesa", task=["--install"]), 1500, ["Updating FloppaOS", "Installing 3 of 14: mesa"], []),
+         ("update", "restart", dict(UP, restart=True), {}, 1500, ["Restart the PC to finish"], [("Restart now", "restart")]),
+         ("update", "bad", SOME, dict(problem="No room", task=["--install"]), 800, ["The update did not finish", "No room"], []),
+         ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
+         ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
+         ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
+         ("amd", "amd", CARD, {}, 2200, ["Everything is good", "4 more without FSR files"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
+         ("amd", "nvidia", NV, {}, 1500, ["NVIDIA 620.85.02"], []), ("amd", "nothing", {}, {}, 1500, [], []),
+         ("numbers", "numbers", NUM, {}, 2200, ["The system itself takes 5.6 GB, less than 1 % of this disk", "6.1 GB"], [("Open Apps", "start systemsettings")]), ("numbers", "nothing", {}, {}, 1500, ["Counting"], [])]
+
+
+class Service(QObject):
+    changed = pyqtSignal()
+    wanted = pyqtSignal(str)
+    done = pyqtSignal(list, bool)
+
+    def __init__(self, f, more):
+        super().__init__()
+        self.f, self.m, self.did = f, more, []
+    facts = pyqtProperty("QVariantMap", lambda s: s.f, notify=changed)
+    looking = pyqtProperty(bool, lambda s: s.m.get("looking", False), notify=changed)
+    working = pyqtProperty(bool, lambda s: s.m.get("working", False), notify=changed)
+    percent = pyqtProperty(int, lambda s: s.m.get("percent", 0), notify=changed)
+    step = pyqtProperty(str, lambda s: s.m.get("step", ""), notify=changed)
+    output = pyqtProperty(str, lambda s: "", notify=changed)
+    problem = pyqtProperty(str, lambda s: s.m.get("problem", ""), notify=changed)
+    task = pyqtProperty("QStringList", lambda s: s.m.get("task", []), notify=changed)
+
+    @pyqtSlot(str)
+    def look(self, what):
+        self.did.append("look " + what)
+
+    @pyqtSlot("QStringList")
+    def work(self, what):
+        self.did.append("work " + " ".join(what))
+
+    @pyqtSlot(str, "QStringList")
+    def start(self, what, _):
+        self.did.append("start " + what)
+
+    @pyqtSlot()
+    def restart(self):
+        self.did.append("restart")
+
+
+def all_items(i):
+    for c in i.childItems():
+        yield c
+        yield from all_items(c)
+
+
+app = QApplication(sys.argv[:1])
+made = Path(tempfile.mkdtemp())
+for page, name, facts, more, width, there, press in CASES:
+    f = made / f"{page.capitalize()}Page.qml"
+    f.write_text((HERE / "look.qml.in").read_text().replace("@CONTENT@", (HERE.parent / page / "page.qml.in").read_text()))
+    s, v, warned = Service(facts, more), QQuickView(), []
+    v.engine().warnings.connect(lambda l: warned.extend(w.toString() for w in l))
+    icon = QQmlComponent(v.engine())
+    icon.setData(b'import QtQuick\nRectangle { property string source; color: "#444"; radius: 6 }', QUrl())
+    v.setColor(QColor("#0b0b0c"))
+    room = 1150 if width == 2200 else 0
+    v.setInitialProperties({"service": s, "picture": icon, "accent": QColor("#ff9a2e"), "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "wait": QColor("#f5c542"), "bad": QColor("#ff5c5c"),
+                            "unit": 20, "room": room})
+    v.setSource(QUrl.fromLocalFile(str(f)))
+    assert not v.errors(), [e.toString() for e in v.errors()]
+    root = v.rootObject()
+    root.setWidth(width)
+    v.resize(width, 700)
+    v.show()
+    for _ in range(2):   # only when it is on the screen the layout knows how high it is at this width
+        QTest.qWait(100)
+        h = max(int(root.property("implicitHeight")), room)
+        root.setHeight(h)
+        v.resize(width, h + 10)
+    QTest.qWait(100)
+    assert not room or h <= room * 1.08, (page, name, h)
+    v.grabWindow().save(f"{sys.argv[1]}/{page}-{name}.png")
+    seen = [i.property("text") for i in all_items(root) if i.isVisible() and i.property("text")]
+    for text in there:
+        assert text in seen, (page, name, text, seen)
+    for text, what in press:
+        b = [i for i in all_items(root) if i.isVisible() and i.property("text") == text and i.metaObject().indexOfSignal("clicked()") >= 0]
+        assert b, (page, name, text)
+        p = b[0].mapToScene(QPointF(min(b[0].width(), 40) / 2, b[0].height() / 2))
+        QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(p.x()), int(p.y())))
+        QTest.qWait(60)
+        assert not what or s.did[-1:] == [what], (page, name, text, s.did)
+    if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu
+        s.wanted.emit("Steam.desktop")
+        QTest.qWait(50)
+        assert "Uninstall Steam?" in [i.property("text") for i in all_items(root) if i.isVisible()]
+    assert not warned, (page, name, warned)
+    v.close()
+print("ok")

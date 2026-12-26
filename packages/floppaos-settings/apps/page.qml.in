@@ -1,0 +1,103 @@
+
+    // ---- Apps
+    readonly property real rows: 40    // about how high it is, in units
+    property string search: ""
+    property var ask: null              // the app to uninstall, until the user said yes
+    property var ticks: ({})
+    readonly property var chosen: (f.missing || []).filter(a => ticks[a.pkg])
+    readonly property int across: Math.max(1, Math.min(4, Math.floor(width / (unit * 20))))
+    readonly property var names: { const n = {}; for (const a of (f.installed || []).concat(f.missing || [])) n[a.pkg] = a.name; return n }
+    property var last: []               // names of what the work is about: they leave their list when it is done
+    readonly property string about: last.join(", ")
+    property string message: ""
+    Component.onCompleted: { service.look("--facts"); service.look("--updates") }
+    Connections {
+        target: page.service
+        function onDone(task, well) {
+            if (well) { page.message = page.about + (task[0] === "--add" ? " installed." : " uninstalled."); page.ticks = {} }
+            page.service.look("--updates")
+        }
+        function onWanted(desktop) { page.want = desktop; page.find() }
+        function onChanged() { if (page.want !== "") page.find() }
+    }
+    property string want: ""            // "Uninstall" in the start menu
+    function find() {
+        if (!f.installed) return
+        const a = f.installed.find(a => a.desktop === want)
+        want = ""
+        if (a) { ask = a; message = "" } else message = "This app is part of the system, or was not installed as a package."
+    }
+    function go(words, list) { message = ""; last = list; service.work(words) }
+
+    Box {
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            QQC2.TextField { id: field; Layout.fillWidth: true; font.pixelSize: page.u * 0.78; placeholderText: "Search apps"; onTextChanged: page.search = text.toLowerCase() }
+            Words { color: page.f.looked === "some" ? page.wait : page.f.looked === "none" ? page.good : page.dim
+                text: page.f.looked === "some" ? "Updates available" : page.f.looked === "none" ? "Everything is up to date" : page.f.looked ? "Could not look for updates" : "Looking for updates" }
+            Pick { text: "Update everything"; onClicked: page.service.start("systemsettings", ["kcm_floppaos_update"]) }
+        }
+        Going {}
+        Fine { visible: text !== ""; color: page.service.problem !== "" ? page.bad : page.good; font.weight: Font.DemiBold
+            text: page.service.working ? "" : page.service.problem !== "" ? (page.about ? page.about + ": " : "") + page.service.problem : page.message }
+        RowLayout {
+            visible: page.ask !== null && !page.service.working
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.wait; font.weight: Font.DemiBold; text: page.ask ? `Uninstall ${page.ask.name}?` : "" }
+            Pick { text: "Cancel"; onClicked: page.ask = null }
+            Pick { main: true; text: "Uninstall now"; onClicked: { const a = page.ask; page.ask = null; page.go(["--remove", a.pkg], [a.name]) } }
+        }
+    }
+    component Grid: GridLayout {
+        id: grid
+        property var list
+        property bool add: false
+        Layout.fillWidth: true
+        columns: page.across
+        columnSpacing: page.u * 0.6
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Repeater {
+            model: grid.list.filter(a => a.name.toLowerCase().includes(page.search))
+            Rectangle {
+                id: app
+                required property var modelData
+                readonly property bool ticked: grid.add && page.ticks[modelData.pkg] === true
+                Layout.fillWidth: true
+                implicitHeight: row.implicitHeight + page.u
+                radius: 8
+                color: ticked ? Qt.alpha(page.accent, 0.18) : Qt.alpha(page.ink, 0.045)
+                border.color: ticked ? page.accent : "transparent"
+                RowLayout {
+                    id: row
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.u * 0.6 }
+                    spacing: page.u * 0.6
+                    Loader { sourceComponent: page.picture; Layout.preferredWidth: page.u * 1.8; Layout.preferredHeight: page.u * 1.8; onLoaded: item.source = app.modelData.icon }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Words { Layout.fillWidth: true; elide: Text.ElideRight; text: app.modelData.name; color: page.ink; font.weight: Font.DemiBold }
+                        Fine { visible: text !== ""; text: (page.f.updates || {})[app.modelData.pkg] ? "Update: " + page.f.updates[app.modelData.pkg] : app.modelData.note || "" }
+                    }
+                    Pick { text: grid.add ? (app.ticked ? "Selected" : "Select") : "Uninstall"; enabled: !page.service.working
+                        onClicked: { if (!grid.add) { page.message = ""; page.ask = app.modelData } else { const t = Object.assign({}, page.ticks); t[app.modelData.pkg] = !app.ticked; page.ticks = t } } }
+                }
+            }
+        }
+    }
+    Box {
+        visible: (page.f.missing || []).length > 0
+        Layout.fillHeight: false
+        title: "Get apps"
+        Grid { list: page.f.missing || []; add: true }
+        Pick { main: true; visible: page.chosen.length > 0; enabled: !page.service.working; text: `Install ${page.chosen.length} app${page.chosen.length === 1 ? "" : "s"}, and waiting updates with it`
+            onClicked: page.go(["--add"].concat(page.chosen.map(a => a.pkg)), page.chosen.map(a => a.name)) }
+    }
+    Box {
+        Layout.minimumHeight: page.room - y
+        title: "Installed"
+        Grid { list: page.f.installed || [] }
+    }

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Install and uninstall apps",
+        "Icon": "floppaos-apps",
+        "Name": "Apps"
+    },
+    "X-KDE-Keywords": "apps,install,steam,discord,uninstall,remove,delete,programs,deinstall",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 2
+}

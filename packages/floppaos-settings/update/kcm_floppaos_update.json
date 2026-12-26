@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Version and system updates",
+        "Icon": "floppaos-update",
+        "Name": "Update FloppaOS"
+    },
+    "X-KDE-Keywords": "update,upgrade,updates,version,news",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 1
+}

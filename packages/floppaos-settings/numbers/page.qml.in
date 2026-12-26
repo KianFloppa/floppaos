@@ -1,0 +1,79 @@
+
+    // ---- FloppaOS in numbers
+    readonly property real rows: 34    // about how high it is, in units
+    Component.onCompleted: service.look("--text")
+    function gb(n) { return n >= 1e8 ? (n / 1e9).toFixed(1) + " GB" : Math.round(n / 1e6) + " MB" }
+    readonly property bool known: f.used !== undefined
+    // [name, what, bytes, color, button]
+    readonly property var parts: !known ? [] : [
+        ["System", "Needed: Linux, the desktop, drivers and settings.", f.system, "#ff9a2e", ""],
+        ["Optional", "Apps you can uninstall any time, without breaking anything.", f.optional, "#3daee9", "Open Apps"],
+        ["Yours", "Your games, files and the apps you installed.", f.own, "#3ddc84", ""],
+        ["Downloaded updates", "Kept so an update can be undone.", f.cache, "#8a8a90", ""],
+        ["Free", "", f.free, String(Qt.alpha(ink, 0.12)), ""]]
+    readonly property real share: known ? 100 * f.system / Math.max(1, f.used + f.free) : 0
+
+    Box {
+        Layout.fillHeight: false
+        title: !page.known ? "Counting" : `The system itself takes ${page.gb(page.f.system)}, ${page.share >= 1 ? Math.round(page.share) : "less than 1"} % of this disk`
+        Row {
+            id: bar
+            Layout.fillWidth: true
+            Layout.preferredHeight: page.u * 2.4
+            spacing: 3
+            Repeater {
+                model: page.parts
+                Rectangle {
+                    required property var modelData
+                    height: bar.height
+                    radius: 5
+                    color: modelData[3]
+                    width: Math.max(4, (bar.width - 32) * modelData[2] / Math.max(1, page.f.used + page.f.free))
+                }
+            }
+        }
+        Repeater {
+            model: page.parts
+            RowLayout {
+                id: part
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: page.u * 0.7
+                Rectangle { implicitWidth: page.u * 0.8; implicitHeight: implicitWidth; radius: 4; color: part.modelData[3] }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Words { Layout.fillWidth: true; text: part.modelData[0]; color: page.ink; font.weight: Font.DemiBold }
+                    Fine { visible: text !== ""; text: part.modelData[1] }
+                }
+                Pick { visible: part.modelData[4] !== ""; text: part.modelData[4]; onClicked: page.service.start("systemsettings", ["kcm_floppaos_apps"]) }
+                Words { text: page.gb(part.modelData[2]); color: page.ink; font.pixelSize: page.u * 1.05; font.weight: Font.DemiBold }
+            }
+        }
+    }
+    component Tiles: Box {
+        id: tiles
+        property var list
+        property color shade
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.width > page.unit * 44 ? 4 : 2
+            columnSpacing: page.u
+            rowSpacing: page.u * 0.6
+            uniformCellWidths: true
+            Repeater {
+                model: tiles.list
+                ColumnLayout {
+                    id: tile
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 0
+                    Words { text: tile.modelData[0]; color: tiles.shade; font.pixelSize: page.u * 1.6; font.weight: Font.Bold }
+                    Fine { text: tile.modelData[1] }
+                }
+            }
+        }
+    }
+    Tiles { title: "Your PC right now"; list: page.f.now || []; shade: page.good; visible: page.known && page.f.now.length > 0; Layout.fillHeight: false }
+    Tiles { title: "A new FloppaOS, before you install anything"; list: page.f.fresh || []; shade: page.accent; visible: page.known }

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Graphics card
-Comment=Your graphics card, its driver and the newest FSR for games
-Exec=floppaos-amd
-Icon=floppaos-amd
-Terminal=false
-X-KDE-System-Settings-Parent-Category=hardware
-X-KDE-Weight=90

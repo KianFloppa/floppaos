@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.15 (2026-12-26)
+
+- **Update FloppaOS, Apps, Graphics card and FloppaOS in numbers** are pages inside the settings window and use its whole width. Their four windows (Python and Qt) are gone; what is left are small programs without a window that only run when a page asks. All four pages share one engine (`packages/floppaos-settings/tool`).
+- Update shows when it last looked for updates and when the last update was installed.
+- An update, a download or an installation goes on when the settings are closed, and the page shows it again when it is opened.
+
 ## 0.6.14 (2026-12-26)
 
 - Game Mode's page shows every click at once. Until now it waited for the service, which looks every 4 seconds, and jumped back meanwhile. Fast clicks are collected, only the last one counts.

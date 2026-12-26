@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Your graphics card, its driver and the newest FSR for games",
+        "Icon": "floppaos-amd",
+        "Name": "Graphics card"
+    },
+    "X-KDE-Keywords": "amd,nvidia,geforce,dlss,radeon,fsr,fsr 4,anti-lag,proton,ge-proton,graphics,driver,gpu",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 90
+}

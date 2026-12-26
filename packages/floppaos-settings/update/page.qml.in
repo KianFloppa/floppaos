@@ -1,0 +1,90 @@
+
+    // ---- Update FloppaOS
+    readonly property real rows: 30    // about how high it is, in units
+    Component.onCompleted: { service.look("--facts"); if (!service.working) service.look("--check") }
+    readonly property bool finished: !service.working && service.task[0] === "--install" && service.problem === "" && service.percent > 0
+    property bool details: false
+    property real now: Date.now()
+    Timer { interval: 30000; running: page.open; repeat: true; onTriggered: page.now = Date.now() }
+    Connections {
+        target: page.service
+        function onDone(task, well) { if (well) page.service.look("--check") }
+    }
+
+    function ago(time) {
+        if (!time) return "never"
+        const min = Math.floor((now / 1000 - time) / 60), d = new Date(time * 1000), day = Qt.formatDate(d, "yyyyMMdd")
+        if (min < 1) return "just now"
+        if (min < 60) return min + (min === 1 ? " minute ago" : " minutes ago")
+        const at = Qt.formatTime(d, "hh:mm")
+        return day === Qt.formatDate(new Date(now), "yyyyMMdd") ? "today, " + at : day === Qt.formatDate(new Date(now - 86400000), "yyyyMMdd") ? "yesterday, " + at : Qt.formatDate(d, "dd.MM.yyyy") + ", " + at
+    }
+    // [headline, color, text]
+    readonly property var state: {
+        if (service.working) return ["Updating FloppaOS", ink, "You can go on using the PC, and this window may be closed. Do not turn off the PC."]
+        if (service.problem !== "") return ["The update did not finish", bad, service.problem]
+        if (f.restart) return ["Restart the PC to finish", wait, "The update is installed. It counts from the next start on."]
+        if (service.looking && (f.found === undefined || f.found !== "some")) return ["Looking for updates", ink, "This stops by itself after 45 seconds."]
+        switch (f.found) {
+        case "some": return ["Updates available", wait, f.names]
+        case "none": return ["Everything is up to date", good, finished ? "Done. No restart needed." : ""]
+        case "drives": return ["More space for FloppaOS is still working", wait, "Updates have to wait until it is done."]
+        case "slow": return ["The update servers did not answer", wait, "Nothing is wrong with your PC. Try again in a moment."]
+        case "failed": return ["Could not look for updates", bad, "Check the internet connection, then try again."]
+        }
+        return ["", ink, ""]
+    }
+
+    Box {
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u
+            Loader { sourceComponent: page.picture; Layout.preferredWidth: page.u * 4; Layout.preferredHeight: page.u * 4; onLoaded: item.source = "floppaos" }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: page.u * 0.2
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.state[0]; color: page.state[1]; font.pixelSize: page.u * 1.5; font.weight: Font.Bold }
+                Fine { visible: text !== ""; text: page.state[2]; color: page.ink }
+            }
+            Pick { visible: page.f.restart === true && !page.service.working; main: true; text: "Restart now"; onClicked: page.service.restart() }
+            Pick { visible: page.f.found === "some" && !page.service.working; main: page.f.restart !== true; text: "Update now"; onClicked: page.service.work(["--install"]) }
+            Pick { visible: !page.service.working; enabled: !page.service.looking; text: page.service.looking ? "Looking" : "Check for updates"; onClicked: page.service.look("--check") }
+        }
+        Going {}
+    }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width > page.unit * 40 ? 3 : 1
+        columnSpacing: page.u * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Repeater {
+            model: [["Your version", page.f.version ? "FloppaOS " + page.f.version : "", ""],
+                    ["Last check", page.service.looking && !page.f.looked ? "" : page.ago(page.f.looked), page.f.looked ? Qt.formatDateTime(new Date(page.f.looked * 1000), "dd.MM.yyyy, hh:mm") : "Press Check for updates"],
+                    ["Last update", page.ago(page.f.updated), page.f.updated ? Qt.formatDateTime(new Date(page.f.updated * 1000), "dd.MM.yyyy, hh:mm") : ""]]
+            Box {
+                id: fact
+                required property var modelData
+                Words { text: fact.modelData[0]; color: page.dim }
+                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: fact.modelData[1]; color: page.ink; font.pixelSize: page.u * 1.2; font.weight: Font.DemiBold }
+            }
+        }
+    }
+    Box {
+        Layout.minimumHeight: page.room - y
+        title: page.details ? "Details" : page.f.version ? "New in " + page.f.version : ""
+        Repeater {
+            model: page.details ? [] : page.f.news || []
+            RowLayout {
+                id: item
+                required property string modelData
+                Layout.fillWidth: true
+                spacing: page.u * 0.6
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: page.u * 0.35; implicitWidth: page.u * 0.35; implicitHeight: implicitWidth; radius: width / 2; color: page.accent }
+                Fine { text: item.modelData; color: page.ink }
+            }
+        }
+        Fine { visible: page.details; font.family: "monospace"; text: (page.service.output || page.f.output || "").split("\n").slice(-200).join("\n") }
+        Pick { visible: (page.service.output || page.f.output || "") !== ""; text: page.details ? "Hide details" : "Show details"; onClicked: page.details = !page.details }
+    }

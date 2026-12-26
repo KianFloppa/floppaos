@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.41
+pkgver=3.42
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -34,7 +34,6 @@ package() {
   # AMD graphics: card, driver, Anti-Lag 2, newest FSR (GE-Proton). The timer is off until someone switches that on.
   install -Dm755 "${startdir}/floppaos-amd" "${pkgdir}/usr/bin/floppaos-amd"
   install -Dm644 "${startdir}/floppaos-amd.desktop" "${pkgdir}/usr/share/applications/floppaos-amd.desktop"
-  install -Dm644 "${startdir}/floppaos-amd-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-amd.desktop"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-amd.service" "${startdir}/floppaos-amd.timer"
   # Game Mode: a small service that makes the PC faster while a Steam game runs (gamemode.rs), and its switch
   install -Dm755 "${srcdir}/gamemode" "${pkgdir}/usr/lib/floppaos/gamemode"
@@ -45,8 +44,8 @@ package() {
   for app in floppaos-gamemode floppaos-living floppaos-numbers; do
     install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
     install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
-    # Game Mode is a page of the settings itself (floppaos-settings), its program only opens it
-    [ "${app}" = floppaos-gamemode ] ||
+    # Game Mode, Update, Apps, Graphics card and Numbers are pages of the settings itself (floppaos-settings)
+    [ "${app}" != floppaos-living ] ||
       install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"
     install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
   done
@@ -72,13 +71,11 @@ CFG
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"
   install -Dm644 "${startdir}/floppaos-restart-needed.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-restart-needed.hook"
   install -Dm644 "${startdir}/org.floppaos.update.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.update.policy"
-  install -Dm644 "${startdir}/floppaos-update-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-update.desktop"
   install -Dm755 "${startdir}/floppaos-user-defaults" "${pkgdir}/usr/bin/floppaos-user-defaults"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
   # "Uninstall apps", and the apps FloppaOS comes with
   install -Dm755 "${startdir}/floppaos-apps" "${pkgdir}/usr/bin/floppaos-apps"
   install -Dm644 "${startdir}/floppaos-apps.desktop" "${pkgdir}/usr/share/applications/floppaos-apps.desktop"
-  install -Dm644 "${startdir}/floppaos-apps-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/floppaos-apps.desktop"
   install -Dm755 "${startdir}/remove-app" "${pkgdir}/usr/lib/floppaos/remove-app"
   install -Dm755 "${startdir}/install-app" "${pkgdir}/usr/lib/floppaos/install-app"
   install -Dm644 "${startdir}/org.floppaos.installapp.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.installapp.policy"

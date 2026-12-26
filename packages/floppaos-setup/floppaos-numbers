@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FloppaOS in numbers: how much of the disk is the system, what is optional, what is yours. Only reads."""
+"""FloppaOS in numbers: how much of the disk is the system, what is optional, what is yours. Only reads. Without a word behind it:
+opens the page in System Settings. --text: the numbers, which that page shows."""
 import json
 import os
 import re
@@ -8,19 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath
-from PyQt6.QtWidgets import QApplication, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
-
 ROOT = Path(os.environ.get("FLOPPAOS_NUMBERS_ROOT", "/"))
-sys.path.append("/usr/lib/floppaos")
-try:
-    from floppaos_about import line as about
-except ImportError:
-    def about():
-        return ""
-
-ORANGE, BLUE, GREEN, GREY, FREE = "#ff9a2e", "#3daee9", "#3ddc84", "#8a8a90", "#2a2a2d"
 # measured in a new installation on a virtual PC with 4 processor cores and 8 GB (dualboot/test/measure.sh, 0.5.0)
 FRESH = [("5.3 GB", "on the disk"), ("0.9 GB", "of memory at the desktop"), ("3.7 s", "from Linux starting to the login screen"),
          ("0 %", "processor use when idle")]
@@ -142,7 +131,7 @@ def measure():
     logs = files_size("var/log")
     rest = max(0, used - system - optional - own - cache - logs)
     return {"system": system + logs, "optional": optional, "own": own + rest, "cache": cache, "free": free,
-            "used": used, "packages": len(found), "optional_apps": len(sets[1])}
+            "used": used, "packages": len(found), "optional_apps": len(sets[1]), "fresh": FRESH}
 
 
 def now():
@@ -168,132 +157,13 @@ def seconds(t):
     return sum(float(n) * {"min": 60, "s": 1, "ms": 0.001}[u] for n, u in re.findall(r"([\d.]+)(min|ms|s)", t))
 
 
-def gb(n):
-    return f"{n / 1e9:.1f} GB" if n >= 1e8 else f"{n / 1e6:.0f} MB"
-
-
-class Bar(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setFixedHeight(34)
-        self.parts = []
-
-    def paintEvent(self, _):
-        q = QPainter(self)
-        q.setRenderHint(QPainter.RenderHint.Antialiasing)
-        shape = QPainterPath()
-        shape.addRoundedRect(QRectF(self.rect()), 8, 8)
-        q.setClipPath(shape)
-        q.fillRect(self.rect(), QColor(FREE))
-        total = sum(n for n, _ in self.parts) or 1
-        x = 0.0
-        for n, colour in self.parts:
-            w = self.width() * n / total
-            if n and colour != FREE:
-                w = max(w, 3.0)
-                q.fillRect(QRectF(x, 0, w, self.height()), QColor(colour))
-            x += w
-
-
-class Reader(QThread):
-    done = pyqtSignal(dict)
-
-    def run(self):
-        self.done.emit({**measure(), "now": now()})
-
-
-def big(text, colour=None, grow=8):
-    label = QLabel(text)
-    f = label.font()
-    f.setPointSize(f.pointSize() + grow)
-    f.setBold(True)
-    label.setFont(f)
-    if colour:
-        label.setStyleSheet(f"color: {colour}")
-    return label
-
-
-class Window(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("FloppaOS in numbers")
-        self.setMinimumWidth(820)
-        self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(28, 24, 28, 20)
-        self.box.setSpacing(14)
-        self.box.addWidget(big("FloppaOS in numbers"))
-        self.head = QLabel("Counting...")
-        self.box.addWidget(self.head)
-        self.bar = Bar()
-        self.box.addWidget(self.bar)
-        self.grid = QGridLayout()
-        self.grid.setHorizontalSpacing(14)
-        self.grid.setVerticalSpacing(12)
-        self.grid.setColumnStretch(1, 1)
-        self.box.addLayout(self.grid)
-        self.box.addSpacing(10)
-        self.tiles("A new FloppaOS, before you install anything", FRESH, ORANGE)
-        self.mine = QVBoxLayout()
-        self.box.addLayout(self.mine)
-        self.box.addStretch(1)
-        foot = QLabel(about())
-        foot.setEnabled(False)
-        self.box.addWidget(foot)
-        self.reader = Reader(self)
-        self.reader.done.connect(self.fill)
-        QTimer.singleShot(0, self.reader.start)
-
-    def tiles(self, title, numbers, colour, into=None):
-        into = into or self.box
-        into.addWidget(big(title, grow=2))
-        row = QHBoxLayout()
-        row.setSpacing(24)
-        for number, what in numbers:
-            tile = QVBoxLayout()
-            tile.setSpacing(0)
-            text = QLabel(what)
-            text.setWordWrap(True)
-            tile.addWidget(big(number, colour))
-            tile.addWidget(text, 1, Qt.AlignmentFlag.AlignTop)
-            row.addLayout(tile, 1)
-        into.addLayout(row)
-
-    def fill(self, d):
-        rows = [("System", "Needed: Linux, the desktop, drivers and settings.", d["system"], ORANGE, None),
-                ("Optional", "Apps you can uninstall any time, without breaking anything.", d["optional"], BLUE, ("Open Apps", "floppaos-apps")),
-                ("Yours", "Your games, files and the apps you installed.", d["own"], GREEN, None),
-                ("Downloaded updates", "Kept so an update can be undone.", d["cache"], GREY, None),
-                ("Free", "", d["free"], FREE, None)]
-        self.bar.parts = [(n, c) for _, _, n, c, _ in rows]
-        self.bar.update()
-        share = 100 * d["system"] / (d["used"] + d["free"] or 1)
-        self.head.setText(f"The system itself takes {gb(d['system'])}, {share:.0f} % of this disk." if share >= 1 else
-                          f"The system itself takes {gb(d['system'])}, less than 1 % of this disk.")
-        for i, (name, what, n, colour, button) in enumerate(rows):
-            dot = QLabel()
-            dot.setFixedSize(14, 14)
-            dot.setStyleSheet(f"background: {colour}; border-radius: 4px")
-            text = QLabel(f"<b>{name}</b>" + (f"<br>{what}" if what else ""))
-            self.grid.addWidget(dot, i, 0)
-            self.grid.addWidget(text, i, 1)
-            if button:
-                b = QPushButton(button[0])
-                b.clicked.connect(lambda _, c=button[1]: subprocess.Popen([c], start_new_session=True))
-                self.grid.addWidget(b, i, 2)
-            self.grid.addWidget(big(gb(n), grow=2), i, 3, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        if d["now"]:
-            self.mine.addSpacing(8)
-            self.tiles("Your PC right now", d["now"], GREEN, self.mine)
+def open_page():
+    """The page in System Settings (packages/floppaos-settings/numbers)"""
+    os.execvp("systemsettings", ["systemsettings", "kcm_floppaos_numbers"])
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--text"]:
         print(json.dumps({**measure(), "now": now()}))
-        sys.exit()
-    app = QApplication(sys.argv[:1])
-    app.setApplicationName("floppaos-numbers")
-    app.setDesktopFileName("floppaos-numbers")
-    app.setWindowIcon(QIcon.fromTheme("floppaos-numbers"))
-    w = Window()
-    w.show()
-    sys.exit(app.exec())
+    else:
+        open_page()

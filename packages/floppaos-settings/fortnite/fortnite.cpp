@@ -64,7 +64,7 @@ public:
             }
         } else if (what == QLatin1String("epic")) {
             const bool there = !QStandardPaths::findExecutable(QStringLiteral("epic-games")).isEmpty();
-            QProcess::startDetached(there ? QStringLiteral("epic-games") : QStringLiteral("floppaos-apps"), {});
+            QProcess::startDetached(there ? QStringLiteral("epic-games") : QStringLiteral("systemsettings"), there ? QStringList() : QStringList{QStringLiteral("kcm_floppaos_apps")});
         } else if (!working()) {
             m_asked = what;
             m_work.start(QStringLiteral("pkexec"), {QStringLiteral("/usr/lib/floppaos/fortnite"), what});

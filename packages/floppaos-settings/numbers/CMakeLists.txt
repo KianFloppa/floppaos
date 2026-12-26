@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_numbers)
+set(PAGE numbers)
+set(COMMAND floppaos-numbers)
+set(FACTS --text)
+include(../tool/page.cmake)

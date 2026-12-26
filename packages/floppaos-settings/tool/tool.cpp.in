@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The engine behind the pages Update, Apps, Graphics card and Numbers. Each has a small program (@COMMAND@) that knows
+// and does everything; this only runs it. tool/page.cmake makes one plugin per page from this file.
+//
+// Work (an update, a download) must survive a closed window: it runs on its own and writes into a file, which this reads.
+// A page that opens meanwhile finds that file and shows the same work again.
+#include <KPluginFactory>
+#include <KQuickConfigModule>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTimer>
+
+class Tool : public KQuickConfigModule
+{
+    Q_OBJECT
+    // all answers so far, each on top of the ones before
+    Q_PROPERTY(QVariantMap facts READ facts NOTIFY changed)
+    Q_PROPERTY(bool looking READ looking NOTIFY changed)
+    Q_PROPERTY(bool working READ working NOTIFY changed)
+    // of the work: how far (0: not known), what it does now, everything it said, what went wrong
+    Q_PROPERTY(int percent READ percent NOTIFY changed)
+    Q_PROPERTY(QString step READ step NOTIFY changed)
+    Q_PROPERTY(QString output READ output NOTIFY changed)
+    Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    // the words the work was started with; stays after it, for "Done."
+    Q_PROPERTY(QStringList task READ task NOTIFY changed)
+
+public:
+    Tool(QObject *parent, const KPluginMetaData &data)
+        : KQuickConfigModule(parent, data)
+        , m_place(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/floppaos-page-@PAGE@"))
+    {
+        setButtons(NoAdditionalButton);
+        m_follow.setInterval(300);
+        connect(&m_follow, &QTimer::timeout, this, &Tool::follow);
+        m_note.setInterval(1000);
+        connect(&m_note, &QTimer::timeout, this, &Tool::note);
+        m_note.start();
+        // is there work from before that still goes on?
+        read();
+        if (!m_over && alive()) {
+            m_working = true;
+            m_follow.start();
+        } else {
+            forget();
+        }
+        QTimer::singleShot(0, this, &Tool::note);
+    }
+
+    // clang-format off
+    QVariantMap facts() const { return m_facts; }
+    bool looking() const { return m_looks > 0; }
+    bool working() const { return m_working; }
+    int percent() const { return m_percent; }
+    QString step() const { return m_step; }
+    QString output() const { return m_output; }
+    QString problem() const { return m_problem; }
+    QStringList task() const { return m_task; }
+    // clang-format on
+
+    // Asks the program; its answer (JSON) goes into "facts"
+    Q_INVOKABLE void look(const QString &what)
+    {
+        if (m_asked.contains(what)) {
+            return;
+        }
+        m_asked << what;
+        ++m_looks;
+        auto p = new QProcess(this);
+        const auto end = [this, p, what] {
+            if (!m_asked.removeOne(what)) {
+                return;
+            }
+            --m_looks;
+            const QVariantMap now = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
+            for (auto i = now.cbegin(); i != now.cend(); ++i) {
+                m_facts[i.key()] = i.value();
+            }
+            p->deleteLater();
+            Q_EMIT changed();
+        };
+        connect(p, &QProcess::finished, this, end);
+        connect(p, &QProcess::errorOccurred, this, [end](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) {
+                end();
+            }
+        });
+        p->start(QStringLiteral("@COMMAND@"), {what});
+        Q_EMIT changed();
+    }
+
+    // Lets the program do something. When it is over, the page asks for the facts again.
+    Q_INVOKABLE void work(const QStringList &what)
+    {
+        if (m_working) {
+            return;
+        }
+        forget();
+        m_task = what;
+        QFile::remove(m_place + QStringLiteral(".log"));
+        QProcess p;
+        p.setProgram(QStringLiteral("/bin/sh"));
+        // first line: its number, second: what it does, last: how it ended
+        p.setArguments(QStringList{QStringLiteral("-c"),
+                                   QStringLiteral("f=$1; shift; exec >\"$f\" 2>&1 </dev/null; echo $$; echo \"$*\"; '@COMMAND@' \"$@\"; echo \"exit $?\""),
+                                   QStringLiteral("floppaos-page"),
+                                   m_place + QStringLiteral(".log")}
+                       + what);
+        if (p.startDetached()) {
+            m_working = true;
+            m_quiet = 0;
+            m_follow.start();
+        } else {
+            m_problem = QStringLiteral("It could not be started.");
+        }
+        Q_EMIT changed();
+    }
+
+    Q_INVOKABLE void start(const QString &program, const QStringList &with = {})
+    {
+        QProcess::startDetached(program, with);
+    }
+    Q_INVOKABLE void restart()
+    {
+        QProcess::startDetached(QStringLiteral("gdbus"), {QStringLiteral("call"), QStringLiteral("--session"), QStringLiteral("--dest"), QStringLiteral("org.kde.Shutdown"),
+                                                         QStringLiteral("--object-path"), QStringLiteral("/Shutdown"), QStringLiteral("--method"), QStringLiteral("org.kde.Shutdown.logoutAndReboot")});
+    }
+
+Q_SIGNALS:
+    void changed();
+    // another program asked this page for something (a file next to the log)
+    void wanted(const QString &what);
+    void done(const QStringList &task, bool well);
+
+private:
+    void forget()
+    {
+        m_percent = 0;
+        m_step.clear();
+        m_output.clear();
+        m_problem.clear();
+        m_task.clear();
+        m_pid = 0;
+        m_over = false;
+        m_code = 0;
+    }
+    bool alive() const
+    {
+        QFile f(QStringLiteral("/proc/%1/cmdline").arg(m_pid));
+        return m_pid > 1 && f.open(QIODevice::ReadOnly) && f.readAll().contains("floppaos-page");
+    }
+    void read()
+    {
+        QFile f(m_place + QStringLiteral(".log"));
+        if (!f.open(QIODevice::ReadOnly)) {
+            return;
+        }
+        QStringList lines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
+        lines.removeLast(); // not complete yet, or empty
+        if (lines.size() < 2) {
+            return;
+        }
+        m_pid = lines.takeFirst().toLongLong();
+        const QStringList task = lines.takeFirst().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        if (m_task.isEmpty()) {
+            m_task = task;
+        }
+        static const QRegularExpression end(QStringLiteral("^exit (\\d+)$")), far(QStringLiteral("^ *(\\d+)% (.*)$"));
+        if (!lines.isEmpty()) {
+            const auto m = end.match(lines.last());
+            if (m.hasMatch()) {
+                m_over = true;
+                m_code = m.captured(1).toInt();
+                lines.removeLast();
+            }
+        }
+        QStringList said;
+        for (const QString &l : std::as_const(lines)) {
+            const auto m = far.match(l);
+            if (m.hasMatch()) {
+                m_percent = m.captured(1).toInt();
+                m_step = m.captured(2);
+            } else {
+                said << l;
+            }
+        }
+        m_output = said.join(QLatin1Char('\n')).right(200000).trimmed();
+    }
+    void follow()
+    {
+        read();
+        // it ended without a word (switched off, killed): not on the first looks, the file may not be there yet
+        const bool gone = !m_over && !alive() && ++m_quiet > 10;
+        if (m_over || gone) {
+            m_follow.stop();
+            m_working = false;
+            if (gone) {
+                m_problem = QStringLiteral("It was interrupted.");
+            } else if (m_code != 0 && m_code != 126) { // 126: the password window was closed
+                const QString last = m_output.section(QLatin1Char('\n'), -1);
+                m_problem = last.startsWith(QLatin1String("error: ")) ? last.mid(7) : last.isEmpty() ? QStringLiteral("That did not work.") : last;
+            } else if (m_code == 126) {
+                m_task.clear();
+            }
+            Q_EMIT done(m_task, m_over && m_code == 0);
+            look(QStringLiteral("@FACTS@"));
+        }
+        Q_EMIT changed();
+    }
+    void note()
+    {
+        QFile f(m_place + QStringLiteral(".wanted"));
+        if (f.open(QIODevice::ReadOnly)) {
+            const QString what = QString::fromUtf8(f.readAll()).trimmed();
+            f.remove();
+            Q_EMIT wanted(what);
+        }
+    }
+
+    const QString m_place;
+    QVariantMap m_facts;
+    QStringList m_asked, m_task;
+    QString m_step, m_output, m_problem;
+    int m_looks = 0, m_percent = 0, m_code = 0, m_quiet = 0;
+    qint64 m_pid = 0;
+    bool m_working = false, m_over = false;
+    QTimer m_follow, m_note;
+};
+
+K_PLUGIN_CLASS_WITH_JSON(Tool, "kcm_floppaos_@PAGE@.json")
+
+#include "tool.moc"

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "How much space the system takes, what is optional and what is yours",
+        "Icon": "floppaos-numbers",
+        "Name": "FloppaOS in numbers"
+    },
+    "X-KDE-Keywords": "storage,disk,space,size,memory,ram,speicher",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 3
+}

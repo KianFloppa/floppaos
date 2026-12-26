@@ -1,0 +1,71 @@
+
+    // ---- Graphics card
+    readonly property real rows: 34    // about how high it is, in units
+    readonly property bool known: f.rows !== undefined
+    readonly property bool finals: known && (f.finals.length > 0 || (f.can && f.antilag !== null))
+    property string message: ""
+    Component.onCompleted: service.look("--facts")
+    // the game was started or closed, or its menu changed something
+    Timer { interval: 5000; running: page.open && !page.service.working; repeat: true; onTriggered: page.service.look("--quick") }
+    property bool ran: false
+    Connections {
+        target: page.service
+        function onChanged() { if (page.known && page.ran !== page.f.runs) { page.ran = page.f.runs; page.service.look("--facts") } }
+        function onDone(task, well) {
+            const w = { "--on": "On. Start Steam, then your games.", "--off": "Off. Steam uses its own Proton again after you sign in again.", "--no-label": "Removed. The text is gone from the next start of the game.", "--use": "Done. Start Steam, then the game." }
+            page.message = well ? w[task[0]] || "" : ""
+        }
+    }
+    function go(words) { message = ""; service.work(words) }
+    readonly property var verdict: {
+        const all = (f.rows || []).concat(f.finals || []), b = all.filter(r => r[3] === "bad").length, w = all.filter(r => r[3] === "better").length
+        return !known ? ["", dim] : b ? [b + (b > 1 ? " problems" : " problem"), bad] : w ? [w + (w > 1 ? " things" : " thing") + " could be better", wait] : ["Everything is good", good]
+    }
+
+    Going { Layout.fillWidth: true }
+    Fine { visible: text !== "" && !page.service.working; text: page.service.problem || page.message; color: page.service.problem ? page.bad : page.good; font.weight: Font.DemiBold }
+    GridLayout {
+        Layout.fillWidth: true
+        Layout.minimumHeight: page.room - y
+        columns: page.width > page.unit * 66 ? 3 : page.width > page.unit * 42 ? 2 : 1
+        columnSpacing: page.u * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Box {
+            title: "Your graphics card"
+            say: page.verdict[0]
+            sayColor: page.verdict[1]
+            Repeater { model: page.f.rows || []; Line {} }
+            QQC2.Switch { visible: page.f.can === true; enabled: !page.service.working; font.pixelSize: page.u * 0.78; text: "Newest FSR in all Windows games"; checked: page.f.on === true
+                onClicked: { page.go([page.f.on ? "--off" : "--on"]); checked = Qt.binding(() => page.f.on === true) } }
+            Fine { visible: page.f.can === true; text: "Games with FSR 3.1 get FSR 4. Installs GE-Proton for Steam (about 500 MB). The games' own folders stay as they are." }
+        }
+        Box {
+            visible: page.finals
+            title: "THE FINALS"
+            say: page.f.runs ? "Running" : ""
+            sayColor: page.good
+            QQC2.Switch { enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2"; checked: page.f.antilag === true
+                onClicked: { page.go(["--set-antilag", page.f.antilag ? "off" : "on"]); checked = Qt.binding(() => page.f.antilag === true) } }
+            Fine { text: page.f.locked ? "FINALS DATA has locked the game's settings. Unlock them there to change this."
+                : page.f.pending ? `Goes ${page.f.antilag ? "on" : "off"} as soon as you close THE FINALS. Right now: Settings, Video in the game.`
+                : "Less delay between your mouse and the picture. If matches stutter, try it without." }
+            Repeater { model: page.f.finals || []; Line {} }
+            Pick { visible: page.f.on === true || page.f.label === true; enabled: !page.service.working
+                text: page.f.label ? "Remove the FSR text" : page.f.armed ? "Don't show it" : "Show the FSR version once"
+                onClicked: page.go(page.f.label ? ["--no-label"] : ["--show-fsr", page.f.armed ? "off" : "on"]) }
+            Fine { visible: page.f.on === true || page.f.label === true
+                text: page.f.label ? "The text in the game comes from the launch options in Steam, at every start. Close Steam, then remove it here."
+                    : page.f.armed ? "Start a game now: small grey text, top left, in a match. FSR4 UPSCALE 4.x means FSR 4 runs."
+                    : "As text in the game, for one start only. After that it is gone by itself." + (page.f.runs ? " A text you see right now goes away when you close the game." : "") }
+        }
+        Box {
+            visible: page.known && (page.f.others.length > 0 || page.f.without > 0)
+            title: "Your other games"
+            Repeater {
+                model: page.f.others || []
+                Line { onPressed: page.go(["--use", modelData[5]]) }
+            }
+            Fine { visible: page.f.without > 0; text: `${page.f.without} more without FSR files` }
+        }
+    }
