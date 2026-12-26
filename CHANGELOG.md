@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.11 (2026-12-26)
+
+- System Settings, Microphone (new page): makes the microphone louder than 100 % (Normal, Louder, Double, Maximum, or exactly in decibels) with a live level bar that says when it is too loud. Counts for every app.
+- System Settings, Power: with Windows on the PC, what starts by itself when it is switched on (FloppaOS, Windows or nothing) and how long the menu waits. Asked once at the first login. FloppaOS's menu goes back to the front of the PC's own start list if Windows pushed itself there.
+
 ## 0.6.10 (2026-12-26)
 
 - "Update FloppaOS" loads the desktop and the start menu again by itself when they changed. Before, their changes only showed after signing in again.

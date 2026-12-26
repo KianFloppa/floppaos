@@ -1,19 +1,77 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# "Restart into Windows" and "Restart to the boot menu" in the start menu. Both count for the next start only; FloppaOS
-# stays the default.
+# "Restart into Windows" and "Restart to the boot menu" in the start menu (both count for the next start only), and what
+# starts by itself when the PC is switched on (System Settings, Power).
 #   restart-into list      (any user) prints which of the two this PC can do
 #   restart-into windows   (root) the PC's own firmware starts Windows once (UEFI "BootNext")
 #   restart-into menu      (root) the boot menu waits once until something is chosen, instead of 5 seconds
-# pkexec allows the last two without a password for whoever sits at the PC (org.floppaos.restartinto.policy): they change
-# nothing but the next start.
+#   restart-into starts    (any user) prints "floppaos", "windows" or "ask" and the seconds the boot menu waits; nothing when
+#                          there is no other system to choose
+#   restart-into start floppaos|windows|ask [seconds]   (root) changes it, and puts FloppaOS first in the PC's own start list
+# pkexec allows all of it without a password for whoever sits at the PC (org.floppaos.restartinto.policy): that person can
+# choose the same in the boot menu.
 export LC_ALL=C
 PATH=/usr/bin
-custom=/boot/grub/custom.cfg env=/boot/grub/grubenv mark='# FloppaOS: restart-into'
+R=${FLOPPAOS_ROOT:-}   # tests
+custom=$R/boot/grub/custom.cfg env=$R/boot/grub/grubenv cfg=$R/boot/grub/grub.cfg mark='# FloppaOS: restart-into'
+note=$R/var/lib/floppaos/starts   # readable for everyone, /boot is not
 
 windows() { efibootmgr 2>/dev/null | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? .*([Ww]indows [Bb]oot [Mm]anager|bootmgfw\.efi).*/\1/p' | head -n 1; }
 
+# Windows in GRUB's own menu: its id, which stays the same when the menu is made again
+entry() { sed -nE "s/^menuentry '[^']*[Ww]indows[^']*' .*menuentry_id_option '([A-Za-z0-9_-]+)'.*/\\1/p" "$cfg" 2>/dev/null | head -n 1; }
+
+# grub.cfg reads custom.cfg by itself when it exists (/etc/grub.d/41_custom); a file of the user's own is left alone
+free() { [ ! -e "$custom" ] || grep -qF "$mark" "$custom" || { echo "$custom is not from FloppaOS" >&2; exit 1; }; }
+write_custom() {
+  free
+  read -r what seconds 2>/dev/null <"$note" || true
+  (umask 077; {
+    echo "$mark: what starts by itself, and waiting for a choice once"
+    case $what in
+      windows) printf 'set default="%s"\nset timeout_style=menu\nset timeout=%s\n' "$(entry)" "$seconds" ;;
+      floppaos) printf 'set timeout_style=menu\nset timeout=%s\n' "$seconds" ;;
+      ask) printf 'set timeout_style=menu\nset timeout=-1\n' ;;
+    esac
+    cat <<'EOF'
+if [ "${floppaos_menu}" = "1" ]; then
+  set timeout_style=menu
+  set timeout=-1
+  set floppaos_menu=
+  save_env floppaos_menu
+fi
+EOF
+  } >"$custom.new")
+  mv "$custom.new" "$custom"
+}
+
+# FloppaOS (its boot menu) first in the firmware's list: a Windows update can put Windows in front of it
+first() {
+  ours=$(efibootmgr 2>/dev/null | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? FloppaOS([[:space:]].*)?$/\1/p' | grep -v '^$' | head -n 1)
+  order=$(efibootmgr 2>/dev/null | sed -n 's/^BootOrder: //p')
+  case $order in '' | "$ours"*) return 0 ;; esac
+  [ -n "$ours" ] || return 0
+  # Fortnite mode in front stays there
+  efibootmgr | grep -q "^Boot${order%%,*}\*\{0,1\} FloppaOS" && return 0
+  efibootmgr -q -o "$ours,$(printf %s "$order" | tr , '\n' | grep -vix "$ours" | paste -sd, -)"
+}
+
 case $1 in
+  starts)
+    [ -n "$(windows)" ] || exit 0
+    if [ -r "$note" ]; then cat "$note"; else echo "floppaos 5"; fi ;;
+  start)
+    seconds=${3:-5}
+    case $seconds in *[!0-9]* | '' | ???*) echo "seconds: 0 to 99" >&2; exit 2 ;; esac
+    case $2 in
+      floppaos | ask) ;;
+      windows) [ -n "$(entry)" ] || { echo "No Windows found in the boot menu" >&2; exit 1; } ;;
+      *) echo "usage: restart-into start floppaos|windows|ask [seconds]" >&2; exit 2 ;;
+    esac
+    free
+    mkdir -p "${note%/*}"; (umask 022; echo "$2 $seconds" >"$note")
+    write_custom
+    first ;;
   list)
     [ -z "$(windows)" ] || echo windows
     # GRUB can only take its own note back on ext4; elsewhere the menu would wait at every start
@@ -23,20 +81,8 @@ case $1 in
     [ -n "$id" ] || { echo "No Windows found in this PC's start list" >&2; exit 1; }
     efibootmgr -q -n "$id" ;;
   menu)
-    # grub.cfg reads this file by itself when it exists (/etc/grub.d/41_custom); a file of the user's own is left alone
-    if [ -e "$custom" ] && ! grep -qF "$mark" "$custom"; then echo "$custom is not from FloppaOS" >&2; exit 1; fi
-    umask 077
-    cat >"$custom.new" <<EOF
-$mark: wait for a choice, once
-if [ "\${floppaos_menu}" = "1" ]; then
-  set timeout_style=menu
-  set timeout=-1
-  set floppaos_menu=
-  save_env floppaos_menu
-fi
-EOF
-    mv "$custom.new" "$custom"
+    write_custom
     [ -s "$env" ] || grub-editenv "$env" create
     grub-editenv "$env" set floppaos_menu=1 ;;
-  *) echo "usage: restart-into list|windows|menu" >&2; exit 2 ;;
+  *) echo "usage: restart-into list|windows|menu|starts|start" >&2; exit 2 ;;
 esac

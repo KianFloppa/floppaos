@@ -2,7 +2,7 @@
 """Shows PowerPage.qml with a made-up service and clicks through it: python3 test.py <folder for pictures>. Needs PyQt6 with QML."""
 import sys
 from pathlib import Path
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtProperty, pyqtSlot, QPoint, QPointF
+from PyQt6.QtCore import QObject, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot, QPoint, QPointF
 from PyQt6.QtGui import QColor
 from PyQt6.QtQml import QJSValue
 from PyQt6.QtQuick import QQuickView, QQuickItem
@@ -13,7 +13,16 @@ from PyQt6.QtWidgets import QApplication
 class Service(QObject):
     def __init__(self, laptop):
         super().__init__()
-        self.laptop, self.conf = laptop, {}
+        self.laptop, self.conf, self.st = laptop, {}, "" if laptop else "floppaos 5"
+
+    startsChanged = pyqtSignal()
+    starts = pyqtProperty(str, lambda s: s.st, notify=startsChanged)
+
+    @pyqtSlot(str, int, result=bool)
+    def setStarts(self, what, seconds):
+        self.st = f"{what} {seconds}"
+        self.startsChanged.emit()
+        return True
 
     battery = pyqtProperty(bool, lambda s: s.laptop, constant=True)
     lid = pyqtProperty(bool, lambda s: s.laptop, constant=True)
@@ -32,7 +41,7 @@ class Service(QObject):
 
 app = QApplication(sys.argv[:1])
 out = Path(sys.argv[1])
-for name, laptop, w, h in (("pc", False, 1500, 520), ("laptop", True, 1000, 720), ("narrow", True, 560, 1100)):
+for name, laptop, w, h in (("pc", False, 1700, 420), ("laptop", True, 1000, 720), ("narrow", True, 560, 1100)):
     s, v = Service(laptop), QQuickView()
     v.setColor(QColor("#0b0b0c"))
     v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
@@ -61,6 +70,12 @@ for name, laptop, w, h in (("pc", False, 1500, 520), ("laptop", True, 1000, 720)
     assert b["Sleep after"].property("displayText") == "Never", b["Sleep after"].property("displayText")
     assert click("Normal").property("checked") and boxes()["Sleep after"].property("displayText") == "15 minutes"
     assert boxes()["Power button"].property("displayText") == "Ask what to do"
+    if not laptop:
+        assert b["Starts by itself"].property("displayText") == "FloppaOS" and b["The menu waits"].property("displayText") == "5 seconds"
+        s.setStarts("windows", 7)
+        b = boxes()
+        assert b["Starts by itself"].property("displayText") == "Windows" and b["The menu waits"].property("displayText") == "7 seconds", b["The menu waits"].property("displayText")
+        s.setStarts("floppaos", 5)
     if laptop:
         click("On battery")
         assert boxes()["Off after"].property("displayText") == "5 minutes"

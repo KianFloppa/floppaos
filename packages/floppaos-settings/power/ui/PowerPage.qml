@@ -21,6 +21,9 @@ ColumnLayout {
     readonly property var now: { round; return [time("Display", "DimDisplayWhenIdle", "DimDisplayIdleTimeoutSec", 0),
         time("Display", "TurnOffDisplayWhenIdle", "TurnOffDisplayIdleTimeoutSec", 1), time("SuspendAndShutdown", "AutoSuspendAction", "AutoSuspendIdleTimeoutSec", 2)] }
 
+    // what the PC starts by itself, and how long the boot menu waits; [""] without Windows on this PC
+    readonly property var starts: service.starts.split(" ")
+
     function time(group, on, key, i) {
         const o = service.read(power, group, on)
         return o === "false" || o === "0" ? never : parseInt(service.read(power, group, key)) || usual[power][i]
@@ -163,7 +166,7 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width > page.unit * 52 ? 3 : page.width > page.unit * 34 ? 2 : 1
+        columns: page.width > page.unit * 72 && page.starts[0] !== "" ? 4 : page.width > page.unit * 52 && page.starts[0] === "" ? 3 : page.width > page.unit * 34 ? 2 : 1
         columnSpacing: page.unit * 0.7
         rowSpacing: columnSpacing
         uniformCellWidths: true
@@ -205,6 +208,24 @@ ColumnLayout {
                 list: [["", "Keep as it is"], ["performance", "Performance"], ["balanced", "Balanced"], ["power-saver", "Save power"]]
                 now: page.value("Performance", "PowerProfile", "")
                 onChosen: v => page.write({ "Performance/PowerProfile": v })
+            }
+        }
+        Card {
+            visible: page.starts[0] !== ""
+            title: "Switching the PC on"
+            what: "FloppaOS and Windows are both on this PC. The menu lets you choose, and starts one of them by itself."
+            Row {
+                name: "Starts by itself"
+                list: [["floppaos", "FloppaOS"], ["windows", "Windows"], ["ask", "Nothing, always ask"]]
+                now: page.starts[0]
+                onChosen: v => saved.show(page.service.setStarts(v, parseInt(page.starts[1]) || 5))
+            }
+            Row {
+                visible: page.starts[0] !== "ask"
+                name: "The menu waits"
+                list: [[2, "2 seconds"], [5, "5 seconds"], [10, "10 seconds"], [30, "30 seconds"]].concat([2, 5, 10, 30].includes(parseInt(now)) ? [] : [[now, now + " seconds"]])
+                now: page.starts[1] ?? 5
+                onChosen: v => saved.show(page.service.setStarts(page.starts[0], v))
             }
         }
     }

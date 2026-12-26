@@ -166,6 +166,21 @@ if [ ! -e "$mail_done" ] && [ -f /usr/share/applications/floppaos-mail.desktop ]
   mkdir -p "$(dirname "$mail_done")" && : > "$mail_done"
 fi
 
+# Windows is on this PC too: asked once what starts by itself. Afterwards: System Settings, Power.
+starts_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/starts-1"
+if [ ! -e "$starts_done" ] && [ ! -d /run/archiso ] && [ ! -e /var/lib/floppaos/starts ] && command -v kdialog >/dev/null &&
+  [ -n "$(/usr/lib/floppaos/restart-into starts 2>/dev/null)" ]; then
+  mkdir -p "$(dirname "$starts_done")" && : > "$starts_done"
+  (
+    sleep 12   # the desktop first
+    what=$(kdialog --icon floppaos --title FloppaOS --default FloppaOS --menu \
+      "What should start by itself when you switch the PC on?\nThe menu at the start still lets you choose. You can change this in System Settings, Power." \
+      floppaos "FloppaOS" windows "Windows" ask "Nothing, always ask me") || exit 0
+    pkexec /usr/lib/floppaos/restart-into start "$what" ||
+      kdialog --icon floppaos --title FloppaOS --error "That could not be changed. Try it in System Settings, Power."
+  ) &
+fi
+
 done_file="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/user-defaults-2"
 [ -e "$done_file" ] && exit 0
 [ -d /run/archiso ] || [ -x /usr/bin/kwriteconfig6 ] || exit 0
