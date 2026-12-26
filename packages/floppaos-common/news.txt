@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.2
+Fortnite mode (System Settings): starts FloppaOS the way Fortnite's anti-cheat wants it. New, please tell us if Fortnite accepts it
+Floppa Files: files into a zip and out of it, redo, links, and folder suggestions while typing an address
 0.6.1
 Graphics card: a switch for Anti-Lag 2 in THE FINALS, and everything in colors, side by side
 The FSR version on screen is shown for one start of the game and then goes away by itself

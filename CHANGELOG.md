@@ -7,6 +7,9 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.2 (2026-12-26)
+
+- **Fortnite mode** (System Settings). Epic's anti-cheat (EAC v2) only accepts a kernel signed by a known distribution. With Secure Boot on, FloppaOS now starts with Fedora's signed kernel, lockdown, no kexec and a translating IOMMU; with Secure Boot off everything is as before. No key is added to the PC. The page shows in green and red what is missing and has one button for the next step. Tested in a virtual PC with Secure Boot and a TPM; whether Fortnite itself accepts it is not known yet. AMD and Intel graphics only.
 - Floppa Files 0.1.4: files into a zip and out of it, redo (Ctrl+Y), closed tabs come back (Ctrl+Shift+T), folder suggestions while typing an address, links, "Always open this kind with", checksums.
 - Floppa Files 0.1.3: a button to check for updates, and the taskbar shows the new logo.
 - Floppa Files 0.1.2: new logo, two folders side by side (F3), and zip files open like folders.

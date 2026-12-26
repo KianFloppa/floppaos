@@ -4,6 +4,8 @@ name: fortnite-test
 on:
   push:
     paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-setup/fortnite', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', '.github/workflows/fortnite-test.yml']
+  schedule:
+    - cron: "41 3 * * 1"   # weekly: security fixes
   workflow_dispatch:
     inputs:
       newest: {description: 'Try the newest Fedora kernel', type: boolean, default: false}
@@ -21,10 +23,10 @@ jobs:
           sudo pip install --break-system-packages virt-firmware >/dev/null
           sudo apparmor_parser -R /etc/apparmor.d/usr.bin.swtpm || true   # or the made-up TPM may not write into the test folder
       - name: Newest kernel
-        if: inputs.newest
+        if: inputs.newest || github.event_name == 'schedule'
         run: bash tools/fortnite-kernel.sh; git diff
       - name: Checksums
-        if: ${{ !inputs.newest }}
+        if: ${{ !inputs.newest && github.event_name != 'schedule' }}
         run: |
           if grep -q SKIP packages/floppaos-fortnite/PKGBUILD; then . <(grep -E '^_(kernel|grub)=' packages/floppaos-fortnite/PKGBUILD); bash tools/fortnite-kernel.sh "$_kernel" "$_grub"; fi
           grep -A5 "^sha512sums" packages/floppaos-fortnite/PKGBUILD | sed "s/^/SUM /"
@@ -33,7 +35,7 @@ jobs:
       - if: failure()
         run: for f in /mnt/work/serial-*.log; do echo "== $f"; sudo tr '\r' '\n' < $f | tail -80; done || true
       - name: Keep the newer one
-        if: inputs.newest
+        if: inputs.newest || github.event_name == 'schedule'
         run: |
           git diff --quiet && exit 0
           git config user.name floppaos; git config user.email floppaos@users.noreply.github.com
