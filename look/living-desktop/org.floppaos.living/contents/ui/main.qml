@@ -7,6 +7,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
 import "Esports.js" as Esports
+import "Who.js" as Who
 
 WallpaperItem {
     id: root
@@ -63,17 +64,27 @@ WallpaperItem {
     Reading { id: gpu2; sensorId: "gpu/gpu2/temperature"; wanted: root.cfg.ShowGpuTemp }
     Reading { id: ram; sensorId: "memory/physical/used"; wanted: root.cfg.ShowRam }
     Reading { id: ramAll; sensorId: "memory/physical/total"; wanted: root.cfg.ShowRam }
-    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet; updateRateLimit: 1000 }
-    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet; updateRateLimit: 1000 }
+    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: 1000 }
+    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: 1000 }
+    Reading { id: clockCpu; sensorId: "cpu/all/averageFrequency"; wanted: root.cfg.ShowClock }
+    Reading { id: clock0; sensorId: "gpu/gpu0/coreFrequency"; wanted: root.cfg.ShowClock }
+    Reading { id: clock1; sensorId: "gpu/gpu1/coreFrequency"; wanted: root.cfg.ShowClock }
+    Reading { id: clock2; sensorId: "gpu/gpu2/coreFrequency"; wanted: root.cfg.ShowClock }
+    Reading { id: power0; sensorId: "gpu/gpu0/power"; wanted: root.cfg.ShowPower }
+    Reading { id: power1; sensorId: "gpu/gpu1/power"; wanted: root.cfg.ShowPower }
+    Reading { id: power2; sensorId: "gpu/gpu2/power"; wanted: root.cfg.ShowPower }
+    Reading { id: diskRead; sensorId: "disk/all/read"; wanted: root.cfg.ShowDisk }
+    Reading { id: diskWrite; sensorId: "disk/all/write"; wanted: root.cfg.ShowDisk }
     Rate { id: down; sensor: downAll; running: downAll.enabled }
     Rate { id: up; sensor: upAll; running: upAll.enabled }
 
     readonly property var numbers: {
         const list = [], add = (wanted, sensor, label, text, part, more) => {
-            if (wanted) list.push(Object.assign({ color: cfg.Colorful ? tint(colors[label]) : undefined, label: label, text: sensor && sensor.ready ? text(Number(sensor.value)) : "–", part: sensor && sensor.ready ? part(Number(sensor.value)) : 0 }, more || {}))
+            if (wanted) list.push(Object.assign({ who: Who.lines(cfg.ShowWho ? users : null, label, cfg.WhoThree ? 3 : 1), color: cfg.Colorful ? tint(colors[label]) : undefined, label: label, text: sensor && sensor.ready ? text(Number(sensor.value)) : "–", part: sensor && sensor.ready ? part(Number(sensor.value)) : 0 }, more || {}))
         }
         const percent = v => Math.round(v) + " %", degrees = v => Math.round(v) + " °C", gb = v => (v / 1073741824).toFixed(1) + " GB"
-        const colors = { "CPU": "#ff9a2e", "GPU": "#ff5d6c", "RAM": "#5aa9ff", "VRAM": "#b58cff", "CPU temp": "#ffc24a", "GPU temp": "#ff8a5c", "Down": "#3ee58f", "Up": "#4fd8ff" }
+        const colors = { "CPU": "#ff9a2e", "GPU": "#ff5d6c", "RAM": "#5aa9ff", "VRAM": "#b58cff", "CPU temp": "#ffc24a", "GPU temp": "#ff8a5c", "Down": "#3ee58f", "Up": "#4fd8ff",
+            "CPU clock": "#ffb56b", "GPU clock": "#ff8f9a", "GPU power": "#ffd84a", "Disk": "#9ad0ff", "Downloaded": "#3ee58f", "Uploaded": "#4fd8ff" }
         const light = 0.25 + cfg.Brightness / 100 * 0.75, tint = c => { const k = Qt.color(c); return Qt.rgba(k.r * light, k.g * light, k.b * light, 1) }
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
@@ -83,7 +94,11 @@ WallpaperItem {
         add(cfg.ShowVram, vram, "VRAM", gb, v => vramAll.ready ? v / Number(vramAll.value) : 0)
         add(cfg.ShowCpuTemp, Number(cpuTemp.value) > 0 ? cpuTemp : null, "CPU temp", degrees, warm)
         add(cfg.ShowGpuTemp, card, "GPU temp", degrees, warm)
-        const speed = v => v < 1000000 ? Math.round(v / 1000) + " KB/s" : (v / 1000000).toFixed(1) + " MB/s"
+        const ghz = v => (v / 1000).toFixed(2) + " GHz", busiest = all => all.filter(s => s.ready && Number(s.value) > 0).sort((a, b) => b.value - a.value)[0]
+        add(cfg.ShowClock, clockCpu, "CPU clock", ghz, v => v / 6000)
+        add(cfg.ShowClock, busiest([clock0, clock1, clock2]), "GPU clock", ghz, v => v / 3500)
+        add(cfg.ShowPower, busiest([power0, power1, power2]), "GPU power", v => Math.round(v) + " W", v => v / 350)
+        const speed = Who.speed
         const p = cfg.ShowPing && playing ? playing.ping : null
         if (p) {
             const tone = (bad, wait) => bad ? "#ff5c5c" : wait ? "#f5c542" : cfg.Colorful ? "#3ddc84" : undefined, own = c => c ? tint(c) : undefined
@@ -92,7 +107,20 @@ WallpaperItem {
         }
         add(cfg.ShowNet, down, "Down", speed, v => v / 25000000, { arrow: "down", busy: down.value > 20000 })
         add(cfg.ShowNet, up, "Up", speed, v => v / 5000000, { arrow: "up", busy: up.value > 20000 })
+        add(cfg.ShowDisk, diskRead.ready && diskWrite.ready ? { ready: true, value: Number(diskRead.value) + Number(diskWrite.value) } : null, "Disk", speed, v => v / 1000000000)
+        add(cfg.ShowSum, downAll, "Downloaded", gb, v => v / 107374182400)
+        add(cfg.ShowSum, upAll, "Uploaded", gb, v => v / 107374182400)
         return list
+    }
+
+    // ---- which app uses the most. Nobody is asked while a window covers this, or when it is not wanted ----
+    property var users: null
+    Plasma5Support.DataSource {
+        engine: "executable"
+        readonly property string letters: Who.ask(root.cfg)
+        connectedSources: letters && root.running ? ["/usr/lib/floppaos/usage " + letters] : []
+        interval: 3000
+        onNewData: (source, data) => root.users = Who.read(data.stdout)
     }
 
     // ---- Game Mode: its two services write down which game runs, and how the connection is ----

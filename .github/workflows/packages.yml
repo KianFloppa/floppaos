@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # to find the files of the trial run
 
 # One run at a time: a newer run waits and then reuses the compiled packages the earlier one cached.
 concurrency:
@@ -37,7 +38,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The same commit was already built and tested on a branch? Then exactly those files go online, instead of building all again.
+  tested:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: {run: "${{ steps.look.outputs.run }}"}
+    steps:
+      - id: look
+        if: github.event_name == 'push'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/packages.yml/runs?head_sha=${GITHUB_SHA}&status=success&event=workflow_dispatch" \
+            --jq "[.workflow_runs[] | select(.head_repository.full_name == \"${GITHUB_REPOSITORY}\")][0].id // empty")"
+          [ -z "$run" ] || [ "$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/artifacts" --jq '[.artifacts[] | select(.name == "floppaos-repo" and .expired == false)] | length')" = 1 ] || run=
+          echo "run=$run" >> "$GITHUB_OUTPUT"; echo "Trial run with these files: ${run:-none}" >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: tested
+    if: needs.tested.outputs.run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container: archlinux:base-devel
@@ -71,14 +89,15 @@ jobs:
 
   publish:
     # Separate from the build, so only this short job (our own script) may write releases.
-    needs: build
+    needs: [tested, build]
     # beta: only when started by hand there (docs/beta.md); it goes to a channel of its own, which no PC uses by itself
-    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch')
+    if: always() && needs.tested.result == 'success' && (needs.build.result == 'success' || needs.tested.outputs.run != '') && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: archlinux:base-devel
     permissions:
       contents: write
+      actions: read
     env:
       PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
       GH_TOKEN: ${{ github.token }}
@@ -102,6 +121,8 @@ jobs:
         with:
           name: floppaos-repo
           path: repo
+          run-id: ${{ needs.tested.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Sign and publish
         if: steps.key.outputs.ready == 'true'
         run: bash tools/publish-packages.sh repo

@@ -7,6 +7,16 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.26 (2026-12-26)
+
+- Game Mode, Network: follows a line that is slower than measured. While something fills it and the ping rises, the queue moves below what really gets through, and carefully up again later. On a simulated line that only gave 60 % (upload and download at once) the ping stayed at 21 ms after a few seconds, instead of about 250 ms.
+- Game Mode, Network: the network card doesn't fall asleep between two packets (PCI Express power saving, its own power saving), and on Wi-Fi the game's packets are marked so they go first in the air. Everything goes back after the game. The ping is measured twice a second.
+- Living desktop: which app uses the most, under CPU, GPU, RAM, VRAM, internet and disk (one checkmark, another one for the top three). `packages/floppaos-setup/usage.rs`: runs only while the desktop asks, and ends by itself. The internet for each app is counted by a tiny program in the kernel that sees lengths and ports, never what is in the packets.
+- Living desktop, new numbers: disk, clock of CPU and GPU, power of the graphics card, internet since the PC started. Many numbers stand in columns, with room between them.
+- Overclock: five levels with names instead of seven steps, the default in the middle: Ultra efficient (75 % power), Efficient (90 %), Recommended, Overclocked, Maximum. The numbers are new, from what cards of each series run stable with. On RX 9000 the old steps took voltage away and raised the clock at the same time (level 7: -70 mV, +280 MHz), which crashed cool cards; now Recommended is -30 mV with the clock as it comes, Maximum -50 mV and +100 MHz. NVIDIA: +50, +100, +150 MHz (RTX 50: +100, +150, +200). Everybody starts at Recommended again.
+- System Settings: our pages fit the window exactly. They were always a little higher than it, so there was a bit to scroll; when one is up to a quarter too high it gets a little smaller now.
+- Building and testing takes less time: tests run side by side, the pages of the settings are tried all at once, downloads are kept, and the files that were tested on a branch go online themselves instead of being built again.
+
 ## 0.6.25 (2026-12-26)
 
 - Game Mode: all other open apps step back during a game. They only get the processor time that the game leaves (`cpu.idle`), so they go on working, but the game never waits for them. Voice chat, the stream, Floppa StreamChat, FINALS DATA and music are excepted. `tools/cpulab` measures what that is worth on every change.

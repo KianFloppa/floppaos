@@ -486,22 +486,30 @@ fn ram_text() -> String {
 const TUNE: &str = "/etc/floppaos/gpu-tuning";
 const MODPROBE: &str = "/etc/modprobe.d/floppaos-amdgpu.conf";
 const MASK: &str = "/sys/module/amdgpu/parameters/ppfeaturemask";
-/// The user's own number of steps. The file of 0.6.11 and older had another name ("tuning") and may have been lowered by a
-/// crash, without anyone asking for it: it no longer counts, so everybody starts at full speed again.
-const LEVEL: &str = "/var/lib/floppaos-gamemode/level";
-const OLD_LEVEL: &str = "/var/lib/floppaos-gamemode/tuning";
-/// The steps at the last crash that has to do with the card
-const CRASHED: &str = "/var/lib/floppaos-gamemode/crashed-at";
+/// The user's level, 1 to 5. Until 0.6.25 it was a number of steps ("level", 0 to 12), which means something else: it no longer
+/// counts, so everybody starts in the middle.
+const LEVEL: &str = "/var/lib/floppaos-gamemode/stage";
+/// The level at the last crash that has to do with the card
+const CRASHED: &str = "/var/lib/floppaos-gamemode/stage-crashed";
+/// What older versions left
+const OLD: [&str; 4] = ["level", "tuning", "crashed-at", "tuning-running"];
 const MEMORY: &str = "/etc/floppaos/gpu-memory";
-const RUNNING: &str = "/var/lib/floppaos-gamemode/tuning-running";
+const RUNNING: &str = "/var/lib/floppaos-gamemode/stage-running";
 const OVERDRIVE: u32 = 0x4000;
-const STEP_MV: i32 = 10;
-const STEP_MHZ: i32 = 40;
-/// 50 mV less: most cards run with that
-const STEPS: i32 = 5;
-/// 70 mV less and 280 MHz more. The driver itself would take far more, but on the first card it was tried on (RX 9060 XT)
-/// everything above crashed, with good temperatures. Other cards are not known to be better, so it is the end for all.
-const MOST_STEPS: i32 = 7;
+/// Ultra efficient, Efficient, Recommended, Overclocked, Maximum
+const MIDDLE: i32 = 3;
+const HIGHEST: i32 = 5;
+/// One level: millivolts less, MHz more at the top, and percent of the normal power (0: all the card allows)
+type Level = (i32, i32, u64);
+/// RX 9000. Less voltage is what brings the speed: within the same power the card then clocks higher by itself. The MHz only move the
+/// end of its range, where it is in light scenes; an RX 9060 XT is at 3.4 GHz there already. Both together, 70 mV and 280 MHz, crashed
+/// on the first card although it was cool. Average cards of this series run with 40 to 60 mV less, some games only take 50, so that
+/// is the end, and the middle stays well away from it and leaves the MHz alone.
+const RX_9000: [Level; 5] = [(30, -200, 75), (30, 0, 90), (30, 0, 0), (40, 50, 0), (50, 100, 0)];
+/// NVIDIA has no voltage to set: a higher clock at the same voltage is the same thing. RTX 20 to 40 take 100 to 200 MHz,
+/// RTX 50 about 200; games crash earlier than benchmarks.
+const RTX: [Level; 5] = [(0, 50, 75), (0, 50, 90), (0, 50, 0), (0, 100, 0), (0, 150, 0)];
+const RTX_50: [Level; 5] = [(0, 100, 75), (0, 100, 90), (0, 100, 0), (0, 150, 0), (0, 200, 0)];
 /// In the driver's own counting. GDDR6 moves 16 bits per count: 50 are 0.8 Gbit/s more, on a card with 20 about 4 %.
 const MEMORY_MHZ: i32 = 50;
 /// The temperature people see (the chip's edge) stays under 90 degrees, and the hottest spot, which is always a good deal
@@ -527,9 +535,8 @@ fn mask() -> Option<u32> {
     }
 }
 
-/// How many steps of 10 mV less: five, or what the user chose.
-fn steps() -> i32 {
-    read(LEVEL).and_then(|t| t.trim().parse().ok()).unwrap_or(STEPS).clamp(0, MOST_STEPS)
+fn level() -> i32 {
+    read(LEVEL).and_then(|t| t.trim().parse().ok()).unwrap_or(MIDDLE).clamp(1, highest())
 }
 
 fn crashed_at() -> i32 {
@@ -549,18 +556,15 @@ fn store(path: &str, text: &str) {
     }
 }
 
-/// What one step is on this card: (mV less, MHz more). 0: the card can't change that.
-/// AMD: RX 9000 have both. RX 7000 only take less voltage, their clock then rises by itself. Older ones only get more power.
-/// NVIDIA: there is no voltage to set, a higher clock at the same voltage is the same thing. Their steps are smaller: level 5 is
-/// 100 MHz, what nearly every card runs with (RTX 50: 200, they have much more room), level 7 is 140 and 280.
-fn per_step() -> (i32, i32) {
-    static KNOWN: std::sync::OnceLock<(i32, i32)> = std::sync::OnceLock::new();
+/// The five levels on this card. What it can't change is 0: RX 7000 only take less voltage, older ones only another power limit.
+fn levels() -> [Level; 5] {
+    static KNOWN: std::sync::OnceLock<[Level; 5]> = std::sync::OnceLock::new();
     if let Some(k) = KNOWN.get() {
         return *k;
     }
     if at("/sys/module/nvidia").exists() {
         let name = maker().1;
-        let is = (0, if name.contains("RTX 50") { 40 } else { 20 });
+        let is = if name.contains("RTX 50") { RTX_50 } else { RTX };
         return if name.is_empty() { is } else { *KNOWN.get_or_init(|| is) };
     }
     let dir = fs::read_dir(at("/sys/class/drm")).into_iter().flatten().flatten().map(|e| e.path().join("device"));
@@ -568,17 +572,32 @@ fn per_step() -> (i32, i32) {
     let best = dir.filter_map(|d| Some((fs::read_to_string(d.join("mem_info_vram_total")).ok()?.trim().parse::<u64>().ok()?, d))).max();
     let table = best.and_then(|(_, d)| fs::read_to_string(d.join("pp_od_clk_voltage")).ok()).filter(|t| t.contains("OD_RANGE"));
     // no table yet: it comes with the restart after switching it on
-    let Some(t) = table else { return (STEP_MV, STEP_MHZ) };
-    *KNOWN.get_or_init(|| (if lowest_offset(&t).is_some() { STEP_MV } else { 0 }, if highest_clock(&t).is_some() { STEP_MHZ } else { 0 }))
+    let Some(t) = table else { return RX_9000 };
+    let (volt, clock) = (i32::from(lowest_offset(&t).is_some()), i32::from(highest_clock(&t).is_some()));
+    *KNOWN.get_or_init(|| RX_9000.map(|(mv, mhz, w)| (mv * volt, mhz * clock, w)))
+}
+/// A card that only has a power limit has nothing above the middle
+fn highest() -> i32 {
+    if levels()[HIGHEST as usize - 1] == levels()[MIDDLE as usize - 1] { MIDDLE } else { HIGHEST }
+}
+fn chosen() -> Level {
+    levels()[level() as usize - 1]
+}
+/// The power limit of a level, all in the same unit. Never under what the card allows
+fn power_of(percent: u64, normal: u64, least: u64, most: u64) -> u64 {
+    if percent == 0 { most.max(normal) } else { (normal * percent / 100).max(least).min(normal) }
 }
 
 fn crashed(step: i32) {
-    println!("tuning: a crash with {} mV less and {} MHz more", step * STEP_MV, step * STEP_MHZ);
+    println!("tuning: a crash at level {step}");
     store(CRASHED, &format!("{step}\n"));
 }
 
 /// The PC went off or hung in the middle of a tuned game (a normal shutdown takes the note away).
 fn after_a_crash() {
+    for f in OLD {
+        let _ = fs::remove_file(at(&format!("/var/lib/floppaos-gamemode/{f}")));
+    }
     if let Some(step) = read(RUNNING).and_then(|t| t.trim().parse().ok()) {
         if step > 0 {
             crashed(step);
@@ -633,7 +652,8 @@ struct Tuned {
     clocks: bool,
 }
 
-/// The next power limit in watts. Never under the normal one: whatever this does, the card must not get slower than without it.
+/// The next power limit in watts. Never under the normal one (or the lower one of an efficient level): whatever this does, the card
+/// must not get slower than was asked for.
 /// "before" is the heat at the last look: a card that warms up fast is braked before it gets there.
 fn steer(now: u64, normal: u64, most: u64, hottest: u64, before: u64) -> u64 {
     // a jump while it is still cool is just a game starting
@@ -678,7 +698,7 @@ fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
     if let (Some(n), true) = (&load.nvidia, t.watts > 0) {
         // its fan has a good curve of its own; only the power has to follow the heat
         let h = n.ask(c"nvmlDeviceGetTemperature", Some(0));
-        let want = if h == 0 { t.normal_w } else { steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }) };
+        let want = if h == 0 { t.normal_w.min(t.most_w) } else { steer(t.watts, t.normal_w.min(t.most_w), t.most_w, h, if t.heat == 0 { h } else { t.heat }) };
         t.heat = h;
         if want == t.watts || !n.set_power(want * 1000) {
             return false;
@@ -704,7 +724,7 @@ fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
             }
         }
     }
-    let want = now.map_or(t.normal_w, |h| steer(t.watts, t.normal_w, t.most_w, h, if t.heat == 0 { h } else { t.heat }));
+    let want = now.map_or(t.normal_w.min(t.most_w), |h| steer(t.watts, t.normal_w.min(t.most_w), t.most_w, h, if t.heat == 0 { h } else { t.heat }));
     t.heat = now.unwrap_or(0);
     if want == t.watts {
         return false;
@@ -804,13 +824,14 @@ fn tune(load: &Load) -> Tuned {
         println!("tuning: game clocks {}, the rest after the next restart", t.clocks);
         return t;
     }
-    let step = steps();
+    let (step, (less, more, percent)) = (level(), chosen());
     store(RUNNING, &format!("{step}\n"));
     let cap = format!("{hw}/power1_cap");
     if let (Some(now), Some(max)) = (num(&cap), num(&format!("{hw}/power1_cap_max")))
-        && (max <= now || change(&cap, &max.to_string(), &now.to_string()))
+        && let want = power_of(percent, now, num(&format!("{hw}/power1_cap_min")).unwrap_or(now), max)
+        && (want == now || change(&cap, &want.to_string(), &now.to_string()))
     {
-        t.watts = max.max(now) / 1_000_000;
+        t.watts = want / 1_000_000;
         (t.normal_w, t.most_w) = (now / 1_000_000, t.watts);
     }
     let fan = format!("{dir}/{FAN}");
@@ -824,22 +845,23 @@ fn tune(load: &Load) -> Tuned {
     let memory = read(&od).as_deref().and_then(memory_clock).filter(|_| at(MEMORY).exists());
     // before the rest, which is one "c" (use it) for everything
     let faster = |now: i32, most: i32| fs::write(at(&od), format!("m 1 {}\n", (now + MEMORY_MHZ).min(most))).is_ok();
-    if step > 0
+    t.step = step;
+    if (less > 0 || more != 0)
         && let Some(table) = read(&od)
         && let Some(lowest) = lowest_offset(&table)
     {
-        let mv = (-step * STEP_MV).max(lowest);
-        let mhz = highest_clock(&table).map_or(0, |h| (step * STEP_MHZ).min(h));
+        let mv = (-less).max(lowest);
+        let mhz = highest_clock(&table).map_or(0, |h| more.min(h));
         // put back from the last line to the first: "r" (the card's own values), then "c" (use them)
         if mv < 0 && keep(&od, "c") && keep(&od, "r") {
             let set = |s: &str| fs::write(at(&od), s).map_err(|e| eprintln!("{od} {s}: {e}")).is_ok();
             // the driver has had two ways to write this, depending on its version
             // and the wrong one may set something else without an error, so only the answer counts
-            let clock = mhz > 0
+            let clock = mhz != 0
                 && [format!("s {mhz}\n"), format!("s 1 {mhz}\n")].iter().any(|w| {
                     fs::write(at(&od), w).is_ok() && read(&od).as_deref().and_then(clock_offset) == Some(mhz)
                 });
-            if mhz > 0 && !clock {
+            if mhz != 0 && !clock {
                 set("r\n"); // nothing half-set
             }
             if let Some((now, most)) = memory {
@@ -848,7 +870,7 @@ fn tune(load: &Load) -> Tuned {
             if set(&format!("vo {mv}\n")) && set("c\n") {
                 // what the card says afterwards counts, not what was asked for
                 t.more_mhz = if clock { read(&od).as_deref().and_then(clock_offset).unwrap_or(0) } else { 0 };
-                (t.less_mv, t.step) = (-mv, step);
+                t.less_mv = -mv;
                 t.memory_mhz = memory.zip(read(&od).as_deref().and_then(memory_clock)).map_or(0, |(old, new)| new.0 - old.0);
             }
         }
@@ -870,13 +892,14 @@ fn tune_nvidia(n: &Nvidia) -> Tuned {
     if fs::write(at(NVIDIA_BEFORE), before).is_err() {
         return t; // never change what can't be put back
     }
-    let step = steps();
+    let (step, (_, more, percent)) = (level(), chosen());
     store(RUNNING, &format!("{step}\n"));
     // laptops often don't let anybody change it
-    let most = n.most_power();
+    let (least, most) = n.power_range();
     if now > 0 {
-        let up = most > now && n.set_power(most);
-        (t.normal_w, t.most_w) = (now / 1000, if up { most / 1000 } else { now / 1000 });
+        let want = power_of(percent, now, if least > 0 { least } else { now }, most);
+        let set = want != now && n.set_power(want);
+        (t.normal_w, t.most_w) = (now / 1000, if set { want / 1000 } else { now / 1000 });
         t.watts = t.most_w;
     }
     // what the card says afterwards counts, not what was asked for
@@ -884,13 +907,11 @@ fn tune_nvidia(n: &Nvidia) -> Tuned {
         Some((old, most)) if mhz > 0 && n.set_offset(kind, (old + mhz).min(most)) => n.offset(kind).map_or(0, |o| o.0 - old),
         _ => 0,
     };
-    t.more_mhz = add(GRAPHICS, clock, step * per_step().1);
+    t.more_mhz = add(GRAPHICS, clock, more);
     if at(MEMORY).exists() {
         t.memory_mhz = add(VIDEO_MEMORY, memory, NVIDIA_MEMORY_MHZ);
     }
-    if t.more_mhz > 0 {
-        t.step = step;
-    }
+    t.step = step;
     println!("tuning: {} W (normally {}), {} MHz more, memory {} MHz more", t.watts, t.normal_w, t.more_mhz, t.memory_mhz);
     t
 }
@@ -919,9 +940,9 @@ fn learn(t: Tuned, hung: bool) {
 fn tuning_text(t: Tuned) -> String {
     let nvidia = at("/sys/module/nvidia").exists();
     let ready = nvidia || mask().is_some_and(|m| m & OVERDRIVE != 0);
-    let (mv, mhz) = per_step();
-    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"next_mv\":{},\"next_mhz\":{},\"step\":{},\"full_step\":{STEPS},\"most_step\":{MOST_STEPS},\"crashed_at\":{},\"memory\":{},\"memory_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{},\"nvidia\":{nvidia},\"step_mv\":{mv},\"step_mhz\":{mhz},\"normal_w\":{},\"most_w\":{},\"more_mhz\":{}}}",
-        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, steps() * mv, steps() * mhz, steps(), crashed_at(), at(MEMORY).exists(), t.memory_mhz, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks, t.normal_w, t.most_w, t.more_mhz)
+    let all: Vec<String> = levels()[..highest() as usize].iter().map(|(mv, mhz, w)| format!("[{mv},{mhz},{w}]")).collect();
+    format!("{{\"mode\":\"{}\",\"ready\":{ready},\"lact\":{},\"watts\":{},\"less_mv\":{},\"step\":{},\"levels\":[{}],\"crashed_at\":{},\"memory\":{},\"memory_mhz\":{},\"fan\":{},\"held\":{},\"clocks\":{},\"nvidia\":{nvidia},\"normal_w\":{},\"most_w\":{},\"more_mhz\":{}}}",
+        mode(), at("/run/lactd.sock").exists(), t.watts, t.less_mv, level(), all.join(","), crashed_at(), at(MEMORY).exists(), t.memory_mhz, if t.fan > t.fan_normal { t.fan } else { 0 }, t.watts < t.most_w, t.clocks, t.normal_w, t.most_w, t.more_mhz)
 }
 
 /// The switch on the page. The overdrive bit has to be there when the driver loads, so it goes into the start image.
@@ -930,7 +951,7 @@ fn set_tuning(what: &str) -> Res<()> {
     fs::create_dir_all(at("/var/lib/floppaos-gamemode"))?;
     let level = what.strip_prefix("level ").and_then(|n| n.parse::<i32>().ok());
     if let Some(level) = level {
-        store(LEVEL, &format!("{}\n", level.clamp(0, MOST_STEPS)));
+        store(LEVEL, &format!("{}\n", level.clamp(1, highest())));
         let _ = fs::remove_file(at(CRASHED));
         return Ok(());
     }
@@ -948,7 +969,6 @@ fn set_tuning(what: &str) -> Res<()> {
         // The kernel's permission stays: alone it changes nothing, and taking it away meant building the start image, twice for
         // off and on, and a restart. The level stays too.
         let _ = fs::remove_file(at(CRASHED));
-        let _ = fs::remove_file(at(OLD_LEVEL));
     } else if at("/sys/module/nvidia").exists() {
         fs::write(at(TUNE), "power\n")?;
         // NVIDIA's driver lets nobody change the card without this right. The service only gets it when somebody wants the overclock
@@ -1116,12 +1136,12 @@ impl Nvidia {
         o.mhz = mhz;
         self.call_offset(c"nvmlDeviceSetClockOffsets", &mut o)
     }
-    /// In milliwatts, 0: it doesn't say
-    fn most_power(&self) -> u64 {
-        let Some(f) = self.find(c"nvmlDeviceGetPowerManagementLimitConstraints") else { return 0 };
+    /// The least and the most, in milliwatts. 0: it doesn't say
+    fn power_range(&self) -> (u64, u64) {
+        let Some(f) = self.find(c"nvmlDeviceGetPowerManagementLimitConstraints") else { return (0, 0) };
         let (mut least, mut most) = (0u32, 0u32);
         let ok = unsafe { std::mem::transmute::<usize, extern "C" fn(usize, *mut u32, *mut u32) -> i32>(f)(self.card, &mut least, &mut most) };
-        if ok == 0 { most.into() } else { 0 }
+        if ok == 0 { (least.into(), most.into()) } else { (0, 0) }
     }
     fn set_power(&self, mw: u64) -> bool {
         let Some(f) = self.find(c"nvmlDeviceSetPowerManagementLimit") else { return false };

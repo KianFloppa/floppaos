@@ -7,7 +7,7 @@ After=network.target floppaos-gamemode.service
 [Service]
 # the parts of Linux that put packets in order. numifbs=0: no spare devices
 ExecStartPre=-+/usr/bin/modprobe -q ifb numifbs=0
-ExecStartPre=-+/usr/bin/modprobe -a -q sch_cake sch_ingress cls_flower cls_matchall act_mirred act_skbedit act_police
+ExecStartPre=-+/usr/bin/modprobe -a -q sch_cake sch_ingress cls_flower cls_matchall act_mirred act_skbedit act_police act_pedit act_csum
 ExecStart=/usr/lib/floppaos/gamenet daemon
 ExecStopPost=/usr/lib/floppaos/gamenet restore
 Restart=on-failure

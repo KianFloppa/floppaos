@@ -15,7 +15,8 @@ KCM.SimpleKCM {
         ink: Kirigami.Theme.textColor
         dim: Kirigami.Theme.disabledTextColor
         unit: Kirigami.Units.gridUnit
-        room: root.height - Kirigami.Units.gridUnit * 4
+        // exactly what can be seen: a guess that is a little too big makes every page scroll a little
+        room: Math.floor((root.flickable ? root.flickable.height : root.height - Kirigami.Units.gridUnit * 3) - root.topPadding - root.bottomPadding)
         picture: Component { Kirigami.Icon { } }
     }
 }

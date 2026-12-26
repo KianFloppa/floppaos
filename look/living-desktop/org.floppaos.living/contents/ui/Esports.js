@@ -3,6 +3,7 @@
 .pragma library
 
 const MODES = { both: "GAME AND STREAM", game: "GAME ONLY", own: "CUSTOM" }
+const LEVELS = ["ULTRA EFFICIENT", "EFFICIENT", "FULL POWER", "OVERCLOCKED", "MAXIMUM OVERCLOCK"]
 const STATES = {
     stable: { text: "CONNECTION STABLE", tone: "good" },
     unstable: { text: "CONNECTION UNSTABLE", tone: "wait" },
@@ -34,7 +35,7 @@ function read(text) {
         if (net.waiting) signs.push({ text: "DOWNLOADS WAIT", tone: "wait" })
     }
     return { game: mode.game, since: mode.since || 0, signs: signs, ping: net ? net.ping : null,
-        overclock: t.mode && t.mode !== "off" && !t.lact && (t.clocks || t.watts > 0) ? `OVERCLOCK LEVEL ${t.step}` : "" }
+        overclock: t.mode && t.mode !== "off" && !t.lact && (t.clocks || t.watts > 0) ? (LEVELS[t.step - 1] || "") : "" }
 }
 
 function played(since, now) {

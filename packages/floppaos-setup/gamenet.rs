@@ -12,7 +12,9 @@
 //! never wait in the router, where nobody can put them in order. Which app a packet belongs to is known by its port: the open
 //! ports of each app are read from /proc every 2 seconds, like "ss -p" does. Nothing of the game itself is touched.
 //! Cable or Wi-Fi is found out here: Wi-Fi gets its power saving switched off, a network card stops collecting packets before it
-//! reports them.
+//! reports them, and neither may fall asleep between two packets. The game's packets are marked, so they also go first in the air.
+//! A line is not equally fast all day. While something fills it and the ping rises, the queue moves below what really gets through,
+//! and carefully up again later (Side).
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -213,6 +215,7 @@ fn link() -> Option<Link> {
     let ip = format!("{}.{}.{}.{}", g[0], g[1], g[2], g[3]);
     let mac = read("/proc/net/arp").unwrap_or_default().lines().map(|l| l.split_whitespace().collect::<Vec<_>>()).find(|w| w.len() > 5 && w[0] == ip && w[5] == dev).map(|w| w[3].to_string());
     let wifi = fs::exists(format!("/sys/class/net/{dev}/wireless")).unwrap_or(false) || fs::exists(format!("/sys/class/net/{dev}/phy80211")).unwrap_or(false);
+    let wifi = wifi || std::env::var_os("FLOPPAOS_GAMENET_WIFI").is_some(); // the lab's cable as Wi-Fi
     let id = format!("{}{}", if wifi { "w-" } else { "" }, mac.unwrap_or(ip));
     Some(Link { dev, wifi, id })
 }
@@ -223,6 +226,18 @@ fn speed(id: &str) -> Option<(u64, u64, u64)> {
         let w: Vec<&str> = l.split(' ').collect();
         (w.len() == 4 && w[0] == id).then(|| Some((w[1].parse().ok()?, w[2].parse().ok()?, w[3].parse().ok()?))).flatten()
     })
+}
+
+/// The good ping of each network, one line each: id, ms
+const BEST: &str = "/var/lib/floppaos-gamenet/best";
+fn best(id: &str) -> Option<f32> { read(BEST)?.lines().find_map(|l| l.strip_prefix(id)?.trim().parse().ok()) }
+fn keep_best(id: &str, ms: f32) {
+    let old = read(BEST).unwrap_or_default();
+    // better counts at once, worse only bit by bit: it may just have been a bad evening
+    let ms = best(id).map_or(ms, |b| if ms < b { ms } else { (b * 3.0 + ms) / 4.0 });
+    let mut keep: Vec<String> = old.lines().filter(|l| l.split(' ').next() != Some(id)).map(String::from).collect();
+    keep.push(format!("{id} {ms:.0}"));
+    let _ = fs::write(BEST, keep[keep.len().saturating_sub(20)..].join("\n") + "\n");
 }
 
 fn bytes(dev: &str, up: bool) -> u64 { read(&format!("/sys/class/net/{dev}/statistics/{}_bytes", if up { "tx" } else { "rx" })).and_then(|t| t.trim().parse().ok()).unwrap_or(0) }
@@ -294,7 +309,8 @@ fn queues(dev: &str, down: u64, up: u64) -> Vec<String> {
 }
 
 /// The filters for the ports, one pref per port and direction, so single ones can come and go
-fn filter(dev: &str, udp: bool, port: u16, class: u8, slot: usize, down: bool) -> Vec<String> {
+fn filter(l: &Link, udp: bool, port: u16, class: u8, slot: usize, down: bool) -> Vec<String> {
+    let dev = &l.dev;
     let proto = if udp { "udp" } else { "tcp" };
     let mut v = vec![];
     for (six, p) in [("ip", 0), ("ipv6", 1)] {
@@ -302,7 +318,13 @@ fn filter(dev: &str, udp: bool, port: u16, class: u8, slot: usize, down: bool) -
         // all that wait share one narrow way (one number per direction): 2 Mbit/s keep them signed in
         let held = |n: u8| if class == 0 { format!("action police rate 2mbit burst 64k conform-exceed drop/pipe index {n} ") } else { String::new() };
         let (out, into, class) = (held(101), held(102), class.max(1));
-        v.push(format!("filter replace dev {dev} egress protocol {six} pref {pref} flower ip_proto {proto} src_port {port} {out}action skbedit priority 8f00:{class}"));
+        // Wi-Fi: who is marked "at once" (EF) may send sooner than all others around, also those of the neighbours
+        let air = match (l.wifi && class == 4, six) {
+            (true, "ip") => " pipe action pedit ex munge ip tos set 0xb8 retain 0xfc pipe action csum ip4h",
+            (true, _) => " pipe action pedit ex munge ip6 traffic_class set 0xb8 retain 0xfc",
+            _ => "",
+        };
+        v.push(format!("filter replace dev {dev} egress protocol {six} pref {pref} flower ip_proto {proto} src_port {port} {out}action skbedit priority 8f00:{class}{air}"));
         let to = if down { format!(" pipe action mirred egress redirect dev {IFB}") } else { String::new() };
         v.push(format!("filter replace dev {dev} ingress protocol {six} pref {pref} flower ip_proto {proto} dst_port {port} {into}action skbedit priority 8f01:{class}{to}"));
     }
@@ -330,16 +352,59 @@ fn restore() {
     let t = read(&format!("{RUN}/undo")).unwrap_or_default();
     for l in t.lines().rev() {
         let w: Vec<&str> = l.split('\t').collect();
-        if let Some((cmd, args)) = w.split_first() && ["tc", "ip", "iw", "ethtool"].contains(cmd) { run(cmd, args); }
+        if let ["write", p, v] = w[..] && p.starts_with("/sys/class/net/") { let _ = fs::write(p, v); }
+        else if let Some((cmd, args)) = w.split_first() && ["tc", "ip", "iw", "ethtool"].contains(cmd) { run(cmd, args); }
     }
     let _ = fs::remove_file(format!("{RUN}/undo"));
     let _ = fs::remove_file(format!("{RUN}/status"));
 }
 
-struct Active { link: Link, down: bool, shaped: bool, plan: Plan, slots: HashMap<(bool, u16), usize>, ps: Option<bool>, card: Option<u32> }
+/// One direction of the line, in kbit/s: what the queue is set to when all is well and right now
+#[derive(Default, Debug)]
+struct Side { full: u64, now: u64, roof: u64, calm: u32, rest: u8, tired: u8 }
+impl Side {
+    fn new(full: u64) -> Side { Side { full, now: full, roof: full, calm: 0, rest: 0, tired: 0 } }
+    /// Once a second: what went through and by how many ms the ping is above the best this line can do. Some(new speed) to set
+    fn step(&mut self, load: u64, late: f32) -> Option<u64> {
+        if self.full == 0 { return None }
+        self.calm += 1;
+        if self.rest > 0 { self.rest -= 1; return None } // the router first has to get rid of what waits there already
+        let old = self.now;
+        // a lot of traffic, or a fair amount together with a ping that only a full router explains
+        let full = load >= self.now * 7 / 10 || late > 60.0 && load >= self.now * 45 / 100;
+        self.tired = if late > 15.0 { self.tired.saturating_add(1) } else { 0 };
+        // a late ping while hardly anybody uses the line has another reason: less speed would not help. In between, only when it lasts
+        if late > 15.0 && (full || self.tired >= 3 && load > self.full / 4) {
+            self.now = (if full { load.min(old) } else { old } * 85 / 100).max(self.full / 4).min(old);
+            self.tired = 0;
+            (self.roof, self.calm, self.rest) = (self.now * 107 / 100, 0, 2);
+        } else if full && late < 6.0 && self.calm % 4 == 0 {
+            // soon back to just below the speed that was too much, above it only after two quiet minutes
+            let most = if self.calm < 120 { self.roof.min(self.full) } else { self.full };
+            self.now = (self.now * 103 / 100 + 1).min(most).max(self.now);
+        }
+        (self.now != old).then_some(self.now)
+    }
+    fn percent(&self) -> u64 { if self.full == 0 { 100 } else { self.now * 100 / self.full } }
+}
+
+/// Nothing between two packets may fall asleep: the connection between the network card and the processor (its deepest sleep takes
+/// some cards very long to leave) and the card itself. True: something was switched off
+fn stay_awake(dev: &str) -> bool {
+    let mut any = false;
+    for (file, awake) in [("link/l1_aspm", "0"), ("power/control", "on")] {
+        let p = format!("/sys/class/net/{dev}/device/{file}");
+        let Some(old) = read(&p).map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && t != awake) else { continue };
+        undo_later(&["write", &p, &old]);
+        any |= fs::write(&p, awake).is_ok();
+    }
+    any
+}
+
+struct Active { awake: bool, up: Side, dn: Side, link: Link, down: bool, shaped: bool, plan: Plan, slots: HashMap<(bool, u16), usize>, ps: Option<bool>, card: Option<u32> }
 
 fn start(l: &Link) -> Active {
-    let mut a = Active { link: l.clone(), down: false, shaped: false, plan: Plan::new(), slots: HashMap::new(), ps: None, card: None };
+    let mut a = Active { awake: stay_awake(&l.dev), up: Side::default(), dn: Side::default(), link: l.clone(), down: false, shaped: false, plan: Plan::new(), slots: HashMap::new(), ps: None, card: None };
     if let Some((down, up, _)) = speed(&l.id) {
         a.down = down <= 500_000;
         undo_later(&["tc", "qdisc", "del", "dev", &l.dev, "root"]); // the kernel puts its normal queue back by itself
@@ -350,6 +415,7 @@ fn start(l: &Link) -> Active {
             run("ip", &["link", "set", IFB, "up"]);
         }
         a.shaped = tc(&queues(&l.dev, down, up));
+        if a.shaped { (a.up, a.dn) = (Side::new(up * 92 / 100), Side::new(if a.down { down * 90 / 100 } else { 0 })) }
     }
     if l.wifi {
         if run("iw", &["dev", &l.dev, "get", "power_save"]).is_some_and(|t| t.trim_end().ends_with("on")) {
@@ -382,7 +448,7 @@ fn follow(a: &mut Active, new: Plan) {
         if a.slots.insert(*s, slot).is_some() {
             for p in [10 + slot * 2, 11 + slot * 2] { for d in ["egress", "ingress"] { out.push(format!("filter del dev {} {d} pref {p}", a.link.dev)) } }
         }
-        out.extend(filter(&a.link.dev, s.0, s.1, *class, slot, a.down));
+        out.extend(filter(&a.link, s.0, s.1, *class, slot, a.down));
     }
     tc(&out);
     a.plan = new;
@@ -399,7 +465,9 @@ fn game_in(t: &str) -> Option<String> {
 // ---------------------------------------------------------------- what it is like
 
 /// The whole game as a table (how many pings took so many ms), so hours of it need no more memory and no sorting
-struct Pings { table: Vec<u32>, came: u32, sent: u32, recent: VecDeque<Option<f32>>, heard: Instant }
+/// best: what this line can do when nobody fills it, known from earlier games. Without it a line that is full from the first second
+/// on would look like one that is always this slow
+struct Pings { best: Option<f32>, table: Vec<u32>, came: u32, sent: u32, recent: VecDeque<Option<f32>>, heard: Instant }
 
 /// How the connection was in the last 30 seconds
 #[derive(PartialEq, Debug, Clone, Copy)]
@@ -409,7 +477,7 @@ impl State {
 }
 
 impl Default for Pings {
-    fn default() -> Self { Pings { table: vec![0; 2001], came: 0, sent: 0, recent: VecDeque::with_capacity(31), heard: Instant::now() } }
+    fn default() -> Self { Pings { best: None, table: vec![0; 2001], came: 0, sent: 0, recent: VecDeque::with_capacity(61), heard: Instant::now() } }
 }
 impl Pings {
     fn add(&mut self, ms: Option<f32>) {
@@ -419,7 +487,7 @@ impl Pings {
             self.came += 1;
             self.table[(ms.round().max(0.0) as usize).min(2000)] += 1;
         }
-        if self.recent.len() == 30 { self.recent.pop_front(); }
+        if self.recent.len() == 60 { self.recent.pop_front(); }
         self.recent.push_back(ms);
     }
     /// So many ms or less took this part of all pings
@@ -430,11 +498,17 @@ impl Pings {
     /// None: too early to say, or nobody ever answered (some networks block pings, that says nothing about the game)
     fn state(&self) -> Option<State> {
         if self.came < 5 { return None }
-        if self.heard.elapsed() > Duration::from_secs(5) || self.recent.iter().rev().take(5).all(Option::is_none) { return Some(State::Offline) }
-        // one lost ping in half a minute happens on every line, two are a sign
-        if self.recent.iter().filter(|p| p.is_none()).count() >= 2 { return Some(State::Loss) }
+        if self.heard.elapsed() > Duration::from_secs(5) || self.recent.iter().rev().take(10).all(Option::is_none) { return Some(State::Offline) }
+        // a lost ping in half a minute happens on every line, three of the 60 are a sign
+        if self.recent.iter().filter(|p| p.is_none()).count() >= 3 { return Some(State::Loss) }
         let much = self.part(0.5) as f32 * 1.5 + 15.0;
-        Some(if self.recent.iter().flatten().filter(|ms| **ms > much).count() >= 3 { State::Unstable } else { State::Stable })
+        Some(if self.recent.iter().flatten().filter(|ms| **ms > much).count() >= 6 { State::Unstable } else { State::Stable })
+    }
+    /// How many ms the last three pings took longer than the good ones of this game. The quickest counts: one late alone says nothing
+    fn late(&self) -> f32 {
+        if self.came < if self.best.is_some() { 3 } else { 10 } { return 0.0 }
+        let last = self.recent.iter().rev().take(3).map(|p| p.unwrap_or(500.0)).fold(f32::MAX, f32::min);
+        last - self.best.unwrap_or(f32::MAX).min(self.part(0.1) as f32)
     }
     fn text(&self) -> String {
         let Some(state) = self.state() else { return "null".into() };
@@ -450,11 +524,11 @@ fn answer(l: &str) -> Option<Option<f32>> {
     let ms = l.split_ascii_whitespace().find_map(|w| w.strip_prefix("time="))?.parse().ok()?;
     (ms < 1000.0).then_some(Some(ms))
 }
-/// One small ping a second for as long as the game runs
-fn pinging() -> (Option<Child>, Arc<Mutex<Pings>>) {
-    let p = Arc::new(Mutex::new(Pings::default()));
+/// Two small pings a second for as long as the game runs
+fn pinging(best: Option<f32>) -> (Option<Child>, Arc<Mutex<Pings>>) {
+    let p = Arc::new(Mutex::new(Pings { best, ..Pings::default() }));
     let to = std::env::var("FLOPPAOS_GAMENET_PING").unwrap_or(PING.into());
-    let mut c = Command::new("ping").args(["-n", "-O", "-i", "1", &to]).env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok();
+    let mut c = Command::new("ping").args(["-n", "-O", "-i", "0.5", &to]).env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok();
     if let Some(o) = c.as_mut().and_then(|c| c.stdout.take()) {
         let p = p.clone();
         std::thread::spawn(move || for l in BufReader::new(o).lines().map_while(Result::ok) {
@@ -512,14 +586,32 @@ fn daemon() {
         if c.mode == "off" { sleep(Duration::from_secs(5)); continue }
         if let (Some(name), Some(l)) = (game(), link()) {
             let mut a = start(&l);
-            println!("on: {name}, {} ({}), line {:?}, queue {}, power saving {:?}, card {:?}", l.dev, if l.wifi { "Wi-Fi" } else { "cable" }, speed(&l.id), a.shaped, a.ps, a.card);
-            let (mut ping, seen) = pinging();
+            println!("on: {name}, {} ({}), line {:?}, queue {}, power saving {:?}, card {:?}, awake {}", l.dev, if l.wifi { "Wi-Fi" } else { "cable" }, speed(&l.id), a.shaped, a.ps, a.card, a.awake);
+            let (mut ping, seen) = pinging(best(&l.id));
+            let mut vain = 0u8;
             let (mut before, mut at, mut known, mut streams) = (count(&l.dev), Instant::now(), Known::default(), 0u8);
             while game().is_some() {
                 let fresh = conf();
                 if fresh != c && fresh.mode == "off" || link().is_some_and(|x| x != a.link) { break } // another network: start anew
                 follow(&mut a, plan(&fresh, &mut known));
-                sleep(Duration::from_secs(2));
+                for _ in 0..2 {
+                    let (t, up, down) = (Instant::now(), bytes(&l.dev, true), bytes(&l.dev, false));
+                    sleep(Duration::from_secs(1));
+                    let kbit = |old: u64, now: u64| (now.saturating_sub(old) as f64 * 8.0 / 1000.0 / t.elapsed().as_secs_f64()) as u64;
+                    let late = seen.lock().map_or(0.0, |p| p.late());
+                    // down to a quarter and still late: the way itself got longer (another provider, a VPN). Then speed is not the reason
+                    vain = if late > 15.0 && [&a.up, &a.dn].iter().any(|s| s.full > 0 && s.now <= s.full / 4) { vain + 1 } else { 0 };
+                    if vain > 8 {
+                        vain = 0;
+                        if let Ok(mut p) = seen.lock() { p.best = None }
+                        for (s, dev) in [(&mut a.up, l.dev.as_str()), (&mut a.dn, IFB)] {
+                            if s.full > 0 { *s = Side::new(s.full); tc(&[format!("qdisc change dev {dev} root cake bandwidth {}kbit", s.full)]); }
+                        }
+                        continue;
+                    }
+                    let new = [(a.up.step(kbit(up, bytes(&l.dev, true)), late), l.dev.as_str()), (a.dn.step(kbit(down, bytes(&l.dev, false)), late), IFB)];
+                    tc(&new.iter().filter_map(|(n, dev)| n.map(|n| format!("qdisc change dev {dev} root cake bandwidth {n}kbit"))).collect::<Vec<_>>());
+                }
                 let next = count(&l.dev);
                 let s = at.elapsed().as_secs_f64();
                 let rate = |new: &[u64; 4], old: &[u64; 4]| -> [f64; 4] { std::array::from_fn(|i| new[i].saturating_sub(old[i]) as f64 * 8.0 / 1e6 / s) };
@@ -528,13 +620,14 @@ fn daemon() {
                 streams = if fresh.mode == "both" && up[2] > 0.5 { streams.saturating_add(1) } else { 0 };
                 let list = |r: [f64; 4]| r.map(|x| format!("{x:.1}")).join(",");
                 let null = || "null".to_string();
-                let t = format!("{{\"game\":{},\"mode\":{},\"shaped\":{},\"wifi_awake\":{},\"card\":{},\"held\":{},\"waiting\":{},\"live\":{},\"up\":[{}],\"down\":[{}],\"ping\":{}}}\n", quoted(&name), quoted(&fresh.mode), a.shaped, a.ps.map_or_else(null, |b| b.to_string()),
-                    a.card.map_or_else(null, |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), next.waited > before.waited, if streams > 2 { format!("{:.1}", up[2]) } else { null() }, list(up), list(down), seen.lock().map_or_else(|_| null(), |p| p.text()));
+                let t = format!("{{\"game\":{},\"mode\":{},\"shaped\":{},\"wifi_awake\":{},\"card\":{},\"held\":{},\"waiting\":{},\"live\":{},\"up\":[{}],\"down\":[{}],\"awake\":{},\"fit\":[{},{}],\"ping\":{}}}\n", quoted(&name), quoted(&fresh.mode), a.shaped, a.ps.map_or_else(null, |b| b.to_string()),
+                    a.card.map_or_else(null, |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), next.waited > before.waited, if streams > 2 { format!("{:.1}", up[2]) } else { null() }, list(up), list(down), a.awake, a.dn.percent(), a.up.percent(), seen.lock().map_or_else(|_| null(), |p| p.text()));
                 tell(&t);
                 (before, at) = (next, Instant::now());
             }
             if let Some(p) = ping.as_mut() { let _ = p.kill(); let _ = p.wait(); }
             let last = seen.lock().map_or("null".into(), |p| p.text());
+            if let Some(ms) = seen.lock().ok().filter(|p| p.came > 20).map(|p| p.part(0.1) as f32) { keep_best(&l.id, ms) }
             if last != "null" { let _ = fs::write("/var/lib/floppaos-gamenet/last", format!("{{\"game\":{},\"ping\":{last}}}\n", quoted(&name))); }
             restore();
             println!("off: {name}, ping {last}");
@@ -646,10 +739,43 @@ mod tests {
         assert_eq!(with(&[]), Some(State::Stable));
         assert_eq!(with(&[None]), Some(State::Stable));
         assert_eq!(with(&[Some(300.0), Some(20.0)]), Some(State::Stable));
-        assert_eq!(with(&[None, Some(20.0), None, Some(20.0)]), Some(State::Loss));
-        assert_eq!(with(&[Some(90.0), Some(80.0), Some(20.0), Some(70.0)]), Some(State::Unstable));
-        assert_eq!(with(&[None; 5]), Some(State::Offline));
-        assert_eq!(with(&[&[None; 5][..], &good[..30]].concat()), Some(State::Stable)); // over and forgotten
+        assert_eq!(with(&[None, Some(20.0), None]), Some(State::Stable));
+        assert_eq!(with(&[None, Some(20.0), None, Some(20.0), None, Some(20.0)]), Some(State::Loss));
+        assert_eq!(with(&[Some(80.0); 6]), Some(State::Unstable));
+        assert_eq!(with(&[None; 10]), Some(State::Offline));
+        assert_eq!(with(&[&[None; 10][..], &good[..]].concat()), Some(State::Stable)); // over and forgotten
+    }
+    #[test]
+    fn follows_the_line() {
+        // a line that was measured with 100 Mbit/s and has only 60 in the evening, always full
+        let (mut s, mut waits, mut late_for, mut lowest) = (Side::new(90_000), 0.0f64, 0, u64::MAX);
+        for t in 0..400 {
+            let through = s.now.min(60_000);
+            waits = (waits + (s.now as f64 - 60_000.0) / 60.0).clamp(0.0, 120.0); // ms in the router
+            s.step(through, waits as f32);
+            if t > 10 { late_for += u32::from(waits > 15.0); lowest = lowest.min(s.now) }
+        }
+        assert!(late_for < 12, "{late_for} s late");
+        assert!(lowest > 45_000 && s.now < 63_000, "{lowest} {s:?}");
+        // and it comes back when the line does
+        for _ in 0..400 { s.step(s.now, 0.0); }
+        assert_eq!(s.now, 90_000);
+        // late without anybody using the line: the reason is somewhere else
+        for _ in 0..50 { assert_eq!(s.step(5_000, 200.0), None) }
+        assert_eq!((Side::default().step(5, 99.0), Side::default().percent()), (None, 100));
+    }
+    #[test]
+    fn full_from_the_first_second() {
+        let mut p = Pings { best: Some(20.0), ..Pings::default() };
+        for _ in 0..3 { p.add(Some(250.0)) }
+        assert_eq!(p.late(), 230.0);
+        assert_eq!(pings(&[Some(250.0); 30]).late(), 0.0); // the first game in a network: nobody knows it better yet
+    }
+    #[test]
+    fn late_pings() {
+        assert_eq!(pings(&[Some(20.0); 9]).late(), 0.0);
+        let with = |more: &[Option<f32>]| pings(&[&[Some(20.0); 40][..], more].concat()).late();
+        assert_eq!((with(&[Some(90.0), Some(90.0)]), with(&[Some(60.0), None, Some(80.0)])), (0.0, 40.0));
     }
     #[test]
     fn ping_numbers() {

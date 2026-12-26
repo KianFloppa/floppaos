@@ -31,6 +31,8 @@ Rectangle {
 
     readonly property real u: Math.min(free.width, free.height * 1.7) / 100 * size
     readonly property real s: still ? u * 2.5 : Math.max(12, u * 1.2)
+    readonly property int apps: numbers.reduce((most, n) => Math.max(most, (n.who ?? []).length), 0)   // lines under a number
+    readonly property int columns: Math.max(1, Math.ceil(numbers.length * s * (2.7 + (apps ? 0.3 + apps * 1.05 : 0)) / (free.height * 0.52)))
     readonly property color ink: Qt.rgba(brightness, brightness * 0.98, brightness * 0.95, 1)
     readonly property color dim: Qt.rgba(brightness * 0.58, brightness * 0.565, brightness * 0.545, 1)
     readonly property color line: Qt.rgba(accent.r * (0.25 + brightness * 0.75), accent.g * (0.25 + brightness * 0.75), accent.b * (0.25 + brightness * 0.75), 1)
@@ -142,7 +144,7 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     columnWidth: unit * 11
                     spacing: unit * 2.2
-                    width: Math.min(area.width * 0.9, Math.min(list.length > 8 ? 5 : 4, Math.max(1, list.length)) * (columnWidth + spacing) - spacing + 1)
+                    width: Math.min(area.width * 0.9, Math.min(list.length > 12 ? 6 : list.length > 8 ? 5 : 4, Math.max(1, list.length)) * (columnWidth + spacing) - spacing + 1)
                 }
             }
         }
@@ -170,7 +172,10 @@ Rectangle {
                     Day { y: view.showTime ? smallTime.height * 0.8 - height * 0.8 : 0 }
                 }
                 List {
-                    width: columnWidth
+                    // as many columns as it takes to stay on the screen
+                    width: view.columns * (columnWidth + gap + spacing) + 1
+                    gap: view.columns > 1 ? unit * 1.4 : 0
+                    columnWidth: unit * (view.apps > 0 ? 13 : 10)
                     spacing: Math.round(unit * 0.7)
                 }
             }
@@ -193,7 +198,9 @@ Rectangle {
                 Day {}
                 Playing {}
                 List {
-                    width: columnWidth
+                    width: view.columns * (columnWidth + gap + spacing) + 1
+                    gap: view.columns > 1 ? unit * 1.4 : 0
+                    columnWidth: unit * (view.apps > 0 ? 13 : 10)
                     spacing: Math.round(unit * 0.7)
                 }
             }

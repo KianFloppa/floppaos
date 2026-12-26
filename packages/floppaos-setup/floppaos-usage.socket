@@ -1,0 +1,10 @@
+# Which app uses the most of the PC (usage.rs): the living desktop asks here
+[Unit]
+Description=FloppaOS, which app uses the most
+
+[Socket]
+ListenStream=/run/floppaos-usage.sock
+SocketMode=0666
+
+[Install]
+WantedBy=sockets.target

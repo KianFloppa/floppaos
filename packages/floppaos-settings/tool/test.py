@@ -18,7 +18,7 @@ UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are p
 SOME = dict(UP, found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
 APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS DATA", "Calculator")],
             missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], updates=dict(steam="1.2-3"), looked="some")
-LIVE = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, tuning=dict(mode="power", ready=True, step=5, most_step=7), card=dict(cap=182, most=200, normal=160, mv=0, mhz=0, busy=70, clock=2791, watts=124, heat=60, spot=84, rpm=1500))
+LIVE = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, tuning=dict(mode="power", ready=True, step=3, levels=[[30, 0, 0]] * 3), card=dict(cap=182, most=200, normal=160, mv=0, mhz=0, busy=70, clock=2791, watts=124, heat=60, spot=84, rpm=1500))
 CARD = dict(live=LIVE, can=True, on=True, runs=False, armed=False, antilag=True, pending=False, locked=False, label=False,
             rows=[["Graphics card", "AMD Radeon RX 9060 XT", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "Mesa 26.3.3", "good"], ["Newest FSR", "Through GE-Proton99-1, which updates itself.", "On", "good"]],
             finals=[["Upscaling", "The game uses AMD FSR, and gets the newest FSR 4.", "FSR, Quality", "good"]],
@@ -45,7 +45,7 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
          ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
-         ("amd", "amd", CARD, {}, 2200, ["AMD MODE", "On: the AMD driver, the newest FSR 4, Anti-Lag 2 in THE FINALS, overclock level 5 of 7.", "Everything is good", "4 more without FSR files", "2791 MHz"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
+         ("amd", "amd", CARD, {}, 2200, ["AMD MODE", "On: the AMD driver, the newest FSR 4, Anti-Lag 2 in THE FINALS, tuning \"Recommended\".", "Everything is good", "4 more without FSR files", "2791 MHz"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
          ("amd", "nvidia", NV, {}, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "NVIDIA 620.85.02"], []),
          ("amd", "dlss", DLSS, {}, 2200, ["On: NVIDIA's own driver, the newest DLSS, and Game Mode for your games."], [("Newest DLSS in all Windows games", "work --off"), ("Show the DLSS version once", "work --show-fsr on")]), ("amd", "locked", dict(CARD, locked=True), {}, 1500, ["Anti-Lag 2: on"], [("Open FINALS DATA", "start floppaos-finals-data"), ("Overclock", "start systemsettings")]), ("amd", "nothing", {}, {}, 1500, [], []),
          ("space", "choose", ROOM, {}, 2200, ["How much more space should FloppaOS get?", "100 GB more: FloppaOS 160 GB, Windows 600 GB", "Empty trash (3.0 GB)"],
@@ -131,13 +131,13 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
     QTest.qWait(60)
     s.f = facts
     s.changed.emit()
-    for _ in range(2):   # only when it is on the screen the layout knows how high it is at this width
+    for _ in range(8 if room else 2):   # only when it is on the screen the layout knows how high it is at this width
         QTest.qWait(100)
         h = max(int(root.property("implicitHeight")), room)
         root.setHeight(h)
         v.resize(width, h + 10)
     QTest.qWait(100)
-    assert not room or h <= room * 1.08, (page, name, h)
+    assert not room or h <= room + 1, (page, name, h)   # nothing to scroll
     if more.get("problem"):   # as on a real PC: the work runs, and only then something goes wrong
         s.m = dict(more, problem="", working=True)
         s.changed.emit()

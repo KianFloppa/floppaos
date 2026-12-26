@@ -67,32 +67,34 @@ X="$D/gpu_od/fan_ctrl/fan_minimum_pwm"; mkdir -p "${X%/*}"; printf 'FAN_MINIMUM_
 next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80
 "$T/gm" tune power; is "tuning needs the kernel's permission first" "$(grep -o 'ppfeaturemask=.*' "$R/etc/modprobe.d/floppaos-amdgpu.conf")" "ppfeaturemask=0xfff7ffff"
 game 81 8100; sleep 1.2; is "before a restart: no power change, but game clocks at once" "$(cap) $(pl)" "160000000 manual 1"; next 81; is "and normal clocks after the game" "$(pl)" "auto 0"; prof
-echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":50'; said() { "$T/gm" status | grep -oE "\"($1)\":[0-9a-z]*" | cut -d: -f2 | tr '\n' ' '; }
+echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":30'; said() { "$T/gm" status | grep -oE "\"($1)\":[0-9a-z]*" | cut -d: -f2 | tr '\n' ' '; }
 echo 88000 > "$H/temp2_input"; sleep 1; is "a hottest spot of 88 degrees is normal: all the power stays" "$(cap)" 182000000
 echo 100000 > "$H/temp2_input"; sleep 4; is "too hot: back to the normal limit, never below" "$(cap)" 160000000
 echo 70000 > "$H/temp2_input"; sleep 6.5; is "cool again: all of it back" "$(cap)" 182000000
 rm -r "$R/proc/82"; sleep 1; is "normal again after the game" "$(cap) $(cat "$D/pp_od_clk_voltage") $(ls "$F" | grep -c running)" "160000000 c 0"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
-L="$F/level"; W="$F/crashed-at"; echo 3 > "$F/tuning"   # what 0.6.11 left behind after a crash
-sleep 0.5; is "an old, lowered level no longer counts" "$(said 'next_mv|next_mhz')" "50 200 "
-game 83 8300; sleep 1.2; mkdir "$R/sys/class/devcoredump/devcd1"; sleep 0.6; next 83; sleep 0.5; is "the card hung: written down, still full speed" "$(cat "$W") $(said 'next_mv|next_mhz|crashed_at')" "5 50 200 5 "; rmdir "$R/sys/class/devcoredump/devcd1"; rm "$W"
+L="$F/stage"; W="$F/stage-crashed"; echo 7 > "$F/level"   # the steps of 0.6.25
+sleep 0.5; is "the steps of an older version no longer count" "$(said 'step')" "3 "
+game 83 8300; sleep 1.2; mkdir "$R/sys/class/devcoredump/devcd1"; sleep 0.6; next 83; sleep 0.5; is "the card hung: written down, still full speed" "$(cat "$W") $(said 'step|crashed_at')" "3 3 3 "; rmdir "$R/sys/class/devcoredump/devcd1"; rm "$W"
 CR="$R/s/steamapps/compatdata/2073850/pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Crashes/UECC-1"; mkdir -p "$CR"
 crash() { game $1 8700; sleep 1.2; [ -z "$2" ] || echo "$2" > "$CR/CrashContext.runtime-xml"; next $1; }; noted() { cat "$W" 2>/dev/null || echo no; }
 crash 87 '<CrashType>Crash</CrashType>access violation'; is "the game's own crash" "$(noted)" no
-crash 88 '<CrashType>GPUCrash</CrashType>'; is "a crash report that names the card" "$(noted)" 5; rm "$W"
+crash 88 '<CrashType>GPUCrash</CrashType>'; is "a crash report that names the card" "$(noted)" 3; rm "$W"
 sleep 1; crash 89 ''; is "an old report counts once" "$(noted)" no
-echo 5 > "$W"; "$T/gm" tune level 4; is "one step back by hand" "$(cat "$L") $(noted)" "4 no"
-"$T/gm" tune level 7; "$T/gm" tune memory on
+echo 3 > "$W"; "$T/gm" tune level 2; is "one level down by hand" "$(cat "$L") $(noted)" "2 no"
+echo 122000000 > "$H/power1_cap_min"; game 86 8600; sleep 1.2; is "efficient: 90 percent of the power" "$(cap) $(said less_mv)" "144000000 30 "; next 86; is "and all of it back" "$(cap)" 160000000
+"$T/gm" tune level 1; game 79 7900; sleep 1.2; is "ultra efficient: never under what the card allows" "$(cap)" 122000000; next 79
+"$T/gm" tune level 5; "$T/gm" tune memory on
 od="$(printf '%s' "$od" | sed 's/^OD_VDDGFX_OFFSET:/OD_MCLK:\n0: 97Mhz\n1: 1259MHz\n&/;s/^VDDGFX_OFFSET/MCLK: 97Mhz 1500Mhz\n&/')"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
-game 85 8500; sleep 1.2; is "above full speed" "$(said 'less_mv|next_mhz|memory')" "70 280 true "; next 85
+game 85 8500; sleep 1.2; is "the highest level" "$(said 'less_mv|step|memory')" "50 5 true "; next 85
 echo 0x1002 > "$D/vendor"; echo 16 > "$D/max_link_width"; echo 8 > "$D/current_link_width"; echo 8573157376 > "$D/mem_info_vis_vram_total"; echo 160000000 > "$H/power1_cap_default"
 mkdir -p "$R/h/.local/share/Steam"; ln -s "$R/s/steamapps" "$R/h/.local/share/Steam/steamapps"
 echo 0x7590 > "$D/device"; echo 0xc0 > "$D/revision"; mkdir -p "$R/usr/share/libdrm"; printf '1.0.0\n7590,\tC1,\tAMD Radeon Other\n7590,\tC0,\tAMD Radeon RX 9060 XT\n' > "$R/usr/share/libdrm/amdgpu.ids"
 is "the card has a name" "$("$T/gm" page | grep -o '"maker":"[a-z]*","name":"[^"]*"')" '"maker":"amd","name":"AMD Radeon RX 9060 XT"'
-is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 7"
-"$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 7
-"$T/gm" tune level 5; "$T/gm" tune memory off; "$T/gm" tune level x && exit 1; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"
-game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 5; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: written down, still full speed" "$(cat "$L") $(noted) $(cap)" "5 5 160000000"
-echo find > "$R/etc/floppaos/gpu-tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"next_mv":[0-9]*' | tr '\n' ' ')" '"mode":"power" "next_mv":50 '
+is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 5"
+"$T/gm" tune level 99; is "never more than the most" "$(cat "$L")" 5
+"$T/gm" tune level 3; "$T/gm" tune memory off; "$T/gm" tune level x && exit 1; is "back to the middle" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "3 0"
+game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/stage-running")" 3; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: written down, still full speed" "$(cat "$L") $(noted) $(cap)" "3 3 160000000"
+echo find > "$R/etc/floppaos/gpu-tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"step":[0-9]*' | tr '\n' ' ')" '"mode":"power" "step":3 '
 "$T/gm" tune off; is "the page knows at once" "$(HOME=/h "$T/gm" page | grep -o '"tuning":{"mode":"[a-z]*"' | tail -1)" '"tuning":{"mode":"off"'; is "off: only the kernel's permission stays" "$(ls "$R/etc/floppaos" "$R/etc/modprobe.d" | grep -E 'gpu')" floppaos-amdgpu.conf; game 78 6000; sleep 1.2
 kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"
 # An NVIDIA card: its numbers come from the driver's library (here a made-up one), next to the processor's own graphics
@@ -119,9 +121,10 @@ gcc -shared -fPIC -o "$T/nvml.so" "$T/nvml.c"; mkdir -p "$R/sys/module/nvidia"; 
 export NV="$T/nv"; echo "115000 0 0" > "$NV"; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; game 90 9000; sleep 8
 is "NVIDIA: load, heat, clock and power during the game" "$("$T/gm" status | grep -o '"last":{[^}]*}' | grep -oE '"(gpu|gpu_hot|mhz|watts)":[0-9]*' | tr '\n' ' ')" '"gpu":77 "gpu_hot":66 "mhz":2500 "watts":140 '
 rm -r "$R/proc/90"; sleep 1; nv() { cat "$NV"; }; is "NVIDIA: the overclock is off by itself" "$(nv)" "115000 0 0"
-"$T/gm" tune power; "$T/gm" tune level 5; is "NVIDIA: the service gets the right for it, no restart needed" "$(tail -1 "$R/etc/systemd/system/floppaos-gamemode.service.d/nvidia.conf") $("$T/gm" status | grep -c '"ready":true')" "CapabilityBoundingSet=CAP_SYS_ADMIN 1"
-game 92 9200; sleep 1.2; is "NVIDIA: all the power and 100 MHz more" "$(nv) $(said 'step_mv|step_mhz|normal_w|most_w|more_mhz')" "170000 100 0 0 20 115 170 100 "; rm -r "$R/proc/92"; sleep 1; is "NVIDIA: as before after the game" "$(nv)" "115000 0 0"
-"$T/gm" tune memory on; "$T/gm" tune level 7; game 93 9300; sleep 1.2; is "NVIDIA: the highest level, faster memory" "$(nv)" "170000 140 600"; kill -9 $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" restore; is "NVIDIA: the service was killed, all back" "$(nv)" "115000 0 0"; rm -r "$R/proc/93"
+"$T/gm" tune power; "$T/gm" tune level 4; is "NVIDIA: the service gets the right for it, no restart needed" "$(tail -1 "$R/etc/systemd/system/floppaos-gamemode.service.d/nvidia.conf") $("$T/gm" status | grep -c '"ready":true')" "CapabilityBoundingSet=CAP_SYS_ADMIN 1"
+game 92 9200; sleep 1.2; is "NVIDIA: all the power and 100 MHz more" "$(nv) $(said 'step|normal_w|most_w|more_mhz')" "170000 100 0 4 115 170 100 "; rm -r "$R/proc/92"; sleep 1; is "NVIDIA: as before after the game" "$(nv)" "115000 0 0"
+"$T/gm" tune level 2; game 94 9400; sleep 1.2; is "NVIDIA: efficient" "$(nv)" "103500 50 0"; rm -r "$R/proc/94"; sleep 1
+"$T/gm" tune memory on; "$T/gm" tune level 5; game 93 9300; sleep 1.2; is "NVIDIA: the highest level, faster memory" "$(nv)" "170000 150 600"; kill -9 $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" restore; is "NVIDIA: the service was killed, all back" "$(nv)" "115000 0 0"; rm -r "$R/proc/93"
 "$T/gm" tune memory off; "$T/gm" tune off; mkdir "$R/proc/90"; FLOPPAOS_GAMEMODE_NVML="$T/nvml.so" "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1
 kill $gm; sleep 0.3; FLOPPAOS_GAMEMODE_NVML=/none "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; rm -r "$R/proc/90"; game 91 9100; sleep 1.2; is "NVIDIA without its library: Game Mode works all the same" "$(split)" 0
 kill $gm

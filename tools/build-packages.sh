@@ -19,6 +19,7 @@ CACHE="${2:-}"
 mkdir -p "${OUT}"
 OUT="$(cd "${OUT}" && pwd)"
 
+[ -z "${CACHE}" ] || { mkdir -p "${CACHE}"; CACHE="$(cd "${CACHE}" && pwd)"; chmod a+rx "${CACHE}"; }
 [ "$(id -u)" = 0 ] || { echo "Run as root (in the build container)."; exit 1; }
 id builder >/dev/null 2>&1 || useradd -m builder
 # GitHub's file server says 503 for a minute now and then: wait for it instead of giving up after 3 tries
@@ -49,6 +50,20 @@ keep_build() {  # puts the build of this round into the cache, in place of older
   find "${CACHE}" -mindepth 1 -maxdepth 1 -type d -name "${name}-*" ! -path "${kept}" -exec rm -rf {} +
 }
 
+# Where the downloads of a package are kept between runs: a folder of its own for each list of files and checksums, so a new
+# version never meets an old file of the same name. Nothing is kept for files without a checksum.
+sources() {
+  export SRCDEST="${dir%/}"
+  [ -n "${CACHE}" ] || return 0
+  local list
+  list="$(cd "${dir}" && sudo -u builder makepkg --printsrcinfo | grep -E '^\s*(source|[a-z0-9]+sums)' || true)"
+  if ! grep -q '://' <<<"${list}" || grep -q SKIP <<<"${list}"; then return 0; fi
+  SRCDEST="${CACHE}/sources/${name}-$(sha256sum <<<"${list}" | cut -c1-16)"
+  mkdir -p "${SRCDEST}"; chown builder "${SRCDEST}"
+  # local files of the package are looked for next to the PKGBUILD first
+  find "${CACHE}/sources" -mindepth 1 -maxdepth 1 -type d -name "${name}-????????????????" ! -path "${SRCDEST}" -exec rm -rf {} +
+}
+
 for dir in "${ROOT}"/packages/*/; do
   name="$(basename "${dir}")"
   if [ "${name}" = floppaos-keyring ] && [ ! -s "${ROOT}/keyring/floppaos.gpg" ]; then
@@ -74,7 +89,8 @@ for dir in "${ROOT}"/packages/*/; do
       echo "::warning::${name} did not build"
     fi
   elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]]; then
-    (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm)
+    sources
+    (cd "${dir}" && sudo -u builder SRCDEST="${SRCDEST}" makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
   else
     key="$(fingerprint "${name}")"

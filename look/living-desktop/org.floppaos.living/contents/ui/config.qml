@@ -22,6 +22,12 @@ ColumnLayout {
     property alias cfg_ShowCpuTemp: cpuTemp.checked
     property alias cfg_ShowGpuTemp: gpuTemp.checked
     property alias cfg_ShowNet: net.checked
+    property alias cfg_ShowDisk: disk.checked
+    property alias cfg_ShowClock: clock.checked
+    property alias cfg_ShowPower: power.checked
+    property alias cfg_ShowSum: sum.checked
+    property alias cfg_ShowWho: who.checked
+    property alias cfg_WhoThree: three.checked
     property alias cfg_ShowGame: game.checked
     property alias cfg_ShowPing: ping.checked
     property alias cfg_Colorful: colorful.checked
@@ -149,6 +155,21 @@ ColumnLayout {
             QQC2.CheckBox { id: game; text: "GAME MODE ON and the network during a game" }
             QQC2.CheckBox { id: ping; text: "Ping and packet loss during a game"; enabled: game.checked }
             QQC2.CheckBox { id: net; text: "Internet, down and up" }
+            QQC2.CheckBox { id: sum; text: "Internet since the PC started" }
+            QQC2.CheckBox { id: disk; text: "Disk, reading and writing" }
+            QQC2.CheckBox { id: clock; text: "Clock of CPU and GPU" }
+            QQC2.CheckBox { id: power; text: "Power of the graphics card" }
+        }
+
+        QQC2.CheckBox {
+            id: who
+            Kirigami.FormData.label: "Which app:"
+            text: "Under CPU, GPU, RAM, VRAM, internet and disk: the app that uses the most"
+        }
+        QQC2.CheckBox {
+            id: three
+            text: "The top three instead of one"
+            enabled: who.checked
         }
 
         Item { Kirigami.FormData.isSection: true }

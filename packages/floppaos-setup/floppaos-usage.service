@@ -1,0 +1,18 @@
+# Which app uses the most of the PC (usage.rs). Started by its socket when somebody asks, ends by itself when nobody does
+[Unit]
+Description=FloppaOS, which app uses the most
+Requires=floppaos-usage.socket
+
+[Service]
+ExecStart=/usr/lib/floppaos/usage serve
+Nice=5
+# BPF and NET_ADMIN: count the internet for each app. The other two: read what the processes of all users need
+CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-nvidia* rw
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=yes

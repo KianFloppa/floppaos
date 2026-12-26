@@ -21,7 +21,7 @@
         if (f.on) l.push("the newest FSR 4")
         if (f.antilag) l.push("Anti-Lag 2 in THE FINALS")
         const t = live.tuning
-        if (live.on && t && t.mode !== "off" && t.ready) l.push(`overclock level ${t.step} of ${t.most_step}`)
+        if (live.on && t && t.mode !== "off" && t.ready) l.push("tuning \"" + (["Ultra efficient", "Efficient", "Recommended", "Overclocked", "Maximum"][t.step - 1] || "on") + "\"")
         return "On: " + l.join(", ") + "."
     }
     // the game was started or closed, or its menu changed something
@@ -133,7 +133,7 @@
         Canvas {
             id: graph
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.max(page.u * 5, page.room - box.y - page.u * 7)
+            Layout.preferredHeight: Math.max(page.u * 5, Math.floor(page.room - box.y - y - page.u * 1.7))   // all that is left of the window
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {

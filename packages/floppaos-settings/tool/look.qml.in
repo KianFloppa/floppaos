@@ -19,7 +19,14 @@ ColumnLayout {
     property real room: 0               // height to fill
     property bool open: true            // somebody looks at it
     // everything grows when there is more room than it needs
-    readonly property real u: unit * Math.max(1, Math.min(1.4, room / (unit * rows), width / (unit * 66)))
+    readonly property real u: unit * Math.max(1, Math.min(1.4, room / (unit * rows), width / (unit * 66))) * less
+    // a little too high for the window: a little smaller, so nothing has to be scrolled for one line. Much too high: it stays readable
+    property real less: 1
+    readonly property real over: room > 0 ? implicitHeight - room : 0
+    function tighten() { if (over > 0.5 && less * room / implicitHeight > 0.74) less *= room / implicitHeight * 0.995 }
+    onOverChanged: if (over > 0.5) Qt.callLater(tighten)
+    onRoomChanged: less = 1
+    onWidthChanged: less = 1
     readonly property var f: service.facts
     readonly property var tone: ({ good: good, better: wait, bad: bad })
 

@@ -9,12 +9,12 @@ from PyQt6.QtQuick import QQuickView
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-TUNE = dict(mode="power", ready=True, lact=False, watts=182, less_mv=50, next_mv=50, next_mhz=200, step=5, full_step=5, most_step=7, step_mv=10, step_mhz=40, crashed_at=0, memory=False, memory_mhz=0, fan=60, held=False, clocks=True)
+TUNE = dict(mode="power", ready=True, lact=False, watts=182, less_mv=30, step=3, levels=[[30, -200, 75], [30, 0, 90], [30, 0, 0], [40, 50, 0], [50, 100, 0]], crashed_at=0, memory=False, memory_mhz=0, fan=60, held=False, clocks=True)
 CARD = dict(cap=182, most=182, normal=160, mv=-50, mhz=200, busy=98, clock=3310, watts=181, heat=62, spot=84, rpm=1900)
 LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180)
 STATUS = dict(game="THE FINALS", power=True, split_lock=True, vram=True, x3d=False, first=True, calm=True, quiet=6, cpu_notices_split_locks=False, vram_bytes=17095983104, ram=[["DDR5", 6000, 6000]] * 2, last=LAST, tuning=TUNE)
 PC = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, amd=True, status=STATUS, tuning=TUNE, card=CARD, slot=dict(bar=True, lanes=16, most=16), ntsync=True, crash=None, cpu=71, fans=dict(mode="hot", hot=86, all=[[1240, 55], [890, 40]]))
-UP = dict(TUNE, step=7, next_mv=70, next_mhz=280, crashed_at=6, memory=True, memory_mhz=50)
+UP = dict(TUNE, step=5, less_mv=50, crashed_at=4, memory=True, memory_mhz=50)
 IDLE = dict(STATUS, game=None, power=False, first=False, calm=False, quiet=0, tuning=dict(TUNE, mode="off", clocks=False, watts=0))
 NVIDIA = dict(PC, maker="nvidia", name="NVIDIA GeForce RTX 4060", fans=dict(mode="hot", hot=86, all=[]), amd=False, card=None, status=dict(IDLE, ram=[["DDR4", 3200, 2400]]), slot=dict(bar=False, lanes=4, most=16), crash=dict(game="Discovery", time=int(time.time()) - 60, card=True))
 K = [["game", "Your game"], ["voice", "Voice chat (Discord, TeamSpeak, Mumble)"], ["stream", "Stream (Floppa Studio, OBS)"]]
@@ -22,12 +22,13 @@ NET = dict(mode="both", order=K, known=K, apps=[["firefox", "firefox"], ["spotif
            live=dict(game="THE FINALS", shaped=True, wifi_awake=None, card=50, held=8, up=[0.1, 0.4, 8.1, 0.2], down=[2, 3, 0, 0.3], ping=dict(now=14, usual=14, high=22, lost=0.0)))
 OWN = dict(NET, mode="own", order=[["spotify", "spotify"], K[0]], wifi=True, signal=-74, line=None, live=None, last=dict(game="THE FINALS", ping=dict(now=30, usual=20, high=90, lost=2.5)))
 PC["net"] = NET
-NVT = dict(TUNE, nvidia=True, step_mv=0, step_mhz=20, normal_w=115, most_w=170, watts=170, more_mhz=100, clocks=False)
+NVT = dict(TUNE, nvidia=True, step=4, levels=[[0, 50, 75], [0, 50, 90], [0, 50, 0], [0, 100, 0], [0, 150, 0]], normal_w=115, most_w=170, watts=170, more_mhz=100, clocks=False)
 # name, facts, width, what has to be there, buttons to press and what they do
-CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "Recommended: -50 mV, +200 MHz"], {"One step more": "tune level 6", "One step less": "tune level 4", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 5", "Graphics card at full power in games": "tune off"}),
-         ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["Level 7 of 7", "Faster, less safe: -70 mV, +280 MHz", "At a lower level", "1 problem"], {"Recommended": "tune level 5", "Faster video memory (try it)": "tune memory off"}),
+CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "-30 mV, full power"], {"Overclocked": "tune level 4", "Ultra efficient": "tune level 1", "Maximum": "tune level 5", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 3", "Graphics card at full power in games": "tune off"}),
+         ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["-50 mV, +100 MHz, full power", "At a lower level", "1 problem"], {"Recommended": "tune level 3", "Faster video memory (try it)": "tune memory off"}),
          ("tall", PC, 2200, ["Overclock"], {}), ("small", PC, 800, ["Overclock"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE, tuning=IDLE["tuning"]), 1500, ["Waiting for a game"], {"Graphics card at full power in games": "tune power"}),
-         ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("nvidia-oc", dict(NVIDIA, tuning=NVT, status=dict(STATUS, tuning=NVT)), 1500, ["NVIDIA MODE", "Level 5 of 7", "Recommended: +100 MHz", "170 W now", "+100 MHz now"], {"One step more": "tune level 6"}),
+         ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("nvidia-oc", dict(NVIDIA, tuning=NVT, status=dict(STATUS, tuning=NVT)), 1500, ["NVIDIA MODE", "+100 MHz, full power", "170 W now", "+100 MHz now"], {"Maximum": "tune level 5"}),
+         ("net-slow", dict(PC, net=dict(NET, live=dict(NET["live"], awake=True, fit=[62, 100]))), 1500, ["Line at 62 %"], {}),
          ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
          ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else", "NETWORK OPTIMIZED", "Game and stream"], {"Game only": "net mode game", "Test again": None, "Steam, Epic and update downloads wait while I play": "net hold off"}),
          ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox", "NETWORK NOT READY"],
@@ -97,7 +98,24 @@ for name, facts, width, there, press in CASES:
 s, v = Service(PC), QQuickView()
 v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "unit": 20})
 v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/GameModePage.qml")))
-s.w = {"step": 3}
+s.w = {"step": 4}
 s.changed.emit()
-assert "Level 3 of 7" in [i.property("text") for i in all_items(v.rootObject())]
+assert "-40 mV, +50 MHz, full power" in [i.property("text") for i in all_items(v.rootObject())]
+# in one screen: nothing to scroll when it is only a little too high, at every size of the window
+for name, facts, network in (("this PC", PC, False), ("NVIDIA", dict(NVIDIA, tuning=NVT, status=dict(STATUS, tuning=NVT)), False), ("after a crash", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), False), ("network", PC, True)):
+    for width, room in ((1500, 960), (1500, 905), (1500, 860), (1900, 990), (2200, 1200)):
+        s, v = Service(facts), QQuickView()
+        v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "unit": 20, "room": room, "network": network})
+        v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/GameModePage.qml")))
+        root = v.rootObject()
+        root.setWidth(width)
+        v.resize(width, room)
+        v.show()
+        for _ in range(12):
+            root.setHeight(root.property("implicitHeight"))
+            QTest.qWait(25)
+        assert root.property("implicitHeight") <= room + 1, (name, width, room, root.property("implicitHeight"), root.property("u"))
+        if (width, room) == (1500, 905) and name == "this PC":
+            v.setColor(QColor("#0b0b0c")); v.grabWindow().save(f"{sys.argv[1]}/gamemode-fits.png")
+        v.close()
 print("ok")

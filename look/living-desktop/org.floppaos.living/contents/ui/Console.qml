@@ -55,6 +55,7 @@ Column {
             }
             Letters { text: "]"; color: console_.dim }
             Letters { width: console_.unit * 6; horizontalAlignment: Text.AlignRight; text: row.it.text }
+            Letters { leftPadding: console_.unit * 1.2; color: console_.dim; text: (row.it.who ?? []).filter(w => w[0]).map(w => w[0].slice(0, 24) + " " + w[1]).join("   ") }
         }
     }
     Row {

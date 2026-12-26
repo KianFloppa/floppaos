@@ -4,7 +4,7 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=18
+pkgrel=19
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -34,18 +34,16 @@ prepare() {
 build() {
   cmake -S systemsettings -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
   cmake --build build --target systemsettings --parallel
-  local page
-  for page in "${_pages[@]}"; do
-    cmake -S "${page}" -B "build-${page}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
-    cmake --build "build-${page}" --parallel
-  done
+  # all pages at once, as many as there are processors
+  printf '%s\n' "${_pages[@]}" | xargs -P "$(nproc)" -I{} sh -c 'cmake -S "$1" -B "build-$1" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF > "build-$1.log" 2>&1 &&
+    cmake --build "build-$1" >> "build-$1.log" 2>&1 || { tail -40 "build-$1.log"; exit 1; }' sh {}
 }
 
 check() {
   local own list; own="$(find build -type f -name systemsettings -perm -u+x -print -quit)"
   if ldd "${own}" | grep "not found"; then return 1; fi
   # opens the settings with each of our pages for a moment: nothing in them may be missing or misspelled
-  mkdir -p test/plasma/kcms/systemsettings test/run; chmod 700 test/run
+  mkdir -p test/plasma/kcms/systemsettings
   local page file
   for page in "${_pages[@]}"; do
     file="$(find "build-${page}" -type f -name "kcm_floppaos_${page}.so" -print -quit)"
@@ -53,8 +51,14 @@ check() {
     cp "${file}" test/plasma/kcms/systemsettings/
   done
   for page in "${_pages[@]/#/kcm_floppaos_}" --list; do
-    list="$(HOME="${srcdir}/test" XDG_RUNTIME_DIR="${srcdir}/test/run" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen \
-      QT_QUICK_BACKEND=software timeout 12 dbus-run-session "${own}" "${page}" 2>&1 || true)"
+    # they stay open until the time is up, so all at the same time, each with a home of its own
+    mkdir -p -m 700 "test/${page}"
+    (HOME="${srcdir}/test/${page}" XDG_RUNTIME_DIR="${srcdir}/test/${page}" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen \
+      QT_QUICK_BACKEND=software timeout 20 dbus-run-session "${own}" "${page}" > "test/${page}.log" 2>&1 || true) &
+  done
+  wait
+  for page in "${_pages[@]/#/kcm_floppaos_}" --list; do
+    list="$(<"test/${page}.log")"
     echo "--- ${page}:"; echo "${list}" | tail -30
     if grep -E "kcm_floppaos_.*(rror|not found)|(Power|Mic|GameMode|Amd|Update|Apps|Numbers|Space|Fortnite|Home|About)Page|ui/main.qml|Could not find plugin" <<<"${list}"; then return 1; fi
   done

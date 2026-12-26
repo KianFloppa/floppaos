@@ -1,5 +1,12 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.26
+Living desktop shows which app uses the most: processor, graphics card, memory, internet, disk. Tick it in Wallpaper
+New numbers there: disk, clocks, graphics card power, internet since the start
+Lower ping when your internet gets slower in the evening: Game Mode follows the line by itself
+Network card stays awake in games, and on Wi-Fi your game goes first in the air
+Overclock has 5 levels now: Ultra efficient, Efficient, Recommended, Overclocked, Maximum. New, more stable numbers, you start at Recommended
+Settings pages fit on one screen, no more scrolling a tiny bit
 0.6.25
 Game Mode: other open apps only get the processor time your game leaves. Voice, stream and music don't wait
 Fewer stutters: no memory cleanup during a game, and room for 12 GB of finished shaders
