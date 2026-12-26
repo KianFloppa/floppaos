@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 
 app = Path(sys.argv[1]) / "app"
+# KDE's page: ours
+OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
+       "floppaos-fortnite": "kcm_floppaos_fortnite"}
 
 
 def swap(name, *pairs):
@@ -16,6 +19,7 @@ def swap(name, *pairs):
 
 
 swap("ModuleView.cpp",
+     ("metaData().pluginId() != QStringLiteral(\"kcm_landingpage\")", "metaData().pluginId() != QStringLiteral(\"kcm_floppaos_home\")"),
      ("        if (activeModule->metaData().value(QStringLiteral(\"X-DocPath\")).isEmpty()) {\n            buttons &= ~KCModule::Help;\n        }",
       "        // FloppaOS: never, it only opens other projects' websites\n        buttons &= ~KCModule::Help;"))
 swap("SettingsBase.cpp",
@@ -25,6 +29,8 @@ swap("SettingsBase.cpp",
       "        QDesktopServices::openUrl(QUrl(QStringLiteral(\"https://github.com/KianFloppa/floppaos/issues\")));\n    });\n"
       "    problem->setText(QStringLiteral(\"Report a Problem\"));\n    problem->setIcon(QIcon::fromTheme(QStringLiteral(\"tools-report-bug\")));\n"),
      ("    m_actionCollection->addAction(QStringLiteral(\"help_about_kde\"), m_helpMenu->action(KHelpMenu::menuAboutKDE));\n", ""),
+     ("setWindowIcon(QIcon::fromTheme(QStringLiteral(\"preferences-system\")));", "setWindowIcon(QIcon::fromTheme(QStringLiteral(\"floppaos-settings\")));"),
+     ("metaData.pluginId() == QStringLiteral(\"kcm_landingpage\")", "metaData.pluginId() == QStringLiteral(\"kcm_floppaos_home\")"),
      ("#include <KHelpMenu>\n", "#include <KHelpMenu>\n#include <QDesktopServices>\n"))
 swap("SidebarMode.cpp",
      ("                                 QStringLiteral(\"report_bug_in_current_module\"),\n                                 QStringLiteral(\"help_report_bug\"),\n"
@@ -37,16 +43,19 @@ swap("main.cpp",
       "                               QStringLiteral(\"Made from KDE's System Settings, changed for FloppaOS by KianFloppa (2026).\"),\n"
       "                               QStringLiteral(\"https://floppaos.pages.dev\"));"),
      ("QIcon::fromTheme(QStringLiteral(\"preferences-system\"))", "QIcon::fromTheme(QStringLiteral(\"floppaos-settings\"))"),
+     ("int main(int argc, char *argv[])\n", "// KDE's pages that FloppaOS has its own for: other programs still ask for them by their old name\n"
+      "static QString ours(const QString &page)\n{\n"
+      "    static const QHash<QString, QString> own = {" + ", ".join(f'{{QStringLiteral("{a}"), QStringLiteral("{b}")}}' for a, b in OWN.items()) + "};\n"
+      "    return own.value(page, page);\n}\n\nint main(int argc, char *argv[])\n"),
      ("        startupModule = parser.positionalArguments().constFirst();\n    }\n\n    if (!args.isEmpty()",
-      "        startupModule = parser.positionalArguments().constFirst();\n    }\n    if (startupModule == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n"
-      "        startupModule = QStringLiteral(\"kcm_floppaos_power\");\n    }\n\n    if (!args.isEmpty()"),
+      "        startupModule = parser.positionalArguments().constFirst();\n    }\n    startupModule = ours(startupModule);\n\n    if (!args.isEmpty()"),
      ("            startupModule = parser.positionalArguments().constFirst();\n        }\n\n        if (!startupModule",
-      "            startupModule = parser.positionalArguments().constFirst();\n        }\n        if (startupModule == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n"
-      "            startupModule = QStringLiteral(\"kcm_floppaos_power\");\n        }\n\n        if (!startupModule"))
+      "            startupModule = parser.positionalArguments().constFirst();\n        }\n        startupModule = ours(startupModule);\n\n        if (!startupModule"))
 swap("kcmmetadatahelpers.h",
      ("    auto filter = [](const KPluginMetaData &data) {\n",
-      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own Power page (kcm_floppaos_power)\n"
-      "        if (data.pluginId() == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n            return false;\n        }\n"))
+      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own pages for these\n"
+      "        static const QStringList replaced = {" + ", ".join(f'QStringLiteral("{a}")' for a in OWN) + "};\n"
+      "        if (replaced.contains(data.pluginId())) {\n            return false;\n        }\n"))
 swap("qml/IntroPage.qml",
      ("source: \"preferences-system\"", "source: \"floppaos-settings\""),
      ("""                Kirigami.Icon {

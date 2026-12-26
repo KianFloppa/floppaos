@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Parts and versions of this PC",
+        "Icon": "help-about",
+        "Name": "About this PC"
+    },
+    "X-KDE-Keywords": "about,version,system,information,processor,cpu,gpu,graphics,memory,ram,kernel,hardware,specs,disk,monitor",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 0
+}

@@ -28,6 +28,10 @@ rm -f "$root"/usr/share/color-schemes/Breeze*.colors   # chosen colors are copie
 for t in breeze-dark breeze-light oxygen; do used "$t" || rm -rf "$root/usr/share/plasma/desktoptheme/$t"; done
 for t in org.kde.breezedark.desktop org.kde.breezetwilight.desktop org.kde.oxygen; do used "$t" || rm -rf "$root/usr/share/plasma/look-and-feel/$t"; done
 
+# Breeze's splash screen and its place in the list of global themes. The rest of it stays: Plasma falls back to it
+b=$root/usr/share/plasma/look-and-feel/org.kde.breeze.desktop/contents
+if [ -d "$root/usr/share/plasma/look-and-feel/org.floppaos.desktop/contents/splash" ] && ! used org.kde.breeze.desktop; then rm -rf "$b/splash" "$b/defaults" "$b/layouts"; fi
+
 # Hidden with a copy in /usr/local/share, which wins over /usr/share; the first line marks the copy as ours.
 own=$root/usr/local/share/applications
 for f in assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo vkcube vkcubepp mpv; do

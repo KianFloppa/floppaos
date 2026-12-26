@@ -1,7 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
 0.6.11
-New in System Settings: Microphone, makes your mic up to twice as loud and more
+System Settings has a new start page, and About and Fortnite mode open right inside it
+New page Microphone: makes your mic up to twice as loud and more, with a level bar
 Power: choose if FloppaOS or Windows starts by itself when you switch the PC on
 0.6.10
 Changes to the desktop and the start menu show right after an update, without signing in again

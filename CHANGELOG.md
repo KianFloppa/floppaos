@@ -9,8 +9,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.6.11 (2026-12-26)
 
-- System Settings, Microphone (new page): makes the microphone louder than 100 % (Normal, Louder, Double, Maximum, or exactly in decibels) with a live level bar that says when it is too loud. Counts for every app.
-- System Settings, Power: with Windows on the PC, what starts by itself when it is switched on (FloppaOS, Windows or nothing) and how long the menu waits. Asked once at the first login. FloppaOS's menu goes back to the front of the PC's own start list if Windows pushed itself there.
+- System Settings starts with our own page: everything people need most as large tiles over the whole window, animation speed, and one or two clicks for files. It replaces KDE's Quick Settings with its choice of Breeze.
+- Our own pages **About this PC** and **Fortnite mode** open inside the settings window and use its whole width. Fortnite mode was a program of its own.
+- New page **Microphone**: louder than 100 % (Normal, Louder, Double, Maximum, or exactly in decibels) with a live level bar that says when it is too loud. Counts for every app.
+- **Power**: with Windows on the PC, what starts by itself when it is switched on (FloppaOS, Windows or nothing) and how long the menu waits. Asked once at login. FloppaOS's menu goes back to the front of the PC's own start list if Windows pushed itself there.
+- The settings window has our icon in its title bar too. Breeze is gone from the splash screens and the global themes.
+- Apps does not offer LACT and MangoHud any more: Game Mode does what LACT does, and Steam shows the FPS itself. PCs that have them keep them.
+- "Email" is called "Email in the browser": it opens the mail site in the browser.
 
 ## 0.6.10 (2026-12-26)
 

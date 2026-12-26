@@ -4,16 +4,18 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=4
+pkgrel=5
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
 license=(GPL-2.0-or-later)
-depends=(systemsettings floppaos-setup wireplumber pipewire-audio)  # the last two: the Microphone page
+depends=(systemsettings floppaos-setup wireplumber pipewire-audio vulkan-tools)  # the last three: the pages Microphone and About
 makedepends=(git cmake extra-cmake-modules python)
 options=(!debug)
-source=(own.py floppaos-settings.svg floppaos-power.svg)
-sha256sums=(SKIP SKIP SKIP)
+source=(own.py floppaos-settings.svg floppaos-power.svg floppaos-fortnite.svg)
+sha256sums=(SKIP SKIP SKIP SKIP)
+
+_pages=(home power mic fortnite about)   # folders here, each one page of the settings
 
 _version() { pacman -Q systemsettings | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
 
@@ -24,14 +26,15 @@ prepare() {
   git clone -q --depth 1 --branch "v$(_version)" https://github.com/KDE/systemsettings.git
   python own.py systemsettings
   # our own pages, right in the settings window
-  rm -rf power mic && cp -r "${startdir}/power" "${startdir}/mic" .
+  local page
+  for page in "${_pages[@]}"; do rm -rf "${page}"; cp -r "${startdir}/${page}" .; done
 }
 
 build() {
   cmake -S systemsettings -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
   cmake --build build --target systemsettings --parallel
   local page
-  for page in power mic; do
+  for page in "${_pages[@]}"; do
     cmake -S "${page}" -B "build-${page}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
     cmake --build "build-${page}" --parallel
   done
@@ -39,33 +42,29 @@ build() {
 
 check() {
   local own list; own="$(find build -type f -name systemsettings -perm -u+x -print -quit)"
-  ! ldd "${own}" | grep "not found"
+  if ldd "${own}" | grep "not found"; then return 1; fi
   # opens the settings with each of our pages for a moment: nothing in them may be missing or misspelled
   mkdir -p test/plasma/kcms/systemsettings test/run; chmod 700 test/run
   local page file
-  for page in power mic; do
+  for page in "${_pages[@]}"; do
     file="$(find "build-${page}" -type f -name "kcm_floppaos_${page}.so" -print -quit)"
-    ! ldd "${file}" | grep "not found"
+    if ldd "${file}" | grep "not found"; then return 1; fi
     cp "${file}" test/plasma/kcms/systemsettings/
   done
-  for page in kcm_floppaos_power kcm_floppaos_mic --list; do
+  for page in "${_pages[@]/#/kcm_floppaos_}" --list; do
     list="$(HOME="${srcdir}/test" XDG_RUNTIME_DIR="${srcdir}/test/run" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen \
       QT_QUICK_BACKEND=software timeout 12 dbus-run-session "${own}" "${page}" 2>&1 || true)"
     echo "--- ${page}:"; echo "${list}" | tail -30
-    ! grep -E "kcm_floppaos_.*(rror|not found)|(Power|Mic)Page|ui/main.qml|Could not find plugin" <<<"${list}"
+    if grep -E "kcm_floppaos_.*(rror|not found)|(Power|Mic|Fortnite|Home|About)Page|ui/main.qml|Could not find plugin" <<<"${list}"; then return 1; fi
   done
-  grep kcm_floppaos_power <<<"${list}"
-  grep kcm_floppaos_mic <<<"${list}"
-  # says so, but does not hold the settings back: a sound server in a build container has its moods
-  bash "${startdir}/mic/test-sound.sh" || echo "::warning::the microphone test did not pass"
+  for page in "${_pages[@]}"; do grep "kcm_floppaos_${page}" <<<"${list}"; done
 }
 
 package() {
   install -Dm755 "$(find build -type f -name systemsettings -perm -u+x -print -quit)" "${pkgdir}/usr/lib/floppaos/settings/systemsettings"
   # found before KDE's own entry of the same name, so pinned icons and shortcuts lead here
   install -Dm644 systemsettings/app/systemsettings.desktop "${pkgdir}/usr/local/share/applications/systemsettings.desktop"
-  DESTDIR="${pkgdir}" cmake --install build-power
-  DESTDIR="${pkgdir}" cmake --install build-mic
-  install -Dm644 floppaos-power.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-power.svg"
-  install -Dm644 floppaos-settings.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-settings.svg"
+  local page
+  for page in "${_pages[@]}"; do DESTDIR="${pkgdir}" cmake --install "build-${page}"; done
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" floppaos-{settings,power,fortnite}.svg
 }

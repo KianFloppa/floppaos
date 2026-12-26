@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// What is on the About page. Only Qt's own parts, so it can be looked at without KDE (test.py).
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: page
+    required property var service       // about.cpp
+    property Component picture          // shows an icon, by its name in "source"
+    property color ink
+    property color dim
+    property real unit: 18
+
+    spacing: unit
+
+    component Tile: Rectangle {
+        radius: 10
+        color: Qt.alpha(page.ink, 0.045)
+        border.color: Qt.alpha(page.ink, 0.12)
+        Layout.fillWidth: true
+    }
+    component Facts: GridLayout {
+        id: facts
+        property var list
+        property int most: 3
+        property real big: 1
+        Layout.fillWidth: true
+        columns: Math.max(1, Math.min(most, Math.floor(page.width / (page.unit * 18))))
+        columnSpacing: page.unit * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Repeater {
+            model: facts.list
+            Tile {
+                id: fact
+                required property var modelData
+                Layout.fillHeight: true
+                implicitHeight: words.implicitHeight + page.unit * 2 * facts.big
+                ColumnLayout {
+                    id: words
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.unit }
+                    spacing: page.unit * 0.25
+                    QQC2.Label { text: fact.modelData[0]; color: page.dim }
+                    QQC2.Label { Layout.fillWidth: true; text: fact.modelData[1]; color: page.ink; font.pixelSize: page.unit * 1.05 * facts.big; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    QQC2.Label { Layout.fillWidth: true; text: fact.modelData[2]; visible: text !== ""; color: page.dim; wrapMode: Text.Wrap }
+                }
+            }
+        }
+    }
+
+    Tile {
+        implicitHeight: page.unit * 9
+        RowLayout {
+            anchors { fill: parent; leftMargin: page.unit * 1.6; rightMargin: page.unit * 1.6 }
+            spacing: page.unit * 1.6
+            Loader {
+                Layout.preferredWidth: page.unit * 6
+                Layout.preferredHeight: page.unit * 6
+                sourceComponent: page.picture
+                onLoaded: item.source = "floppaos"
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: page.unit * 0.2
+                QQC2.Label { Layout.fillWidth: true; text: "FloppaOS " + page.service.version; color: page.ink; font.pixelSize: page.unit * 2; font.weight: Font.Bold; elide: Text.ElideRight }
+                QQC2.Label { Layout.fillWidth: true; text: (page.service.updated !== "" ? "From " + page.service.updated + ". " : "") + "Made by KianFloppa."; color: page.dim; elide: Text.ElideRight }
+            }
+            GridLayout {
+                columns: page.width > page.unit * 48 ? 3 : 1
+                QQC2.Button { Layout.fillWidth: true; text: "Website"; onClicked: Qt.openUrlExternally("https://floppaos.pages.dev") }
+                QQC2.Button { Layout.fillWidth: true; text: "What's new"; onClicked: Qt.openUrlExternally("https://floppaos.pages.dev/changelog/") }
+                QQC2.Button {
+                    id: copy
+                    Layout.fillWidth: true
+                    text: said.running ? "Copied" : "Copy all"
+                    onClicked: { page.service.copy(); said.restart() }
+                    Timer { id: said; interval: 1500 }
+                }
+            }
+        }
+    }
+    Facts { list: page.service.parts; big: 1.15 }
+    Facts { list: page.service.software; most: 4 }
+}

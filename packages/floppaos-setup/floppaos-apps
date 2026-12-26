@@ -17,9 +17,10 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel, QLine
 HELPER = "/usr/lib/floppaos/remove-app"
 INSTALLER = "/usr/lib/floppaos/install-app"
 # apps that can be added with one button; install-app accepts exactly these packages
+# not offered any more, but still there for whoever has them: Game Mode does what LACT does, and Steam shows the FPS itself
+KEPT = [("GPU settings (LACT: fan, clocks, power limit)", "lact", "io.github.ilya_zlobintsev.LACT"),
+        ("FPS overlay for games (MangoHud)", "mangohud", "speedometer")]
 CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
-             ("GPU settings (LACT: fan, clocks, power limit)", "lact", "io.github.ilya_zlobintsev.LACT"),
-             ("FPS overlay for games (MangoHud)", "mangohud", "speedometer"),
              ("Claude", "floppaos-claude", "applications-internet"),
              ("Discord", "discord", "discord"),
              ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
@@ -137,7 +138,7 @@ class Window(QWidget):
         for name, icon, pkg, desktop in installed:
             note = f"Update: {self.updates[pkg]}" if pkg in self.updates else ""
             self.row(rows, name, icon, pkg, desktop, note, "Uninstall", self.ask)
-        for name, pkg, icon in CATALOGUE:
+        for name, pkg, icon in KEPT:
             if pkg == "mangohud" and pkg in have:  # it has no menu entry of its own
                 self.row(rows, name, icon, pkg, "", "Launch options in Steam: mangohud %command%", "Uninstall", self.ask)
         missing = [c for c in CATALOGUE if c[1] not in have]

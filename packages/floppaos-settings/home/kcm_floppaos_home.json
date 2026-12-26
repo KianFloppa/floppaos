@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "What you need most",
+        "Icon": "floppaos-settings",
+        "Name": "Home"
+    },
+    "X-KDE-Keywords": "home,start,quick,animation,speed,double click,single click",
+    "X-KDE-System-Settings-Parent-Category": "rootcategory",
+    "X-KDE-Weight": 40
+}

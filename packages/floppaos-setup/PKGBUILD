@@ -42,7 +42,7 @@ package() {
   install -Dm644 "${startdir}/org.floppaos.gamemode.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.gamemode.policy"
   # "Living desktop": switches that wallpaper type on and opens its styles. "FloppaOS in numbers": who uses the disk
   local app
-  for app in floppaos-gamemode floppaos-fortnite floppaos-living floppaos-numbers; do
+  for app in floppaos-gamemode floppaos-living floppaos-numbers; do
     install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
     install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
     install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"

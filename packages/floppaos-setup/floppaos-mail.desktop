@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Email
+Name=Email in the browser
 Comment=Your mail site in the browser: Proton Mail, Gmail or Outlook
 Exec=floppaos-mail %u
 Icon=internet-mail
