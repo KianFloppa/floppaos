@@ -27,10 +27,10 @@ CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE
          ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["Level 7 of 12", "Faster, less safe: -70 mV, +280 MHz", "At a lower level", "1 problem"], {"Recommended": "tune level 5", "Faster video memory (try it)": "tune memory off"}),
          ("tall", PC, 2200, ["Overclock"], {}), ("small", PC, 800, ["Overclock"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE, tuning=IDLE["tuning"]), 1500, ["Waiting for a game"], {"Graphics card at full power in games": "tune power"}),
          ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
-         ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else"], {"Game only": "net mode game", "Test again": None, "Steam, Epic and update downloads wait while I play": "net hold off"}),
-         ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox"],
+         ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else", "NETWORK OPTIMIZED", "Game and stream"], {"Game only": "net mode game", "Test again": None, "Steam, Epic and update downloads wait while I play": "net hold off"}),
+         ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox", "NETWORK NOT READY"],
           {"Test now": "net test", "Remove": "net order game", "Down": "net order game,spotify", "firefox": "net order spotify,game,firefox", "Off": "net mode off"}),
-         ("net-small", dict(PC, net=OWN), 800, ["Who goes first"], {}), ("net-tall", PC, 2200, ["Who goes first"], {}), ("net-off", dict(PC, net=dict(NET, mode="off", live=None)), 1500, ["Nothing about your internet is changed."], {}),
+         ("net-small", dict(PC, net=OWN), 800, ["Who goes first"], {}), ("net-tall", PC, 2200, ["Who goes first"], {}), ("net-off", dict(PC, net=dict(NET, mode="off", live=None)), 1500, ["Nothing about your internet is changed.", "NETWORK OFF"], {}),
          ("dead", dict(PC, status=None), 1500, ["Not running. Restart the PC once."], {}), ("nothing", {}, 1500, [], {})]
 
 

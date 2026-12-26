@@ -29,7 +29,7 @@ try() { # name stream(0/1) uploads downloads
   [ "$4" -gt 0 ] && { $P "$B/steam" -c 10.0.2.2 -p 5203 -R -P $4 -t $((S+6)) > d.txt 2>/dev/null & c=$!; }
   echo '{"game":"Lab","power":true}' > $GM
   g=$($P "$B/reaper" -c "sleep 5; python3 game.py client $S 0; true" SteamLaunch AppId=1 -- /x/game); cp /run/floppaos-gamenet/status st 2>/dev/null
-  wait $a $b $c; echo '{"game":null,"power":false}' > $GM
+  wait $a $b $c; echo '{"game":null,"power":false,"last":{"game":"THE FINALS","gpu":97}}' > $GM
   sm="-"; [ "$2" = 1 ] && sm=$(python3 -c "import json;d=json.load(open('s.json'));i=[x['sum']['bits_per_second']/1e6 for x in d['intervals'][5:-1]];print(f\"{sum(i)/len(i):.1f} worst {min(i):.1f}\")" 2>/dev/null)
   local dl="-"; [ "$4" -gt 0 ] && dl=$(grep receiver d.txt | tail -1 | awk '{for(i=1;i<=NF;i++) if($i ~ /bits/) print $(i-1),$i}')
   printf 'RES|%s|%s|%s|%s\n' "$1" "$g" "$sm" "$dl"; sleep 6; }
@@ -41,6 +41,7 @@ for l in "10 50" "40 100"; do set -- $l; U=$1 D=$2; line $U $D; echo "RES|## $U 
   is "the line is measured right" "tail -1 /var/lib/floppaos-gamenet/lines | awk '{exit !(\$2>$D*850 && \$2<$D*1080 && \$3>$U*850 && \$3<$U*1080)}'"
   $P "$G" daemon > gn.log 2>&1 & sleep 1
   try "the same, with it" 1 4 8; cat st; is "the game's ping stays" 'under 1 32'; is "the stream keeps its 8 Mbit" 'awk "{exit !(\$1>7.3)}" <<<"$sm"'; is "Steam waits" 'grep -q "\"held\":[1-9]" st'
+  is "it says so: stream live, downloads wait, connection stable" 'grep -qE "\"waiting\":true,\"live\":[789]" st && grep -q "\"state\":\"stable\"" st'
   is "everything is back after the game" '! left 2>&1 | grep -E "cake|clsact|flower|UP"'
   $P "$G" --hold off; try "downloads don't wait" 1 0 8; is "the game's ping stays" 'under 1 32'
   $P "$G" --order other,game,obs; try "another program first" 0 4 0; is "even then the game is fine" 'under 1 45'

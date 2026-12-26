@@ -138,6 +138,15 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
         v.resize(width, h + 10)
     QTest.qWait(100)
     assert not room or h <= room * 1.08, (page, name, h)
+    if more.get("problem"):   # as on a real PC: the work runs, and only then something goes wrong
+        s.m = dict(more, problem="", working=True)
+        s.changed.emit()
+        QTest.qWait(120)
+        s.m = more
+        s.changed.emit()
+        QTest.qWait(120)
+        root.setHeight(max(int(root.property("implicitHeight")), room))
+        QTest.qWait(80)
     if facts.get("live", {}).get("card"):   # two minutes of a game
         for i in range(60):
             s.f = dict(facts, live=dict(LIVE, card=dict(LIVE["card"], busy=70 + i * 7 % 23, heat=48 + i // 5, watts=110 + i * 11 % 40)))

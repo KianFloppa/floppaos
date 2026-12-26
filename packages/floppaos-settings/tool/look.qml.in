@@ -82,29 +82,40 @@ ColumnLayout {
         }
         contentItem: Words { text: pick.text; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
     }
-    // how far the work is
-    component Going: ColumnLayout {
+    // Something that comes and goes. It is never hidden: a layout that was hidden once can come back in the wrong place, on top of
+    // other text. Without content it is 0 high and takes the gap above it away
+    component Drawer: Item {
+        property bool shows: false
+        default property alias content: lines.data
         Layout.fillWidth: true
-        visible: page.service.working
-        spacing: page.u * 0.4
-        Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.ink; text: page.service.step || "Working" }
-        QQC2.ProgressBar { Layout.fillWidth: true; indeterminate: page.service.percent === 0; from: 0; to: 100; value: page.service.percent }
+        Layout.topMargin: shows ? 0 : -page.u * 0.6
+        implicitHeight: shows ? lines.implicitHeight : 0
+        opacity: shows ? 1 : 0
+        enabled: shows
+        clip: true
+        Column { id: lines; width: parent.width; spacing: page.u * 0.5 }
+    }
+    component Say: Words { width: parent.width; wrapMode: Text.Wrap; color: page.dim }
+    // how far the work is
+    component Going: Drawer {
+        shows: page.service.working
+        Say { color: page.ink; text: page.service.step || "Working" }
+        QQC2.ProgressBar { width: parent.width; indeterminate: page.service.working && page.service.percent === 0; from: 0; to: 100; value: page.service.percent }
     }
     // Something went wrong: shows what would be sent, and only then sends it
-    component Report: ColumnLayout {
+    component Report: Drawer {
         id: report
         property string what               // the problem, word for word; empty: nothing to report
         property bool shown: false
+        readonly property bool sent: shown && !!page.f.sent
         onWhatChanged: shown = false
-        Layout.fillWidth: true
-        visible: what !== ""
-        spacing: page.u * 0.5
-        Pick { visible: !report.shown; text: "Send this error to FloppaOS"; onClicked: { report.shown = true; page.service.report(report.what, "") } }
-        Fine { visible: report.shown && !page.f.sent; text: "This is everything that gets sent. No name, no files. It is deleted after 30 days." }
+        shows: what !== ""
+        Pick { visible: report.shows && !report.shown; text: "Send this error to FloppaOS"; onClicked: { report.shown = true; page.service.report(report.what, "") } }
+        Say { visible: report.shown && !report.sent; text: "This is everything that gets sent. No name, no files. It is deleted after 30 days." }
         Rectangle {
-            visible: report.shown && !page.f.sent
-            Layout.fillWidth: true
-            implicitHeight: Math.min(page.u * 14, words.implicitHeight + page.u)
+            visible: report.shown && !report.sent
+            width: parent.width
+            height: Math.min(page.u * 14, words.implicitHeight + page.u)
             radius: 8
             color: Qt.alpha(page.ink, 0.05)
             clip: true
@@ -115,13 +126,13 @@ ColumnLayout {
                 Words { id: words; width: parent.width; wrapMode: Text.WrapAnywhere; font.family: "monospace"; color: page.dim; text: page.f.report || "Collecting" }
             }
         }
-        RowLayout {
-            visible: report.shown && !page.f.sent
+        Row {
+            visible: report.shown && !report.sent
             spacing: page.u * 0.6
             Pick { main: true; enabled: !!page.f.report; text: "Send"; onClicked: page.service.report("", page.f.report) }
             Pick { text: "Cancel"; onClicked: report.shown = false }
         }
-        Fine { visible: report.shown && !!page.f.unsent; text: page.f.unsent || ""; color: page.bad }
-        Fine { visible: report.shown && !!page.f.sent; text: `Sent. Its number: ${page.f.sent}`; color: page.good; font.weight: Font.DemiBold }
+        Say { visible: report.shown && !!page.f.unsent; text: page.f.unsent || ""; color: page.bad }
+        Say { visible: report.sent; text: `Sent. Its number: ${page.f.sent}`; color: page.good; font.weight: Font.DemiBold }
     }
 @CONTENT@}

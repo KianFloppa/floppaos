@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.24
+Living desktop while you play: network optimized, connection stable or not, live stream, overclock level, time played
+Ping and packet loss are new numbers on it (System Settings, Wallpaper)
+Update FloppaOS: "It was interrupted" was wrong every time. Its real cause is gone
+Game Mode, Network: the line test works again, and the top of the page shows what is on
 0.6.23
 Game Mode, Network: your game goes first on the internet line, your stream keeps its share
 Steam, Epic and update downloads wait while you play. Cable and Wi-Fi are set up by themselves

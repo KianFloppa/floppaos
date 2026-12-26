@@ -1172,12 +1172,19 @@ fn quoted(s: &str) -> String {
     format!("\"{inner}\"")
 }
 
-fn tell(game: Option<&str>, done: [bool; 5], ram: &str, last: &str, tuned: Tuned) {
+/// When the game was started, in seconds since 1970: right also when this service was started later (an update in between)
+fn started(g: &Game) -> Option<u64> {
+    let boot: u64 = read("/proc/stat")?.lines().find_map(|l| l.strip_prefix("btime "))?.trim().parse().ok()?;
+    let ticks: u64 = g.born.parse().ok()?; // 100 a second on every PC
+    Some(boot + ticks / 100)
+}
+
+fn tell(game: Option<(&str, u64)>, done: [bool; 5], ram: &str, last: &str, tuned: Tuned) {
     let b = |x: bool| if x { "true" } else { "false" };
     let vram = cards().iter().map(|c| c.1).max().unwrap_or(0);
     let t = format!(
-        "{{\"game\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"first\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
-        game.map(quoted).unwrap_or("null".into()), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(done[4]), b(notices_split_locks()), tuning_text(tuned)
+        "{{\"game\":{},\"since\":{},\"power\":{},\"split_lock\":{},\"vram\":{},\"x3d\":{},\"first\":{},\"cpu_notices_split_locks\":{},\"vram_bytes\":{vram},\"ram\":{ram},\"last\":{last},\"tuning\":{}}}\n",
+        game.map_or("null".into(), |g| quoted(g.0)), game.map_or(0, |g| g.1), b(done[0]), b(done[1]), b(done[2]), b(done[3]), b(done[4]), b(notices_split_locks()), tuning_text(tuned)
     );
     let _ = fs::write(at(&format!("{RUN}/status.new")), t);
     let _ = fs::rename(at(&format!("{RUN}/status.new")), at(&format!("{RUN}/status")));
@@ -1211,7 +1218,8 @@ fn daemon() {
             let mut hung = false;
             let mut fans = Fans::default();
             let since = std::time::SystemTime::now();
-            tell(Some(&g.name), done, &ram, &last, tuned);
+            let began = started(&g).unwrap_or_else(|| since.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
+            tell(Some((&g.name, began)), done, &ram, &last, tuned);
             while runs(&g) {
                 std::thread::sleep(EVERY);
                 load.look();
@@ -1219,7 +1227,7 @@ fn daemon() {
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let fan = tuned.fan;
                 if mind_the_heat(&load, &mut tuned) || tuned.fan != fan {
-                    tell(Some(&g.name), done, &ram, &last, tuned);
+                    tell(Some((&g.name, began)), done, &ram, &last, tuned);
                 }
                 if load.n % 30 == 0
                     && let Some(t) = load.text(&g.name)
@@ -1227,7 +1235,7 @@ fn daemon() {
                 {
                     last = t;
                     store(LAST, &last); // an update may end this service in the middle of a game
-                    tell(Some(&g.name), done, &ram, &last, tuned);
+                    tell(Some((&g.name, began)), done, &ram, &last, tuned);
                 }
             }
             if let Some(t) = load.text(&g.name) {

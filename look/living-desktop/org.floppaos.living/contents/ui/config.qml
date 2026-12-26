@@ -23,6 +23,7 @@ ColumnLayout {
     property alias cfg_ShowGpuTemp: gpuTemp.checked
     property alias cfg_ShowNet: net.checked
     property alias cfg_ShowGame: game.checked
+    property alias cfg_ShowPing: ping.checked
     property alias cfg_Colorful: colorful.checked
     property alias cfg_Move: move.checked
     property alias cfg_Pause: pause.checked
@@ -145,7 +146,8 @@ ColumnLayout {
             QQC2.CheckBox { id: gpuTemp; text: "GPU temperature" }
             QQC2.CheckBox { id: ram; text: "RAM" }
             QQC2.CheckBox { id: vram; text: "VRAM (graphics memory)" }
-            QQC2.CheckBox { id: game; text: "GAME MODE ON during a game" }
+            QQC2.CheckBox { id: game; text: "GAME MODE ON and the network during a game" }
+            QQC2.CheckBox { id: ping; text: "Ping and packet loss during a game"; enabled: game.checked }
             QQC2.CheckBox { id: net; text: "Internet, down and up" }
         }
 

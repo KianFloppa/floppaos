@@ -1,5 +1,5 @@
 # FloppaOS: Floppa Studio. The newest released Arch package of github.com/KianFloppa/floppa-studio, repackaged for
-# the [floppaos] repository. The Linux version is still a test version.
+# the [floppaos] repository.
 pkgname=floppa-studio
 pkgver=0
 pkgrel=1
@@ -15,7 +15,8 @@ sha256sums=('SKIP')
 _field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "${srcdir}/info.json" | head -1 | sed -E 's/.*:[[:space:]]*"(.*)"/\1/'; }
 
 pkgver() {
-  _field version | tr '-' '_'
+  # for pacman 0.8.0 is older than 0.8.0_beta.4, but 0.8.0.0 is newer
+  _field version | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)$/\1.0/; s/-/_/g'
 }
 
 prepare() {

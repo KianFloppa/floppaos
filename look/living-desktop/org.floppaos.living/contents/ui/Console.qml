@@ -10,6 +10,10 @@ Column {
     property bool showDate: true
     property string game                // empty: no game runs
     property bool gameOn: false
+    property string played
+    property string overclock
+    property var signs: []
+    property var tone: name => accent
     property real unit: 14
     property color accent
     property color ink
@@ -19,7 +23,7 @@ Column {
     spacing: Math.round(unit * 0.45)
 
     component Letters: Text { font.family: "Noto Sans Mono"; font.pixelSize: console_.unit; color: console_.ink; textFormat: Text.PlainText }
-    component Name: Letters { required property string of; width: console_.unit * 6; text: of.toLowerCase(); color: console_.dim }
+    component Name: Letters { required property string of; width: console_.unit * 7.2; text: of.toLowerCase(); color: console_.dim }
 
     Row {
         Letters { text: "floppaos"; color: console_.accent }
@@ -57,7 +61,18 @@ Column {
         visible: console_.gameOn
         Name { of: "game" }
         Letters { text: "GAME MODE ON"; color: console_.accent }
-        Letters { text: "  " + console_.game }
+        Letters { text: "  " + [console_.game, console_.played].filter(x => x).join("  ") }
+        Letters { text: "  " + console_.overclock; color: console_.dim }
+    }
+    Repeater {
+        model: console_.signs.length
+        Row {
+            id: sign
+            required property int index
+            readonly property var it: console_.signs[index] ?? ({ text: "", tone: "good" })
+            Name { of: sign.index ? "" : "network" }
+            Letters { text: sign.it.text; color: console_.tone(sign.it.tone) }
+        }
     }
     Row {
         Letters { text: "floppaos"; color: console_.accent }

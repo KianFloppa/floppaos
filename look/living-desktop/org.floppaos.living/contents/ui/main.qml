@@ -6,6 +6,7 @@ import org.kde.ksysguard.sensors as Sensors
 import org.kde.plasma.plasma5support as Plasma5Support
 import org.kde.plasma.plasmoid
 import org.kde.taskmanager as TaskManager
+import "Esports.js" as Esports
 
 WallpaperItem {
     id: root
@@ -83,24 +84,29 @@ WallpaperItem {
         add(cfg.ShowCpuTemp, Number(cpuTemp.value) > 0 ? cpuTemp : null, "CPU temp", degrees, warm)
         add(cfg.ShowGpuTemp, card, "GPU temp", degrees, warm)
         const speed = v => v < 1000000 ? Math.round(v / 1000) + " KB/s" : (v / 1000000).toFixed(1) + " MB/s"
+        const p = cfg.ShowPing && playing ? playing.ping : null
+        if (p) {
+            const tone = (bad, wait) => bad ? "#ff5c5c" : wait ? "#f5c542" : cfg.Colorful ? "#3ddc84" : undefined, own = c => c ? tint(c) : undefined
+            list.push({ label: "Ping", text: p.now + " ms", part: p.now / 100, color: own(tone(p.now > 70, p.now > 35)) },
+                      { label: "Packet loss", text: p.lost.toFixed(1) + " %", part: p.lost / 5, color: own(tone(p.lost >= 2, p.lost >= 0.5)) })
+        }
         add(cfg.ShowNet, down, "Down", speed, v => v / 25000000, { arrow: "down", busy: down.value > 20000 })
         add(cfg.ShowNet, up, "Up", speed, v => v / 5000000, { arrow: "up", busy: up.value > 20000 })
         return list
     }
 
-    // ---- Game Mode: the service writes down which game runs ----
-    property string game: ""
-    property bool gameOn: false
+    // ---- Game Mode: its two services write down which game runs, and how the connection is ----
+    property var playing: null          // Esports.read()
+    property string said: ""
     Plasma5Support.DataSource {
         engine: "executable"
-        readonly property string file: "cat /run/floppaos-gamemode/status"
+        readonly property string file: "cat /run/floppaos-gamemode/status /run/floppaos-gamenet/status 2>/dev/null"
         connectedSources: root.cfg.ShowGame && root.running ? [file] : []
-        interval: 5000
+        interval: root.playing && root.playing.game ? 3000 : 5000
         onNewData: (source, data) => {
-            let on = false, name = ""
-            try { name = JSON.parse(data.stdout).game || ""; on = name !== "" } catch (e) { }
-            root.game = name
-            root.gameOn = on
+            if (data.stdout === root.said) return   // nothing new: nothing to draw
+            root.said = data.stdout
+            root.playing = Esports.read(data.stdout)
         }
     }
 
@@ -128,7 +134,10 @@ WallpaperItem {
         running: root.running
         numbers: root.numbers
         now: root.now
-        gameOn: root.cfg.ShowGame && root.gameOn
-        game: root.game
+        gameOn: root.cfg.ShowGame && !!root.playing && root.playing.game !== ""
+        game: gameOn ? root.playing.game : ""
+        played: gameOn ? Esports.played(root.playing.since, root.now.getTime()) : ""
+        overclock: gameOn ? root.playing.overclock : ""
+        signs: root.cfg.ShowGame && root.playing ? root.playing.signs : []
     }
 }

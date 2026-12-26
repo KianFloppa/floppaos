@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.24 (2026-12-26)
+
+- Living desktop during a game: OVERCLOCK LEVEL next to GAME MODE ON, how long you play, and signs with a green, yellow or red light: NETWORK OPTIMIZED with the chosen mode (NETWORK READY while nobody plays), CONNECTION STABLE / UNSTABLE / PACKET LOSS / CONNECTION LOST, LIVE with the stream's Mbit/s, DOWNLOADS WAIT. A sign that can't be known is left out. Ping and packet loss are two new numbers (a switch in Wallpaper). The look "Wander" can no longer leave the screen.
+- Update FloppaOS: "The update did not finish. It was interrupted." came about 6 seconds after every click, although the update went on and finished. Newer versions of `systemd-run` change `$$` in a command to `$`, so the page never learned the number of its own work. The button "Send this error" no longer lies on top of the headline.
+- Game Mode, Network: the name of the last game counted as a running game, so the order of the network was on all the time (0.6.23) and the line test refused to start. The top of the page now says what is chosen and if it is on.
+- Game Mode's network service judges the connection from the last 30 seconds, asks Linux for its counters once instead of three times, and reads who a program is only once instead of every 2 seconds.
+
 ## 0.6.23 (2026-12-26)
 
 - Game Mode has a part "Network": while a Steam game runs, the apps on this PC take turns on the internet line. The game goes first, then voice chat and the stream, then the rest (`packages/floppaos-setup/gamenet.rs`, a service of its own). Four modes: Game and stream (default), Game only, Custom with your own order, Off. On a simulated line (40 up, 100 down) with a stream, an upload and a Steam download at once, the ping stays at 21 ms instead of 245 ms; measured on every change by `tools/netlab`.

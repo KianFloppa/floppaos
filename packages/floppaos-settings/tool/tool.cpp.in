@@ -4,6 +4,7 @@
 //
 // Work (an update, a download) must survive a closed window: it runs on its own and writes into a file, which this reads.
 // A page that opens meanwhile finds that file and shows the same work again.
+#include "alive.h"
 #include <KPluginFactory>
 #include <KQuickConfigModule>
 #include <QDir>
@@ -143,9 +144,10 @@ public:
         QProcess p;
         p.setProgram(QStringLiteral("/bin/sh"));
         // first line: its number, second: what it does, last: how it ended
+        // expand-environment: otherwise newer versions of systemd-run turn "$$" into "$", and nobody knows the number
         // outside: a group of its own, so that whatever ends the settings does not end this
         p.setArguments(QStringList{QStringLiteral("-c"),
-                                   QStringLiteral("r='systemd-run --user --scope --quiet --collect'; $r true 2>/dev/null || r=; exec $r \"$@\""),
+                                   QStringLiteral("r='systemd-run --user --scope --quiet --collect --expand-environment=no'; $r true 2>/dev/null || r=; exec $r \"$@\""),
                                    QStringLiteral("floppaos-run"),
                                    QStringLiteral("/bin/sh"),
                                    QStringLiteral("-c"),
@@ -193,8 +195,7 @@ private:
     }
     bool alive() const
     {
-        QFile f(QStringLiteral("/proc/%1/cmdline").arg(m_pid));
-        return m_pid > 1 && f.open(QIODevice::ReadOnly) && f.readAll().contains("floppaos-page");
+        return workRuns(m_pid);
     }
     void read()
     {
@@ -237,7 +238,8 @@ private:
     {
         read();
         // it ended without a word (switched off, killed): not on the first looks, the file may not be there yet
-        const bool gone = !m_over && !alive() && ++m_quiet > 20;
+        m_quiet = m_over || alive() ? 0 : m_quiet + 1;
+        const bool gone = m_quiet > 20;
         // an update goes on without the one who watched it: follow it again, and hear how it ended
         if (gone && m_task == QStringList{QStringLiteral("--install")}) {
             m_follow.stop();

@@ -13,7 +13,7 @@
 //! ports of each app are read from /proc every 2 seconds, like "ss -p" does. Nothing of the game itself is touched.
 //! Cable or Wi-Fi is found out here: Wi-Fi gets its power saving switched off, a network card stops collecting packets before it
 //! reports them.
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -83,44 +83,68 @@ fn classes(c: &Conf) -> Vec<(String, u8)> {
 
 // ---------------------------------------------------------------- which port belongs to which app
 
-struct Proc { pid: u32, parent: u32, names: Vec<String>, reaper: bool }
+/// Who a process is. Shared: the same one is looked at every 2 seconds for hours
+struct Who { names: Vec<String>, reaper: bool }
+struct Proc { pid: u32, parent: u32, who: Arc<Who> }
+
+/// What is known already: number -> (when it started, its name back then, who it is). A program that turns into another one
+/// (a script that starts the real app) gets another name, so it is looked at anew
+#[derive(Default)]
+struct Known(HashMap<u32, (u64, String, Arc<Who>)>);
 
 fn base(p: &str) -> String { p.rsplit(['/', '\\']).next().unwrap_or(p).trim_end_matches(" (deleted)").to_lowercase().trim_end_matches(".exe").to_string() }
 
-fn processes() -> Vec<Proc> {
-    let Ok(d) = fs::read_dir("/proc") else { return vec![] };
-    d.flatten().filter_map(|e| {
-        let pid: u32 = e.file_name().to_str()?.parse().ok()?;
-        let stat = read(&format!("/proc/{pid}/stat"))?;
-        let parent = stat[stat.rfind(')')? + 1..].split_whitespace().nth(1)?.parse().ok()?;
-        if parent == 2 || pid == 2 { return None } // the kernel's own
-        let cmd = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-        let args: Vec<String> = cmd.split(|b| *b == 0).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
-        let first = args.first().map(String::as_str).unwrap_or("");
-        let mut names = vec![base(read(&format!("/proc/{pid}/comm")).unwrap_or_default().trim()), base(first)];
-        if let Ok(x) = fs::read_link(format!("/proc/{pid}/exe")) { names.push(base(&x.to_string_lossy())) }
-        // programs that run inside another one: electron /usr/lib/vesktop/app.asar, python /usr/bin/legendary
-        if names.iter().any(|n| n.starts_with("electron") || n.starts_with("python")) {
-            if let Some(a) = args.iter().skip(1).find(|a| a.starts_with('/')) {
-                names.extend(a.split('/').rev().take(2).map(base));
-            }
-        }
-        let reaper = first.ends_with("reaper") && args.iter().any(|a| a == "SteamLaunch");
-        Some(Proc { pid, parent, names, reaper })
-    }).collect()
+/// (name, parent, start) from /proc/N/stat. The name is in brackets and may hold anything, brackets too
+fn stat(t: &str) -> Option<(&str, u32, u64)> {
+    let (open, close) = (t.find('(')?, t.rfind(')')?);
+    let mut w = t.get(close + 1..)?.split_ascii_whitespace();
+    Some((t.get(open + 1..close)?, w.nth(1)?.parse().ok()?, w.nth(17)?.parse().ok()?))
+}
+
+fn who(pid: u32, comm: &str) -> Who {
+    let cmd = fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+    let args: Vec<_> = cmd.split(|b| *b == 0).map(String::from_utf8_lossy).collect();
+    let first = args.first().map_or("", |a| a.as_ref());
+    let mut names = vec![base(comm), base(first)];
+    if let Ok(x) = fs::read_link(format!("/proc/{pid}/exe")) { names.push(base(&x.to_string_lossy())) }
+    // programs that run inside another one: electron /usr/lib/vesktop/app.asar, python /usr/bin/legendary
+    if names.iter().any(|n| n.starts_with("electron") || n.starts_with("python"))
+        && let Some(a) = args.iter().skip(1).find(|a| a.starts_with('/'))
+    {
+        names.extend(a.split('/').rev().take(2).map(base));
+    }
+    Who { reaper: first.ends_with("reaper") && args.iter().any(|a| a == "SteamLaunch"), names }
+}
+
+impl Known {
+    fn look(&mut self) -> Vec<Proc> {
+        let Ok(d) = fs::read_dir("/proc") else { return vec![] };
+        let mut old = std::mem::take(&mut self.0);
+        d.flatten().filter_map(|e| {
+            let pid: u32 = e.file_name().to_str()?.parse().ok()?;
+            let t = fs::read(format!("/proc/{pid}/stat")).ok()?;
+            let t = String::from_utf8_lossy(&t);
+            let (comm, parent, born) = stat(&t)?;
+            if parent == 2 || pid == 2 { return None } // the kernel's own
+            let known = old.remove(&pid).filter(|k| k.0 == born && k.1 == comm).unwrap_or_else(|| (born, comm.to_string(), Arc::new(who(pid, comm))));
+            let who = known.2.clone();
+            self.0.insert(pid, known);
+            Some(Proc { pid, parent, who })
+        }).collect()
+    }
 }
 
 fn called(p: &Proc, app: &str) -> bool {
     match KNOWN.iter().find(|k| k.0 == app) {
-        Some(k) => p.names.iter().any(|n| k.2.iter().any(|w| n == w || (w.len() > 3 && n.starts_with(w)))),
-        None => p.names.iter().any(|n| *n == app.to_lowercase()),
+        Some(k) => p.who.names.iter().any(|n| k.2.iter().any(|w| n == w || (w.len() > 3 && n.starts_with(w)))),
+        None => p.who.names.iter().any(|n| *n == app.to_lowercase()),
     }
 }
 
 /// The game: everything below Steam's helper "reaper"
 fn game_pids(all: &[Proc]) -> HashSet<u32> {
     let parent: HashMap<u32, u32> = all.iter().map(|p| (p.pid, p.parent)).collect();
-    let tops: HashSet<u32> = all.iter().filter(|p| p.reaper).map(|p| p.pid).collect();
+    let tops: HashSet<u32> = all.iter().filter(|p| p.who.reaper).map(|p| p.pid).collect();
     all.iter().map(|p| p.pid).filter(|pid| {
         let mut at = *pid;
         for _ in 0..40 {
@@ -160,12 +184,12 @@ fn ports(pids: &HashSet<u32>, socks: &HashMap<u64, (bool, u16)>) -> BTreeSet<(bo
 
 /// (udp, port) -> class. 0: held back
 type Plan = BTreeMap<(bool, u16), u8>;
-fn plan(c: &Conf) -> Plan {
-    let (all, socks) = (processes(), sockets());
+fn plan(c: &Conf, known: &mut Known) -> Plan {
+    let (all, socks) = (known.look(), sockets());
     let game = game_pids(&all);
     let mut p = Plan::new();
     if c.hold {
-        let load = all.iter().filter(|x| !game.contains(&x.pid) && x.names.iter().any(|n| LOADERS.contains(&n.as_str()))).map(|x| x.pid).collect();
+        let load = all.iter().filter(|x| !game.contains(&x.pid) && x.who.names.iter().any(|n| LOADERS.contains(&n.as_str()))).map(|x| x.pid).collect();
         p.extend(ports(&load, &socks).into_iter().filter(|s| !s.0).map(|s| (s, 0)));
     }
     for (app, class) in classes(c).into_iter().rev() { // who stands higher wins
@@ -365,49 +389,114 @@ fn follow(a: &mut Active, new: Plan) {
 }
 
 /// The game's name, from Game Mode
-fn game() -> Option<String> {
-    let t = read(GAMEMODE)?;
-    let rest = &t[t.find("\"game\":\"")? + 8..];
+fn game() -> Option<String> { game_in(&read(GAMEMODE)?) }
+/// Only the very first word counts: further back stands the last game, which is over
+fn game_in(t: &str) -> Option<String> {
+    let rest = t.strip_prefix("{\"game\":\"")?;
     Some(rest[..rest.find("\",\"")?].replace("\\\"", "\"").replace("\\\\", "\\"))
 }
 
 // ---------------------------------------------------------------- what it is like
 
-#[derive(Default)]
-struct Pings { all: Vec<f32>, sent: u32 }
+/// The whole game as a table (how many pings took so many ms), so hours of it need no more memory and no sorting
+struct Pings { table: Vec<u32>, came: u32, sent: u32, recent: VecDeque<Option<f32>>, heard: Instant }
+
+/// How the connection was in the last 30 seconds
+#[derive(PartialEq, Debug, Clone, Copy)]
+enum State { Stable, Unstable, Loss, Offline }
+impl State {
+    fn word(self) -> &'static str { match self { State::Stable => "stable", State::Unstable => "unstable", State::Loss => "loss", State::Offline => "offline" } }
+}
+
+impl Default for Pings {
+    fn default() -> Self { Pings { table: vec![0; 2001], came: 0, sent: 0, recent: VecDeque::with_capacity(31), heard: Instant::now() } }
+}
 impl Pings {
-    fn text(&self) -> String {
-        if self.all.len() < 5 { return "null".into() }
-        let mut s = self.all.clone();
-        s.sort_by(f32::total_cmp);
-        let lost = 100.0 * (1.0 - self.all.len() as f32 / self.sent.max(self.all.len() as u32) as f32);
-        let recent = &self.all[self.all.len().saturating_sub(5)..];
-        format!("{{\"now\":{:.0},\"usual\":{:.0},\"high\":{:.0},\"lost\":{lost:.1}}}", recent.iter().sum::<f32>() / recent.len() as f32, s[s.len() / 2], s[(s.len() * 99 / 100).min(s.len() - 1)])
+    fn add(&mut self, ms: Option<f32>) {
+        self.heard = Instant::now();
+        self.sent += 1;
+        if let Some(ms) = ms {
+            self.came += 1;
+            self.table[(ms.round().max(0.0) as usize).min(2000)] += 1;
+        }
+        if self.recent.len() == 30 { self.recent.pop_front(); }
+        self.recent.push_back(ms);
     }
+    /// So many ms or less took this part of all pings
+    fn part(&self, of: f64) -> usize {
+        let (want, mut sum) = ((f64::from(self.came) * of).ceil().max(1.0) as u32, 0);
+        self.table.iter().position(|n| { sum += n; sum >= want }).unwrap_or(0)
+    }
+    /// None: too early to say, or nobody ever answered (some networks block pings, that says nothing about the game)
+    fn state(&self) -> Option<State> {
+        if self.came < 5 { return None }
+        if self.heard.elapsed() > Duration::from_secs(5) || self.recent.iter().rev().take(5).all(Option::is_none) { return Some(State::Offline) }
+        // one lost ping in half a minute happens on every line, two are a sign
+        if self.recent.iter().filter(|p| p.is_none()).count() >= 2 { return Some(State::Loss) }
+        let much = self.part(0.5) as f32 * 1.5 + 15.0;
+        Some(if self.recent.iter().flatten().filter(|ms| **ms > much).count() >= 3 { State::Unstable } else { State::Stable })
+    }
+    fn text(&self) -> String {
+        let Some(state) = self.state() else { return "null".into() };
+        let last: Vec<f32> = self.recent.iter().rev().flatten().take(5).copied().collect();
+        let now = last.iter().sum::<f32>() / last.len().max(1) as f32;
+        let lost = 100.0 * f64::from(self.sent - self.came) / f64::from(self.sent);
+        format!("{{\"now\":{now:.0},\"usual\":{},\"high\":{},\"lost\":{lost:.1},\"state\":\"{}\"}}", self.part(0.5), self.part(0.99), state.word())
+    }
+}
+/// A line of "ping -O": Some(Some(ms)) an answer, Some(None) none came in time. Late ones come with both lines: they count as lost
+fn answer(l: &str) -> Option<Option<f32>> {
+    if l.starts_with("no answer yet") { return Some(None) }
+    let ms = l.split_ascii_whitespace().find_map(|w| w.strip_prefix("time="))?.parse().ok()?;
+    (ms < 1000.0).then_some(Some(ms))
 }
 /// One small ping a second for as long as the game runs
 fn pinging() -> (Option<Child>, Arc<Mutex<Pings>>) {
     let p = Arc::new(Mutex::new(Pings::default()));
     let to = std::env::var("FLOPPAOS_GAMENET_PING").unwrap_or(PING.into());
-    let mut c = Command::new("ping").args(["-n", "-i", "1", &to]).env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok();
+    let mut c = Command::new("ping").args(["-n", "-O", "-i", "1", &to]).env("LC_ALL", "C").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok();
     if let Some(o) = c.as_mut().and_then(|c| c.stdout.take()) {
         let p = p.clone();
         std::thread::spawn(move || for l in BufReader::new(o).lines().map_while(Result::ok) {
-            let word = |k: &str| l.split_whitespace().find_map(|w| w.strip_prefix(k)).map(String::from);
-            if let (Some(seq), Some(ms), Ok(mut p)) = (word("icmp_seq=").and_then(|s| s.parse().ok()), word("time=").and_then(|s| s.parse().ok()), p.lock()) {
-                p.sent = p.sent.max(seq);
-                p.all.push(ms);
-            }
+            if let (Some(answer), Ok(mut p)) = (answer(&l), p.lock()) { p.add(answer) }
         });
     }
     (c, p)
 }
 
-/// bytes sent so far in cake's four classes: rest that waits, everybody, second, first
-fn tins(dev: &str) -> [u64; 4] {
-    let t = run("tc", &["-s", "-j", "qdisc", "show", "dev", dev, "root"]).unwrap_or_default();
-    let mut v = t.split("\"tins\":").nth(1).unwrap_or("").split("\"sent_bytes\":").skip(1).filter_map(|x| x.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok());
-    [(); 4].map(|_| v.next().unwrap_or(0))
+/// What Linux counted so far. up, down: bytes in cake's four classes (everybody else, unknown games, second, first); waited:
+/// packets of big downloads that had to wait
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+struct Count { up: [u64; 4], down: [u64; 4], waited: u64 }
+
+/// The numbers after this word in tc's JSON
+fn after<'a>(t: &'a str, key: &'a str) -> impl Iterator<Item = u64> + 'a {
+    t.split(key).skip(1).filter_map(|x| x[..x.find(|c: char| !c.is_ascii_digit()).unwrap_or(x.len())].parse().ok())
+}
+fn count_in(t: &str) -> Count {
+    let mut c = Count::default();
+    let (queues, police) = t.split_at(t.find("\"police\"").unwrap_or(t.len()));
+    // each queue starts with its handle: ours are 8f00 (up) and 8f01 (down)
+    for q in queues.split("\"kind\":\"cake\"").skip(1) {
+        let to = if q.contains("\"handle\":\"8f01:\"") { &mut c.down } else { &mut c.up };
+        let tins = q.split("\"tins\":").nth(1).unwrap_or("");
+        for (to, n) in to.iter_mut().zip(after(tins, "\"sent_bytes\":")) { *to = n }
+    }
+    c.waited = after(police, "\"drops\":").next().unwrap_or(0);
+    c
+}
+/// Asks tc once for everything: a new program every 2 seconds, not three. (Without "root": tc takes that word only once in a batch)
+fn count(dev: &str) -> Count {
+    let ask = format!("qdisc show dev {dev}\nqdisc show dev {IFB}\nactions get action police index 102\n");
+    let Ok(mut c) = Command::new("tc").args(["-s", "-j", "-force", "-batch", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return Count::default() };
+    if let Some(mut i) = c.stdin.take() { let _ = i.write_all(ask.as_bytes()); }
+    c.wait_with_output().map(|o| count_in(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+
+/// The status file, never half written
+fn tell(t: &str) {
+    let (new, file) = (format!("{RUN}/status.new"), format!("{RUN}/status"));
+    let _ = fs::write(&new, t).and_then(|_| fs::rename(&new, &file));
 }
 
 fn daemon() {
@@ -417,23 +506,31 @@ fn daemon() {
     let mut tried = false;
     loop {
         let c = conf();
+        // without a game: what is chosen, and if the line is known. For the desktop
+        let idle = format!("{{\"game\":null,\"mode\":{},\"shaped\":false,\"measured\":{}}}\n", quoted(&c.mode), link().is_some_and(|l| speed(&l.id).is_some()));
+        if game().is_none() && read(&format!("{RUN}/status")).as_ref() != Some(&idle) { tell(&idle) }
         if c.mode == "off" { sleep(Duration::from_secs(5)); continue }
         if let (Some(name), Some(l)) = (game(), link()) {
             let mut a = start(&l);
             println!("on: {name}, {} ({}), line {:?}, queue {}, power saving {:?}, card {:?}", l.dev, if l.wifi { "Wi-Fi" } else { "cable" }, speed(&l.id), a.shaped, a.ps, a.card);
             let (mut ping, seen) = pinging();
-            let (mut before, mut at) = ([tins(&l.dev), tins(IFB)], Instant::now());
+            let (mut before, mut at, mut known, mut streams) = (count(&l.dev), Instant::now(), Known::default(), 0u8);
             while game().is_some() {
                 let fresh = conf();
                 if fresh != c && fresh.mode == "off" || link().is_some_and(|x| x != a.link) { break } // another network: start anew
-                follow(&mut a, plan(&fresh));
+                follow(&mut a, plan(&fresh, &mut known));
                 sleep(Duration::from_secs(2));
-                let next = [tins(&l.dev), tins(IFB)];
+                let next = count(&l.dev);
                 let s = at.elapsed().as_secs_f64();
-                let rate = |d: usize| (0..4).map(|i| format!("{:.1}", next[d][i].saturating_sub(before[d][i]) as f64 * 8.0 / 1e6 / s)).collect::<Vec<_>>().join(",");
-                let t = format!("{{\"game\":{},\"shaped\":{},\"wifi_awake\":{},\"card\":{},\"held\":{},\"up\":[{}],\"down\":[{}],\"ping\":{}}}\n", quoted(&name), a.shaped, a.ps.map_or("null".into(), |b| b.to_string()),
-                    a.card.map_or("null".into(), |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), rate(0), rate(1), seen.lock().map_or("null".into(), |p| p.text()));
-                let _ = fs::write(format!("{RUN}/status.new"), t).and_then(|_| fs::rename(format!("{RUN}/status.new"), format!("{RUN}/status")));
+                let rate = |new: &[u64; 4], old: &[u64; 4]| -> [f64; 4] { std::array::from_fn(|i| new[i].saturating_sub(old[i]) as f64 * 8.0 / 1e6 / s) };
+                let (up, down) = (rate(&next.up, &before.up), rate(&next.down, &before.down));
+                // a stream is what the streaming app sends for longer than a moment. Only in "Game and stream" it has a class of its own
+                streams = if fresh.mode == "both" && up[2] > 0.5 { streams.saturating_add(1) } else { 0 };
+                let list = |r: [f64; 4]| r.map(|x| format!("{x:.1}")).join(",");
+                let null = || "null".to_string();
+                let t = format!("{{\"game\":{},\"mode\":{},\"shaped\":{},\"wifi_awake\":{},\"card\":{},\"held\":{},\"waiting\":{},\"live\":{},\"up\":[{}],\"down\":[{}],\"ping\":{}}}\n", quoted(&name), quoted(&fresh.mode), a.shaped, a.ps.map_or_else(null, |b| b.to_string()),
+                    a.card.map_or_else(null, |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), next.waited > before.waited, if streams > 2 { format!("{:.1}", up[2]) } else { null() }, list(up), list(down), seen.lock().map_or_else(|_| null(), |p| p.text()));
+                tell(&t);
                 (before, at) = (next, Instant::now());
             }
             if let Some(p) = ping.as_mut() { let _ = p.kill(); let _ = p.wait(); }
@@ -465,18 +562,18 @@ fn facts() -> String {
     let l = link();
     let line = l.as_ref().and_then(|l| speed(&l.id)).map_or("null".into(), |(d, u, t)| format!("{{\"down\":{},\"up\":{},\"when\":{t}}}", (d + 500) / 1000, (u + 500) / 1000));
     // programs that could be added: what runs now as this user and talks to the internet
-    let (all, socks) = (processes(), sockets());
+    let (all, socks) = (Known::default().look(), sockets());
     let game = game_pids(&all);
     let hide = |n: &str| n.is_empty() || !key_ok(n) || ["systemd", "kwin_wayland", "plasmashell", "steamwebhelper", "ping", "curl", "bash", "sh", "kdeconnectd", "ssh"].contains(&n);
     let apps: BTreeSet<String> = all.iter().filter(|p| !game.contains(&p.pid) && !KNOWN.iter().any(|k| called(p, k.0)) && !ports(&HashSet::from([p.pid]), &socks).is_empty())
-        .filter_map(|p| p.names.last().or(p.names.first()).cloned()).filter(|n| !hide(n)).collect();
+        .filter_map(|p| p.who.names.last().or(p.who.names.first()).cloned()).filter(|n| !hide(n)).collect();
     let row = |a: &str| format!("[{},{}]", quoted(a), quoted(KNOWN.iter().find(|k| k.0 == a).map_or(a, |k| k.1)));
     let list = |v: Vec<String>| format!("[{}]", v.iter().map(|a| row(a)).collect::<Vec<_>>().join(","));
     let wifi = l.as_ref().filter(|l| l.wifi).and_then(|l| run("iw", &["dev", &l.dev, "link"])).and_then(|t| t.lines().find_map(|x| x.trim().strip_prefix("signal: ").and_then(|v| v.split(' ').next()?.parse::<i32>().ok())));
     let json = |p: &str| read(p).map(|t| t.trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
     format!("{{\"mode\":{},\"order\":{},\"known\":{},\"apps\":{},\"hold\":{},\"online\":{},\"wifi\":{},\"signal\":{},\"line\":{line},\"live\":{},\"last\":{}}}",
         quoted(&c.mode), list(c.order.clone()), list(KNOWN.iter().map(|k| k.0.to_string()).collect()), list(apps.into_iter().collect()), c.hold, l.is_some(), l.as_ref().is_some_and(|l| l.wifi),
-        wifi.map_or("null".into(), |n| n.to_string()), json(&format!("{RUN}/status")), json("/var/lib/floppaos-gamenet/last"))
+        wifi.map_or("null".into(), |n| n.to_string()), Some(json(&format!("{RUN}/status"))).filter(|t| !t.starts_with("{\"game\":null")).unwrap_or("null".into()), json("/var/lib/floppaos-gamenet/last"))
 }
 
 fn set(what: &str, v: &str) -> Result<(), String> {
@@ -522,7 +619,7 @@ mod tests {
     }
     #[test]
     fn finds_the_game_but_not_steam() {
-        let p = |pid, parent, n: &str, reaper| Proc { pid, parent, names: vec![n.into()], reaper };
+        let p = |pid, parent, n: &str, reaper| Proc { pid, parent, who: Arc::new(Who { names: vec![n.into()], reaper }) };
         let all = [p(10, 1, "steam", false), p(11, 10, "reaper", true), p(12, 11, "python3", false), p(13, 12, "discovery", false), p(20, 1, "discord", false), p(21, 1, "obsidian", false)];
         assert_eq!(game_pids(&all), HashSet::from([11, 12, 13]));
         assert!(called(&all[4], "voice") && !called(&all[5], "stream") && called(&all[5], "Obsidian"));
@@ -530,8 +627,49 @@ mod tests {
     #[test]
     fn names() { assert_eq!((base("/opt/Discord/Discord"), base("Z:\\x\\EpicGamesLauncher.exe"), base("/usr/bin/x (deleted)")), ("discord".into(), "epicgameslauncher".into(), "x".into())) }
     #[test]
+    fn a_name_with_brackets() { assert_eq!(stat("7 (a) b (c)) S 5 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 4711 0 0"), Some(("a) b (c)", 5, 4711))) }
+    #[test]
+    fn knows_itself_the_second_time() {
+        let mut k = Known::default();
+        let me = std::process::id();
+        let find = |v: Vec<Proc>| v.into_iter().find(|p| p.pid == me).unwrap().who;
+        let (a, b) = (find(k.look()), find(k.look()));
+        assert!(Arc::ptr_eq(&a, &b));
+    }
+    fn pings(v: &[Option<f32>]) -> Pings { let mut p = Pings::default(); v.iter().for_each(|x| p.add(*x)); p }
+    #[test]
+    fn how_the_connection_is() {
+        let good = vec![Some(20.0); 60];
+        let with = |more: &[Option<f32>]| pings(&[&good[..], more].concat()).state();
+        assert_eq!(pings(&[Some(20.0); 4]).state(), None);
+        assert_eq!(pings(&[None; 40]).state(), None); // a network that blocks pings
+        assert_eq!(with(&[]), Some(State::Stable));
+        assert_eq!(with(&[None]), Some(State::Stable));
+        assert_eq!(with(&[Some(300.0), Some(20.0)]), Some(State::Stable));
+        assert_eq!(with(&[None, Some(20.0), None, Some(20.0)]), Some(State::Loss));
+        assert_eq!(with(&[Some(90.0), Some(80.0), Some(20.0), Some(70.0)]), Some(State::Unstable));
+        assert_eq!(with(&[None; 5]), Some(State::Offline));
+        assert_eq!(with(&[&[None; 5][..], &good[..30]].concat()), Some(State::Stable)); // over and forgotten
+    }
+    #[test]
     fn ping_numbers() {
-        let p = Pings { all: (0..100).map(|i| if i == 99 { 90.0 } else { 20.0 }).collect(), sent: 125 };
-        assert_eq!(p.text(), "{\"now\":34,\"usual\":20,\"high\":90,\"lost\":20.0}");
+        let mut v = vec![Some(20.0); 98];
+        v.extend([Some(90.0), Some(90.0), None]);
+        assert_eq!(pings(&v).text(), "{\"now\":48,\"usual\":20,\"high\":90,\"lost\":1.0,\"state\":\"stable\"}");
+        assert_eq!(answer("64 bytes from 1.1.1.1: icmp_seq=3 ttl=58 time=14.2 ms"), Some(Some(14.2)));
+        assert_eq!(answer("no answer yet for icmp_seq=4"), Some(None));
+        assert_eq!(answer("PING 1.1.1.1 (1.1.1.1) 56(84) bytes of data."), None);
+    }
+    #[test]
+    fn the_last_game_is_over() {
+        assert_eq!(game_in("{\"game\":null,\"since\":0,\"last\":{\"game\":\"THE FINALS\",\"gpu\":97}}"), None);
+        assert_eq!(game_in("{\"game\":\"A \\\"B\\\"\",\"since\":1,\"last\":null}").as_deref(), Some("A \"B\""));
+    }
+    #[test]
+    fn counters() {
+        let q = |h: &str, n: u64| format!("[{{\"kind\":\"cake\",\"handle\":\"{h}:\",\"bytes\":9,\"tins\":[{{\"sent_bytes\":{n},\"drops\":7}},{{\"sent_bytes\":2}},{{\"sent_bytes\":3}},{{\"sent_bytes\":4}}]}}]\n");
+        let t = q("8f00", 1) + &q("8f01", 5) + "[{\"total acts\":0},{\"actions\":[{\"kind\":\"police\",\"index\":102,\"stats\":{\"bytes\":1,\"drops\":42}}]}]";
+        assert_eq!(count_in(&t), Count { up: [1, 2, 3, 4], down: [5, 2, 3, 4], waited: 42 });
+        assert_eq!(count_in(""), Count::default());
     }
 }

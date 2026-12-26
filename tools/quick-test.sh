@@ -9,7 +9,7 @@ trap 'docker rm -f quick >/dev/null 2>&1 || true' EXIT
 docker run -d --name quick --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -v "$PWD:/repo:ro" -e container=docker archlinux:base-devel /usr/lib/systemd/systemd >/dev/null
 in_it() { docker exec -i quick bash -c "$1"; }
 check() { local t="$1"; if in_it "$2" >/tmp/out 2>&1; then echo "ok    $t"; else echo "FAIL  $t"; tail -15 /tmp/out; bad=1; fi; }
-in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject pacman-contrib fakeroot python-pyqt6 qt6-declarative power-profiles-daemon mkinitcpio ntsync-autoload rsync >/dev/null 2>&1; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
+in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject pacman-contrib fakeroot python-pyqt6 qt6-declarative power-profiles-daemon mkinitcpio ntsync-autoload rsync adwaita-fonts noto-fonts >/dev/null 2>&1; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
 check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos-setup floppaos-files; do (cd $p && sudo -u b makepkg --nodeps --noconfirm) || exit 1; done'
 check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup,files}/*.pkg.tar.zst'
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
@@ -19,6 +19,9 @@ check "NVIDIA: the packages exist and fit together, the open drivers stay out" '
 check "Fortnite mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fortnite.sh'
 check "what starts by itself: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-restart-into.sh'
 check "our pages in System Settings" 'cd /home/b/r/packages/floppaos-settings && for p in home power mic gamemode fortnite about tool; do sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 $p/test.py /tmp || exit 1; done'
+check "the living desktop during a game" 'cd /home/b/r && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 90 python3 tools/living-test/test.py /tmp'
+check "an update that takes long is not called broken" 'cd /home/b/r/packages/floppaos-settings/tool && g++ -std=c++20 -fPIC -DWITH_QT $(pkg-config --cflags --libs Qt6Core) test-alive.cpp -o /tmp/alive $(pkg-config --libs Qt6Core) && /tmp/alive'
+check "work that a page starts goes on until its end" 'loginctl enable-linger b; sleep 3; cd /home/b/r/packages/floppaos-settings/tool && sudo -u b XDG_RUNTIME_DIR=/run/user/$(id -u b) bash test-work.sh /tmp/alive'
 check "AMD page: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b env QT_QPA_PLATFORM=offscreen bash test-amd.sh'
 check "every command in a package can be read" 'cd /home/b/r/packages; for f in floppaos-*/*; do [ -f "$f" ] || continue; case "$(head -c 40 "$f" | head -1)" in "#!"*python*) python3 -m py_compile "$f" ;; "#!"*sh) bash -n "$f" ;; esac || exit 1; done'
 in_it 'systemctl daemon-reload; systemctl restart floppaos-gamemode floppaos-gamenet; sleep 2; cp /usr/bin/bash /usr/local/bin/reaper'

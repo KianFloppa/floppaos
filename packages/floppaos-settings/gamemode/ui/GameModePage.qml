@@ -156,6 +156,17 @@ ColumnLayout {
         l.push(["Room for your apps", "A little of the line stays free (8 % up, 10 % down), so nothing waits in the router.", !n.line ? "After the line test" : live ? (live.shaped ? "On" : "Not possible") : "Ready", !n.line || live && !live.shaped ? wait : good])
         return l
     }
+    // the sign at the top, while this half is open: what is chosen and what it does right now
+    readonly property var modeName: ({ both: "Game and stream", game: "Game only", own: "Custom", off: "Off" })
+    readonly property var netSign: {
+        const m = modeName[netMode]
+        if (!on) return ["NETWORK OFF", "Game Mode is off", "Turn on the switch below.", dim]
+        if (netMode === "off") return ["NETWORK OFF", m, "Your internet stays as it is, also in games.", dim]
+        if (n.live && n.live.shaped) return ["NETWORK OPTIMIZED", m, "On right now for " + n.live.game + ".", good]
+        if (!n.line) return ["NETWORK NOT READY", m, "Test your line once below, then your apps can take turns.", wait]
+        return ["NETWORK READY", m, "Saved. It turns on by itself with your next Steam game.", good]
+    }
+    readonly property var sign: network ? netSign : [mode[0], f.name || "", mode[1], mode[2]]
     readonly property var ping: n.live ? n.live.ping : n.last ? n.last.ping : null
     function ms(x) { return x <= 35 ? good : x <= 70 ? wait : bad }
 
@@ -192,11 +203,11 @@ ColumnLayout {
         opacity: enabled ? 1 : 0.4
         background: Rectangle {
             radius: 8
-            color: pick.on ? Qt.alpha(page.good, 0.18) : Qt.alpha(page.ink, pick.down ? 0.2 : pick.hovered ? 0.13 : 0.07)
+            color: pick.on ? Qt.alpha(page.good, 0.28) : Qt.alpha(page.ink, pick.down ? 0.2 : pick.hovered ? 0.13 : 0.07)
             border.color: pick.on || pick.visualFocus ? page.good : Qt.alpha(page.ink, 0.15)
             border.width: pick.on ? 2 : 1
         }
-        contentItem: Words { text: pick.text; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+        contentItem: Words { text: pick.text; color: pick.on ? page.good : page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
     }
     component Part: Rectangle {
         id: part
@@ -224,21 +235,21 @@ ColumnLayout {
     // which card this PC has, and that everything for it is on
     Rectangle {
         Layout.fillWidth: true
-        visible: page.known && page.mode[0] !== ""
+        visible: page.known && page.sign[0] !== ""
         implicitHeight: sign.implicitHeight + page.u * 1.2
         radius: 10
-        color: Qt.alpha(page.mode[2], 0.1)
-        border.color: Qt.alpha(page.mode[2], 0.55)
+        color: Qt.alpha(page.sign[3], 0.1)
+        border.color: Qt.alpha(page.sign[3], 0.55)
         RowLayout {
             id: sign
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.u * 0.8 }
             spacing: page.u
-            Words { text: page.mode[0]; color: page.mode[2]; font.pixelSize: page.u * 1.7; font.weight: Font.Black; font.letterSpacing: page.u * 0.06 }
+            Words { text: page.sign[0]; color: page.sign[3]; font.pixelSize: page.u * 1.7; font.weight: Font.Black; font.letterSpacing: page.u * 0.06 }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: page.f.name || ""; textFormat: Text.PlainText; color: page.ink; font.pixelSize: page.u; font.weight: Font.DemiBold }
-                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.mode[1]; color: page.dim }
+                Words { Layout.fillWidth: true; elide: Text.ElideRight; text: page.sign[1]; textFormat: Text.PlainText; color: page.ink; font.pixelSize: page.u; font.weight: Font.DemiBold }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.sign[2]; color: page.dim }
             }
         }
     }
@@ -249,7 +260,7 @@ ColumnLayout {
         Words { height: main.height; verticalAlignment: Text.AlignVCenter; font.weight: Font.DemiBold; textFormat: Text.PlainText
             text: !page.known ? "" : !page.on ? "Off" : page.playing ? "On for " + page.s.game : page.f.status ? "Waiting for a game" : "Not running. Restart the PC once."
             color: page.playing && page.on ? page.good : page.on && !page.f.status ? page.wait : page.ink }
-        Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: page.known; text: page.verdict[0]; color: page.verdict[1]; font.weight: Font.DemiBold }
+        Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: page.known && !page.network; text: page.verdict[0]; color: page.verdict[1]; font.weight: Font.DemiBold }
         Words { height: main.height; verticalAlignment: Text.AlignVCenter; visible: text !== ""; text: page.service.note; color: page.wait }
     }
     RowLayout {
