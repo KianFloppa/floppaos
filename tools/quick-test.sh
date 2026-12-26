@@ -23,11 +23,12 @@ check "every command in a package can be read" 'cd /home/b/r/packages; for f in 
 in_it 'systemctl daemon-reload; systemctl restart floppaos-gamemode; sleep 2; cp /usr/bin/bash /usr/local/bin/reaper'
 check "the service runs, with all its limits" 'systemctl is-active floppaos-gamemode && [ "$(systemctl show floppaos-gamemode -p NRestarts --value)" = 0 ]'
 check "its answer can be read" '/usr/lib/floppaos/gamemode status | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"tuning\"][\"mode\"]==\"off\", d"'
+check "what its page in the settings asks for" '/usr/lib/floppaos/gamemode page | python3 -c "import json,sys; d=json.load(sys.stdin); assert d[\"on\"] and d[\"status\"][\"ram\"] is not None, d"'
 check "it sees a game start and end" '(exec -a reaper /usr/local/bin/reaper -c "sleep 9; true" SteamLaunch AppId=1 -- "/x/steamapps/common/Test Game/a") & sleep 7; /usr/lib/floppaos/gamemode status | grep "Test Game" && sleep 8 && /usr/lib/floppaos/gamemode status | grep "\"game\":null"'
 check "an update in the middle of a game takes over" '(exec -a reaper /usr/local/bin/reaper -c "sleep 22; true" SteamLaunch AppId=1 -- "/x/steamapps/common/Test Game/a") & sleep 7; a=$(systemctl show floppaos-gamemode -p MainPID --value); pacman -Udd --noconfirm /home/b/r/packages/floppaos-setup/*.pkg.tar.zst; sleep 8; [ "$(systemctl show floppaos-gamemode -p MainPID --value)" != "$a" ] && /usr/lib/floppaos/gamemode status | grep "Test Game"; r=$?; sleep 9; exit $r'
 check "off and on" '/usr/lib/floppaos/gamemode off && ! systemctl is-active floppaos-gamemode && /usr/lib/floppaos/gamemode on && systemctl is-active floppaos-gamemode'
 check "tuning without an AMD card says no" '! /usr/lib/floppaos/gamemode tune power && test ! -e /etc/modprobe.d/floppaos-amdgpu.conf && /usr/lib/floppaos/gamemode tune off'
-check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-gamemode floppaos-numbers floppaos-apps floppaos-amd; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
+check "the pages open" 'export QT_QPA_PLATFORM=offscreen; for p in floppaos-numbers floppaos-apps floppaos-amd; do timeout 5 $p; [ $? = 124 ] || exit 1; done; floppaos-numbers --text'
 check "Floppa Files starts and answers \"Show in folder\"" 'floppa-files --version && grep -q "^MimeType=inode/directory" /usr/share/applications/floppa-files.desktop && dbus-run-session -- gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "[\"file:///etc/fstab\"]" ""'
 check "nothing wrong in the log" '! journalctl -u floppaos-gamemode --no-pager -p err -o cat | grep .'
 exit "$bad"
