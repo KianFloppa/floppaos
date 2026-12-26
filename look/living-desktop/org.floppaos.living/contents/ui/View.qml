@@ -17,8 +17,10 @@ Rectangle {
     property bool showDate: true
     property var numbers: []
     property bool move: true
+    property bool center: true          // clock and outline: a last row that isn't full stands in the middle
     property bool running: true         // false: covered by a window
     property bool still: false          // a preview
+    property bool quiet: gameOn         // numbers just change instead of rolling: each second of that is 60 or more pictures the graphics card has to draw
     property rect free: Qt.rect(0, 0, width, height)   // without the taskbar
     property date now: new Date()
     property bool gameOn: false          // Game Mode is at work
@@ -69,7 +71,7 @@ Rectangle {
         accent: view.line
         ink: view.ink
         dim: view.dim
-        still: view.still
+        still: view.still || view.quiet
         family: view.family
     }
 
@@ -141,6 +143,7 @@ Rectangle {
                 Playing { wide: true; anchors.horizontalCenter: parent.horizontalCenter }
                 Item { width: 1; height: view.u * 3 }
                 List {
+                    center: view.center
                     anchors.horizontalCenter: parent.horizontalCenter
                     columnWidth: unit * 11
                     spacing: unit * 2.2
@@ -232,6 +235,7 @@ Rectangle {
                 }
                 Day { anchors.horizontalCenter: parent.horizontalCenter }
                 List {
+                    center: view.center
                     anchors.horizontalCenter: parent.horizontalCenter
                     bars: false
                     spacing: unit * 2

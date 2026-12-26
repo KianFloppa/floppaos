@@ -64,15 +64,12 @@ WallpaperItem {
     Reading { id: gpu2; sensorId: "gpu/gpu2/temperature"; wanted: root.cfg.ShowGpuTemp }
     Reading { id: ram; sensorId: "memory/physical/used"; wanted: root.cfg.ShowRam }
     Reading { id: ramAll; sensorId: "memory/physical/total"; wanted: root.cfg.ShowRam }
-    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: 1000 }
-    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: 1000 }
+    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
+    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
     Reading { id: clockCpu; sensorId: "cpu/all/averageFrequency"; wanted: root.cfg.ShowClock }
     Reading { id: clock0; sensorId: "gpu/gpu0/coreFrequency"; wanted: root.cfg.ShowClock }
     Reading { id: clock1; sensorId: "gpu/gpu1/coreFrequency"; wanted: root.cfg.ShowClock }
     Reading { id: clock2; sensorId: "gpu/gpu2/coreFrequency"; wanted: root.cfg.ShowClock }
-    Reading { id: power0; sensorId: "gpu/gpu0/power"; wanted: root.cfg.ShowPower }
-    Reading { id: power1; sensorId: "gpu/gpu1/power"; wanted: root.cfg.ShowPower }
-    Reading { id: power2; sensorId: "gpu/gpu2/power"; wanted: root.cfg.ShowPower }
     Reading { id: diskRead; sensorId: "disk/all/read"; wanted: root.cfg.ShowDisk }
     Reading { id: diskWrite; sensorId: "disk/all/write"; wanted: root.cfg.ShowDisk }
     Rate { id: down; sensor: downAll; running: downAll.enabled }
@@ -97,7 +94,7 @@ WallpaperItem {
         const ghz = v => (v / 1000).toFixed(2) + " GHz", busiest = all => all.filter(s => s.ready && Number(s.value) > 0).sort((a, b) => b.value - a.value)[0]
         add(cfg.ShowClock, clockCpu, "CPU clock", ghz, v => v / 6000)
         add(cfg.ShowClock, busiest([clock0, clock1, clock2]), "GPU clock", ghz, v => v / 3500)
-        add(cfg.ShowPower, busiest([power0, power1, power2]), "GPU power", v => Math.round(v) + " W", v => v / 350)
+        add(cfg.ShowPower, users && users.watts > 0 ? { ready: true, value: users.watts } : null, "GPU power", v => Math.round(v) + " W", v => v / 350)
         const speed = Who.speed
         const p = cfg.ShowPing && playing ? playing.ping : null
         if (p) {
@@ -159,6 +156,7 @@ WallpaperItem {
         showTime: root.cfg.ShowTime
         showDate: root.cfg.ShowDate
         move: root.cfg.Move
+        center: root.cfg.Center
         running: root.running
         numbers: root.numbers
         now: root.now

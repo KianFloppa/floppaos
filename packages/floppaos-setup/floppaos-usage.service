@@ -6,6 +6,8 @@ Requires=floppaos-usage.socket
 [Service]
 ExecStart=/usr/lib/floppaos/usage serve
 Nice=5
+# one open file for each process
+LimitNOFILE=16384
 # BPF and NET_ADMIN: count the internet for each app. The other two: read what the processes of all users need
 CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes

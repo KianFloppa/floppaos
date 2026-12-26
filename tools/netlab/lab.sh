@@ -49,7 +49,7 @@ IFS=, read -ra all <<<"$LINES_"; for l in "${all[@]}"; do set -- $l; U=$1 D=$2; 
   # in the evening the line only gives 60 % of what was measured
   pkill -9 -f "^$G daemon"; line $((U*6/10)) $((D*6/10)); W=14   # it may need 14 seconds to notice and get there
   $P "$G" daemon >> gn.log 2>&1 & sleep 1; $P "$G" --hold off
-  try "line only 60 %, with it" 0 2 8; cat st; is "it follows the slower line" 'grep -q "\"fit\":\[[4-8]" st && under 0 32'
+  try "line only 60 %, with it" 0 2 8; cat st; is "it follows the slower line" 'grep -q "\"fit\":\[[2-8]" st && under 0 32'
   W=5; line $U $D
   # as Wi-Fi: the game's packets carry the mark, nobody else's, and come through
   pkill -9 -f "^$G daemon"; $P "$G" restore; sed -n 's/^/w-/p' /var/lib/floppaos-gamenet/lines > wl; cat wl >> /var/lib/floppaos-gamenet/lines

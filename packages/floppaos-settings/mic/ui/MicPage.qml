@@ -18,12 +18,19 @@ ColumnLayout {
     // too loud: the top of the wave is cut off, and that cannot be repaired later
     property bool cut: false
 
+    // the button that fits best to what is set, also when the slider stands in between
+    readonly property int nearest: service.boost < -3 ? -1 : [0, 6, 10, 20].reduce((best, x) => Math.abs(service.boost - x) < Math.abs(service.boost - best) ? x : best, 0)
+    // for some seconds not the slightest sound: the microphone itself is off, louder doesn't help then
+    property bool silent: false
+    Timer { id: silence; interval: 5000; running: page.open && page.there; onTriggered: page.silent = true }
+
     spacing: unit
     onOpenChanged: service.listening = open
     Component.onCompleted: service.listening = open
     Connections {
         target: page.service
-        function onLevelChanged() { if (page.service.level > 0.985) { page.cut = true; calm.restart() } }
+        function onLevelChanged() { if (page.service.level > 0.0004) { page.silent = false; silence.restart() }
+            if (page.service.level > 0.985) { page.cut = true; calm.restart() } }
     }
     Timer { id: calm; interval: 2500; onTriggered: page.cut = false }
 
@@ -63,8 +70,8 @@ ColumnLayout {
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: page.cut ? page.bad : page.dim
-                text: !page.there ? "Plug one in, it shows up here by itself." : page.cut ? "Too loud: it is cut off and sounds scratchy. Take one step less."
+                color: page.cut || page.silent && page.there ? page.bad : page.dim
+                text: !page.there ? "Plug one in, it shows up here by itself." : page.service.muted ? "" : page.silent ? "Nothing comes in. Is the microphone itself switched off (a button or a knob on it)?" : page.cut ? "Too loud: it is cut off and sounds scratchy. Take one step less."
                     : "Speak as loud as you do in a game. The bar may get close to the end, but not reach it."
             }
         }
@@ -79,7 +86,7 @@ ColumnLayout {
         rowSpacing: columnSpacing
         uniformCellWidths: true
         Repeater {
-            model: [["Normal", "As the microphone is", 0], ["Louder", "Half again as loud", 6], ["Double", "Twice as loud", 10], ["Maximum", "For very quiet microphones", 16]]
+            model: [["Normal", "As the microphone is", 0], ["Louder", "Half again as loud", 6], ["Double", "Twice as loud", 10], ["Maximum", "Four times as loud", 20]]
             QQC2.AbstractButton {
                 id: pick
                 required property var modelData
@@ -88,7 +95,7 @@ ColumnLayout {
                 implicitHeight: words.implicitHeight + page.unit * 1.4
                 text: modelData[0]
                 Accessible.name: text + ". " + modelData[1]
-                checked: Math.abs(page.service.boost - modelData[2]) < 0.6
+                checked: page.there && page.nearest === modelData[2]
                 onClicked: page.service.boost = modelData[2]
                 background: Tile {
                     color: pick.checked ? Qt.alpha(page.accent, 0.16) : Qt.alpha(page.ink, pick.hovered ? 0.09 : 0.045)
@@ -118,7 +125,7 @@ ColumnLayout {
             id: fine
             Layout.fillWidth: true
             Accessible.name: "Microphone volume"
-            from: -20; to: 18; stepSize: 1
+            from: -20; to: 20; stepSize: 1
             wheelEnabled: false
             onMoved: page.service.boost = value
             Binding on value { when: !fine.pressed; value: page.service.boost }
@@ -131,6 +138,6 @@ ColumnLayout {
         wrapMode: Text.Wrap
         color: page.dim
         text: "Counts at once, in every app and game, and stays after a restart. Louder also means the noise in your room gets louder. "
-            + "Discord and browsers can turn the microphone down by themselves: switch off \"Automatic Gain Control\" there."
+            + "Discord, Steam and browsers can't turn it down any more. If a voice still gets quieter there, switch off \"Automatic Gain Control\" in that app."
     }
 }

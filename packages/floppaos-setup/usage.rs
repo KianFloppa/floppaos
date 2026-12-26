@@ -1,7 +1,7 @@
 // Which app uses the most of the PC, for the living desktop: processor, graphics card, memory, graphics memory, internet, disk.
 //   usage serve     answers on /run/floppaos-usage.sock (floppaos-usage.socket starts it when somebody asks) and ends by itself after
 //                   half a minute without a question, so it costs nothing while nobody wants to know
-//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk. One line of JSON:
+//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card. One line of JSON:
 //                   {"cpu":[["THE FINALS",31.2],...],"down":[["Steam",3100000],...]}, the three biggest of each
 //
 // An app is everything that was started with it: KDE puts each app into a control group of its own. A Steam game sits in Steam's group,
@@ -132,6 +132,11 @@ impl Nvidia {
         (init() == 0 && get(0, &mut n.card) == 0).then_some(n)
     }
     fn find(&self, name: &CStr) -> Option<*mut c_void> { let f = unsafe { dlsym(self.lib, name.as_ptr()) }; (!f.is_null()).then_some(f) }
+    fn watts(&self) -> Option<u64> {
+        let f: extern "C" fn(*mut c_void, *mut u32) -> c_int = unsafe { std::mem::transmute(self.find(c"nvmlDeviceGetPowerUsage")?) };
+        let mut mw = 0u32;
+        (f(self.card, &mut mw) == 0).then_some(u64::from(mw) / 1000)
+    }
     /// percent of the card for each process
     fn busy(&mut self) -> HashMap<u32, f64> {
         #[repr(C)]
@@ -159,6 +164,14 @@ impl Nvidia {
         if f(self.card, &mut n, u.as_mut_ptr()) != 0 { return HashMap::new() }
         u[..(n as usize).min(256)].iter().filter(|x| x.bytes < 1 << 40).map(|x| (x.pid, x.bytes)).collect()
     }
+}
+
+/// Watts of the card with the most memory (some AMD cards only tell the average, others only the moment)
+fn watts(drm: &str) -> Option<u64> {
+    let number = |p: std::path::PathBuf| fs::read_to_string(p).ok()?.trim().parse::<u64>().ok();
+    let cards = fs::read_dir(drm).ok()?.flatten().map(|e| e.path().join("device"));
+    let (_, card) = cards.filter_map(|d| Some((number(d.join("mem_info_vram_total"))?, d))).max()?;
+    fs::read_dir(card.join("hwmon")).ok()?.flatten().find_map(|h| ["power1_average", "power1_input"].iter().filter_map(|f| number(h.path().join(f))).max()).map(|w| w / 1_000_000)
 }
 
 // ---------------------------------------------------------------- which app a process belongs to
@@ -224,9 +237,9 @@ fn service_name(unit: &str) -> String {
     }
 }
 
-struct Proc { born: u64, looks: u8, app: String, group: u64, parent: u32, reaper: bool, cards: Vec<String>, cpu: u64, disk: u64 }
+struct Proc { born: u64, looks: u8, app: String, group: u64, parent: u32, reaper: bool, cards: Vec<String>, cpu: u64, disk: u64, ram: f64, open: Option<File> }
 /// A process and what it used since the last time
-struct Used { pid: u32, cpu: u64, disk: u64 }
+struct Used { pid: u32, cpu: u64, disk: u64, ram: f64 }
 
 #[derive(Default)]
 struct State {
@@ -259,16 +272,28 @@ fn top(sum: &Sum, least: f64) -> String {
 
 impl State {
     /// Everything that runs now, and whose it is
-    fn look(&mut self, disk: bool) -> Vec<Used> {
+    fn look(&mut self, disk: bool, ram: bool) -> Vec<Used> {
+        use std::os::unix::fs::FileExt;
+        let mut buffer = [0u8; 1024];
         let mut old = std::mem::take(&mut self.known);
         let mut out = vec![];
         for e in fs::read_dir("/proc").into_iter().flatten().flatten() {
+            let mut fresh_file = None;
             let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
-            let Some(t) = read(&format!("/proc/{pid}/stat")) else { continue };
+            // the file of a process stays open and is read again from its start: half the work of opening it each time. When the
+            // process has ended reading fails, also if a new one has its number by now
+            let mut before = old.remove(&pid);
+            let mut n = before.as_ref().and_then(|p| p.open.as_ref()?.read_at(&mut buffer, 0).ok()).unwrap_or(0);
+            if n == 0 {
+                before = None;
+                let Ok(f) = File::open(format!("/proc/{pid}/stat")) else { continue };
+                n = f.read_at(&mut buffer, 0).unwrap_or(0);
+                fresh_file = Some(f);
+            }
+            let t = String::from_utf8_lossy(&buffer[..n]);
             let Some((name, parent, cpu, born)) = stat(&t) else { continue };
-            let before = old.remove(&pid).filter(|p| p.born == born);
             let fresh = before.is_none();
-            let mut p = before.unwrap_or(Proc { born, looks: 0, app: String::new(), group: 0, parent, reaper: false, cards: vec![], cpu, disk: 0 });
+            let mut p = before.unwrap_or(Proc { born, looks: 0, app: String::new(), group: 0, parent, reaper: false, cards: vec![], cpu, disk: 0, ram: 0.0, open: fresh_file });
             // a new process gets its group a moment after its start, and may still turn into another program
             if p.looks < 4 {
                 p.looks += 1;
@@ -276,7 +301,14 @@ impl State {
             }
             p.parent = parent;
             let io = if disk { read(&format!("/proc/{pid}/io")).map_or(p.disk, |t| t.lines().filter_map(|l| l.strip_prefix("read_bytes: ").or(l.strip_prefix("write_bytes: "))).filter_map(|n| n.parse::<u64>().ok()).sum()) } else { 0 };
-            out.push(Used { pid, cpu: cpu.saturating_sub(p.cpu), disk: if fresh || p.disk == 0 { 0 } else { io.saturating_sub(p.disk) } });
+            // memory changes slowly: each process every fourth time is enough, new ones at once
+            if ram && (fresh || p.ram == 0.0 || (pid + self.rounds) % 4 == 0) {
+                // what only this process has; memory shared between processes would be counted several times
+                let t = read(&format!("/proc/{pid}/statm")).unwrap_or_default();
+                let mut w = t.split_ascii_whitespace().skip(1).filter_map(|n| n.parse::<f64>().ok());
+                p.ram = (w.next().unwrap_or(0.0) - w.next().unwrap_or(0.0)).max(0.0) * 4096.0;
+            }
+            out.push(Used { ram: p.ram, pid, cpu: cpu.saturating_sub(p.cpu), disk: if fresh || p.disk == 0 { 0 } else { io.saturating_sub(p.disk) } });
             (p.cpu, p.disk) = (cpu, io);
             self.known.insert(pid, p);
         }
@@ -314,7 +346,7 @@ impl State {
         let pids: Vec<u32> = self.known.keys().copied().collect();
         for pid in pids {
             // which files are the card's is looked up for new processes and then now and then
-            if self.known.get(&pid).is_some_and(|p| p.looks < 4) || (pid + self.rounds) % 8 == 0 {
+            if self.known.get(&pid).is_some_and(|p| p.looks < 4) || (pid + self.rounds) % 20 == 0 {
                 let cards = fs::read_dir(format!("/proc/{pid}/fd")).into_iter().flatten().flatten()
                     .filter(|e| fs::read_link(e.path()).is_ok_and(|l| l.starts_with("/dev/dri"))).filter_map(|e| e.file_name().into_string().ok()).collect();
                 if let Some(p) = self.known.get_mut(&pid) { p.cards = cards }
@@ -339,7 +371,7 @@ impl State {
     fn ask(&mut self, what: &str) -> String {
         if self.at.is_some_and(|t| t.elapsed() < FRESH) && self.asked == what { return self.answer.clone() }
         // the first question: nothing to compare with yet, so the second look comes a moment later
-        if self.at.is_none() {
+        if self.at.is_none() && what != "w" {
             self.round(what);
             std::thread::sleep(Duration::from_millis(700));
         }
@@ -352,28 +384,25 @@ impl State {
         let want = |c: char| what.contains(c);
         let secs = self.at.replace(Instant::now()).map_or(1.0, |t| t.elapsed().as_secs_f64()).max(0.1);
         self.rounds = self.rounds.wrapping_add(1);
-        let used = self.look(want('d'));
+        if what.chars().any(|c| "gvw".contains(c)) && !std::mem::replace(&mut self.nvidia_tried, true) { self.nvidia = Nvidia::start() }
+        let watts = if want('w') { self.nvidia.as_ref().and_then(Nvidia::watts).or_else(|| watts("/sys/class/drm")).map(|w| format!("\"watts\":{w}")) } else { None };
+        if what == "w" { return format!("{{{}}}\n", watts.unwrap_or_default()) }
+        let used = self.look(want('d'), want('r'));
         let game = self.game();
         let title = if game.is_empty() { String::new() } else { game_name(&read("/run/floppaos-gamemode/status").unwrap_or_default()).unwrap_or("The game".into()) };
         let app = |s: &State, pid: u32| if game.contains(&pid) { title.clone() } else { s.known.get(&pid).map_or(String::new(), |p| p.app.clone()) };
-        let mut out = vec![];
+        let mut out: Vec<String> = watts.into_iter().collect();
         let sum = |f: &dyn Fn(&Used) -> f64| { let mut m = Sum::new(); for u in &used { *m.entry(app(self, u.pid)).or_default() += f(u) } m };
         if want('c') {
             let cores = std::thread::available_parallelism().map_or(1.0, |n| n.get() as f64);
             out.push(format!("\"cpu\":{}", top(&sum(&|u| u.cpu as f64 / secs / cores), 1.0)));
         }
         if want('r') {
-            // what only this process has; memory shared between processes would be counted several times
-            out.push(format!("\"ram\":{}", top(&sum(&|u| {
-                let t = read(&format!("/proc/{}/statm", u.pid)).unwrap_or_default();
-                let mut w = t.split_ascii_whitespace().skip(1).filter_map(|n| n.parse::<f64>().ok());
-                (w.next().unwrap_or(0.0) - w.next().unwrap_or(0.0)).max(0.0) * 4096.0
-            }), 1e8)));
+            out.push(format!("\"ram\":{}", top(&sum(&|u| u.ram), 1e8)));
         }
         if want('d') { out.push(format!("\"disk\":{}", top(&sum(&|u| u.disk as f64 / secs), 1e5))) }
         if want('g') || want('v') {
             let (mut busy, mut memory) = self.card(secs, &app);
-            if !std::mem::replace(&mut self.nvidia_tried, true) { self.nvidia = Nvidia::start() }
             if let Some(mut n) = self.nvidia.take() {
                 for (pid, x) in n.busy() { *busy.entry(app(self, pid)).or_default() += x }
                 for (pid, x) in n.memory() { *memory.entry(app(self, pid)).or_default() += x as f64 }
@@ -464,7 +493,7 @@ fn serve() {
         let mut b = [0u8; 16];
         let n = s.read(&mut b).unwrap_or(0);
         // only the known letters, each once, always in the same order
-        let what: String = "cgrvnd".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
+        let what: String = "cgrvndw".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
         if !what.is_empty() { let _ = s.write_all(state.ask(&what).as_bytes()); }
     }
 }
@@ -480,7 +509,7 @@ fn main() {
             }
             print!("{}", if t.ends_with('\n') { &t } else { "{}\n" });
         }
-        None => println!("usage serve | usage cgrvnd"),
+        None => println!("usage serve | usage cgrvndw"),
     }
 }
 
@@ -510,6 +539,18 @@ mod tests {
         let xe = "drm-client-id:\t7\ndrm-cycles-rcs:\t300\ndrm-total-cycles-rcs:\t9000\ndrm-resident-vram0:\t3 MiB\n";
         assert_eq!(card_file(xe), Some((" 7".into(), 300, 9000, 3 << 20)));
         assert_eq!(card_file("pos:\t0\n"), None);
+    }
+    #[test]
+    fn power_of_the_card() {
+        let d = std::env::temp_dir().join(format!("usage-watts-{}", std::process::id()));
+        for (card, memory, file) in [("card0", "536870912", "power1_input"), ("card1", "17163091968", "power1_input"), ("card1-DP-1", "", "")] {
+            let h = d.join(card).join("device/hwmon/hwmon3");
+            fs::create_dir_all(&h).unwrap();
+            if !memory.is_empty() { fs::write(d.join(card).join("device/mem_info_vram_total"), memory).unwrap(); fs::write(h.join(file), if card == "card1" { "181000000\n" } else { "9000000\n" }).unwrap() }
+        }
+        assert_eq!(watts(d.to_str().unwrap()), Some(181));
+        assert_eq!(watts("/nowhere"), None);
+        fs::remove_dir_all(d).unwrap();
     }
     #[test]
     fn the_biggest() {

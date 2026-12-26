@@ -11,8 +11,9 @@ function read(text) {
 }
 // the letters usage.rs is asked with; empty: nobody wants to know
 function ask(cfg) {
-    if (!cfg.ShowWho) return ""
-    return (cfg.ShowCpu ? "c" : "") + (cfg.ShowGpu ? "g" : "") + (cfg.ShowRam ? "r" : "") + (cfg.ShowVram ? "v" : "") + (cfg.ShowNet ? "n" : "") + (cfg.ShowDisk ? "d" : "")
+    const watts = cfg.ShowPower ? "w" : ""      // KDE's own number is missing on some cards
+    if (!cfg.ShowWho) return watts
+    return (cfg.ShowCpu ? "c" : "") + (cfg.ShowGpu ? "g" : "") + (cfg.ShowRam ? "r" : "") + (cfg.ShowVram ? "v" : "") + (cfg.ShowNet ? "n" : "") + (cfg.ShowDisk ? "d" : "") + watts
 }
 // [["THE FINALS", "31 %"], ...] for a number. many: always so many lines, so nothing jumps when an app stops
 function lines(all, label, many) {

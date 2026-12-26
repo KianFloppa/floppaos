@@ -377,7 +377,7 @@ impl Side {
         if late > 15.0 && (full || self.tired >= 3 && load > self.full / 4) {
             self.now = (if full { load.min(old) } else { old } * 85 / 100).max(self.full / 4).min(old);
             self.tired = 0;
-            (self.roof, self.calm, self.rest) = (self.now * 107 / 100, 0, 2);
+            (self.roof, self.calm, self.rest) = (self.now * 107 / 100, 0, 3);
         } else if full && late < 6.0 && self.calm % 4 == 0 {
             // soon back to just below the speed that was too much, above it only after two quiet minutes
             let most = if self.calm < 120 { self.roof.min(self.full) } else { self.full };

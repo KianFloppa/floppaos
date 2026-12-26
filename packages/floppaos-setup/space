@@ -321,7 +321,8 @@ def rehearse(node, size):
     copy = Path(places[0]) / "floppaos-rehearsal.img"
     copy.unlink(missing_ok=True)
     try:
-        follow(["ntfsclone", "--metadata", "--force", "--output", copy, node], r"([\d.]+) percent completed", 3, 6)
+        # its own check would stop at clusters that belong to no file; ours before and after this one knows better (orphans.patch)
+        follow(["ntfsclone", "--metadata", "--force", "--ignore-fs-check", "--output", copy, node], r"([\d.]+) percent completed", 3, 6)
         follow([RESIZE, "--force", "--force", "--size", size, copy], r"([\d.]+) percent completed", 6, 19, count=0.1,
                env=dict(ENV, LD_PRELOAD=str(REHEARSAL)))
         follow([RESIZE, "--info", "--force", copy], r"([\d.]+) percent completed", 19, 20)   # checks all tables again

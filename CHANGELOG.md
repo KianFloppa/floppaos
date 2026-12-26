@@ -7,6 +7,15 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.27 (2026-12-26)
+
+- More space: a Windows drive with blocks that are marked in use but belong to no file no longer needs Windows and chkdsk (report EM9JLU: 15 of them, 60 KB, still there after a start of Windows). Our `ntfsresize` leaves them alone: they stay marked, nothing is written there, and the drive can't get smaller than up to the last one (`packages/floppa-ntfsresize/orphans.patch`, `tools/space-test/orphans.sh`). Real errors still stop it.
+- Microphone: "Maximum" is the end of the slider and +20 dB (ten times the signal; before: +16, and the slider went to 18). The button that fits what is set is always marked. The page says when nothing comes in at all. Discord, Steam and browsers can't turn the microphone down for everybody any more. Measured with recordings in all three kinds of apps (`tools/mic-test.sh`).
+- Living desktop, settings: a new page with a big picture that shows every change at once, and tiles instead of a long list.
+- Living desktop: a last row that isn't full stands in the middle (Clock and Outline, can be turned off). "Which app" and the power of the graphics card work right after an update: their helper was only started with the next start of the PC, and KDE's own number for the power is missing on some cards.
+- Living desktop: during a game numbers change without rolling. That draws about 7 pictures in 10 seconds instead of about 630, so the graphics card has more left for the game. The helper for "which app" needs 40 % less processor time.
+- Game Mode, Network: a slower line is followed a bit more gently, so downloads keep more of it.
+
 ## 0.6.26 (2026-12-26)
 
 - Game Mode, Network: follows a line that is slower than measured. While something fills it and the ping rises, the queue moves below what really gets through, and carefully up again later. On a simulated line that only gave 60 % (upload and download at once) the ping stayed at 21 ms after a few seconds, instead of about 250 ms.

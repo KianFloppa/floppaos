@@ -54,7 +54,7 @@ for name, mic, w, h in (("mic", Mic(), 1300, 430), ("mic-loud", Mic(), 620, 560)
         click("It is muted. Switch it on")
         assert not mic.m
         assert click("Double").property("checked") and mic.b == 10
-        assert click("Maximum").property("checked") and mic.b == 16
+        assert click("Maximum").property("checked") and mic.b == 20
         click("Double")
         if name == "mic-loud":
             mic.set("lv", 1.0, mic.levelChanged)

@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.27
+More space works with Windows drives that have harmless leftovers, without starting Windows again
+Microphone: Maximum is really the maximum now, +20 dB, and Discord or browsers can't turn it down any more
+Living desktop has a new settings page with a big live picture. Numbers stand in the middle
+"Which app" and the graphics card's power show up now, and it draws much less while you play
 0.6.26
 Living desktop shows which app uses the most: processor, graphics card, memory, internet, disk. Tick it in Wallpaper
 New numbers there: disk, clocks, graphics card power, internet since the start

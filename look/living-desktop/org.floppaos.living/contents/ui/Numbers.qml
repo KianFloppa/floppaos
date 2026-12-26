@@ -12,6 +12,7 @@ Flow {
     property color ink
     property color dim
     property bool still: false
+    property bool center: false
     property string family
     // everything next to each other
     readonly property real rowWidth: {
@@ -28,6 +29,15 @@ Flow {
             readonly property var it: numbers.list[index] ?? ({ label: "", text: "", part: 0 })
             width: numbers.bars ? numbers.columnWidth + numbers.gap : Math.max(who.visible ? numbers.unit * 9 : 0, label.width + value.width + numbers.unit * (number.it.arrow ? 1.7 : 0.5))
             readonly property real own: Math.round(label.height + (numbers.bars ? numbers.unit * 0.65 : 0))
+            // in the middle of its row. It only moves the drawing, so the rows themselves stay as they are
+            transform: Translate {
+                x: {
+                    if (!numbers.center) return 0
+                    let end = 0
+                    for (const c of numbers.children) if (c.own !== undefined && c.y === number.y) end = Math.max(end, c.x + c.width - numbers.gap)
+                    return Math.round(Math.max(0, numbers.width - 1 - end) / 2)
+                }
+            }
             height: own + (who.visible ? who.height + Math.round(numbers.unit * 0.7) : 0)
             Text {
                 id: label

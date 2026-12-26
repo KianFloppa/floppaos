@@ -1,0 +1,65 @@
+ntfsresize: clusters that are marked in use but belong to no file don't need chkdsk
+
+They stay marked and are never written to; the volume can't get smaller than up to the last one (tools/space-test/orphans.sh).
+
+--- a/ntfsprogs/ntfsresize.c	2026-12-26 22:22:03.994638487 +0100
++++ b/ntfsprogs/ntfsresize.c	2026-12-26 22:22:03.996727086 +0100
+@@ -935,9 +935,12 @@
+  * Compare two bitmaps.  In this case, $Bitmap as read from the disk and
+  * lcn_bitmap which we built from the MFT Records.
+  */
++/* the last cluster that is marked in use but belongs to no file, -1: none */
++static s64 last_orphan = -1;
++
+ static void compare_bitmaps(ntfs_volume *vol, struct bitmap *a)
+ {
+-	s64 i, pos, count;
++	s64 i, pos, count, orphans = 0;
+ 	int mismatch = 0;
+ 	int backup_boot = 0;
+ 	u8 bm[NTFS_BUF_SIZE];
+@@ -984,6 +987,23 @@
+ 					continue;
+ 				}
+ 
++				/*
++				 * Marked in use, but no file has it: only a
++				 * little space is lost. Windows leaves such
++				 * clusters behind now and then. Nobody needs
++				 * chkdsk for that: they stay marked, nothing
++				 * is ever written there, and the volume cannot
++				 * get smaller than up to the last one.
++				 */
++				if (!bit) {
++					if (++orphans <= 10 || opt.verbose)
++						printf("Cluster %lld belongs to no file: "
++						       "left alone\n", (long long)cl);
++					ntfs_bit_set(a->bm, cl, 1);
++					last_orphan = cl;
++					continue;
++				}
++
+ 				if (++mismatch > 10 && !opt.verbose)
+ 					continue;
+ 
+@@ -996,6 +1016,11 @@
+ 		}
+ 	}
+ done:
++	if (orphans)
++		printf("Totally %lld clusters belong to no file.\n", (long long)orphans);
++	/* one in a hundred is no leftover any more: something is really wrong */
++	if (orphans > vol->nr_clusters / 100)
++		mismatch++;
+ 	if (mismatch) {
+ 		printf("Filesystem check failed! Totally %d cluster "
+ 		       "accounting mismatches.\n", mismatch);
+@@ -4721,6 +4746,8 @@
+ 
+ 	set_resize_constraints(&resize);
+ 	set_disk_usage_constraint(&resize);
++	if (resize.last_unsupp < last_orphan)
++		resize.last_unsupp = last_orphan;
+ 	check_resize_constraints(&resize);
+ 
+ 	if (opt.info || opt.infombonly) {

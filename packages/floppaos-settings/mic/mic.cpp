@@ -46,7 +46,7 @@ public:
     void setBoost(qreal db)
     {
         // wpctl's number is the cube root of the real factor
-        run({QStringLiteral("set-volume"), MIC, QString::number(std::pow(10.0, qBound(-40.0, db, 18.0) / 60.0), 'f', 3)});
+        run({QStringLiteral("set-volume"), MIC, QString::number(std::pow(10.0, qBound(-40.0, db, 20.0) / 60.0), 'f', 3)});
         look();
     }
     void setMuted(bool on)
