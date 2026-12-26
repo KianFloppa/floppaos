@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Screen, sleep and power button",
+        "Icon": "floppaos-power",
+        "Name": "Power"
+    },
+    "X-KDE-Keywords": "power,energy,sleep,suspend,standby,screen,display,dim,battery,lid,performance,power button,saving",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 20
+}

@@ -4,7 +4,7 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=1
+pkgrel=2
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -12,8 +12,8 @@ license=(GPL-2.0-or-later)
 depends=(systemsettings floppaos-setup)
 makedepends=(git cmake extra-cmake-modules python)
 options=(!debug)
-source=(own.py floppaos-settings.svg)
-sha256sums=(SKIP SKIP)
+source=(own.py floppaos-settings.svg floppaos-power.svg)
+sha256sums=(SKIP SKIP SKIP)
 
 _version() { pacman -Q systemsettings | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
 
@@ -23,24 +23,38 @@ prepare() {
   rm -rf systemsettings
   git clone -q --depth 1 --branch "v$(_version)" https://github.com/KDE/systemsettings.git
   python own.py systemsettings
+  # our Power page, a page of its own right in the settings window
+  rm -rf power && cp -r "${startdir}/power" power
 }
 
 build() {
   cmake -S systemsettings -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
   cmake --build build --target systemsettings --parallel
+  cmake -S power -B build-power -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build build-power --parallel
 }
 
 check() {
   local own list; own="$(find build -type f -name systemsettings -perm -u+x -print -quit)"
   ! ldd "${own}" | grep "not found"
-  list="$(HOME="${srcdir}" XDG_RUNTIME_DIR="${srcdir}" QT_QPA_PLATFORM=offscreen timeout 60 "${own}" --list 2>&1 || true)"
-  echo "${list}" | head -5
-  ! grep kcm_powerdevilprofilesconfig <<<"${list}"
+  local page; page="$(find build-power -type f -name kcm_floppaos_power.so -print -quit)"
+  ! ldd "${page}" | grep "not found"
+  # opens the settings with our page for a moment: nothing in it may be missing or misspelled
+  mkdir -p test/plasma/kcms/systemsettings test/run; cp "${page}" test/plasma/kcms/systemsettings/; chmod 700 test/run
+  list="$(HOME="${srcdir}/test" XDG_RUNTIME_DIR="${srcdir}/test/run" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen \
+    QT_QUICK_BACKEND=software timeout 15 dbus-run-session "${own}" kcm_floppaos_power 2>&1 || true)"
+  echo "--- the settings say:"; echo "${list}" | tail -30
+  ! grep -E "kcm_floppaos_power.*(rror|not found)|PowerPage|ui/main.qml|Could not find plugin" <<<"${list}"
+  list="$(HOME="${srcdir}/test" XDG_RUNTIME_DIR="${srcdir}/test/run" QT_PLUGIN_PATH="${srcdir}/test:/usr/lib/qt6/plugins" QT_QPA_PLATFORM=offscreen timeout 15 dbus-run-session "${own}" --list 2>&1 || true)"
+  echo "${list}" | tail -5
+  grep kcm_floppaos_power <<<"${list}"
 }
 
 package() {
   install -Dm755 "$(find build -type f -name systemsettings -perm -u+x -print -quit)" "${pkgdir}/usr/lib/floppaos/settings/systemsettings"
   # found before KDE's own entry of the same name, so pinned icons and shortcuts lead here
   install -Dm644 systemsettings/app/systemsettings.desktop "${pkgdir}/usr/local/share/applications/systemsettings.desktop"
+  DESTDIR="${pkgdir}" cmake --install build-power
+  install -Dm644 floppaos-power.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-power.svg"
   install -Dm644 floppaos-settings.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-settings.svg"
 }

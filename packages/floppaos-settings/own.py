@@ -39,13 +39,13 @@ swap("main.cpp",
      ("QIcon::fromTheme(QStringLiteral(\"preferences-system\"))", "QIcon::fromTheme(QStringLiteral(\"floppaos-settings\"))"),
      ("        startupModule = parser.positionalArguments().constFirst();\n    }\n\n    if (!args.isEmpty()",
       "        startupModule = parser.positionalArguments().constFirst();\n    }\n    if (startupModule == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n"
-      "        startupModule = QStringLiteral(\"floppaos-power\");\n    }\n\n    if (!args.isEmpty()"),
+      "        startupModule = QStringLiteral(\"kcm_floppaos_power\");\n    }\n\n    if (!args.isEmpty()"),
      ("            startupModule = parser.positionalArguments().constFirst();\n        }\n\n        if (!startupModule",
       "            startupModule = parser.positionalArguments().constFirst();\n        }\n        if (startupModule == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n"
-      "            startupModule = QStringLiteral(\"floppaos-power\");\n        }\n\n        if (!startupModule"))
+      "            startupModule = QStringLiteral(\"kcm_floppaos_power\");\n        }\n\n        if (!startupModule"))
 swap("kcmmetadatahelpers.h",
      ("    auto filter = [](const KPluginMetaData &data) {\n",
-      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own Power page (floppaos-power)\n"
+      "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own Power page (kcm_floppaos_power)\n"
       "        if (data.pluginId() == QLatin1String(\"kcm_powerdevilprofilesconfig\")) {\n            return false;\n        }\n"))
 swap("qml/IntroPage.qml",
      ("source: \"preferences-system\"", "source: \"floppaos-settings\""),
@@ -62,5 +62,5 @@ swap("qml/IntroPage.qml",
 swap("systemsettings.desktop",
      ("Icon=preferences-system\nType", "Icon=floppaos-settings\nType"),
      ("X-DocPath=systemsettings/index.html\n", ""),
-     ("Exec=systemsettings kcm_powerdevilprofilesconfig", "Exec=systemsettings floppaos-power"))
+     ("Exec=systemsettings kcm_powerdevilprofilesconfig", "Exec=systemsettings kcm_floppaos_power"))
 print("System Settings is ours")

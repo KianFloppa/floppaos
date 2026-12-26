@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Power
-Comment=Screen, sleep and power button
-Exec=floppaos-power
-Icon=floppaos-power
-Terminal=false
-X-KDE-System-Settings-Parent-Category=hardware
-X-KDE-Weight=60
