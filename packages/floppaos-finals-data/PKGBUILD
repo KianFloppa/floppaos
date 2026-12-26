@@ -9,7 +9,7 @@ license=('MIT')
 depends=('floppaos-setup' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'dbus' 'curl'
          'pipewire-audio' 'gst-plugins-good')  # its sounds, and the music page
 options=('!strip' '!debug')
-source=("info.json::https://thefinals-data.pages.dev/app/version.json")
+source=("info.json::https://finals-data.app/app/version.json")
 sha256sums=('SKIP')
 
 # Fields of the app's version file: _field name "<json>"; _linux = the part inside "linux".
@@ -22,7 +22,7 @@ pkgver() {
 
 prepare() {
   cd "${srcdir}"
-  curl -sfL --retry 3 -o app.dl "https://thefinals-data.pages.dev/app/FinalsData-linux-x86_64"
+  curl -sfL --retry 3 -o app.dl "https://finals-data.app/app/FinalsData-linux-x86_64"
   echo "$(_field sha256 "$(_linux)")  app.dl" | sha256sum -c -
   mv app.dl FinalsData-linux-x86_64
 }
