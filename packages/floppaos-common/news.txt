@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.9
+Power opens inside System Settings now, uses the whole width and is there at once
 0.6.8
 Files: search by kind, size and date or inside files, and a preview with Alt+P
 FINALS DATA: lobby ranks read far more names with its own text reader

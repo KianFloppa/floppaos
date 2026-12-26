@@ -4,7 +4,7 @@ A Windows 11-style gaming Linux with FloppaNet built in: KDE Plasma 6 with a Win
 menu, pure-black colours for OLED screens, and **Floppa Setup**, which installs the Floppa Launcher and the Floppa
 games.
 
-<!--gen status-->**Newest version: 0.6.8** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
+<!--gen status-->**Newest version: 0.6.9** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
 Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `959d51278edd2345b792fb88d51277f8317d4f7b181f1f964fbb548a8dced1fa`<!--/gen-->); release notes:
 <!--gen iso-->[0.6.0](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.0)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).

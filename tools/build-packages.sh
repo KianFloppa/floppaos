@@ -21,6 +21,8 @@ OUT="$(cd "${OUT}" && pwd)"
 
 [ "$(id -u)" = 0 ] || { echo "Run as root (in the build container)."; exit 1; }
 id builder >/dev/null 2>&1 || useradd -m builder
+# GitHub's file server says 503 for a minute now and then: wait for it instead of giving up after 3 tries
+sed -i 's/--retry 3 --retry-delay 3/--retry 12 --retry-delay 15 --retry-all-errors/' /etc/makepkg.conf
 # makepkg refuses to run as root; the builder user may install build dependencies with pacman.
 echo 'builder ALL=(ALL) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/floppaos-builder
 chmod 440 /etc/sudoers.d/floppaos-builder

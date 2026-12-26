@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.9 (2026-12-26)
+
+- Power is a page inside the System Settings window now (`packages/floppaos-settings/power`, C++ and QML), not a program of its own. It opens in about 25 ms instead of 110 and needs 5 MB instead of 61 (measured in the cloud).
+
 ## 0.6.8 (2026-12-26)
 
 - Floppa Files 0.1.7: search by kind, size and date and inside text and Office files; preview of the selected file with Alt+P.
