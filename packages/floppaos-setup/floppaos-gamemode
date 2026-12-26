@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QSize, Qt, QTimer
@@ -94,6 +95,32 @@ def limit(last):
     more = "" if last["cpu_heat"] >= 85 else "Faster RAM settings help most with that."   # its heat has a line of its own
     return ("What limits your FPS", seen + "The graphics card waits: either for the processor, or because of an FPS limit you set. "
             "If you don't reach your limit, it is the processor. " + more, "Processor or FPS limit", BETTER)
+
+
+def last_crash(home=Path.home()):
+    """The newest crash report of a Windows game (Unreal Engine) from the past week: (the game's folder name, when, was it the card?)"""
+    found = []
+    for steam in (home / ".local/share/Steam", home / ".steam/steam"):
+        found += steam.glob("steamapps/compatdata/*/pfx/drive_c/users/steamuser/AppData/Local/*/Saved/Crashes/*/CrashContext.runtime-xml")
+    try:
+        f = max(found, key=lambda f: f.stat().st_mtime, default=None)
+        if not f or time.time() - f.stat().st_mtime > 7 * 86400:
+            return None
+        text = f.read_text(encoding="utf-8", errors="replace")[:1 << 20]
+        return f.parents[3].name, f.stat().st_mtime, any(w in text for w in ("<CrashType>GPUCrash", "DEVICE_REMOVED", "DEVICE_HUNG", "GPU Crash", "D3D device being lost"))
+    except OSError:
+        return None
+
+
+def crash_row():
+    c = last_crash()
+    if not c:
+        return []
+    name = "THE FINALS" if c[0] == "Discovery" else c[0]
+    when = time.strftime("%d.%m. %H:%M", time.localtime(c[1]))
+    if c[2]:
+        return [("Last crash", f"{name}, {when}. Its report names the graphics card. If this comes back, use less tuning.", "Graphics card", BAD)]
+    return [("Last crash", f"{name}, {when}. Its report doesn't name the graphics card, so it is most likely the game itself.", "The game", BETTER)]
 
 
 def last_game(last):
@@ -186,7 +213,7 @@ def speed_check(s, screens):
 
 
 ABOUT_TUNE = ("The highest power limit, 50 mV less voltage, 200 MHz more clock and a faster fan, for as long as a game runs. The chip stays under 90 °C, its hottest spot under 100 °C. "
-              "If the card ever hangs, it goes back two steps by itself.")
+              "If the card ever hangs, or a game's crash report names it, it goes back two steps by itself.")
 
 
 def the_card():
@@ -373,10 +400,10 @@ class Window(QWidget):
         self.switch.setChecked(on)
         self.now.setText("Off" if not on else f"On for {s['game']}" if s.get("game") else "Waiting for a game" if s else "Not running. Restart the PC once.")
         self.now.setStyleSheet(GREEN if on and s.get("game") else ORANGE if on and not s else "")
-        parts = [rows(s) if on and s else [], last_game(s["last"]) if s.get("last") else [], speed_check(s, screens())]
+        parts = [rows(s) if on and s else [], (last_game(s["last"]) if s.get("last") else []) + crash_row(), speed_check(s, screens())]
         for grid, lines in zip((self.grid, self.last, self.check), parts):
             self.table(grid, lines)
-        self.last_note.setVisible(not s.get("last"))
+        self.last_note.setVisible(not parts[1])
         self.last_title.setText(f"Last game: {s['last']['game']}" if s.get("last") else "Your last game")
         all_lines = [line[3] for part in parts for line in part]
         bad, better = all_lines.count(BAD), all_lines.count(BETTER)

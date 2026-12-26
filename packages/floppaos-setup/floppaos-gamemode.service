@@ -17,7 +17,8 @@ StateDirectory=floppaos-gamemode
 CapabilityBoundingSet=CAP_DAC_OVERRIDE
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# a game's crash report, in Steam's folder, says if the graphics card was the reason
+ProtectHome=read-only
 PrivateTmp=yes
 # of all devices only NVIDIA's, for the card's load and heat during a game (PrivateDevices would hide them)
 DevicePolicy=closed

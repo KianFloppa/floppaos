@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.5 (2026-12-26)
+
+- Game Mode: when a game with Unreal Engine (like THE FINALS) crashes, its crash report is read. If it names the graphics card, the tuning goes back two steps by itself, as after a hang. The page shows the last crash and whether the card or the game was the reason.
+
 ## 0.6.4 (2026-12-26)
 
 - Floppa Files 0.1.6: Windows drives open even when Windows did not close them ("fast startup"). If Windows is asleep on the drive, it opens for looking only and the app says how to change that. The password is asked once.

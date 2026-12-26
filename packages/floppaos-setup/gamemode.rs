@@ -49,6 +49,8 @@ struct Game {
     /// start time of the process: a number that is used again later is not the same game
     born: String,
     name: String,
+    /// Proton's folder for this game
+    prefix: Option<String>,
 }
 
 fn born(pid: u32) -> Option<String> {
@@ -70,6 +72,14 @@ fn steam_game(cmdline: &[u8]) -> Option<String> {
     Some(name.map(String::from).unwrap_or_else(|| format!("Steam game {id}")))
 }
 
+/// Where Proton keeps this game's Windows: next to the game, .../steamapps/compatdata/2073850
+fn prefix(cmdline: &[u8]) -> Option<String> {
+    let args: Vec<String> = cmdline.split(|b| *b == 0).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
+    let id = args.iter().find_map(|a| a.strip_prefix("AppId=")).filter(|i| !i.is_empty() && i.bytes().all(|b| b.is_ascii_digit()))?;
+    let library = args.iter().rev().find_map(|a| a.split_once("/steamapps/common/").map(|(l, _)| l)).filter(|l| l.starts_with('/') && !l.contains("/../"))?;
+    Some(format!("{library}/steamapps/compatdata/{id}"))
+}
+
 /// Looks at each process only twice: when it is new, and one round later (it may not have become itself yet).
 #[derive(Default)]
 struct Watch {
@@ -89,7 +99,8 @@ impl Watch {
             }
             let name = fs::read(at(&format!("/proc/{pid}/cmdline"))).ok().and_then(|c| steam_game(&c));
             if let (Some(name), Some(born)) = (name, born(pid)) {
-                found = Some(Game { pid, born, name });
+                let prefix = fs::read(at(&format!("/proc/{pid}/cmdline"))).ok().and_then(|c| prefix(&c));
+                found = Some(Game { pid, born, name, prefix });
             }
         }
         self.seen = now;
@@ -454,6 +465,30 @@ fn after_a_crash() {
 /// The driver saves a report when the card hung and had to be restarted.
 fn card_hung() -> bool {
     fs::read_dir(at("/sys/class/devcoredump")).is_ok_and(|d| d.flatten().any(|e| e.file_name().to_string_lossy().starts_with("devcd")))
+}
+
+/// Games made with Unreal Engine write a report when they crash. Does one from this game (newer than its start) blame the
+/// graphics card? A card with too little voltage often only loses the game, without the driver noticing anything.
+fn blamed(g: &Game, since: std::time::SystemTime) -> bool {
+    use std::io::Read as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let Some(prefix) = &g.prefix else { return false };
+    let dirs = |p: PathBuf| fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path()).take(200);
+    let local = at(&format!("{prefix}/pfx/drive_c/users/steamuser/AppData/Local"));
+    dirs(local).flat_map(|d| dirs(d.join("Saved/Crashes"))).any(|d| {
+        let mut text = Vec::new();
+        // the player's own folder, read as root: no links, nothing that isn't a normal file, not more than 1 MB
+        let f = fs::OpenOptions::new().read(true).custom_flags(0o400000 | 0o4000).open(d.join("CrashContext.runtime-xml"));
+        let Ok(f) = f else { return false };
+        f.metadata().is_ok_and(|m| m.is_file() && m.modified().is_ok_and(|t| t >= since))
+            && f.take(1 << 20).read_to_end(&mut text).is_ok()
+            && card_in_report(&String::from_utf8_lossy(&text))
+    })
+}
+
+/// The same words as in floppaos-gamemode (the page)
+fn card_in_report(t: &str) -> bool {
+    ["<CrashType>GPUCrash", "DEVICE_REMOVED", "DEVICE_HUNG", "GPU Crash", "D3D device being lost"].iter().any(|w| t.contains(w))
 }
 
 /// What it does right now: (power limit in watts, millivolts less)
@@ -903,6 +938,7 @@ fn daemon() {
             let already = card_hung(); // an old report says nothing about this game
             let mut tuned = tune(&load);
             let mut hung = false;
+            let since = std::time::SystemTime::now();
             tell(Some(&g.name), done, &ram, &last, tuned);
             while runs(&g) {
                 std::thread::sleep(EVERY);
@@ -927,7 +963,7 @@ fn daemon() {
             }
             drop(hold);
             restore();
-            learn(tuned, hung);
+            learn(tuned, hung || blamed(&g, since));
             tell(None, [false; 4], &ram, &last, idle);
             println!("off: {}", g.name);
             watch = Watch::default(); // a second game may have started meanwhile
@@ -1091,5 +1127,14 @@ mod tests {
     #[test]
     fn status_is_valid_json_text() {
         assert_eq!(quoted("A \"B\" \\ C\n"), "\"A \\\"B\\\" \\\\ C\"");
+    }
+
+    #[test]
+    fn crash_reports() {
+        let p = |t: &str| prefix(t.replace(' ', "\0").as_bytes());
+        assert_eq!(p("/x/reaper SteamLaunch AppId=2073850 -- /s/steamapps/common/Proton/proton waitforexitandrun /g/lib/steamapps/common/F/a.exe"), Some("/g/lib/steamapps/compatdata/2073850".into()));
+        assert_eq!((p("/x/reaper SteamLaunch AppId=1/2 -- /g/steamapps/common/F/a"), p("/x/reaper AppId=5 -- /usr/bin/a")), (None, None));
+        assert!(card_in_report("<CrashType>GPUCrash</CrashType>") && card_in_report("with error DXGI_ERROR_DEVICE_REMOVED with Reason"));
+        assert!(!card_in_report("<CrashType>Crash</CrashType><ErrorMessage>Unhandled Exception: EXCEPTION_ACCESS_VIOLATION</ErrorMessage>"));
     }
 }

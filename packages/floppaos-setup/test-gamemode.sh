@@ -61,6 +61,11 @@ echo 70000 > "$H/temp2_input"; sleep 6.5; is "cool again: all of it back" "$(cap
 rm -r "$R/proc/82"; sleep 1; is "normal again after the game" "$(cap) $(cat "$D/pp_od_clk_voltage") $(ls "$F" | grep -c running)" "160000000 c 0"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
 game 83 8300; sleep 1.2; mkdir "$R/sys/class/devcoredump/devcd1"; sleep 0.6; next 83; is "the card hung: two steps back" "$(cat "$F/tuning")" 3; rmdir "$R/sys/class/devcoredump/devcd1"
 game 86 8600; sleep 1.2; next 86; is "and it stays there" "$(cat "$F/tuning")" 3
+CR="$R/s/steamapps/compatdata/2073850/pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Crashes/UECC-1"; mkdir -p "$CR"
+crash() { game $1 8700; sleep 1.2; [ -z "$2" ] || echo "$2" > "$CR/CrashContext.runtime-xml"; next $1; }
+crash 87 '<CrashType>Crash</CrashType>access violation'; is "the game's own crash: the tuning stays" "$(cat "$F/tuning")" 3
+crash 88 '<CrashType>GPUCrash</CrashType>'; is "a crash report that names the card: two steps back" "$(cat "$F/tuning")" 1
+sleep 1; crash 89 ''; is "an old report counts once" "$(cat "$F/tuning")" 1; echo 3 > "$F/tuning"
 "$T/gm" tune back; is "one step back by hand" "$(cat "$F/tuning")" 2
 game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 2; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: two steps back" "$(cat "$F/tuning") $(cap)" "0 160000000"
 echo find > "$R/etc/floppaos/gpu-tuning"; echo "7 10" > "$F/tuning"; sleep 0.5; is "0.5.2's search becomes Full speed" "$("$T/gm" status | grep -o '"mode":"[a-z]*"\|"next_mv":[0-9]*' | tr '\n' ' ')" '"mode":"power" "next_mv":50 '
