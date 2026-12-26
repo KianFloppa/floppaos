@@ -60,8 +60,8 @@ Presentation
         title: "Made for games"
         content: [
             "Graphics drivers for AMD and NVIDIA, also for older 32-bit games",
-            "GameMode gives a game more speed while it runs",
-            "Floppa Setup installs the Floppa Launcher and checks your Floppa games"
+            "Game Mode gives a game more speed while it runs, by itself",
+            "Your files on Windows open in Files, on the same PC"
         ]
     }
 
@@ -70,7 +70,7 @@ Presentation
         content: [
             "When the installer is finished, restart and remove the USB stick",
             "Log in with the account you just created",
-            "Floppa Setup opens after your first login"
+            "Everything can be changed later in System Settings"
         ]
     }
 

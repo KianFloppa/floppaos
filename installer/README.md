@@ -7,7 +7,7 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
 ## How it installs
 
 1. **Pages:** welcome (checks: 20 GiB disk, 2 GiB RAM, power), **Before you start**, language and time zone,
-   keyboard, disk (erase disk, install alongside another system, or manual), user account, **Floppa games**,
+   keyboard, disk (erase disk, install alongside another system, or manual), user account, **Extra apps**,
    **Secure Boot**, summary. Nothing touches the disk before the user confirms on the summary page.
 
    The last step before the unmount, "Writing everything to the disk" (`calamares-modules/floppaflush`), freezes
@@ -20,13 +20,11 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
    hobby project with no warranty, installing is at your own risk, back up your files first
    (especially next to Windows), and this is a preview tested in virtual machines. Same wording as the website.
 
-   The "Floppa games" page (`calamares/branding/floppaos/floppa-games.qml`, shown by Calamares' notesqml
-   module) has three tick boxes: install the Floppa Launcher (ticked), pin it to the taskbar (ticked), install
-   Wine (not ticked). Nothing is downloaded during the installation. The step "Saving the Floppa games
-   choices" (`calamares-modules/floppasetup`) writes them with the new user's login name to
-   `/etc/floppaos/setup-choices.conf`; at that user's first login Floppa Setup does them once, without asking
-   again (`setup/floppa-setup.py`; offline it says so and tries again at the next login). Other accounts get
-   Floppa Setup's normal checklist.
+   The "Extra apps" page (`calamares/branding/floppaos/extra-apps.qml`, shown by Calamares' notesqml module) offers a few
+   apps and Wine, none ticked. Nothing is downloaded during the installation: the step "Saving the Extra apps choices"
+   (`calamares-modules/floppasetup`) writes them to `/etc/floppaos/chosen-apps` and `/etc/floppaos/setup-choices.conf`, and
+   they are installed at the first start with internet. The Floppa Launcher and the Extra apps are not mentioned here; the
+   launcher is in System Settings, Apps.
 
    The "Secure Boot" page (`calamares/branding/floppaos/secure-boot.qml`) has one tick box, "Start FloppaOS with
    Secure Boot on" (not ticked). Ticked, it shows an 8-digit code and the four steps for the blue key-confirmation
@@ -87,8 +85,8 @@ password with the US layout (y and z swapped) and could not log in afterwards.
 |---|---|
 | `calamares/settings.conf` | `/etc/calamares/settings.conf`: page and step order |
 | `calamares/modules/*.conf` | `/etc/calamares/modules/`: one file per step, each with a comment saying why |
-| `calamares/branding/floppaos/` | branding: logo, welcome banner, slideshow (`show.qml`), sidebar colours, the "Floppa games" page (`floppa-games.qml`) |
-| `calamares-modules/floppasetup/` | `/usr/lib/floppaos-installer/calamares-modules/floppasetup/`: FloppaOS's own step that saves the "Floppa games" choices |
+| `calamares/branding/floppaos/` | branding: logo, welcome banner, slideshow (`show.qml`), sidebar colours, the "Extra apps" page (`extra-apps.qml`) |
+| `calamares-modules/floppasetup/` | `/usr/lib/floppaos-installer/calamares-modules/floppasetup/`: FloppaOS's own step that saves the "Extra apps" choices |
 | `calamares-modules/floppasecureboot/` | `/usr/lib/floppaos-installer/calamares-modules/floppasecureboot/`: FloppaOS's own step that runs `floppaos-secureboot setup` when the "Secure Boot" box is ticked |
 | `art/*.svg`, `art/render.sh` | sources of the branding PNGs (FloppaOS logo: the caracal head) |
 | `target-cleanup.sh` | `/usr/lib/floppaos-installer/target-cleanup` |
@@ -102,7 +100,7 @@ password with the US layout (y and z swapped) and could not log in afterwards.
 - `tools/test-installer-cleanup.sh <iso> <empty folder> --initramfs` unpacks an ISO's system image, does what
   the installer does before the cleanup (remove the live user, create a user, write a German keyboard
   layout), runs `target-cleanup.sh` inside it (chroot) and checks 68 things (70 once FloppaOS's signing key exists) (also the boot screen theme,
-  `grub-quiet.sh` with and without a Windows entry, the "Floppa games" page and the step that saves its
+  `grub-quiet.sh` with and without a Windows entry, the "Extra apps" page and the step that saves its
   choices, the "Secure Boot" page and step, Fedora's shim files, and signing the image's kernel with a
   throwaway key), then builds the boot image.
   The `iso` workflow runs it on every new image **before** uploading it. First run 2026-11-21 against the

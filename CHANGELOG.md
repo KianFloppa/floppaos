@@ -10,6 +10,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.6.10 (2026-12-26)
 
 - "Update FloppaOS" loads the desktop and the start menu again by itself when they changed. Before, their changes only showed after signing in again.
+- Installer: the page "Floppa games" is gone. "Extra apps" offers a few optional apps, none ticked. The Floppa Launcher is not installed by default any more (System Settings, Apps has it), and nobody is asked about it at the first login. PCs that have it keep it.
 - Dual Boot 0.1.16 (Windows app): when Windows gives up while making its drive smaller ("There are not enough resources to complete the operation", report YPCBZW), it goes on in smaller steps, moves the file list, puts the free space together, and gives the drive its old size back if nothing helps. It also stays away from the last tenth of what Windows promises, and the report lists what was tried.
 
 ## 0.6.9 (2026-12-26)

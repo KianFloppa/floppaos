@@ -3,6 +3,8 @@ Type=Application
 Name=Floppa Setup
 Comment=Check and set up the Floppa Launcher, the games and FloppaNet
 Exec=floppa-setup
+# only there when the Floppa Launcher is installed (System Settings, Apps)
+TryExec=/usr/lib/floppaos/apps/FloppaLauncher.x86_64
 Icon=floppaos
 Terminal=false
 Categories=Game;Settings;

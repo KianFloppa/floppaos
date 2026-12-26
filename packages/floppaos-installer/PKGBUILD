@@ -1,4 +1,4 @@
-# FloppaOS: the installer. Calamares settings, FloppaOS branding and the "Before you start", "Floppa games" and
+# FloppaOS: the installer. Calamares settings, FloppaOS branding and the "Before you start", "Extra apps" and
 # "Secure Boot" pages
 # (/etc/calamares), the "Install FloppaOS" launcher, the live keyboard helper, the steps that save the "Floppa
 # games" choices and set up Secure Boot (runs floppaos-secureboot in the new system), and the script that turns

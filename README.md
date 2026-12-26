@@ -1,8 +1,7 @@
 # FloppaOS
 
-A Windows 11-style gaming Linux with FloppaNet built in: KDE Plasma 6 with a Windows-like taskbar and start
-menu, pure-black colours for OLED screens, and **Floppa Setup**, which installs the Floppa Launcher and the Floppa
-games.
+A Windows 11-style gaming Linux: KDE Plasma 6 with a Windows-like taskbar and start menu, pure-black colours for OLED
+screens, and its own apps and settings.
 
 <!--gen status-->**Newest version: 0.6.10** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
 Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `959d51278edd2345b792fb88d51277f8317d4f7b181f1f964fbb548a8dced1fa`<!--/gen-->); release notes:
@@ -51,7 +50,7 @@ GitHub Actions do the same: [`packages`](.github/workflows/packages.yml) on ever
 | Folder | What is in it |
 |---|---|
 | `look/` | The look: global theme, FloppaOS Start menu, colours, theme parts (from their own projects) |
-| `setup/` | Floppa Setup (first-login helper for the Floppa games) |
+| `setup/` | Floppa Setup (for the Floppa Launcher, which is optional: System Settings, Apps) |
 | `site/` | The website floppaos.pages.dev (one page, no scripts; see docs/website.md) |
 | `pc-check/` | FloppaOS PC check: read-only hardware report for trying FloppaOS on a real PC |
 | `installer/` | Calamares settings, branding and FloppaOS's install steps |

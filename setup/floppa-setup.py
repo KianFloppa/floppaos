@@ -11,7 +11,7 @@ Floppa Setup only installs the launcher (and pins it). Which games to install is
 launcher (Kian, 2026-11-22). Its window is one question about the launcher and nothing else (2026-12-23); the
 full checklist is only for the terminal (--check).
 
-On a PC installed from the FloppaOS ISO, the installer's "Floppa games" page has tick boxes for the
+On a PC installed from the FloppaOS ISO, the installer's "Extra apps" page has tick boxes for the
 launcher, the taskbar pin and Wine (/etc/floppaos/setup-choices.conf). At the first login of the user the
 installer created, Floppa Setup does what was ticked without asking again (once; offline it tries again at
 the next login). Everyone else is asked once. In the live system nothing opens by itself.
@@ -46,7 +46,7 @@ LAUNCHER_DIR = DATA / "FloppaLauncher"      # where Floppa Setup puts the launch
 LAUNCHER_EXE = LAUNCHER_DIR / "FloppaLauncher.x86_64"
 DESKTOP_ENTRY = HOME / ".local/share/applications/floppa-launcher.desktop"
 MAX_DOWNLOAD = 200 * 1024 * 1024
-# Written by the FloppaOS installer's "Floppa games" page (installer/calamares-modules/floppasetup).
+# Written by the FloppaOS installer's "Extra apps" page (installer/calamares-modules/floppasetup).
 INSTALLER_CHOICES = Path("/etc/floppaos/setup-choices.conf")
 _xdg_state = os.environ.get("XDG_STATE_HOME", "")
 STATE = Path(_xdg_state) if _xdg_state.startswith("/") else HOME / ".local/state"
@@ -307,7 +307,7 @@ def do_actions(keys, latest, pin_wait=0):
 
 
 def installer_choices():
-    """What was ticked on the installer's "Floppa games" page, if this is the user the installer created:
+    """What was ticked on the installer's "Extra apps" page, if this is the user the installer created:
     {"launcher": bool, "pin": bool, "wine": bool}. None otherwise (or without the file)."""
     try:
         text = INSTALLER_CHOICES.read_text(encoding="utf-8", errors="replace")
@@ -423,7 +423,7 @@ def launcher_window(first_run):
 
 
 def apply_installer_choices(ch, gui):
-    """First login after the FloppaOS installer: do once what was ticked on its "Floppa games" page.
+    """First login after the FloppaOS installer: do once what was ticked on its "Extra apps" page.
     When the Floppa servers cannot be reached, nothing is marked as done, so it tries again next login."""
     if not any(ch.values()):
         mark_choices_done()
@@ -470,10 +470,7 @@ def main():
         ch = installer_choices()
         if ch is not None and not choices_done():
             return apply_installer_choices(ch, want_gui and kdialog_works())
-        if ch is not None and not ch["launcher"]:
-            return 0   # no launcher wanted in the installer: stay quiet at login (the start menu still has it)
-        if find_launcher():
-            return 0
+        return 0   # the Floppa Launcher is optional: nobody is asked about it at login
 
     gui = want_gui and kdialog_works()   # only now: a quiet login does not start kdialog at all
     if want_gui and not gui and not sys.stdout.isatty():

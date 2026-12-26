@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FloppaOS installer step "floppasetup": saves the "Floppa games" page's tick boxes into the new system.
+"""FloppaOS installer step "floppasetup": saves the "Extra apps" page's tick boxes into the new system.
 
-The page (/etc/calamares/branding/floppaos/floppa-games.qml) stores its choices in GlobalStorage as
+The page (/etc/calamares/branding/floppaos/extra-apps.qml) stores its choices in GlobalStorage as
 "floppaos_setup" = JSON text {"launcher": bool, "pin": bool, "wine": bool}. This step writes them, together with the
 new user's login name, to /etc/floppaos/setup-choices.conf on the new system. At that user's first login,
 Floppa Setup (setup/floppa-setup.py) does what is set to yes, once. Nothing is downloaded here.
@@ -23,11 +23,11 @@ LOGIN_NAME = re.compile(r"[a-z_][a-z0-9_-]{0,30}\$?")
 # floppaos-chosen-apps.service. Only these names are ever written.
 APPS_FILE = "etc/floppaos/chosen-apps"
 APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude", "lact")
-DEFAULTS = {"launcher": True, "pin": True, "wine": False}
+DEFAULTS = {"launcher": False, "pin": False, "wine": False}
 
 
 def pretty_name():
-    return "Saving the Floppa games choices"
+    return "Saving the Extra apps choices"
 
 
 def _yes(value):
@@ -55,7 +55,7 @@ def choices_text(choices, user):
     if not (isinstance(user, str) and LOGIN_NAME.fullmatch(user)):
         user = ""
     lines = [
-        "# Written by the FloppaOS installer (page \"Floppa games\"). At the first login of this user, Floppa",
+        "# Written by the FloppaOS installer (page \"Extra apps\"). At the first login of this user, Floppa",
         "# Setup does once what is set to yes. To change things later, open Floppa Setup from the start menu.",
         "user=" + user,
     ]
@@ -78,7 +78,7 @@ def run():
         return None
     choices = _stored(gs, "floppaos_setup")
     if not isinstance(choices, dict):
-        libcalamares.utils.warning("floppasetup: the Floppa games page stored nothing, saving its defaults")
+        libcalamares.utils.warning("floppasetup: the Extra apps page stored nothing, saving its defaults")
     user = gs.value("username") if gs.contains("username") else ""
     text = choices_text(choices, user)
     path = os.path.join(root, CHOICES_FILE)
