@@ -13,6 +13,7 @@ depends=('alsa-lib' 'at-spi2-core' 'cairo' 'dbus' 'expat' 'glib2' 'gtk3' 'libcup
          'pango' 'ttf-liberation' 'xdg-utils')
 optdepends=('kdialog: import from Chrome (KDE)' 'zenity: import from Chrome (GNOME and others)')
 options=('!strip' '!debug')
+COMPRESSZST=(zstd -c -T0 --ultra -20 -)   # 147 MB instead of 188
 source=("https://github.com/KianFloppa/floppa-browser/releases/download/linux-v${pkgver}/floppa-browser-${pkgver}-1-x86_64.pkg.tar.zst")
 sha256sums=('7c804509359fbbaa2f493b5233c61fa48e628e0005e8a6c523752e22402762e6')
 
