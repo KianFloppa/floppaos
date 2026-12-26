@@ -63,7 +63,7 @@ vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
 vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4; shot 05-apps
-[ -z "${APPS:-}" ] || { vm click 342,393 click 342,439 sleep 1; shot 05-apps-ticked; }  # FINALS DATA and LACT
+[ -z "${APPS:-}" ] || { vm click 342,161 click 342,215 sleep 1; shot 05-apps-ticked; }  # Discord and FINALS DATA
 vm $N sleep 4; shot 06-secureboot
 [ -z "${SECUREBOOT:-}" ] || { vm click 341,179 sleep 1; shot 06-secureboot-ticked; }
 vm $N sleep 4; shot 07-summary
@@ -93,7 +93,7 @@ check "nothing from the dual-boot live system was copied" test ! -e m/etc/xdg/au
 check "the user exists, the live user does not" bash -c "grep -q ^tester: m/etc/passwd && ! grep -q ^floppa: m/etc/passwd"
 check "file capabilities were kept" bash -c "getcap m/usr/bin/newuidmap | grep -q setuid"
 if [ -n "${APPS:-}" ]; then
-  check "the ticks for apps were saved" test "$(sort m/etc/floppaos/chosen-apps 2>/dev/null | tr '\n' ' ')" = "floppaos-finals-data lact "
+  check "the ticks for apps were saved" test "$(sort m/etc/floppaos/chosen-apps 2>/dev/null | tr '\n' ' ')" = "discord floppaos-finals-data "
 fi
 if [ -n "${SECUREBOOT:-}" ]; then
   check "Secure Boot was set up (shim and signed start files)" bash -c "test -s e/EFI/FloppaOS/shimx64.efi && test -s e/EFI/FloppaOS/mmx64.efi && test -d m/var/lib/floppaos-secureboot"
@@ -184,12 +184,11 @@ L
   nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 75; shot 17-living; sleep 60; shot 18-living-settings; sleep 85; shot 16-online; stop
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
   has() { compgen -G "m/var/lib/pacman/local/$1-[0-9]*" >/dev/null; }
-  check "the ticked apps are installed" eval "has lact && has floppaos-finals-data"
-  check "LACT's service is switched on" test -L m/etc/systemd/system/multi-user.target.wants/lactd.service
+  check "the ticked apps are installed" eval "has discord && has floppaos-finals-data"
   check "the list of ticked apps is empty again" test ! -s m/etc/floppaos/chosen-apps
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"
-  echo "FloppaOS version: $(cat m/usr/share/floppaos/version)"; ls m/var/lib/pacman/local | grep -E "^(floppa|lact)"
+  echo "FloppaOS version: $(cat m/usr/share/floppaos/version)"; ls m/var/lib/pacman/local | grep -E "^(floppa|discord)"
   journalctl -D m/var/log/journal --user-unit "plasma-plasmashell*" -o cat --no-pager 2>/dev/null | grep -iE "floppaos.living|Numbers.qml|Digits.qml|View.qml" | sort | uniq -c | head || true   # no hits is the good case
   cat m/home/tester/living.log 2>/dev/null || true
   journalctl -D m/var/log/journal -u floppaos-chosen-apps -o cat --no-pager 2>/dev/null | tail -12 || true
