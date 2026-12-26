@@ -523,7 +523,6 @@ fn blamed(g: &Game, since: std::time::SystemTime) -> bool {
     })
 }
 
-/// The same words as in floppaos-gamemode (the page)
 fn card_in_report(t: &str) -> bool {
     ["<CrashType>GPUCrash", "DEVICE_REMOVED", "DEVICE_HUNG", "GPU Crash", "D3D device being lost"].iter().any(|w| t.contains(w))
 }
@@ -964,6 +963,70 @@ impl Load {
     }
 }
 
+// ---------------------------------------------------------------- the page's look at the PC, as the user ("gamemode page")
+
+fn hex(path: &std::path::Path) -> Option<u32> {
+    u32::from_str_radix(fs::read_to_string(path).ok()?.trim().strip_prefix("0x")?, 16).ok()
+}
+
+/// Is the whole video memory within reach (Resizable BAR), and how many lanes has the slot: (now, the most)?
+fn slot() -> Option<(bool, u64, u64)> {
+    let lanes = |d: &std::path::Path, n: &str| fs::read_to_string(d.join(n)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+    let entries = |p: &str| fs::read_dir(at(p)).into_iter().flatten().flatten().map(|e| e.path());
+    let n = |p: PathBuf| fs::read_to_string(p).ok().and_then(|t| t.trim().parse::<u64>().ok()).unwrap_or(0);
+    let nvidia = entries("/sys/bus/pci/devices").find(|d| hex(&d.join("vendor")) == Some(0x10de) && hex(&d.join("class")).is_some_and(|c| c >> 16 == 3));
+    if let Some(d) = nvidia {
+        // without Resizable BAR it is 256 MB on every card
+        let window = fs::metadata(d.join("resource1")).ok()?.len();
+        return Some((window > 256 << 20, lanes(&d, "current_link_width"), lanes(&d, "max_link_width")));
+    }
+    let card = entries("/sys/class/drm").map(|e| e.join("device")).filter(|d| n(d.join("mem_info_vram_total")) >= 2 << 30).max_by_key(|d| n(d.join("mem_info_vram_total")))?;
+    let all = n(card.join("mem_info_vis_vram_total")) * 10 >= n(card.join("mem_info_vram_total")) * 9;
+    // AMD cards have a small switch of their own: the outermost AMD part is the one in the slot
+    let real = card.canonicalize().ok()?;
+    let slot = real.ancestors().filter(|d| hex(&d.join("vendor")) == Some(0x1002) && d.join("max_link_width").exists()).last();
+    Some((all, slot.map_or(0, |d| lanes(d, "current_link_width")), slot.map_or(0, |d| lanes(d, "max_link_width"))))
+}
+
+/// The newest crash report of a Windows game (Unreal Engine): (the game's folder, seconds since 1970, does it name the card?)
+fn last_crash() -> Option<(String, u64, bool)> {
+    let home = std::env::var("HOME").ok()?;
+    let dirs = |p: PathBuf| fs::read_dir(p).into_iter().flatten().flatten().map(|e| e.path());
+    let (time, file) = dirs(at(&format!("{home}/.local/share/Steam/steamapps/compatdata")))
+        .flat_map(|d| dirs(d.join("pfx/drive_c/users/steamuser/AppData/Local")))
+        .flat_map(|d| dirs(d.join("Saved/Crashes")))
+        .map(|d| d.join("CrashContext.runtime-xml"))
+        .filter_map(|f| Some((fs::metadata(&f).ok()?.modified().ok()?, f)))
+        .max()?;
+    let mut text = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(fs::File::open(&file).ok()?, 1 << 20), &mut text).ok()?;
+    let game = file.ancestors().nth(4)?.file_name()?.to_string_lossy().into_owned();
+    Some((game, time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs(), card_in_report(&String::from_utf8_lossy(&text))))
+}
+
+fn page() -> String {
+    let status = read(&format!("{RUN}/status")).filter(|t| t.trim().starts_with('{')).unwrap_or("null".into());
+    // next to an NVIDIA card there is nothing of AMD to look at, and asking its library every 2 seconds costs too much
+    let load = if at("/sys/module/nvidia").exists() { Load::default() } else { Load::new() };
+    let mut card = "null".to_string();
+    if let Some(hw) = load.gpu_temp.as_deref().and_then(|t| t.strip_suffix("/temp1_input")) {
+        let of = |n: &str, by: u64| num(&format!("{hw}/{n}")).unwrap_or(0) / by;
+        let dir = hw.split("/hwmon/").next().unwrap_or(hw);
+        let table = read(&format!("{dir}/pp_od_clk_voltage")).unwrap_or_default();
+        let or_null = |n: Option<i32>| n.map_or("null".into(), |n| n.to_string());
+        let mv = table.lines().skip_while(|l| !l.trim_start().starts_with("OD_VDDGFX_OFFSET")).nth(1);
+        let mv = mv.and_then(|l| l.trim().to_lowercase().trim_end_matches("mv").trim().parse().ok());
+        card = format!("{{\"cap\":{},\"most\":{},\"normal\":{},\"mv\":{},\"mhz\":{},\"busy\":{},\"clock\":{},\"watts\":{},\"heat\":{},\"spot\":{},\"rpm\":{}}}",
+            of("power1_cap", 1_000_000), of("power1_cap_max", 1_000_000), of("power1_cap_default", 1_000_000), or_null(mv), or_null(clock_offset(&table)),
+            load.gpu_file.as_deref().and_then(num).unwrap_or(0), of("freq1_input", 1_000_000), of("power1_average", 1_000_000).max(of("power1_input", 1_000_000)),
+            of("temp1_input", 1000), of("temp2_input", 1000), of("fan1_input", 1));
+    }
+    let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
+    let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
+    format!("{{\"on\":{},\"amd\":{},\"status\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+        !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), at("/dev/ntsync").exists())
+}
+
 // ---------------------------------------------------------------- the service
 
 fn quoted(s: &str) -> String {
@@ -1063,6 +1126,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "page" => println!("{}", page()),
         "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
         "on" | "off" => {
             // the service itself checks for this file (ConditionPathExists), so "off" also holds after a restart and an update
@@ -1073,7 +1137,7 @@ fn main() {
             std::process::exit(if ok { 0 } else { 1 });
         }
         _ => {
-            eprintln!("gamemode daemon | status | restore | on | off");
+            eprintln!("gamemode daemon | status | page | restore | on | off");
             std::process::exit(2);
         }
     }

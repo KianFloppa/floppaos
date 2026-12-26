@@ -72,6 +72,9 @@ echo 5 > "$W"; "$T/gm" tune back; is "one step back by hand" "$(cat "$L") $(note
 "$T/gm" tune more; "$T/gm" tune more; "$T/gm" tune more; "$T/gm" tune memory
 od="$(printf '%s' "$od" | sed 's/^OD_VDDGFX_OFFSET:/OD_MCLK:\n0: 97Mhz\n1: 1259MHz\n&/;s/^VDDGFX_OFFSET/MCLK: 97Mhz 1500Mhz\n&/')"; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"
 game 85 8500; sleep 1.2; is "above full speed" "$(said 'less_mv|next_mhz|memory')" "70 280 true "; next 85
+echo 0x1002 > "$D/vendor"; echo 16 > "$D/max_link_width"; echo 8 > "$D/current_link_width"; echo 8573157376 > "$D/mem_info_vis_vram_total"; echo 160000000 > "$H/power1_cap_default"
+mkdir -p "$R/h/.local/share/Steam"; ln -s "$R/s/steamapps" "$R/h/.local/share/Steam/steamapps"
+is "what the page gets" "$(HOME=/h "$T/gm" page | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["card"]; print(d["on"], d["slot"], c["normal"], c["most"], c["heat"], c["mv"], c["mhz"], d["crash"]["game"], d["crash"]["card"], d["status"]["tuning"]["step"])')" "True {'bar': True, 'lanes': 8, 'most': 16} 160 182 68 0 0 Discovery True 7"
 for _ in 1 2 3 4 5 6 7 8; do "$T/gm" tune more; done; is "never more than the most" "$(cat "$L")" 12
 "$T/gm" tune full; "$T/gm" tune memory; is "back to full" "$(cat "$L") $(ls "$R/etc/floppaos" | grep -c gpu-memory || true)" "5 0"
 game 84 8400; sleep 1.2; is "power cut" "$(cat "$F/tuning-running")" 5; kill -9 $gm; sleep 0.3; next 84; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 2.5; is "after a hard crash: written down, still full speed" "$(cat "$L") $(noted) $(cap)" "5 5 160000000"

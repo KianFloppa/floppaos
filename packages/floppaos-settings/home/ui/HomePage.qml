@@ -18,7 +18,7 @@ ColumnLayout {
     // [id, name, what for]
     readonly property var pages: [
         ["kcm_kscreen", "Display", "Resolution, Hz, HDR"], ["kcm_pulseaudio", "Sound", "Speakers and volume"], ["kcm_floppaos_mic", "Microphone", "Louder, with a level bar"],
-        ["kcm_mouse", "Mouse", "Speed, DPI, polling rate"], ["kcm_keyboard", "Keyboard", "Layout and languages"], ["floppaos-gamemode", "Game Mode", "More speed in games"],
+        ["kcm_mouse", "Mouse", "Speed, DPI, polling rate"], ["kcm_keyboard", "Keyboard", "Layout and languages"], ["kcm_floppaos_gamemode", "Game Mode", "More speed in games"],
         ["floppaos-amd", "Graphics card", "FSR, Anti-Lag, driver"], ["kcm_floppaos_fortnite", "Fortnite mode", "What Epic's anti-cheat needs"], ["kcm_floppaos_power", "Power", "Sleep, screen, start"],
         ["kcm_wallpaper", "Wallpaper", "Picture of the desktop"], ["floppaos-living", "Living desktop", "Clock and numbers"], ["floppaos-apps", "Apps", "Add and remove"],
         ["kcm_networkmanagement", "Internet", "Wi-Fi and cable"], ["kcm_bluetooth", "Bluetooth", "Headsets, controllers"], ["floppaos-space", "More space", "Take some from Windows"],

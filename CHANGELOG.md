@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.13 (2026-12-26)
+
+- **Game Mode** opens inside the settings window and uses its whole width, like Power and Fortnite mode: tuning with a bar for the steps and the card's live numbers, the last game, what is on while you play, and what could be faster. The small Rust tool looks at the PC instead of a Python program.
+
 
 ## 0.6.12 (2026-12-26)
 

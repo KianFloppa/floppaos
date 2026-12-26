@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Makes the PC faster while a game runs",
+        "Icon": "floppaos-gamemode",
+        "Name": "Game Mode"
+    },
+    "X-KDE-Keywords": "game,gaming,gamemode,performance,fps,stutter,boost,vram,overclock,oc,undervolt,tuning,power limit",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 88
+}

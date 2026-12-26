@@ -62,7 +62,7 @@ for name, w, h in (("wide", 2200, 1180), ("normal", 1100, 760), ("narrow", 560, 
     assert not any(i.property("text") == "Bluetooth" for i in all_items(v.rootObject()))
     click("Microphone")
     click("Game Mode")
-    assert s.opened == ["kcm_floppaos_mic", "floppaos-gamemode"], s.opened
+    assert s.opened == ["kcm_floppaos_mic", "kcm_floppaos_gamemode"], s.opened
     assert click("Off").property("checked") and s.a == 0 and click("One click").property("checked") and s.c
     size = v.rootObject().height()
     print(name, w, "x", size, "of", h)

@@ -7,7 +7,7 @@ from pathlib import Path
 app = Path(sys.argv[1]) / "app"
 # KDE's page: ours
 OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
-       "floppaos-fortnite": "kcm_floppaos_fortnite"}
+       "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode"}
 
 
 def swap(name, *pairs):

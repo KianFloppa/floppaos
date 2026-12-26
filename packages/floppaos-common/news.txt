@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.13
+Game Mode is a page right inside System Settings now, with a bar that shows how far your overclock goes
 0.6.12
 Game Mode: the graphics card tuning is back at Full speed and never gets weaker by itself after a crash
 Game Mode: go above Full speed step by step, and try faster video memory

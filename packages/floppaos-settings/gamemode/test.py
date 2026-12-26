@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Shows GameModePage.qml for several PCs and clicks its buttons: python3 test.py <folder for pictures>. Needs PyQt6 with QML."""
+import sys
+import time
+from pathlib import Path
+from PyQt6.QtCore import QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColor
+from PyQt6.QtQuick import QQuickView
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+TUNE = dict(mode="power", ready=True, lact=False, watts=182, less_mv=50, next_mv=50, next_mhz=200, step=5, full_step=5, most_step=12, crashed_at=0, memory=False, memory_mhz=0, fan=60, held=False, clocks=True)
+CARD = dict(cap=182, most=182, normal=160, mv=-50, mhz=200, busy=98, clock=3310, watts=181, heat=62, spot=84, rpm=1900)
+LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180)
+STATUS = dict(game="THE FINALS", power=True, split_lock=True, vram=True, x3d=False, first=True, cpu_notices_split_locks=False, vram_bytes=17095983104, ram=[["DDR5", 6000, 6000]] * 2, last=LAST, tuning=TUNE)
+PC = dict(on=True, amd=True, status=STATUS, card=CARD, slot=dict(bar=True, lanes=16, most=16), ntsync=True, crash=None)
+UP = dict(TUNE, step=7, next_mv=70, next_mhz=280, crashed_at=6, memory=True, memory_mhz=50)
+IDLE = dict(STATUS, game=None, power=False, first=False, tuning=dict(TUNE, mode="off", clocks=False, watts=0))
+NVIDIA = dict(PC, amd=False, card=None, status=dict(IDLE, ram=[["DDR4", 3200, 2400]]), slot=dict(bar=False, lanes=4, most=16), crash=dict(game="Discovery", time=int(time.time()) - 60, card=True))
+# name, facts, width, what has to be there, buttons to press and what they do
+CASES = [("playing", PC, 1500, ["On for THE FINALS", "Everything is good", "Full speed: 50 mV less, 200 MHz more"], {"One step more": "tune more", "One step less": "tune back", "Full speed": "tune off"}),
+         ("above", dict(PC, status=dict(STATUS, tuning=UP)), 1500, ["Full speed +2: 70 mV less, 280 MHz more", "At a lower level", "1 problem"], {"Back to Full speed": "tune full", "Faster video memory (try it)": "tune memory"}),
+         ("small", PC, 800, ["Graphics card tuning"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE), 1500, ["Waiting for a game"], {"Full speed": "tune power"}),
+         ("nvidia", NVIDIA, 1500, ["Slow", "Last crash", "2 problems"], {}), ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
+         ("dead", dict(PC, status=None), 1500, ["Not running. Restart the PC once."], {}), ("nothing", {}, 1500, [], {})]
+
+
+class Service(QObject):
+    changed = pyqtSignal()
+
+    def __init__(self, f):
+        super().__init__()
+        self.f, self.did = f, []
+    facts = pyqtProperty("QVariantMap", lambda s: s.f, notify=changed)
+    screens = pyqtProperty("QVariantList", lambda s: [dict(name="DP-1", now=239.9, best=240.0)], notify=changed)
+    working = pyqtProperty(bool, lambda s: False, notify=changed)
+    note = pyqtProperty(str, lambda s: "", notify=changed)
+
+    @pyqtSlot(str)
+    def act(self, what):
+        self.did.append(what)
+
+
+def all_items(i):
+    for c in i.childItems():
+        yield c
+        yield from all_items(c)
+
+
+app = QApplication(sys.argv[:1])
+for name, facts, width, there, press in CASES:
+    s, v = Service(facts), QQuickView()
+    warned = []
+    v.engine().warnings.connect(lambda l: warned.extend(w.toString() for w in l))
+    v.setColor(QColor("#0b0b0c"))
+    v.setInitialProperties({"service": s, "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "wait": QColor("#f5c542"), "bad": QColor("#ff5c5c"), "unit": 20})
+    v.setSource(QUrl.fromLocalFile(str(Path(__file__).parent / "ui/GameModePage.qml")))
+    assert not v.errors(), [e.toString() for e in v.errors()]
+    root = v.rootObject()
+    root.setWidth(width)
+    QTest.qWait(50)
+    v.resize(width, int(root.property("implicitHeight")) + 10)
+    v.show()
+    QTest.qWait(150)
+    v.grabWindow().save(f"{sys.argv[1]}/gamemode-{name}.png")
+    seen = {i.property("text"): i for i in all_items(root) if i.isVisible() and i.property("text")}
+    for text in there:
+        assert text in seen, (name, text, list(seen))
+    for text, what in press.items():
+        b = [i for i in all_items(root) if i.isVisible() and i.property("text") == text and i.metaObject().indexOfSignal("clicked()") >= 0][0]
+        p = b.mapToScene(QPointF(min(b.width(), 40) / 2, b.height() / 2))
+        QTest.mouseClick(v, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(int(p.x()), int(p.y())))
+        assert s.did[-1:] == [what], (name, text, s.did)
+    assert not warned, (name, warned)
+    v.close()
+print("ok")
