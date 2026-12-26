@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.28
+Game Mode, Graphics card and other settings pages no longer change their size all the time
+Microphone: choose the right one there when several are connected
+Floppa Studio records your screens without asking which one it may see
 0.6.27
 More space works with Windows drives that have harmless leftovers, without starting Windows again
 Microphone: Maximum is really the maximum now, +20 dB, and Discord or browsers can't turn it down any more

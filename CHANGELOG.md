@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.28 (2026-12-26)
+
+- System Settings: Game Mode, Graphics card, Update, Apps, More space and Numbers could change their size forever at some sizes of the window (new in 0.6.26). The scroll bar made the page narrower, the page started fitting itself again, the bar went away, and so on. Pages now only get smaller until the window itself gets another size, and the bar no longer comes and goes by itself. New test: 144 windows with changing numbers have to become calm (`packages/floppaos-settings/tool/fit.py`, in quick-test).
+- Microphone: with more than one connected, the page shows them all. A click makes one the main microphone, and running apps that listen to "Default" go over to it at once.
+- Floppa Studio 0.8.2: takes the picture of a screen straight from KDE, without the question which screen may be shared.
+
 ## 0.6.27 (2026-12-26)
 
 - More space: a Windows drive with blocks that are marked in use but belong to no file no longer needs Windows and chkdsk (report EM9JLU: 15 of them, 60 KB, still there after a start of Windows). Our `ntfsresize` leaves them alone: they stay marked, nothing is written there, and the drive can't get smaller than up to the last one (`packages/floppa-ntfsresize/orphans.patch`, `tools/space-test/orphans.sh`). Real errors still stop it.

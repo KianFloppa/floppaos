@@ -24,4 +24,11 @@ done
 cp "$(command -v pactl)" "$T/Discord"; cp "$(command -v pactl)" "$T/chromium"
 for app in Discord chromium; do "$T/$app" set-source-volume mic 30% >/dev/null 2>&1; case "$(wpctl get-volume $MIC)" in *2.15*) echo "ok $app can't turn it down" ;; *) echo "FAIL $app turned it down: $(wpctl get-volume $MIC)"; bad=1 ;; esac; done
 pactl set-source-volume mic 50%; case "$(wpctl get-volume $MIC)" in *0.50*) echo "ok the settings still can" ;; *) echo "FAIL $(wpctl get-volume $MIC)"; bad=1 ;; esac
+# choosing another microphone, the way the page does it: a recording that already runs goes over to it
+wpctl set-volume $MIC 1.000; old=$(wpctl inspect $MIC | sed -n '1s/id \([0-9]*\),.*/\1/p')
+pactl load-module module-null-sink media.class=Audio/Source/Virtual sink_name=other channel_map=mono >/dev/null; sleep 1
+id() { pw-dump --no-colors | python3 -c "import json,sys; print(*[o['id'] for o in json.load(sys.stdin) if (o.get('info') or {}).get('props',{}).get('media.class','').startswith('Audio/Source') and o['info']['props']['node.name']=='$1'])"; }
+timeout 5 pw-record --rate=16000 --channels=1 --format=s16 --raw - > "$T/go.raw" & r=$!; sleep 2; wpctl set-default "$(id other)"; now=$(wpctl inspect $MIC | sed -n '1s/id \([0-9]*\),.*/\1/p'); wait $r
+a=$(head -c 40000 "$T/go.raw" | loud); b=$(loud < "$T/go.raw")
+if [ "$old" = "$(id mic)" ] && [ "$now" = "$(id other)" ] && [ "$a" -gt 300 ] && [ "$b" -lt 20 ]; then echo "ok another microphone: a running recording goes over"; else echo "FAIL another microphone: $old $now, $(id mic) $(id other), $a $b"; bad=1; fi
 kill %1; [ "${1:-}" = here ] || systemctl --user stop pipewire pipewire-pulse wireplumber pipewire.socket pipewire-pulse.socket; exit $bad

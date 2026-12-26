@@ -21,12 +21,23 @@ ColumnLayout {
     // everything grows when there is more room than it needs
     readonly property real u: unit * Math.max(1, Math.min(1.4, room / (unit * rows), width / (unit * 66))) * less
     // a little too high for the window: a little smaller, so nothing has to be scrolled for one line. Much too high: it stays readable
+    // Only ever smaller, until the window really gets another size: a scroll bar that comes or goes, or a number that gets longer,
+    // must not start it all over, or the page changes its size forever (tools/fit-test.py)
     property real less: 1
+    property bool tooLong: false        // has to be scrolled: main.qml shows the bar for that, never by itself
+    property real fitWide: 0
+    property real fitHigh: 0
     readonly property real over: room > 0 ? implicitHeight - room : 0
-    function tighten() { if (over > 0.5 && less * room / implicitHeight > 0.74) less *= room / implicitHeight * 0.995 }
-    onOverChanged: if (over > 0.5) Qt.callLater(tighten)
-    onRoomChanged: less = 1
-    onWidthChanged: less = 1
+    function tighten() {
+        if (over <= 0.5) return
+        if (less * room / implicitHeight > 0.74) less *= room / implicitHeight * 0.995
+        else tooLong = true
+    }
+    function refit() { fitWide = width; fitHigh = room; less = 1; tooLong = false; Qt.callLater(tighten) }
+    function sized() { if (Math.abs(width - fitWide) > unit * 2 || Math.abs(room - fitHigh) > unit * 2) refit() }
+    onOverChanged: if (over > 0.5) Qt.callLater(tighten); else if (over < -unit * 4) tooLong = false
+    onRoomChanged: sized()
+    onWidthChanged: sized()
     readonly property var f: service.facts
     readonly property var tone: ({ good: good, better: wait, bad: bad })
 

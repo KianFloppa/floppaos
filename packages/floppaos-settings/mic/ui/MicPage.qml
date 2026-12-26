@@ -49,8 +49,33 @@ ColumnLayout {
             spacing: page.unit * 0.6
             RowLayout {
                 Layout.fillWidth: true
-                QQC2.Label { Layout.fillWidth: true; elide: Text.ElideRight; text: page.there ? page.service.name : "No microphone found"; color: page.ink; font.pixelSize: page.unit * 0.95; font.weight: Font.DemiBold }
+                QQC2.Label { Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText; text: !page.there ? "No microphone found" : page.service.all.length > 1 ? "Which microphone?" : page.service.name; color: page.ink; font.pixelSize: page.unit * 0.95; font.weight: Font.DemiBold }
                 QQC2.Button { visible: page.there && page.service.muted; text: "It is muted. Switch it on"; onClicked: page.service.muted = false }
+            }
+            // more than one: a click takes another one, for every app
+            Flow {
+                Layout.fillWidth: true
+                visible: page.service.all.length > 1
+                spacing: page.unit * 0.5
+                Repeater {
+                    model: page.service.all
+                    QQC2.AbstractButton {
+                        id: one
+                        required property var modelData
+                        width: Math.min(implicitWidth, now.width)
+                        padding: page.unit * 0.5
+                        leftPadding: page.unit * 0.8; rightPadding: leftPadding
+                        text: modelData.name
+                        checked: modelData.id === page.service.chosen
+                        onClicked: { page.silent = false; silence.restart(); page.service.chosen = modelData.id }
+                        background: Tile {
+                            color: one.checked ? Qt.alpha(page.accent, 0.16) : Qt.alpha(page.ink, one.hovered ? 0.09 : 0.045)
+                            border.color: one.checked || one.visualFocus ? page.accent : Qt.alpha(page.ink, 0.12)
+                            border.width: one.checked ? 2 : 1
+                        }
+                        contentItem: QQC2.Label { text: one.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: page.ink }
+                    }
+                }
             }
             Rectangle {
                 Layout.fillWidth: true

@@ -12,14 +12,17 @@ from PyQt6.QtWidgets import QApplication
 class Mic(QObject):
     changed, levelChanged, listeningChanged = pyqtSignal(), pyqtSignal(), pyqtSignal()
 
-    def __init__(self, name="Blue Yeti Mono"):
+    def __init__(self, name="Blue Yeti Mono", more=()):
         super().__init__()
+        self.a, self.c = [{"id": i + 50, "name": n} for i, n in enumerate((name, *more)) if n], 50
         self.n, self.b, self.m, self.lv, self.on = name, 0.0, True, 0.2, False
 
     def set(self, key, v, signal):
         setattr(self, key, v)
         signal.emit()
     name = pyqtProperty(str, lambda s: s.n, notify=changed)
+    all = pyqtProperty("QVariantList", lambda s: s.a, notify=changed)
+    chosen = pyqtProperty(int, lambda s: s.c, lambda s, v: s.set("c", v, s.changed), notify=changed)
     boost = pyqtProperty(float, lambda s: s.b, lambda s, v: s.set("b", v, s.changed), notify=changed)
     muted = pyqtProperty(bool, lambda s: s.m, lambda s, v: s.set("m", v, s.changed), notify=changed)
     level = pyqtProperty(float, lambda s: s.lv, notify=levelChanged)
@@ -27,7 +30,7 @@ class Mic(QObject):
 
 
 app = QApplication(sys.argv[:1])
-for name, mic, w, h in (("mic", Mic(), 1300, 430), ("mic-loud", Mic(), 620, 560), ("mic-none", Mic(""), 1000, 430)):
+for name, mic, w, h in (("mic", Mic(), 1300, 430), ("mic-two", Mic("fifine Microphone Mono", ["Starship/Matisse HD Audio Controller Analog Stereo", "HyperX Cloud II Mono"]), 1300, 480), ("mic-loud", Mic(), 620, 560), ("mic-none", Mic(""), 1000, 430)):
     v = QQuickView()
     v.setColor(QColor("#0b0b0c"))
     v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
@@ -56,6 +59,8 @@ for name, mic, w, h in (("mic", Mic(), 1300, 430), ("mic-loud", Mic(), 620, 560)
         assert click("Double").property("checked") and mic.b == 10
         assert click("Maximum").property("checked") and mic.b == 20
         click("Double")
+        if len(mic.a) > 1:
+            assert click("HyperX Cloud II Mono").property("checked") and mic.c == 52
         if name == "mic-loud":
             mic.set("lv", 1.0, mic.levelChanged)
             QTest.qWait(200)

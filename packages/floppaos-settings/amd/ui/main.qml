@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
@@ -9,7 +10,11 @@ KCM.SimpleKCM {
     implicitWidth: Kirigami.Units.gridUnit * 50
     implicitHeight: Kirigami.Units.gridUnit * 34
 
+    // the bar makes the page narrower: "as needed" would come and go forever when the page only just fits
+    verticalScrollBarPolicy: inside.tooLong ? QQC2.ScrollBar.AlwaysOn : QQC2.ScrollBar.AlwaysOff
+
     AmdPage {
+        id: inside
         service: kcm
         accent: Kirigami.Theme.highlightColor
         ink: Kirigami.Theme.textColor
