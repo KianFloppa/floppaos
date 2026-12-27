@@ -1,0 +1,54 @@
+# New packages of the desktop (sound panel, System Settings) in the real live desktop of the newest private image, with pictures in the log
+# ("PIC name base64"; dualboot/test/app-test.sh, desk-test-run.sh). By hand.
+name: desk-test
+on:
+  workflow_dispatch:
+    inputs:
+      clicks: {description: 'picture=x,y ... on 1280 x 800', default: ''}
+      show: {description: 'numbers of the pictures to print', default: '030 045 060'}
+  push: {branches: [fps], paths: ['.github/workflows/desk-test.yml', 'dualboot/test/desk-test-run.sh', 'packages/floppaos-sound/**', 'packages/floppaos-settings/sound/**']}
+permissions: {contents: read}
+jobs:
+  desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the two packages
+        run: |
+          mkdir -p /tmp/files && cp -r . /tmp/src
+          docker run --rm -v /tmp/src:/src -v /tmp/files:/out archlinux:base-devel bash -c '
+            set -e; pacman -Syu --noconfirm --needed git rust cmake extra-cmake-modules python qt6-declarative libpulse systemsettings wireplumber pipewire-audio plasma-pa dbus >/dev/null 2>&1
+            useradd -m b; chown -R b /src; cd /src/packages/floppaos-sound; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }
+            pacman -Udd --noconfirm floppaos-sound-*.pkg.tar.zst >/dev/null
+            cd ../floppaos-settings; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/b 2>&1 || { tail -60 /tmp/b; exit 1; }
+            grep -A12 "kcm_floppaos_sound:" /tmp/b | head -20; cp /src/packages/floppaos-{sound,settings}/*.pkg.tar.zst /out/; rm -f /out/*-debug-*'
+          sudo cp dualboot/test/desk-test-run.sh /tmp/files/run.sh; ls -la /tmp/files
+      - name: Tools
+        timeout-minutes: 8
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          IMAGE: ''
+        run: |
+          set -euo pipefail
+          [ -n "${IMAGE}" ] || IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
+          echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
+      - name: Run it
+        env: {CLICKS: "${{ inputs.clicks }}", SHOW: "${{ inputs.show || '030 045 060' }}"}
+        run: |
+          sudo chmod 666 /dev/kvm || true
+          sudo --preserve-env=CLICKS bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test
+          for n in ${SHOW}; do [ ! -f "/mnt/test/shots/$n.png" ] || { convert "/mnt/test/shots/$n.png" -resize 1440x -quality 70 /tmp/p.jpg; echo "PIC $n $(base64 -w0 /tmp/p.jpg)"; }; done
+          ls /mnt/test/shots | tr '\n' ' '

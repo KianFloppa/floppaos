@@ -15,7 +15,11 @@ qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 10240 \
 vm() { python3 "${here}/vm.py" "$@"; }
 sleep 3; vm sleep "${WAIT_DESKTOP:-110}"; vm shot shots/000-desktop.png
 vm key ctrl-alt-t sleep 8 type "sudo mount /dev/disk/by-label/fdtest /mnt; bash /mnt/run.sh" key ret
-for i in $(seq 1 "${SECONDS_TO_WATCH:-110}"); do vm shot "shots/$(printf %03d "$i").png" || break; done
+# CLICKS="30=1200,790 40=..": at which picture to click where (counted on a screen of 1280 x 800)
+for i in $(seq 1 "${SECONDS_TO_WATCH:-110}"); do
+  for c in ${CLICKS:-}; do [ "${c%%=*}" != "$i" ] || vm click "${c#*=}"; done
+  vm shot "shots/$(printf %03d "$i").png" || break
+done
 vm type "" sleep 1 || true
 python3 - <<'P' || true
 import json, socket

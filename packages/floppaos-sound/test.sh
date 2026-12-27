@@ -16,6 +16,8 @@ w=wave.open('$T/t.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframera
 w.writeframes(b''.join(struct.pack('<hh',*[int(1300*math.sin(i*2*math.pi*440/48000))]*2) for i in range(48000*60)))"
 play() { paplay --client-name="WEBRTC VoiceEngine" --property=application.process.binary=Discord "$T/t.wav" 7>&- & }
 loud() { timeout 1.5 parec -d "$1.monitor" --format=s16le --channels=1 --latency-msec=50 | python3 -c "import struct,sys; d=sys.stdin.buffer.read(); s=struct.unpack('<%dh'%(len(d)//2),d[:len(d)//2*2])[-9600:]; print(max(map(abs,s)) if s else 0)"; }
+pw-play -P '{ node.name=tone node.autoconnect=false }' "$T/t.wav" & tone=$!; sleep 1
+for o in $(pw-link -o | grep ^tone:); do for i in $(pw-link -i | grep ^mic:); do pw-link "$o" "$i"; done; done
 play; player=$!; sleep 1
 mkfifo "$T/in"; "$S" <"$T/in" >"$T/out" & pid=$!; exec 7>"$T/in"
 say() { echo "$*" >&7; sleep 0.5; }
@@ -49,4 +51,4 @@ say test "$h" front-left; [ "$(pactl list sink-inputs | grep -c 'Speaker test')"
 t=$(awk '{print $14+$15}' "/proc/$pid/stat"); sleep 5; echo "asleep: $(( $(awk '{print $14+$15}' "/proc/$pid/stat") - t )) of 500 ticks, $(awk '/^Pss:/{print $2}' "/proc/$pid/smaps_rollup") KB"
 exec 7>&-; sleep 0.5; kill -0 "$pid" 2>/dev/null && { echo "FAIL it stays when nobody listens"; bad=1; } || echo "ok it ends with the panel"
 "$S" --facts | grep -q '^state {' && echo "ok one answer for reports" || { echo "FAIL --facts"; bad=1; }
-kill $player; [ "${2:-}" != inside ] || kill %1 %2 %3 2>/dev/null; exit $bad
+kill $player $tone; [ "${2:-}" != inside ] || kill %1 %2 %3 2>/dev/null; exit $bad
