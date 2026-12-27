@@ -15,8 +15,8 @@ sha256sums=('SKIP')
 _field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "${srcdir}/info.json" | head -1 | sed -E 's/.*:[[:space:]]*"(.*)"/\1/'; }
 
 pkgver() {
-  # for pacman 0.8.0 is older than 0.8.0_beta.4, but 0.8.0.0 is newer
-  _field version | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)$/\1.0/; s/-/_/g'
+  # exactly the version of the package that Floppa Studio's own updater installs, or the same one is offered again
+  _field version | sed 's/-/_/g'
 }
 
 prepare() {

@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.37
+Apps that have already updated themselves are no longer offered here again: Floppa Studio, FINALS-DATA, StreamChat, FloppaChat and Launcher
+FINALS-DATA: its keys work everywhere, and the app over the game always fits on the screen
 0.6.36
 FINALS-DATA: lobby ranks no longer cost you FPS, and Light or Live is a clear choice on top
 Nothing updates by itself while you play or stream. By hand it always works

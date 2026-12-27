@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.37 (2026-12-27)
+
+- Update FloppaOS: FINALS-DATA, Floppa StreamChat, FloppaChat and Floppa Launcher are no longer offered when the app has already updated itself. An older package also can't put an older version back.
+- Update FloppaOS: Floppa Studio has the same version number here and in its own updater. Before, 0.8.7 was offered again as 0.8.7.0.
+- The page looks again as soon as you come back to it when it had found updates.
+- FINALS-DATA 1.15.0: its keys work everywhere on the desktop, and the app over the game always fits on the screen.
+
 ## 0.6.36 (2026-12-27)
 
 - Jobs that start by themselves (SSD tidying, the newest GE-Proton and the like) also wait while Floppa Studio or OBS is open, not only during a game. What you start by hand always runs: checking for updates and installing them works during a stream too.

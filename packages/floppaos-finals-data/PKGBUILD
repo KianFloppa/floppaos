@@ -28,6 +28,9 @@ prepare() {
 }
 
 package() {
+  # so Update FloppaOS sees whether the app has already fetched this very build itself
+  local build; build="$(sha256sum "${srcdir}/FinalsData-linux-x86_64" | cut -d' ' -f1)"
+  provides=("app-build-${pkgname}=${build:-0}")  # 0: makepkg reads this line once before there is a file
   install -Dm755 "${srcdir}/FinalsData-linux-x86_64" "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64"
   sha256sum "${srcdir}/FinalsData-linux-x86_64" | cut -d' ' -f1 > "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64.sha256"
   # a new logo gets a new name: the taskbar keeps the picture it once loaded for a name until the next login

@@ -27,6 +27,9 @@ prepare() {
 }
 
 package() {
+  # so Update FloppaOS sees whether the app has already fetched this very build itself
+  local build; build="$(sha256sum "${srcdir}/FloppaStreamChat" | cut -d' ' -f1)"
+  provides=("app-build-${pkgname}=${build:-0}")  # 0: makepkg reads this line once before there is a file
   install -Dm755 "${srcdir}/FloppaStreamChat" "${pkgdir}/usr/lib/floppaos/apps/FloppaStreamChat"
   sha256sum "${srcdir}/FloppaStreamChat" | cut -d' ' -f1 > "${pkgdir}/usr/lib/floppaos/apps/FloppaStreamChat.sha256"
   install -Dm644 "${startdir}/floppaos-streamchat.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-streamchat.png"

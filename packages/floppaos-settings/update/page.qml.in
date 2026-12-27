@@ -2,8 +2,8 @@
     // ---- Update FloppaOS
     readonly property real rows: 30    // about how high it is, in units
     Component.onCompleted: { service.look("--facts"); if (!service.working) service.look("--check") }
-    // an answer gets old: ask again when somebody comes back to the page, and every 5 minutes while it is open
-    function fresh() { if (!service.working && !service.looking && Date.now() / 1000 - (f.looked || 0) > 120) service.look("--check") }
+    // an answer gets old (one that found something at once: apps update themselves too): ask again when somebody comes back to the page, and every 5 minutes while it is open
+    function fresh() { if (!service.working && !service.looking && Date.now() / 1000 - (f.looked || 0) > (f.found === "some" ? 10 : 120)) service.look("--check") }
     onOpenChanged: if (open) fresh()
     Timer { interval: 300000; running: page.open; repeat: true; onTriggered: page.fresh() }
     // an update went wrong or was lost sight of: what counts is what a look afterwards finds

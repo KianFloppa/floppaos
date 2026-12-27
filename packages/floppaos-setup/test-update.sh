@@ -23,3 +23,22 @@ is "it is followed again" "$(up --follow)" 0; is "to the end" "$(grep -c 'upgrad
 echo 3 > "$T/code"; is "one that failed says so" "$(up)" 3; is "also to who comes later" "$(up --follow)" 3
 "$P" floppaos-update --install > "$T/first" & sleep 1; is "pressing Update twice follows the first one" "$(up)" 3
 rm "$T/result"; is "nothing to follow" "$(up --follow)" 1
+# Apps that updated their own copy are not offered again
+sum() { sha256sum "$1" | cut -d' ' -f1; }
+export XDG_DATA_HOME="$T/share" XDG_STATE_HOME="$T/state" CHECKUPDATES_DB="$T/lists"; A="$T/share/floppaos/apps/FinalsData-linux-x86_64"; mkdir -p "$T/lists/sync" "$(dirname "$A")"
+printf '#!/bin/sh\nprintf "floppaos-finals-data 1.13-1 -> 1.15-1\\n%%b" "$(cat %s/more)"\n' "$T" > "$T/bin/checkupdates"; chmod +x "$T/bin/checkupdates"; : > "$T/more"
+offer() { mkdir -p "$T/d/floppaos-finals-data-1.15-1"; printf '%%BUILDDATE%%\n%s\n\n%%PROVIDES%%\napp-build-floppaos-finals-data=%s\n' "$1" "$2" > "$T/d/floppaos-finals-data-1.15-1/desc"; tar -C "$T/d" -czf "$T/lists/sync/floppaos.db" floppaos-finals-data-1.15-1; }
+found() { "$P" floppaos-update --check | "$P" -c 'import json,sys; d=json.load(sys.stdin); print(d["found"], d["names"])'; }
+now=$(date +%s); echo v13 > "$A"; sum "$A" > "$A.packaged"; offer $((now - 60)) 1234
+is "the copy is as it came: offered" "$(found)" "some FINALS-DATA"
+echo v15 > "$A"; offer $((now + 60)) "$(sum "$A")"; is "the app fetched the same build itself: not offered" "$(found)" "none "
+offer $((now - 60)) 1234; is "the app fetched a newer one: not offered" "$(found)" "none "
+offer $((now + 60)) 1234; is "a newer build came out since: offered" "$(found)" "some FINALS-DATA"
+offer $((now - 60)) 1234; echo 'mesa 1-1 -> 2-1\n' > "$T/more"; is "only the others are named" "$(found)" "some Graphics driver"
+rm "$A"; is "never opened by this user: offered" "$(found)" "some FINALS-DATA, Graphics driver"
+# and run-app keeps the newer one of the two
+sed "s|/usr/lib/floppaos/apps|$T/apps|" run-app > "$T/run-app"; mkdir -p "$T/apps"; S="$T/apps/App"; H="$T/share/x/App"
+pack() { printf '#!/bin/sh\necho %s\n' "$1" > "$S"; touch -d "$2" "$S"; sum "$S" > "$S.sha256"; }; run() { sh "$T/run-app" App data:x; }
+pack 1 '3 hours ago'; is "first start" "$(run)" 1; pack 2 '2 hours ago'; is "a newer package" "$(run)" 2
+printf '#!/bin/sh\necho 4\n' > "$H"; touch -d '1 hour ago' "$H"; is "updated itself" "$(run)" 4
+pack 3 '90 minutes ago'; is "an older package does not put it back" "$(run)" 4; is "nor at the next start" "$(run)" 4; pack 5 '1 minute ago'; is "a newer one does" "$(run)" 5

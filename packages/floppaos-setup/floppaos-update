@@ -9,6 +9,7 @@
   floppaos-update --install  installs them with pacman -Syu through pkexec: the desktop asks for the password. Says how far it is."""
 import fcntl
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -260,13 +262,48 @@ def check():
     return {**d, "looked": looked()}
 
 
+# Apps that update themselves: each user runs a copy of their own (run-app). {package: (file, folder in ~/.local/share)}
+OWN_COPY = {"floppaos-finals-data": ("FinalsData-linux-x86_64", "floppaos/apps"), "floppaos-streamchat": ("FloppaStreamChat", "floppaos/apps"),
+            "floppaos-chat": ("FloppaChat", "floppaos/apps"), "floppaos-launcher": ("FloppaLauncher.x86_64", "FloppaLauncher")}
+SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+LISTS = Path(os.environ.get("CHECKUPDATES_DB") or f"/tmp/checkup-db-{os.getuid()}")   # what checkupdates has just loaded
+
+
+def already_there(packages):
+    """Which of these packages bring nothing new, because the app has already updated its own copy to that version (or a newer one)"""
+    ask = {p: OWN_COPY[p] for p in packages if p in OWN_COPY}
+    out = set()
+    if not ask:
+        return out
+    try:
+        with tarfile.open(LISTS / "sync/floppaos.db") as t:
+            offered = {m.name.rsplit("-", 2)[0]: t.extractfile(m).read().decode(errors="replace") for m in t if m.name.endswith("/desc")}
+    except (OSError, tarfile.TarError):
+        return out
+    for package, (file, folder) in ask.items():
+        try:
+            mine = SHARE / folder / file
+            with open(mine, "rb") as f:
+                have = hashlib.file_digest(f, "sha256").hexdigest()
+            came = Path(f"{mine}.packaged").read_text().strip()   # what run-app put there
+            desc = offered[package]
+            build = re.search(r"^app-build-" + re.escape(package) + r"=(\w+)$", desc, re.M)
+            built = re.search(r"%BUILDDATE%\n(\d+)", desc)
+            # the very same file, or one the app fetched itself after this package was built
+            if build and build[1] == have or have != came and built and mine.stat().st_mtime > int(built[1]):
+                out.add(package)
+        except (OSError, KeyError):
+            pass
+    return out
+
+
 def look_for_updates(tries=3):
     if drives_change():
         return {"found": "drives", "names": "", "output": ""}
     for left in range(tries - 1, -1, -1):
         try:
             # with an end: a server that does not answer kept this searching for minutes
-            r = subprocess.run(["timeout", "-k", "5", "45", "checkupdates", "--nocolor"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            r = subprocess.run(["timeout", "-k", "5", "45", "checkupdates", "--nocolor"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, "CHECKUPDATES_DB": str(LISTS)})
         except OSError as e:
             return {"found": "failed", "names": "", "output": str(e)}
         if r.returncode in (124, 137):
@@ -275,7 +312,11 @@ def look_for_updates(tries=3):
         if r.returncode == 2:
             return {"found": "none", "names": "", "output": ""}
         if r.returncode == 0 and names:
-            return {"found": "some", "names": readable(names), "output": r.stdout}
+            done = already_there(names)
+            names = [n for n in names if n not in done]
+            if not names:
+                return {"found": "none", "names": "", "output": ""}
+            return {"found": "some", "names": readable(names), "output": "".join(l for l in r.stdout.splitlines(True) if l.split(" ")[0] not in done)}
         if left:   # for a few seconds after a new update the list is being swapped
             time.sleep(float(os.environ.get("FLOPPAOS_UPDATE_WAIT", "8")))
     return {"found": "failed", "names": "", "output": r.stdout}
