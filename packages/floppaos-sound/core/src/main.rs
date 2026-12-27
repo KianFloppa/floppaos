@@ -324,7 +324,7 @@ impl Line {
             old.iter().filter_map(|m| c.meters.remove(m)).collect()
         };
         for m in gone {
-            stop(&m.stream);
+            stop(m.stream);
         }
         for (name, ear, only) in want {
             if self.core.borrow().meters.contains_key(&name) {
@@ -563,7 +563,7 @@ impl Line {
             c.tests.push(s);
         }
         drop(c);
-        old.iter().for_each(stop);
+        old.into_iter().for_each(stop);
     }
 }
 
@@ -579,11 +579,25 @@ fn made_up(p: &Proplist) -> bool {
     text(p, "node.virtual") == "true" || text(p, key::DEVICE_CLASS) == "abstract"
 }
 
-fn stop(s: &Rc<RefCell<Stream>>) {
+fn cut(s: &Rc<RefCell<Stream>>) {
     let mut s = s.borrow_mut();
     s.set_read_callback(None);
     s.set_write_callback(None);
     let _ = s.disconnect();
+}
+
+thread_local! {
+    /// Streams that were still being made when they had to go: the library only lets go of finished ones
+    static LEAVING: RefCell<Vec<Rc<RefCell<Stream>>>> = const { RefCell::new(vec![]) };
+}
+
+fn stop(s: Rc<RefCell<Stream>>) {
+    if s.borrow().get_state() == pulse::stream::State::Creating {
+        s.borrow_mut().set_read_callback(None);
+        LEAVING.with_borrow_mut(|l| l.push(s));
+    } else {
+        cut(&s);
+    }
 }
 
 fn tell(what: &str, json: &str) {
@@ -655,6 +669,13 @@ fn main() {
         if !main_loop.iterate(true).is_success() || *ended.borrow() || !context.borrow().get_state().is_good() {
             std::process::exit(if *ended.borrow() { 0 } else { 3 });
         }
+        LEAVING.with_borrow_mut(|l| l.retain(|s| {
+            let still = s.borrow().get_state() == pulse::stream::State::Creating;
+            if !still {
+                cut(s);
+            }
+            still
+        }));
         let mut all: Vec<String> = orders.borrow_mut().drain(..).collect();
         // somebody pulls a slider: only the last word about it counts
         let mut n = 0;
