@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.40
+Sound: a new panel behind the loudspeaker in the taskbar. Every program goes up to 200 %, so Discord can be louder than the game
+Log out and in once after this update, then the new loudspeaker is there
 0.6.39
 New app if you want it: Floppa Cut, our own video editor. System Settings, Apps
 0.6.38

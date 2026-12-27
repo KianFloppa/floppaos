@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.40 (2026-12-28)
+
+- A sound panel of our own, written new in Rust. It opens with a click on the loudspeaker in the taskbar and replaces KDE's. Every program has its own volume from 0 to 200 % (100 % is normal and stays the default), and each one is remembered. You see what is playing right now, choose the speakers for each program, mute, set left and right, pick the microphone and see which program listens to it.
+- The page Sound in System Settings is new too and shows the same, with a test sound for the speakers.
+- Over 100 % very loud moments can crackle, because the sound can't get louder than the speakers allow. Then take a little less.
+- The volume keys and the picture on the screen when you press them are still KDE's.
+
 ## 0.6.39 (2026-12-27)
 
 - Floppa Cut, a new video editor of our own, can be added with one click: System Settings, Apps. It cuts, moves and trims clips, puts title, caption and credit around them (square or vertical, with a blurred background), zooms, and exports with the graphics card. FFmpeg comes with it. It is not installed by itself.
