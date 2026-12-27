@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.39 (2026-12-27)
+
+- Floppa Cut, a new video editor of our own, can be added with one click: System Settings, Apps. It cuts, moves and trims clips, puts title, caption and credit around them (square or vertical, with a blurred background), zooms, and exports with the graphics card. FFmpeg comes with it. It is not installed by itself.
+
 ## 0.6.38 (2026-12-27)
 
 - Report a problem: a box in About this PC (also in the start menu and in the menu of System Settings). It adds what is needed to find a problem: graphics cards with their drivers and screens, kernel messages about the graphics card, errors since the start and how the start before ended, services and programs that crashed, versions, drives, Game Mode and the last updates. The whole text is shown first and only a click sends it. User, PC and Wi-Fi names, addresses and serial numbers are taken out on the PC. `floppaos-report` does the same in a terminal, also when the desktop doesn't start.

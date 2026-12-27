@@ -70,7 +70,7 @@ def app_packages(found):
 
 SYSTEM = ("floppaos-", "plasma-", "linux")
 OURS = {"floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
-        "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-studio"}
+        "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-studio"}
 NEEDED = {"kwin", "systemsettings", "konsole", "pacman", "base", "sudo", "systemd", "grub", "bluedevil",
           "kscreen", "avahi", "polkit-kde-agent", "kdialog", "xdg-desktop-portal-kde", "networkmanager"}
 

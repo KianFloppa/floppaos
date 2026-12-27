@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Cut
+GenericName=Video editor
+Comment=Cut videos fast and export them with your graphics card
+Exec=/usr/lib/floppaos/run-app FloppaCut "data:floppaos/apps" %F
+Icon=floppa-cut
+Terminal=false
+Categories=AudioVideo;Video;AudioVideoEditing;
+MimeType=video/mp4;video/x-matroska;video/quicktime;video/webm;
+Keywords=video;edit;cut;trim;clip;schneiden;
+StartupWMClass=floppa-cut

@@ -48,7 +48,7 @@ SYSTEM = "FloppaOS system"
 NAMES = {"floppaos-files": "Floppa Files", "floppaos-task-manager": "Task Manager", "floppaos-mouse": "Mouse settings", "floppaos-settings": "System Settings", "floppaos-look": "Taskbar and look",
          "floppaos-theme-parts": "Taskbar and look", "floppaos-shot": "Floppa Shot", "floppaos-notepad": "Floppad",
          "floppaos-media": "Floppa Media", "floppaos-launcher": "Floppa Launcher", "floppaos-chat": "FloppaChat",
-         "floppaos-streamchat": "Floppa StreamChat", "floppaos-finals-data": "FINALS-DATA", "floppa-studio": "Floppa Studio",
+         "floppaos-streamchat": "Floppa StreamChat", "floppaos-finals-data": "FINALS-DATA", "floppaos-cut": "Floppa Cut", "floppa-studio": "Floppa Studio",
          "floppa-browser": "Floppa Browser", "floppaos-epic": "Epic Games", "floppaos-claude": "Claude", "lact": "GPU settings (LACT)",
          "steam": "Steam", "discord": "Discord", "mesa": "Graphics driver", "vulkan-radeon": "Graphics driver",
          "plasma-desktop": "Desktop", "plasma-workspace": "Desktop", "kwin": "Desktop"}
@@ -264,7 +264,7 @@ def check():
 
 # Apps that update themselves: each user runs a copy of their own (run-app). {package: (file, folder in ~/.local/share)}
 OWN_COPY = {"floppaos-finals-data": ("FinalsData-linux-x86_64", "floppaos/apps"), "floppaos-streamchat": ("FloppaStreamChat", "floppaos/apps"),
-            "floppaos-chat": ("FloppaChat", "floppaos/apps"), "floppaos-launcher": ("FloppaLauncher.x86_64", "FloppaLauncher")}
+            "floppaos-chat": ("FloppaChat", "floppaos/apps"), "floppaos-cut": ("FloppaCut", "floppaos/apps"), "floppaos-launcher": ("FloppaLauncher.x86_64", "FloppaLauncher")}
 SHARE = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 LISTS = Path(os.environ.get("CHECKUPDATES_DB") or f"/tmp/checkup-db-{os.getuid()}")   # what checkupdates has just loaded
 

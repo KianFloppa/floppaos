@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.39
+New app if you want it: Floppa Cut, our own video editor. System Settings, Apps
 0.6.38
 Something doesn't work? About this PC has a box for it now: write what happens, look at what gets sent, send it
 Laptops with an extra NVIDIA card: Steam, its games and Epic Games run on the NVIDIA card
