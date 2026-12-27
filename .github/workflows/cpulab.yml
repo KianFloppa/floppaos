@@ -8,4 +8,4 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - run: rustc --edition 2024 -O tools/cpulab/bench.rs -o /tmp/bench && nproc && sudo /tmp/bench
+      - run: rustc --edition 2024 -O tools/cpulab/bench.rs -o /tmp/bench && nproc && uname -r && sudo stdbuf -oL /tmp/bench

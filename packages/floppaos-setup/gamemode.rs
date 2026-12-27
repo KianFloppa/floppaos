@@ -6,6 +6,7 @@
 //!   gamemode status     what it does right now, as JSON (for the page in System Settings)
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
+//!   gamemode wait       comes back when no game runs: weekly jobs of the system ask this before they start
 //!   gamemode net ...    the network part's choices, see gamenet.rs
 //!   gamemode tune off | power | back   graphics card tuning (as root, through polkit)
 //!
@@ -19,7 +20,8 @@
 //!   4. Ryzen X3D processors with two halves: the half with the big cache first.
 //!   5. All other apps only get the processor time the game leaves (voice, stream and music excepted).
 //!   6. Memory: no tidying up in the middle of a game, big pages.
-//!   7. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
+//!   7. Steam's own windows (friends, store, the overlay) only get a small share next to the game they started.
+//!   8. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
 //! It never touches the game: it reads the process list and writes settings of the system.
 use std::collections::HashMap;
 use std::fs;
@@ -151,6 +153,11 @@ fn restore() {
         }
     }
     let _ = fs::remove_file(at(&format!("{RUN}/restore")));
+    let steam = format!("{RUN}/steam");
+    if let Some(group) = read(&steam) {
+        steam_steps(group.trim(), LESS, 0);
+        let _ = fs::remove_file(at(&steam));
+    }
 }
 
 /// The network part of Game Mode (gamenet.rs)
@@ -286,6 +293,41 @@ fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -
         }
     }
     already.len()
+}
+
+/// Steam's windows are web pages (steamwebhelper) and live in the same group as the game, so nothing above reaches them: a busy one takes
+/// as much processor time as a part of the game does. With this they get about a tenth of that when all cores are busy.
+const LESS: i32 = 10;
+const STEAMS: [&str; 2] = ["steamwebhelper", "fossilize_repla"]; // the kernel keeps 15 letters
+
+/// Every thread of Steam's windows in this group that is at "from" goes to "to". Somebody else's choice stays. Returns how many changed.
+fn steam_steps(group: &str, from: i32, to: i32) -> usize {
+    let mut changed = 0;
+    for pid in read(&format!("{CG}{group}/cgroup.procs")).unwrap_or_default().lines() {
+        if read(&format!("/proc/{pid}/comm")).is_some_and(|c| STEAMS.contains(&c.trim())) {
+            changed += nice_all(pid, from, to);
+        }
+    }
+    changed
+}
+
+/// Linux keeps this for every thread, not for the whole program
+fn nice_all(pid: &str, from: i32, to: i32) -> usize {
+    let mut changed = 0;
+    for t in fs::read_dir(at(&format!("/proc/{pid}/task"))).into_iter().flatten().flatten() {
+        let Some(id) = t.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+        let now = fs::read_to_string(t.path().join("stat")).ok().and_then(|s| s[s.rfind(')')? + 1..].split_whitespace().nth(16)?.parse::<i32>().ok());
+        if now == Some(from) && unsafe { setpriority(0, id, to) } == 0 {
+            changed += 1;
+        }
+    }
+    changed
+}
+
+fn steam_steps_back(g: &Game) -> usize {
+    let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else { return 0 };
+    // written first: what can't be put back is not changed
+    if fs::write(at(&format!("{RUN}/steam")), &group).is_err() { 0 } else { steam_steps(&group, 0, LESS) }
 }
 
 /// Linux tidies up its memory in the background, which can hold a game up for a moment. Not during a game (as SteamOS does it).
@@ -1109,6 +1151,7 @@ unsafe extern "C" {
     fn dlopen(file: *const std::ffi::c_char, flags: i32) -> usize;
     fn dlsym(lib: usize, name: *const std::ffi::c_char) -> usize;
     fn dlclose(lib: usize) -> i32;
+    fn setpriority(which: i32, who: u32, nice: i32) -> i32;
 }
 /// nvmlClockOffset_v1_t: how much faster (or slower) a clock runs than the card's own curve says
 #[repr(C)]
@@ -1443,6 +1486,7 @@ fn daemon() {
             let mut back = std::collections::HashSet::new();
             let mut done = Done { power: hold.is_some(), split_lock: split_lock(), memory: calm_memory(), vram: protect_memory(&g), x3d: x3d(), first: processor_first(&g), quiet: 0 };
             done.quiet = others_step_back(&g, &mut back);
+            println!("Steam's windows: {} threads step back", steam_steps_back(&g));
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {}, memory {}, {} apps step back)", g.name, done.power, done.split_lock, done.vram, done.x3d, done.first, done.memory, done.quiet);
             let mut load = Load::new();
             let already = card_hung(); // an old report says nothing about this game
@@ -1458,6 +1502,9 @@ fn daemon() {
                 hung |= !already && card_hung();
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let quiet = others_step_back(&g, &mut back);
+                if load.n % 5 == 0 {
+                    steam_steps_back(&g); // Steam opens new ones: the overlay, a chat
+                }
                 if quiet != done.quiet {
                     done.quiet = quiet;
                     tell(Some((&g.name, began)), done, &ram, &last, tuned);
@@ -1526,6 +1573,15 @@ fn main() {
             let what = format!("--{}", a.next().unwrap_or_default());
             std::process::exit(std::process::Command::new(NET).arg(what).args(a).status().ok().and_then(|s| s.code()).unwrap_or(1));
         }
+        // at most 12 hours: a job that waits forever would never be done
+        "wait" => {
+            for _ in 0..720 {
+                if read(&format!("{RUN}/status")).is_none_or(|t| !t.starts_with("{\"game\":\"")) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(60));
+            }
+        }
         "status" => print!("{}", read(&format!("{RUN}/status")).unwrap_or("{}\n".into())),
         "on" | "off" => {
             // the service itself checks for this file (ConditionPathExists), so "off" also holds after a restart and an update
@@ -1536,7 +1592,7 @@ fn main() {
             std::process::exit(if ok { 0 } else { 1 });
         }
         _ => {
-            eprintln!("gamemode daemon | status | page | restore | on | off");
+            eprintln!("gamemode daemon | status | page | restore | wait | on | off");
             std::process::exit(2);
         }
     }
@@ -1554,6 +1610,18 @@ mod tests {
         for no in ["firefox", "/opt/floppa-browser/chrome", "obsidian", "mpvpaper", "", "dolphin"] {
             assert!(!is_live(no), "{no}");
         }
+    }
+
+    #[test]
+    fn steams_windows_step_back() {
+        let mut p = std::process::Command::new("sleep").arg("20").spawn().unwrap();
+        let id = p.id().to_string();
+        let nice = || fs::read_to_string(format!("/proc/{id}/stat")).unwrap().rsplit(')').next().unwrap().split_whitespace().nth(16).unwrap().parse::<i32>().unwrap();
+        let was = nice();
+        assert_eq!(nice_all(&id, was + 1, 19), 0, "somebody else's choice stays");
+        assert_eq!((nice_all(&id, was, 15), nice()), (1, 15));
+        let _ = p.kill();
+        let _ = p.wait();
     }
 
     fn cmd(a: &[&str]) -> Vec<u8> {

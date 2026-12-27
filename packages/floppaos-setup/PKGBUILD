@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.59
+pkgver=3.60
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -96,6 +96,15 @@ ConditionPathExistsGlob=|/dev/cdc-wdm*
 ConditionPathExistsGlob=|/dev/ttyUSB*
 ConditionPathExistsGlob=|/dev/ttyACM*
 CFG
+  # Jobs the system does once a day or a week (tidying up the SSD, the manuals' index, Arch's keys): not in the middle of a game
+  local job
+  for job in fstrim man-db archlinux-keyring-wkd-sync shadow; do
+    install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/system/${job}.service.d/floppaos-after-the-game.conf" <<'CFG'
+[Service]
+ExecStartPre=-/usr/lib/floppaos/gamemode wait
+TimeoutStartSec=infinity
+CFG
+  done
   install -Dm755 "${startdir}/restart-into" "${pkgdir}/usr/lib/floppaos/restart-into"
   install -Dm644 "${startdir}/org.floppaos.restartinto.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.restartinto.policy"
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"

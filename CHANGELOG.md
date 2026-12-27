@@ -7,6 +7,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.34 (2026-12-27)
+
+- Game Mode: Steam's own windows (store, friends, overlay) step back while a game runs. They live in the game's group, so "all other apps step back" never reached them. With pretend apps on 4 cores (`tools/cpulab`): 216 FPS, 133 with busy Steam windows, 199 when they step back.
+- Game Mode: jobs the system does once a day or a week (SSD tidying, the manuals' index, Arch's keys, the newest GE-Proton) wait until the game is over (`gamemode wait`).
+- FINALS-DATA 1.13.1: doesn't look for updates while THE FINALS runs.
+- Floppa Studio 0.8.6: no crash after switching the encoder, the graphics card's encoder tries again with safe settings, and the message says the real reason.
+
 ## 0.6.33 (2026-12-27)
 
 - Living desktop: FPS are exactly the game's now. 0.6.31 counted every picture the screen showed, with the pointer and overlays, which is more than the game makes. `fps.rs` listens to the X server instead: a game tells it about every finished picture (Present, CompleteNotify). Tested with pretend games at 60, 143 and 280 next to a faster program (`tools/fpslab`). A game that draws through Wayland itself shows no number.

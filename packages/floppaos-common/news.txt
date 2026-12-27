@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.34
+Floppa Studio: the crash when you pick VBR is fixed, and your graphics card's encoder starts even when it refuses a setting
+Game Mode: Steam's own windows no longer take processor time away from the game
+Game Mode: weekly system jobs and downloads wait until your game is over
 0.6.33
 Living desktop: the FPS are exactly the game's now
 Floppa Studio: streams start with a setup from Windows, and it says why when one does not

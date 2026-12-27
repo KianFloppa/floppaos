@@ -41,5 +41,25 @@ fn main() {
     print!("game three times the share (until 0.6.24): "); play();
     for g in ["a", "b", "c"] { put(&format!("{g}/cpu.idle"), "1") }
     print!("other apps step back (0.6.25):            "); play();
+    // Steam's own windows (steamwebhelper) run in the game's group, so nothing above reaches them
+    let mut steam = start("game", &["app"]);
+    print!("the same, Steam's windows busy too:       "); play();
+    let _ = steam.kill(); let _ = steam.wait();
+    let mut steam = Command::new("/bin/sh").args(["-c", &format!("echo $$ > {root}/game/cgroup.procs; exec nice -n 10 \"$@\""), "x", &a[0], "app"]).spawn().unwrap();
+    print!("Steam's windows step back (nice 10):      "); play();
+    let _ = steam.kill(); let _ = steam.wait();
+    // another scheduler (sched_ext), when one is given: bench <program> [arguments]
+    if let Some(program) = a.get(1) {
+        let mut other = Command::new(program).args(&a[2..]).spawn().unwrap();
+        thread::sleep(Duration::from_secs(4));
+        println!("sched_ext: {}", fs::read_to_string("/sys/kernel/sched_ext/state").unwrap_or("not in this kernel".into()).trim());
+        print!("other scheduler, other apps step back:    "); play();
+        for g in ["a", "b", "c"] { put(&format!("{g}/cpu.idle"), "0") }
+        print!("other scheduler, nothing done:            "); play();
+        for p in &mut apps { let _ = p.kill(); let _ = p.wait(); }
+        apps.clear();
+        print!("other scheduler, game alone:              "); play();
+        let _ = other.kill(); let _ = other.wait();
+    }
     for p in &mut apps { let _ = p.kill(); let _ = p.wait(); }
 }

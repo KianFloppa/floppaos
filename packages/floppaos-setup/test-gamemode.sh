@@ -46,6 +46,7 @@ is "game: its video memory is protected" "$(low)" "$card 8573157376"
 is "game: the processor has 91 degrees, all fans that turn go up" "$(fans)" "255 1 255 1 93 "
 is "game: processor time" "$(cat "$C$S/cpu.weight")" 300
 is "game: browser and background step back, voice does not" "$(idle)" "1 0 1"
+is "a weekly job waits while the game runs" "$(timeout 1 "$T/gm" wait; echo $?)" 124
 is "game: memory is left alone" "$(mem)" "0 0 0 always"
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
@@ -53,6 +54,7 @@ sleep 6.5
 python3 -c "import json,sys; d=json.loads(sys.argv[1])['last']; assert (d['gpu'],d['gpu_hot'],d['cpu_hot'])==(61,68,91),d" "$("$T/gm" status)"; echo "ok load and heat during the game"
 rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd") $(cat "$C$S/cpu.weight")" "1 frequency $card 0 1 100"
+is "a weekly job starts after the game" "$(timeout 1 "$T/gm" wait; echo $?)" 0
 is "game over: nobody steps back any more" "$(idle)" "0 0 0"; is "game over: memory as before" "$(mem)" "20 15000 1 madvise"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"
 is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 "$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6
