@@ -81,10 +81,11 @@ WallpaperItem {
         }
         const percent = v => Math.round(v) + " %", degrees = v => Math.round(v) + " °C", gb = v => (v / 1073741824).toFixed(1) + " GB"
         const colors = { "CPU": "#ff9a2e", "GPU": "#ff5d6c", "RAM": "#5aa9ff", "VRAM": "#b58cff", "CPU temp": "#ffc24a", "GPU temp": "#ff8a5c", "Down": "#3ee58f", "Up": "#4fd8ff",
-            "CPU clock": "#ffb56b", "GPU clock": "#ff8f9a", "GPU power": "#ffd84a", "Disk": "#9ad0ff" }
+            "CPU clock": "#ffb56b", "GPU clock": "#ff8f9a", "GPU power": "#ffd84a", "Disk": "#9ad0ff", "FPS": "#f4f4f5" }
         const light = 0.25 + cfg.Brightness / 100 * 0.75, tint = c => { const k = Qt.color(c); return Qt.rgba(k.r * light, k.g * light, k.b * light, 1) }
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
+        if (users && users.fps !== undefined && playing && playing.game) add(cfg.ShowFps, { ready: true, value: users.fps }, "FPS", v => String(Math.round(v)), v => v / 240)
         add(cfg.ShowCpu, cpu, "CPU", percent, v => v / 100)
         add(cfg.ShowGpu, gpu, "GPU", percent, v => v / 100)
         add(cfg.ShowRam, ram, "RAM", gb, v => ramAll.ready ? v / Number(ramAll.value) : 0)
@@ -112,7 +113,7 @@ WallpaperItem {
     property var users: null
     Plasma5Support.DataSource {
         engine: "executable"
-        readonly property string letters: Who.ask(root.cfg)
+        readonly property string letters: Who.ask(root.cfg, root.cfg.ShowGame && !!root.playing && root.playing.game !== "")
         connectedSources: letters && root.running ? ["/usr/lib/floppaos/usage " + letters] : []
         interval: 3000
         onNewData: (source, data) => root.users = Who.read(data.stdout)

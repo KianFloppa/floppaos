@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.31 (2026-12-27)
+
+- Living desktop: FPS while a game runs. The kernel reports every picture that went to a screen (`drm_vblank_event_delivered`), a program of thirteen lines in it counts them (`usage.rs`, Frames); the desktop asks every three seconds. The game is not touched, nothing is drawn in it. It counts pictures that were shown, so never more than the screen's Hz. Off: System Settings, Living desktop, FPS.
+- FINALS-DATA: the new logo also in the taskbar and the menu. A new logo gets a new file name now, because desktops keep the picture they loaded for a name.
+- Floppa Studio 0.8.4: a source that shows only the game, no permission questions, own icon for native sources.
+
 ## 0.6.30 (2026-12-27)
 
 - Wi-Fi & Internet: every access point shows which Wi-Fi it can do (4 to 7). The switch for the search is turned around: "Don't interrupt my game with searches", on by default on PCs.

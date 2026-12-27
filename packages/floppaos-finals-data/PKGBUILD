@@ -2,7 +2,7 @@
 # checksum the app's own update file names); after that the app keeps itself up to date (lib run-app).
 pkgname=floppaos-finals-data
 pkgver=0
-pkgrel=2
+pkgrel=3
 pkgdesc="FINALS-DATA: THE FINALS ranks and leaderboards"
 arch=('x86_64')
 license=('MIT')
@@ -30,6 +30,7 @@ prepare() {
 package() {
   install -Dm755 "${srcdir}/FinalsData-linux-x86_64" "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64"
   sha256sum "${srcdir}/FinalsData-linux-x86_64" | cut -d' ' -f1 > "${pkgdir}/usr/lib/floppaos/apps/FinalsData-linux-x86_64.sha256"
-  install -Dm644 "${startdir}/floppaos-finals-data.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppaos-finals-data.png"
+  # a new logo gets a new name: the taskbar keeps the picture it once loaded for a name until the next login
+  install -Dm644 "${startdir}/floppaos-finals-data-2.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppaos-finals-data-2.png"
   install -Dm644 "${startdir}/floppaos-finals-data.desktop" "${pkgdir}/usr/share/applications/floppaos-finals-data.desktop"
 }

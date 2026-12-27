@@ -30,6 +30,7 @@ ColumnLayout {
     property alias cfg_WhoThree: three.checked
     property alias cfg_ShowGame: gameBox.checked
     property alias cfg_ShowPing: ping.checked
+    property alias cfg_ShowFps: fps.checked
     property alias cfg_Colorful: colorful.checked
     property alias cfg_Center: centered.checked
     property alias cfg_Move: move.checked
@@ -45,11 +46,11 @@ ColumnLayout {
     readonly property var apps: ({ "CPU": [["THE FINALS", "31 %"], ["Floppa Studio", "4 %"], ["Discord", "2 %"]], "GPU": [["THE FINALS", "88 %"], ["Desktop", "2 %"], ["Discord", "1 %"]],
         "RAM": [["THE FINALS", "7.9 GB"], ["Floppa Browser", "1.2 GB"], ["Discord", "0.6 GB"]], "VRAM": [["THE FINALS", "4.4 GB"], ["Desktop", "0.3 GB"], ["Discord", "0.1 GB"]],
         "Down": [["Steam", "3.1 MB/s"], ["Discord", "12 KB/s"], ["", ""]], "Up": [["Floppa Studio", "220 KB/s"], ["Discord", "11 KB/s"], ["", ""]], "Disk": [["Steam", "9.8 MB/s"], ["THE FINALS", "2.1 MB/s"], ["", ""]] })
-    readonly property var example: [[cpu, "CPU", "37 %", 0.37, "", "#ff9a2e"], [gpu, "GPU", "91 %", 0.91, "", "#ff5d6c"], [ram, "RAM", "12.6 GB", 0.4, "", "#5aa9ff"], [vram, "VRAM", "5.1 GB", 0.32, "", "#b58cff"],
+    readonly property var example: [[fps, "FPS", "165", 0.69, "", "#f4f4f5"], [cpu, "CPU", "37 %", 0.37, "", "#ff9a2e"], [gpu, "GPU", "91 %", 0.91, "", "#ff5d6c"], [ram, "RAM", "12.6 GB", 0.4, "", "#5aa9ff"], [vram, "VRAM", "5.1 GB", 0.32, "", "#b58cff"],
         [cpuTemp, "CPU temp", "68 °C", 0.6, "", "#ffc24a"], [gpuTemp, "GPU temp", "57 °C", 0.46, "", "#ff8a5c"], [clock, "CPU clock", "5.21 GHz", 0.86, "", "#ffb56b"], [clock, "GPU clock", "3.29 GHz", 0.94, "", "#ff8f9a"],
         [power, "GPU power", "181 W", 0.52, "", "#ffd84a"], [ping, "Ping", "14 ms", 0.14, "", "#3ddc84"], [ping, "Packet loss", "0.0 %", 0, "", "#3ddc84"], [net, "Down", "3.2 MB/s", 0.13, "down", "#3ee58f"],
         [net, "Up", "240 KB/s", 0.05, "up", "#4fd8ff"], [disk, "Disk", "12.0 MB/s", 0.02, "", "#9ad0ff"]]
-        .filter(n => n[0].checked && (n[0] !== ping || gameBox.checked))
+        .filter(n => n[0].checked && (n[0] !== ping && n[0] !== fps || gameBox.checked))
         .map(n => ({ label: n[1], text: n[2], part: n[3], arrow: n[4], busy: true, color: colorful.checked ? n[5] : undefined, who: who.checked && apps[n[1]] ? apps[n[1]].slice(0, three.checked ? 3 : 1) : [] }))
 
     component Words: QQC2.Label { color: root.ink; textFormat: Text.PlainText }
@@ -283,6 +284,7 @@ ColumnLayout {
             Tile { id: disk; text: "Disk"; say: "Reading and writing" }
             Tile { id: gameBox; text: "Game Mode"; say: "And the network, in games" }
             Tile { id: ping; text: "Ping"; say: "And packet loss, in games"; enabled: gameBox.checked }
+            Tile { id: fps; text: "FPS"; say: "Pictures on the screen, in games"; enabled: gameBox.checked }
             Tile { id: who; text: "Which app"; say: "Uses the most of each" }
             Tile { id: three; text: "Top 3 apps"; say: "Instead of only one"; enabled: who.checked }
         }

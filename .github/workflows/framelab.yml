@@ -1,0 +1,15 @@
+# The counter for pictures per second, with a pretend graphics card (tools/framelab/lab.sh), about a minute.
+name: framelab
+on:
+  push:
+    paths: ['packages/floppaos-setup/usage.rs', 'packages/floppaos-setup/floppaos-usage.service', 'tools/framelab/**', '.github/workflows/framelab.yml']
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: "framelab-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash tools/framelab/lab.sh

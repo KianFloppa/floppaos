@@ -1,7 +1,8 @@
 // Which app uses the most of the PC, for the living desktop: processor, graphics card, memory, graphics memory, internet, disk.
 //   usage serve     answers on /run/floppaos-usage.sock (floppaos-usage.socket starts it when somebody asks) and ends by itself after
 //                   half a minute without a question, so it costs nothing while nobody wants to know
-//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card. One line of JSON:
+//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card,
+//                   f pictures per second on the screen while a game runs. One line of JSON:
 //                   {"cpu":[["THE FINALS",31.2],...],"down":[["Steam",3100000],...]}, the three biggest of each
 //
 // An app is everything that was started with it: KDE puts each app into a control group of its own. A Steam game sits in Steam's group,
@@ -115,6 +116,62 @@ impl Net {
             if Net::bpf(1, &mut [map, 0, k[0], k[1], v[0], v[1], 0, 0]).is_some() { out.insert(key, value); }
         }
         out
+    }
+}
+
+// ---------------------------------------------------------------- pictures per second
+
+/// The kernel says for each picture that went to a screen: this one is out (its event drm_vblank_event_delivered, the same for AMD,
+/// Intel and NVIDIA). A program of thirteen lines counts them for each screen. The game itself is not touched and doesn't notice; what is
+/// counted are pictures that were shown, so never more than the screen can show
+struct Frames { map: OwnedFd, _link: OwnedFd, before: [u64; Frames::SCREENS], at: Instant, last: f64 }
+impl Frames {
+    const SCREENS: usize = 8;
+    /// screen = argument 1; if (argument 0 && screen < 8) shown[screen] += 1
+    fn code(map: c_int) -> Vec<u64> {
+        let op = |code: u8, dst: u8, src: u8, off: i16, imm: i32| u64::from(code) | u64::from(dst | src << 4) << 8 | u64::from(off as u16) << 16 | u64::from(imm as u32) << 32;
+        vec![
+            op(0x79, 2, 1, 0, 0),              //  0 r2 = the program that shows it
+            op(0x15, 2, 0, 10, 0),             //  1 if r2 == 0 goto 12: only the kernel's own text console
+            op(0x79, 1, 1, 8, 0),              //  2 r1 = the screen's number
+            op(0x63, 10, 1, -4, 0),            //  3 key = r1
+            op(0xbf, 2, 10, 0, 0),             //  4 r2 = &key
+            op(0x07, 2, 0, 0, -4),             //  5
+            op(0x18, 1, 1, 0, map), 0,         //  6 r1 = map
+            op(0x85, 0, 0, 0, 1),              //  8 r0 = lookup(map, &key)
+            op(0x15, 0, 0, 2, 0),              //  9 if r0 == 0 goto 12
+            op(0xb7, 1, 0, 0, 1),              // 10 r1 = 1
+            op(0xdb, 0, 1, 0, 0),              // 11 *r0 += r1, safe with several processors
+            op(0xb7, 0, 0, 0, 0),              // 12 r0 = 0
+            op(0x95, 0, 0, 0, 0),              // 13
+        ]
+    }
+    fn start() -> Option<Frames> {
+        // an array: 4 bytes key, 8 bytes value
+        let map = Net::fd(0, &mut [2, 4, 8, Frames::SCREENS as u32, 0])?;
+        let two = |p: u64| [p as u32, (p >> 32) as u32];
+        let code = Frames::code(map.as_raw_fd());
+        let (at, license, name) = (two(code.as_ptr() as u64), two(c"GPL".as_ptr() as u64), two(c"drm_vblank_event_delivered".as_ptr() as u64));
+        // type 17: a raw event of the kernel
+        let program = Net::fd(5, &mut [17, code.len() as u32, at[0], at[1], license[0], license[1], 0, 0, 0, 0, 0, 0])?;
+        let link = Net::fd(17, &mut [name[0], name[1], program.as_raw_fd() as u32, 0])?;
+        Some(Frames { map, _link: link, before: [0; Frames::SCREENS], at: Instant::now(), last: 0.0 })
+    }
+    /// The busiest screen since the last question: that is where the game is
+    fn look(&mut self) -> f64 {
+        let secs = self.at.elapsed().as_secs_f64();
+        if secs < 0.3 { return self.last } // a second desktop asks right after the first
+        let mut now = self.before;
+        for (screen, value) in now.iter_mut().enumerate() {
+            let key = screen as u32;
+            let (k, v) = (&raw const key as u64, value as *mut u64 as u64);
+            Net::bpf(1, &mut [self.map.as_raw_fd() as u32, 0, k as u32, (k >> 32) as u32, v as u32, (v >> 32) as u32, 0, 0]);
+        }
+        self.at = Instant::now();
+        let most = now.iter().zip(self.before).map(|(n, b)| n.saturating_sub(b)).max().unwrap_or(0);
+        self.before = now;
+        self.last = most as f64 / secs;
+        self.last
     }
 }
 
@@ -251,6 +308,8 @@ struct State {
     nvidia: Option<Nvidia>,
     nvidia_tried: bool,
     before: HashMap<Key, u64>,
+    frames: Option<Frames>,
+    frames_tried: bool,
     at: Option<Instant>,
     asked: String,
     answer: String,
@@ -371,7 +430,7 @@ impl State {
     fn ask(&mut self, what: &str) -> String {
         if self.at.is_some_and(|t| t.elapsed() < FRESH) && self.asked == what { return self.answer.clone() }
         // the first question: nothing to compare with yet, so the second look comes a moment later
-        if self.at.is_none() && what != "w" {
+        if self.at.is_none() && !what.chars().all(|c| "wf".contains(c)) {
             self.round(what);
             std::thread::sleep(Duration::from_millis(700));
         }
@@ -386,12 +445,22 @@ impl State {
         self.rounds = self.rounds.wrapping_add(1);
         if what.chars().any(|c| "gvw".contains(c)) && !std::mem::replace(&mut self.nvidia_tried, true) { self.nvidia = Nvidia::start() }
         let watts = if want('w') { self.nvidia.as_ref().and_then(Nvidia::watts).or_else(|| watts("/sys/class/drm")).map(|w| format!("\"watts\":{w}")) } else { None };
-        if what == "w" { return format!("{{{}}}\n", watts.unwrap_or_default()) }
+        let mut out: Vec<String> = watts.into_iter().collect();
+        if want('f') {
+            if !std::mem::replace(&mut self.frames_tried, true) {
+                self.frames = Frames::start();
+                if self.frames.is_none() { eprintln!("the kernel doesn't count pictures: {}", std::io::Error::last_os_error()) }
+                std::thread::sleep(Duration::from_millis(400)); // the first question gets an answer too
+            }
+            if let Some(f) = &mut self.frames { out.push(format!("\"fps\":{:.0}", f.look())) }
+        } else if self.frames.as_ref().is_some_and(|f| f.at.elapsed().as_secs() > 10) {
+            (self.frames, self.frames_tried) = (None, false); // nobody plays any more: the kernel stops counting
+        }
+        if what.chars().all(|c| "wf".contains(c)) { return format!("{{{}}}\n", out.join(",")) }
         let used = self.look(want('d'), want('r'));
         let game = self.game();
         let title = if game.is_empty() { String::new() } else { game_name(&read("/run/floppaos-gamemode/status").unwrap_or_default()).unwrap_or("The game".into()) };
         let app = |s: &State, pid: u32| if game.contains(&pid) { title.clone() } else { s.known.get(&pid).map_or(String::new(), |p| p.app.clone()) };
-        let mut out: Vec<String> = watts.into_iter().collect();
         let sum = |f: &dyn Fn(&Used) -> f64| { let mut m = Sum::new(); for u in &used { *m.entry(app(self, u.pid)).or_default() += f(u) } m };
         if want('c') {
             let cores = std::thread::available_parallelism().map_or(1.0, |n| n.get() as f64);
@@ -493,7 +562,7 @@ fn serve() {
         let mut b = [0u8; 16];
         let n = s.read(&mut b).unwrap_or(0);
         // only the known letters, each once, always in the same order
-        let what: String = "cgrvndw".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
+        let what: String = "cgrvndwf".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
         if !what.is_empty() { let _ = s.write_all(state.ask(&what).as_bytes()); }
     }
 }
@@ -509,7 +578,7 @@ fn main() {
             }
             print!("{}", if t.ends_with('\n') { &t } else { "{}\n" });
         }
-        None => println!("usage serve | usage cgrvndw"),
+        None => println!("usage serve | usage cgrvndwf"),
     }
 }
 

@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.31
+Living desktop: shows your FPS while you play, counted outside the game
+FINALS-DATA: the new logo is in the taskbar too
+Floppa Studio: can show only the game, never asks for permission again, native sources have their own icon
 0.6.30
 Wi-Fi & Internet: shows which Wi-Fi your router and your repeater can do, and the switch says what it does for your game
 Wi-Fi & Internet: names and addresses are hidden until you ask for them, and tests of router and repeater stand side by side
