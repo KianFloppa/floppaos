@@ -82,6 +82,58 @@ ColumnLayout {
             }
         }
     }
+    // Something doesn't work: what it is, then the whole text that would be sent, and only then it goes
+    Tile {
+        id: report
+        property string step: ""            // "", "shown", "sending"
+        implicitHeight: form.implicitHeight + page.unit * 2
+        ColumnLayout {
+            id: form
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.unit }
+            spacing: page.unit * 0.6
+            QQC2.Label { text: "Something doesn't work?"; color: page.ink; font.pixelSize: page.unit * 1.25; font.weight: Font.DemiBold }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: page.service.sent !== "" ? page.good : page.dim
+                text: page.service.sent !== "" ? "Sent. Its number: " + page.service.sent + ". Tell it to whoever helps you."
+                    : report.step === "" ? "Write what happens. FloppaOS adds what is needed to find it: graphics card and driver, error messages, versions, drives and screens."
+                    : "This is everything that gets sent. Your name, networks, addresses and files are not in it. It is deleted after 30 days."
+            }
+            QQC2.TextArea {
+                id: what
+                visible: report.step === "" && page.service.sent === ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: page.unit * 4.5
+                placeholderText: "For example: Steam starts, but the game stays black"
+                wrapMode: TextEdit.Wrap
+                textFormat: TextEdit.PlainText
+            }
+            Rectangle {
+                visible: report.step !== "" && page.service.sent === ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: page.unit * 15
+                radius: 8
+                color: Qt.alpha(page.ink, 0.05)
+                clip: true
+                Flickable {
+                    anchors { fill: parent; margins: page.unit * 0.6 }
+                    contentHeight: all.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+                    Text { id: all; width: parent.width - page.unit; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; font.family: "monospace"; font.pixelSize: page.unit * 0.68; color: page.dim; text: page.service.report || "Collecting, this takes a few seconds" }
+                }
+            }
+            QQC2.Label { visible: page.service.unsent !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.bad; text: page.service.unsent }
+            RowLayout {
+                spacing: page.unit * 0.6
+                QQC2.Button { visible: report.step === "" && page.service.sent === ""; enabled: what.text.trim() !== ""; text: "Next: see what gets sent"; onClicked: { report.step = "shown"; page.service.problem(what.text, "") } }
+                QQC2.Button { visible: report.step !== "" && page.service.sent === ""; enabled: page.service.report !== "" && report.step !== "sending"; text: report.step === "sending" ? "Sending" : "Send"; highlighted: true; onClicked: { report.step = "sending"; page.service.problem("", page.service.report) } }
+                QQC2.Button { visible: report.step !== "" && page.service.sent === ""; text: "Back"; onClicked: report.step = "" }
+            }
+        }
+        Connections { target: page.service; function onChanged() { if (page.service.unsent !== "" && report.step === "sending") report.step = "shown" } }
+    }
     Facts { list: page.service.parts; big: 1.15 }
     Facts {
         visible: page.service.drives.length > 0

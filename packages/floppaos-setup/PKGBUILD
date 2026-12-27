@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.63
+pkgver=3.64
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -10,9 +10,8 @@ install=floppaos-setup.install
 license=('GPL-3.0-or-later')
 depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub' 'ntsync-autoload'
-         'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata')   # ntsync: Proton uses it by itself when the kernel part is loaded
+         'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata' 'pciutils' 'switcheroo-control')   # ntsync: Proton uses it by itself when the kernel part is loaded
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
-            'pciutils: PC check: graphics and network chips'
             'libnotify: the short "setting up" notification at the first login (notify-send)'
             'konsole: the optional Wine install runs in a terminal window')
 
@@ -138,8 +137,12 @@ CFG
   install -Dm644 "${startdir}/floppaos-nvidia.conf" "${pkgdir}/etc/modprobe.d/floppaos-nvidia.conf"
   install -Dm644 "${startdir}/floppaos-nvidia.service" "${pkgdir}/usr/lib/systemd/system/floppaos-nvidia.service"
   ln -s ../floppaos-nvidia.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-nvidia.service"
+  install -Dm644 "${startdir}/floppaos-second-card.service" "${pkgdir}/usr/lib/systemd/system/floppaos-second-card.service"
+  ln -s ../floppaos-second-card.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-second-card.service"
   install -Dm755 "${startdir}/app-keyring" "${pkgdir}/usr/lib/floppaos/app-keyring"
   install -Dm755 "${startdir}/report" "${pkgdir}/usr/lib/floppaos/report"
+  ln -s ../lib/floppaos/report "${pkgdir}/usr/bin/floppaos-report"   # in a terminal, also without a desktop
+  install -Dm644 "${startdir}/floppaos-report.desktop" "${pkgdir}/usr/share/applications/floppaos-report.desktop"
   install -Dm755 "${startdir}/run-app" "${pkgdir}/usr/lib/floppaos/run-app"
   install -Dm755 "${startdir}/install-default-apps" "${pkgdir}/usr/lib/floppaos/install-default-apps"
   install -Dm644 "${startdir}/default-apps" "${pkgdir}/usr/share/floppaos/default-apps"

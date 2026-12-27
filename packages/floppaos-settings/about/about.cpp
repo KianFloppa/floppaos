@@ -25,6 +25,10 @@ class About : public KQuickConfigModule
     // [[name, good | bad | unknown, what]]
     Q_PROPERTY(QVariantList drives READ drives NOTIFY changed)
     Q_PROPERTY(QVariantList software READ software NOTIFY changed)
+    // a report about a problem: its whole text, then its number or why it could not be sent
+    Q_PROPERTY(QString report MEMBER m_report NOTIFY changed)
+    Q_PROPERTY(QString sent MEMBER m_sent NOTIFY changed)
+    Q_PROPERTY(QString unsent MEMBER m_unsent NOTIFY changed)
 
 public:
     About(QObject *parent, const KPluginMetaData &data)
@@ -109,6 +113,30 @@ public:
         return {row("Kernel", QSysInfo::kernelVersion(), QString()), row("Desktop", QStringLiteral("Plasma ") + m_desktop, QString()), row("Qt", QString::fromLatin1(qVersion()), QString()),
                 row("Display system", QGuiApplication::platformName().startsWith(QLatin1String("wayland")) ? QStringLiteral("Wayland") : QStringLiteral("X11"), QString())};
     }
+    // "" for shown: collects the text. Otherwise exactly this text is sent. Only ever called by a button.
+    Q_INVOKABLE void problem(const QString &what, const QString &shown = {})
+    {
+        auto p = new QProcess(this);
+        connect(p, &QProcess::finished, this, [this, p] {
+            const QJsonObject now = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+            if (now.contains(QLatin1String("report"))) {
+                m_report = now.value(QLatin1String("report")).toString();
+            }
+            m_sent = now.value(QLatin1String("sent")).toString();
+            m_unsent = now.isEmpty() ? QStringLiteral("The report could not be made") : now.value(QLatin1String("unsent")).toString();
+            p->deleteLater();
+            Q_EMIT changed();
+        });
+        m_unsent.clear();
+        if (shown.isEmpty()) {
+            m_report.clear();
+            m_sent.clear();
+        }
+        Q_EMIT changed();
+        p->start(QStringLiteral("/usr/lib/floppaos/report"), {shown.isEmpty() ? QStringLiteral("problem") : QStringLiteral("--send")});
+        p->write((shown.isEmpty() ? what : shown).toUtf8());
+        p->closeWriteChannel();
+    }
     Q_INVOKABLE void copy() const
     {
         QString t = QStringLiteral("FloppaOS ") + version() + QLatin1Char('\n');
@@ -139,7 +167,7 @@ private:
     QVariantList m_health;
     QProcess m_drives, m_vulkan, m_plasma;
     QStringList m_cards;
-    QString m_driver, m_desktop;
+    QString m_driver, m_desktop, m_report, m_sent, m_unsent;
 };
 
 K_PLUGIN_CLASS_WITH_JSON(About, "kcm_floppaos_about.json")

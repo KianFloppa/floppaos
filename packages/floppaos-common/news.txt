@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.38
+Something doesn't work? About this PC has a box for it now: write what happens, look at what gets sent, send it
+Laptops with an extra NVIDIA card: Steam, its games and Epic Games run on the NVIDIA card
 0.6.37
 Apps that have already updated themselves are no longer offered here again: Floppa Studio, FINALS-DATA, StreamChat, FloppaChat and Launcher
 FINALS-DATA: its keys work everywhere, and the app over the game always fits on the screen

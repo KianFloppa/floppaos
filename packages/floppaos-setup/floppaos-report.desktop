@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Report a problem
+Comment=Tell FloppaOS what does not work. You see everything before it is sent
+Exec=systemsettings kcm_floppaos_about
+Icon=tools-report-bug
+Terminal=false
+Categories=System;
+Keywords=bug;error;broken;help;support;crash;Fehler;Problem;Hilfe;

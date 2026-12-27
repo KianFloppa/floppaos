@@ -40,4 +40,11 @@ is "from the USB stick, no restart needed" "$(from; sed "s|$T||" "$T/calls"; cat
 installed 2882"
 rm "$k/extramodules/nvidia.ko.zst" "$T/r/var/lib/floppaos/nvidia"; is "a driver for another kernel is not called installed" "$(from; ls "$T/r/var/lib/floppaos")" 1
 new; dev 0 0x1002 0x7590 0x030000; mkdir "$T/r/f"; touch "$T/r/f/a.pkg.tar.zst"; is "from the stick with an AMD card: nothing" "$(from; cat "$T/calls" 2>/dev/null)" 0
+second() { FLOPPAOS_ROOT="$T/r" sh ./nvidia-driver --second && echo yes || echo no; }
+boots() { echo "$2" >"$T/r/sys/bus/pci/devices/$1/boot_vga"; }
+new; dev 0 0x1002 0x164e 0x030000; boots 0 1; dev 1 0x10de 0x2820 0x030200; is "laptop: games go to the NVIDIA card" "$(second)" yes
+new; dev 0 0x10de 0x28e0 0x030000; boots 0 0; dev 1 0x1002 0x15bf 0x030000; boots 1 1; is "laptop, both can show a picture" "$(second)" yes
+new; dev 0 0x10de 0x2882 0x030000; boots 0 1; dev 1 0x1002 0x164e 0x030000; boots 1 0; is "desktop PC, the monitor is on the NVIDIA card: nothing to do" "$(second)" no
+new; dev 0 0x1002 0x7590 0x030000; boots 0 1; dev 1 0x1002 0x164e 0x038000; is "AMD only: nothing to do" "$(second)" no
+new; dev 0 0x10de 0x2882 0x030000; boots 0 1; is "one card: nothing to do" "$(second)" no
 exit $bad

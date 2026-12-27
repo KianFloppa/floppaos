@@ -1,0 +1,12 @@
+# Laptops with a second, NVIDIA card: KDE asks switcheroo-control for it and starts Steam and other games on it
+# (PrefersNonDefaultGPU in their start files). Everybody else never runs it.
+[Unit]
+Description=Games on the second graphics card
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/lib/floppaos/nvidia-driver --second
+ExecStart=/usr/bin/systemctl --no-block start switcheroo-control.service
+
+[Install]
+WantedBy=multi-user.target

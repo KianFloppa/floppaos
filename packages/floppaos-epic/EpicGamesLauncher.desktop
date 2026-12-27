@@ -10,3 +10,4 @@ Terminal=false
 Categories=Game;
 StartupWMClass=EpicGamesLauncher
 MimeType=x-scheme-handler/com.epicgames.launcher;
+PrefersNonDefaultGPU=true

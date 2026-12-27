@@ -1,13 +1,13 @@
 // POST https://floppaos.pages.dev/report: a problem report that someone sent with the button in FloppaOS Dual Boot or on a
 // page of System Settings in FloppaOS (packages/floppaos-setup/report).
 //
-// Plain text, at most 8 KB. Goes to the private folder reports/ of the R2 bucket (functions/download/ never serves it), is
+// Plain text, at most 64 KB. Goes to the private folder reports/ of the R2 bucket (functions/download/ never serves it), is
 // deleted after 30 days by the bucket's own rule, and is stored without the sender's IP address. The answer is a short
 // number the sender can tell us. At most 200 a day, so nobody can fill the bucket.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-const MAX = 8192;
+const MAX = 65536;
 const PER_DAY = 200;
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32, none that look alike
 

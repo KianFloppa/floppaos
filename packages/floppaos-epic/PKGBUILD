@@ -2,7 +2,7 @@
 # itself may not be passed on, so epic-games fetches it from Epic at the first start and renews it from there.
 pkgname=floppaos-epic
 pkgver=1.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Epic Games Launcher, fetched from Epic at the first start"
 arch=('any')
 url="https://launcher.epicgames.com/"

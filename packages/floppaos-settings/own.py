@@ -31,12 +31,12 @@ swap("SettingsBase.cpp",
      ("    m_actionCollection->addAction(QStringLiteral(\"help_report_bug\"), m_helpMenu->action(KHelpMenu::menuReportBug));\n"
       "    m_actionCollection->addAction(QStringLiteral(\"help_contents\"), m_helpMenu->action(KHelpMenu::menuHelpContents));\n",
       "    auto problem = m_actionCollection->addAction(QStringLiteral(\"floppaos_problem\"), this, [] {\n"
-      "        QDesktopServices::openUrl(QUrl(QStringLiteral(\"https://github.com/KianFloppa/floppaos/issues\")));\n    });\n"
+      "        QProcess::startDetached(QStringLiteral(\"systemsettings\"), {QStringLiteral(\"kcm_floppaos_about\")});\n    });\n"
       "    problem->setText(QStringLiteral(\"Report a Problem\"));\n    problem->setIcon(QIcon::fromTheme(QStringLiteral(\"tools-report-bug\")));\n"),
      ("    m_actionCollection->addAction(QStringLiteral(\"help_about_kde\"), m_helpMenu->action(KHelpMenu::menuAboutKDE));\n", ""),
      ("setWindowIcon(QIcon::fromTheme(QStringLiteral(\"preferences-system\")));", "setWindowIcon(QIcon::fromTheme(QStringLiteral(\"floppaos-settings\")));"),
      ("metaData.pluginId() == QStringLiteral(\"kcm_landingpage\")", "metaData.pluginId() == QStringLiteral(\"kcm_floppaos_home\")"),
-     ("#include <KHelpMenu>\n", "#include <KHelpMenu>\n#include <QDesktopServices>\n"))
+     ("#include <KHelpMenu>\n", "#include <KHelpMenu>\n#include <QProcess>\n"))
 swap("SidebarMode.cpp",
      ("                                 QStringLiteral(\"report_bug_in_current_module\"),\n                                 QStringLiteral(\"help_report_bug\"),\n"
       "                                 QStringLiteral(\"help_contents\"),\n                                 QStringLiteral(\"help_about_app\"),\n"

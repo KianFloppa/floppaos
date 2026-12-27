@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.38 (2026-12-27)
+
+- Report a problem: a box in About this PC (also in the start menu and in the menu of System Settings). It adds what is needed to find a problem: graphics cards with their drivers and screens, kernel messages about the graphics card, errors since the start and how the start before ended, services and programs that crashed, versions, drives, Game Mode and the last updates. The whole text is shown first and only a click sends it. User, PC and Wi-Fi names, addresses and serial numbers are taken out on the PC. `floppaos-report` does the same in a terminal, also when the desktop doesn't start.
+- The reports from the pages Update, Apps, Graphics card, More space and Numbers hold all of that too.
+- Laptops with two graphics cards (the one in the processor and an NVIDIA card): Steam, its games and Epic Games start on the NVIDIA card. Before, some games ran on the slow one. Tested with pretend cards, not on a real laptop yet.
+
 ## 0.6.37 (2026-12-27)
 
 - Update FloppaOS: FINALS-DATA, Floppa StreamChat, FloppaChat and Floppa Launcher are no longer offered when the app has already updated itself. An older package also can't put an older version back.
