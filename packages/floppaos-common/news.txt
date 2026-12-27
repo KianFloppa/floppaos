@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.30
+Wi-Fi & Internet: shows which Wi-Fi your router and your repeater can do, and the switch says what it does for your game
+Wi-Fi & Internet: names and addresses are hidden until you ask for them, and tests of router and repeater stand side by side
+Buttons in System Settings no longer cut off their last letters
 0.6.29
 New page Wi-Fi & Internet: signal, your chip, which access point, and a 12 second test that finds the problem
 Linux no longer searches for other networks while you are connected: no more lag from that. A switch brings it back

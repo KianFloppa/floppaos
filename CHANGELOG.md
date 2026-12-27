@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.30 (2026-12-27)
+
+- Wi-Fi & Internet: every access point shows which Wi-Fi it can do (4 to 7). The switch for the search is turned around: "Don't interrupt my game with searches", on by default on PCs.
+- Wi-Fi & Internet: the name of the network, addresses and the networks around are hidden until "Show names and addresses" is pressed. A test belongs to its access point; with two or more tested, the page compares them and names the best.
+- System Settings: buttons are a hair wider than their words. Before, some ended in dots ("Search aga...").
+
 ## 0.6.29 (2026-12-27)
 
 - System Settings: our own page Wi-Fi & Internet (`packages/floppaos-settings/internet`, program `internet.rs`). Signal, band, Wi-Fi generation, the name of the chip, its driver and software (and whether that version has a known problem), router or repeater, networks and passwords, and a test of 12 seconds that says whether the Wi-Fi or the line behind the router is the problem. KDE's page is a button there (VPN and special settings), the proxy too.

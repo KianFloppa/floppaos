@@ -62,7 +62,7 @@ ColumnLayout {
                     QQC2.AbstractButton {
                         id: one
                         required property var modelData
-                        width: Math.min(implicitWidth, now.width)
+                        width: Math.min(Math.ceil(implicitWidth) + 2, now.width)
                         padding: page.unit * 0.5
                         leftPadding: page.unit * 0.8; rightPadding: leftPadding
                         text: modelData.name

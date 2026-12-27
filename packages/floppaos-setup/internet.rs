@@ -217,18 +217,31 @@ fn points(look: bool) -> Vec<Point> {
     nmcli(&["-f", "IN-USE,BSSID,FREQ,SIGNAL,SECURITY,SSID", "device", "wifi", "list", "--rescan", if look { "yes" } else { "no" }]).into_iter().filter(|f| f.len() == 6 && !f[5].is_empty())
         .map(|f| Point { now: f[0] == "*", bssid: f[1].to_uppercase(), mhz: f[2].split(' ').next().and_then(|n| n.parse().ok()).unwrap_or(0), signal: f[3].parse().unwrap_or(0), safe: f[4].clone(), ssid: f[5].clone() }).collect()
 }
+/// Which Wi-Fi each access point can do, from what the last search heard
+fn generations(t: &str) -> BTreeMap<String, u8> {
+    let (mut all, mut now) = (BTreeMap::new(), String::new());
+    for l in t.lines() {
+        if let Some(m) = l.strip_prefix("BSS ").and_then(|m| m.get(..17)).filter(|m| mac_ok(m)) { now = m.to_uppercase(); all.insert(now.clone(), 0); continue }
+        let l = l.trim_start();
+        let g = if l.starts_with("EHT capabilities") { 7 } else if l.starts_with("HE capabilities") { 6 } else if l.starts_with("VHT capabilities") { 5 } else if l.starts_with("HT capabilities") { 4 } else { 0 };
+        if let Some(n) = all.get_mut(&now) { *n = g.max(*n) }
+    }
+    all
+}
 fn near() -> String {
     let known = saved();
-    let gate = devices().into_iter().find(|d| d.kind == "wifi" && d.up).and_then(|d| router(&d.name));
+    let dev = devices().into_iter().find(|d| d.kind == "wifi");
+    let gate = dev.as_ref().filter(|d| d.up).and_then(|d| router(&d.name));
     let box_of = |m: &str| or_null(gate.as_ref().map(|g| same_box(g, m)));
     let mut by: BTreeMap<String, Vec<Point>> = BTreeMap::new();
     for p in points(true) { by.entry(p.ssid.clone()).or_default().push(p) }
+    let can = dev.and_then(|d| run("iw", &["dev", &d.name, "scan", "dump"])).map(|t| generations(&t)).unwrap_or_default();
     let mut all: Vec<_> = by.into_iter().collect();
     for (_, v) in &mut all { v.sort_by_key(|p| std::cmp::Reverse(p.signal)) }
     all.sort_by_key(|(_, v)| (std::cmp::Reverse(v.iter().any(|p| p.now)), std::cmp::Reverse(v[0].signal)));
     format!("{{\"near\":{}}}", list(all.iter().map(|(n, v)| format!("{{\"name\":{},\"signal\":{},\"safe\":{},\"company\":{},\"known\":{},\"now\":{},\"points\":{}}}", quoted(n), v[0].signal,
         !v[0].safe.is_empty(), v[0].safe.contains("802.1X"), known.iter().any(|k| k.0 == *n), v.iter().any(|p| p.now),
-        list(v.iter().map(|p| format!("[{},{},{},{},{}]", quoted(&p.bssid), p.signal, quoted(band(p.mhz)), p.now, box_of(&p.bssid))))))))
+        list(v.iter().map(|p| format!("[{},{},{},{},{},{}]", quoted(&p.bssid), p.signal, quoted(band(p.mhz)), p.now, box_of(&p.bssid), can.get(&p.bssid).unwrap_or(&0))))))))
 }
 
 /// what "ping" said: (sent, lost, usual, worst) in ms
@@ -246,12 +259,14 @@ fn verdict(home: (u32, u32, f32, f32), far: (u32, u32, f32, f32)) -> &'static st
     else if bad(far, far.2 + 60.0) { "line" } else { "good" }
 }
 fn test() -> String {
+    // where: the access point, so that the page can compare two of them
+    let at = way_out().and_then(|(d, _)| run("iw", &["dev", &d, "link"])).and_then(|t| air(&t)).map_or(String::new(), |a| a.bssid);
     let go = |to: &str| Command::new("ping").args(["-n", "-i", "0.2", "-c", "60", "-w", "13", "-W", "1", to]).env("LC_ALL", "C").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok();
     let (a, b) = (way_out().filter(|o| !o.1.is_empty()).and_then(|o| go(&o.1)), go("1.1.1.1"));
     let end = |c: Option<std::process::Child>| c.and_then(|c| c.wait_with_output().ok()).map_or((0, 0, 0.0, 0.0), |o| pings(&String::from_utf8_lossy(&o.stdout)));
     let (home, far) = (end(a), end(b));
     let one = |p: (u32, u32, f32, f32)| format!("[{},{},{:.0},{:.0}]", p.0, p.1, p.2, p.3);
-    format!("{{\"test\":{{\"home\":{},\"far\":{},\"where\":\"{}\"}}}}", one(home), one(far), verdict(home, far))
+    format!("{{\"test\":{{\"at\":{},\"home\":{},\"far\":{},\"where\":\"{}\"}}}}", quoted(&at), one(home), one(far), verdict(home, far))
 }
 
 fn with_input(args: &[&str], text: &str) -> bool {
@@ -354,6 +369,11 @@ mod tests {
         assert_eq!(air("Not connected.\n"), None);
         assert_eq!((generation("6.0 MBit/s"), generation("1200.9 MBit/s 80MHz HE-MCS 11 HE-NSS 2 HE-GI 0"), generation("2401.9 MBit/s 160MHz EHT-MCS 11"), generation("72.2 MBit/s MCS 7 short GI")), (0, 6, 7, 4));
         assert_eq!((channel(5180), channel(2412), channel(2484), channel(5955), band(5180), band(2412), band(5955)), (36, 1, 14, 1, "5 GHz", "2.4 GHz", "6 GHz"));
+    }
+    #[test]
+    fn which_wifi() {
+        let g = generations("BSS 2c:91:ab:43:a3:c1(on wlan0) -- associated\n\tfreq: 5180\n\tHT capabilities:\n\t\tHT20\n\tVHT capabilities:\nBSS 50:e6:36:ec:74:27(on wlan0)\n\tHT capabilities:\n\tVHT capabilities:\n\tHE capabilities:\nBSS 50:e6:36:ec:74:28(on wlan0)\n");
+        assert_eq!(g.into_iter().collect::<Vec<_>>(), [("2C:91:AB:43:A3:C1".into(), 5), ("50:E6:36:EC:74:27".into(), 6), ("50:E6:36:EC:74:28".into(), 0)]);
     }
     #[test]
     fn repeater_or_not() {

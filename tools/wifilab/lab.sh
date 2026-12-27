@@ -31,7 +31,8 @@ in_it "echo 'wrong password' | $I --join 'Floppa Home'" | grep -q '"done":false'
 [ "$(in_it 'nmcli -t -f TYPE connection show | grep -c wireless')" = 0 ]; ok $? "and leaves nothing behind"
 in_it "printf '%s\n' 'a \\ b: ü\"9' | $I --join 'Floppa Home'" | grep '"done":true'; ok $? "connects, with an odd password" "$(in_it 'journalctl -u NetworkManager -o cat | tail -15')"
 sleep 3; in_it "$I --facts"; [ "$(f 'd["online"], d["kind"], d["air"]["name"], d["router"], d["search"]')" = "(True, 'wifi', 'Floppa Home', '10.9.0.1', False)" ]; ok $? "knows what is connected"
-in_it "$I --driver"; in_it "$I --test" | tee /dev/stderr | grep -q '"where":"good"'; ok $? "the test: all good"
+in_it "$I --driver"; in_it "$I --test" | tee /dev/stderr | python3 -c "import json,sys; t=json.load(sys.stdin)[\"test\"]; assert t[\"where\"]==\"good\" and t[\"at\"].startswith(\"02:91\"), t"; ok $? "the test: all good"
+in_it "$I --near" | python3 -c "import json,sys; p=json.load(sys.stdin)[\"near\"][0][\"points\"]; print(p); assert all(x[5]==4 for x in p)"; ok $? "knows which Wi-Fi they can do"
 one=$(f 'd["air"]["bssid"]'); [ "$one" = 02:91:AB:41:A3:C1 ] && two=02:91:AB:42:A3:C1 || two=02:91:AB:41:A3:C1
 in_it "$I stay $two"; sleep 3; [ "$(f 'd["air"]["bssid"], d["air"]["stay"]')" = "('$two', '$two')" ]; ok $? "changes over to the other access point" "$(f 'd["air"]')"
 [ "$(f 'd["air"]["between"]')" = "$([ "$two" = 02:91:AB:42:A3:C1 ] && echo True || echo False)" ]; ok $? "knows router from repeater"

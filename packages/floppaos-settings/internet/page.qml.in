@@ -5,7 +5,15 @@
     readonly property bool wifi: !!f.wifi
     readonly property bool cable: f.kind === "ethernet"
     readonly property string busy: f.busy || ""
-    readonly property var test: f.test || null
+    // the newest test at each access point ("": over a cable); an old result never stands under another one
+    property var runs: ({})
+    readonly property string place: cable || !air ? "" : air.bssid
+    readonly property var test: runs[place] || null
+    onPlaceChanged: if (place !== "" && near.length > 0 && !points.some(p => p.now)) service.look("--near")   // one it did not know yet
+    readonly property var last: f.test || null
+    onLastChanged: if (last) { const p = points.find(p => p.id === last.at); runs = Object.assign({}, runs, { [last.at || ""]: Object.assign({ name: p ? p.name : last.at ? "Wi-Fi" : "Cable" }, last) }) }
+    // names and addresses: hidden until somebody wants to see them, so a picture or a stream of this page gives nothing away
+    property bool shown: false
     property bool asked: false          // the test was started here
     property string want: ""            // the network whose password is asked for
     Component.onCompleted: { service.look("--driver"); service.look("--near") }
@@ -25,21 +33,21 @@
     readonly property var near: f.near || []
     readonly property var here: near.find(n => n.now) || null
     // the same network from another box, and at least as strong
-    readonly property var points: here && air ? here.points.map(p => ({ id: p[0], signal: p[1], band: p[2], now: p[0] === air.bssid, name: (p[4] === true ? "Router" : p[4] === false ? "Repeater" : "Access point") + `, ${p[2]}` })) : []
+    readonly property var points: here && air ? here.points.map(p => ({ id: p[0], signal: p[1], band: p[2], now: p[0] === air.bssid, name: (p[4] === true ? "Router" : p[4] === false ? "Repeater" : "Access point") + `, ${p[2]}` + (p[5] ? `, Wi-Fi ${p[5]}` : "") })) : []
 
     readonly property var head: {
         if (!known) return ["Looking", "", dim]
         if (cable) return ["Cable", f.cable ? (f.cable >= 1000 ? f.cable / 1000 + " Gbit/s" : f.cable + " Mbit/s") + ". The steadiest way to play." : "The steadiest way to play.", good]
-        if (air) return [air.name, "Connected over Wi-Fi", good]
+        if (air) return [shown ? air.name : "Your Wi-Fi", "Connected", good]
         if (f.online) return ["Connected", "", good]
         return [f.radio === false ? "Wi-Fi is off" : "Not connected", f.radio === false ? "" : wifi ? "Pick your network below." : "Plug in a cable. No Wi-Fi chip was found.", bad]
     }
     readonly property var tiles: {
-        if (!air || cable) return cable && f.address ? [[f.address, "address of this PC", ink], [f.router, "router", ink]] : []
+        if (!air || cable) return cable && f.address && shown ? [[f.address, "address of this PC", ink], [f.router, "router", ink]] : []
         const s = strength(air.signal), l = []
         l.push([s[0], air.signal ? `signal, ${air.signal} dBm` : "signal", tone[s[1]]])
         l.push([air.band, `channel ${air.channel}` + (air.width ? `, ${air.width} MHz wide` : ""), air.band === "2.4 GHz" ? wait : ink])
-        if (air.generation) l.push([`Wi-Fi ${air.generation}`, f.can > air.generation ? `your chip can do Wi-Fi ${f.can}` : "the best your chip can do", ink])
+        if (air.generation) l.push([`Wi-Fi ${air.generation}`, f.can > air.generation ? `your chip can do ${f.can}, this ${air.between ? "repeater" : "access point"} gives ${air.generation}` : "the best your chip can do", ink])
         if (air.down || air.up) l.push([Math.round(Math.max(air.down, air.up)) + " Mbit/s", "speed to the access point", ink])
         return l
     }
@@ -52,7 +60,7 @@
         l.push([(f.chip || "Wi-Fi chip").replace(/ (Corp\.?|Corporation|Co\.|Ltd\.?|Inc\.?|PCIe|Wireless|Network|Adapter|Controller|Card)(?= |$)/g, ""), !c ? "" : c.problem || (c.waits ? "A newer driver is ready: Update FloppaOS installs it." : `Driver ${c.driver} from Linux ${c.linux.split("-")[0]}` + (/20\d{6}/.test(c.software) ? c.software.replace(/^.*?(20\d\d)(\d\d)(\d\d).*$/, ", the chip's own software is from $1-$2-$3") : c.software ? ", the chip's own software is " + c.software : "")),
             !c ? "" : c.problem ? "Known problem" : c.waits ? "Update ready" : "Newest", !c ? "" : c.problem ? "bad" : c.waits ? "better" : "good", c && c.waits ? "Update" : ""])
         if (air && !cable && air.between !== null) l.push(air.between
-            ? ["Access point", "You are not connected to the router itself. It looks like a repeater or a second router in between: every packet goes through the air twice, and that costs ping.", "Repeater", "better", ""]
+            ? ["Access point", "You are not connected to the router itself. It looks like a repeater or a second router. It can be better or worse than the router: test both and keep the one with the lower \"worst\". A cable from this PC to the repeater is best.", "Repeater", "", ""]
             : ["Access point", "You are connected to the router itself.", "Router", "good", ""])
         return l
     }
@@ -60,13 +68,20 @@
     readonly property var result: {
         const t = test
         if (!t) return null
+        const points = page.points, other = air && points.some(p => p.name.startsWith(air.between ? "Router" : "Repeater")) ? (air.between ? "router" : "repeater") : ""
         const way = (p, name) => p[0] ? `${name}: ${p[2]} ms, worst ${p[3]} ms, ${p[1] ? p[1] + " of " + p[0] + " packets lost" : "nothing lost"}` : `${name}: no answer`
         const more = [way(t.home, "To your router"), way(t.far, "To the internet")]
         return { good: ["Everything is good", "Your connection is steady right now. If a game still lags, test again while it happens.", good],
-                 home: [cable ? "The problem is between your PC and the router" : "The problem is your Wi-Fi", cable ? "Try another cable or another port." : air && air.between ? "Try the router itself instead of the repeater, or put the repeater closer." : "Closer to the router, 5 GHz, or a cable helps.", bad],
+                 home: [cable ? "The problem is between your PC and the router" : "The problem is your Wi-Fi", cable ? "Try another cable or another port." : other ? `Try the ${other} instead: pick it under "Access points" and test again.` : "Closer to the router, 5 GHz, or a cable helps.", bad],
                  line: ["Your Wi-Fi is good, the line behind the router is not", "Something at home uses it up, or it is your provider. Restart the router once; if it stays, call them.", wait],
                  offline: ["Your router answers, the internet does not", "Restart the router. If it stays, your provider has a problem.", bad],
                  nothing: ["No connection", "Not even the router answered.", bad] }[t.where].concat([more])
+    }
+    // every place that was tested, the best one first: lost packets count most, then the longest wait
+    readonly property var compared: {
+        const cost = r => (r.home[1] + r.far[1]) * 200 + Math.max(r.home[3], r.far[3])
+        const l = Object.keys(runs).map(k => ({ id: k, name: runs[k].name, cost: cost(runs[k]), far: runs[k].far })).sort((a, b) => a.cost - b.cost)
+        return l.length < 2 ? [] : l.map((r, i) => `${r.name}: worst ${r.far[3]} ms, ${r.far[1] ? r.far[1] + " lost" : "nothing lost"}` + (i === 0 ? ". The best so far" : "") + (r.id === place ? " (now)" : ""))
     }
 
     Box {
@@ -116,7 +131,7 @@
         Box {
             title: "Is it steady?"
             Fine { text: "Tests 12 seconds, once. It finds out where the problem is: your Wi-Fi, or the line behind the router." }
-            Pick { main: true; text: page.asked && page.service.looking && !page.test ? "Testing, 12 seconds" : page.test ? "Test again" : "Test my connection"; enabled: !(page.asked && testing.running) && page.f.online === true
+            Pick { main: true; text: page.asked && testing.running ? "Testing, 12 seconds" : page.test ? "Test again" : "Test my connection"; enabled: !(page.asked && testing.running) && page.f.online === true
                 onClicked: { page.asked = true; testing.start(); page.service.look("--test") } }
             Timer { id: testing; interval: 14000 }
             Drawer {
@@ -128,6 +143,11 @@
                 Say { text: page.result ? page.result[0] : ""; color: page.result ? page.result[2] : page.ink; font.pixelSize: page.u * 0.95; font.weight: Font.Bold }
                 Say { text: page.result ? page.result[1] : ""; color: page.ink }
                 Repeater { model: page.result ? page.result[3] : []; Say { required property string modelData; text: modelData } }
+            }
+            Drawer {
+                shows: page.compared.length > 1 && !testing.running
+                Say { text: "Compared"; color: page.ink; font.weight: Font.DemiBold }
+                Repeater { model: page.compared; Say { required property string modelData; required property int index; text: modelData; color: index === 0 ? page.good : page.dim } }
             }
         }
 
@@ -149,7 +169,7 @@
                         model: page.points
                         Pick {
                             required property var modelData
-                            text: modelData.name + (page.points.filter(p => p.name === modelData.name).length > 1 ? ` ...${modelData.id.slice(-5)}` : "") + `, ${modelData.signal} %` + (modelData.now ? " (now)" : "")
+                            text: modelData.name + (page.points.filter(p => p.name === modelData.name).length > 1 ? (page.shown ? ` ...${modelData.id.slice(-5)}` : ` (${page.points.filter(p => p.name === modelData.name).findIndex(p => p.id === modelData.id) + 1})`) : "") + `, ${modelData.signal} %` + (modelData.now ? " (now)" : "")
                             main: !!page.air && page.air.stay === modelData.id
                             enabled: page.busy === ""
                             onClicked: page.service.tell(["--stay", modelData.id], "")
@@ -163,10 +183,10 @@
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Words { Layout.fillWidth: true; text: "Search for other networks while connected"; color: page.ink; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
-                    Fine { text: page.f.search ? "Good for a laptop that moves around. Each search can cost a short lag." : "Off: nothing interrupts your game. This list and a lost connection still search." }
+                    Words { Layout.fillWidth: true; text: "Don't interrupt my game with searches"; color: page.ink; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    Fine { text: page.f.search ? "Off: Linux looks for other networks while you are connected. Good for a laptop that moves around, but each search can cost a short lag." : "On: Linux does not look for other networks while you are connected. This list and a lost connection still do." }
                 }
-                QQC2.Switch { Accessible.name: "Search for other networks while connected"; checked: page.f.search === true; enabled: page.busy === ""; onClicked: page.service.tell(["--search", checked ? "on" : "off"], "") }
+                QQC2.Switch { Accessible.name: "Don't interrupt my game with searches"; checked: page.f.search === false; enabled: page.busy === ""; onClicked: page.service.tell(["--search", checked ? "off" : "on"], "") }
             }
         }
     }
@@ -180,7 +200,7 @@
             Layout.fillWidth: true
             spacing: page.u * 0.5
             Repeater {
-                model: page.near.slice(0, 14)
+                model: page.shown || !page.air ? page.near.slice(0, 14) : []
                 Pick {
                     required property var modelData
                     text: `${modelData.name}, ${modelData.signal} %` + (modelData.now ? " (connected)" : modelData.known ? " (saved)" : modelData.safe ? "" : " (open)")
@@ -192,7 +212,8 @@
                                else page.want = modelData.name
                 }
             }
-            Pick { text: page.near.length ? "Search again" : page.service.looking ? "Searching" : "Search"; enabled: page.busy === "" && !page.service.looking; onClicked: page.service.look("--near") }
+            Pick { visible: !page.shown && !!page.air; text: "Show networks"; onClicked: page.shown = true }
+            Pick { visible: page.shown || !page.air; text: page.near.length ? "Search again" : page.service.looking ? "Searching" : "Search"; enabled: page.busy === "" && !page.service.looking; onClicked: page.service.look("--near") }
         }
         Drawer {
             shows: page.want !== ""
@@ -211,7 +232,8 @@
     RowLayout {
         Layout.fillWidth: true
         spacing: page.u * 0.6
-        Fine { text: page.f.address ? `This PC ${page.f.address}, router ${page.f.router}, names from ${page.f.names}${page.f.v6 ? ", IPv6 works" : ""}` : "" }
+        Fine { text: !page.shown ? "Names and addresses are hidden, so you can share this page." : page.f.address ? `This PC ${page.f.address}, router ${page.f.router}, names from ${page.f.names}${page.f.v6 ? ", IPv6 works" : ""}` : "" }
+        Pick { text: page.shown ? "Hide names and addresses" : "Show names and addresses"; onClicked: page.shown = !page.shown }
         Pick { text: "Proxy"; onClicked: page.service.start("kcmshell6", ["kcm_proxy"]) }
         Pick { text: "VPN and special settings"; onClicked: page.service.start("kcmshell6", ["kcm_networkmanagement"]) }
     }

@@ -90,6 +90,7 @@ ColumnLayout {
     component Pick: QQC2.AbstractButton {
         id: pick
         property bool main: false
+        implicitWidth: Math.ceil(implicitContentWidth) + leftPadding + rightPadding + 2   // a hair wider than its words, or the last letters turn into dots
         implicitHeight: page.u * 2
         leftPadding: page.u; rightPadding: page.u
         opacity: enabled ? 1 : 0.4
