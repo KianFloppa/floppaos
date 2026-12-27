@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.35
+Game Mode: videos and downloads stay fast on Wi-Fi while a game is open. Before, a jumpy Wi-Fi made everything slow
 0.6.34
 Floppa Studio: the crash when you pick VBR is fixed, and your graphics card's encoder starts even when it refuses a setting
 Game Mode: Steam's own windows no longer take processor time away from the game

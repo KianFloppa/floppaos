@@ -229,6 +229,17 @@ fn speed(id: &str) -> Option<(u64, u64, u64)> {
     })
 }
 
+/// A game showed that the line is clearly faster than measured: the next game starts with that. The day of the measurement stays
+fn learned(id: &str, down: u64, up: u64) {
+    let Some((d, u, when)) = speed(id) else { return };
+    let (down, up) = (if down > d * 105 / 100 { down } else { d }, if up > u * 105 / 100 { up } else { u });
+    if (down, up) == (d, u) { return }
+    println!("faster than measured: {down} down, {up} up");
+    let old = read(LINES).unwrap_or_default();
+    let keep: Vec<String> = old.lines().filter(|l| l.split(' ').next() != Some(id)).map(String::from).chain([format!("{id} {down} {up} {when}")]).collect();
+    let _ = fs::write(LINES, keep.join("\n") + "\n");
+}
+
 /// The good ping of each network, one line each: id, ms
 const BEST: &str = "/var/lib/floppaos-gamenet/best";
 fn best(id: &str) -> Option<f32> { read(BEST)?.lines().find_map(|l| l.strip_prefix(id)?.trim().parse().ok()) }
@@ -360,29 +371,58 @@ fn restore() {
     let _ = fs::remove_file(format!("{RUN}/status"));
 }
 
-/// One direction of the line, in kbit/s: what the queue is set to when all is well and right now
+/// One direction of the line, in kbit/s: what the queue is set to when all is well and right now.
+/// low: never below this. explore: may find out that the line is faster than measured (Wi-Fi is never twice the same).
+/// from, hurt: the speed and the late ping before it went down. deaf: so many seconds the ping is known to have another reason.
+/// probe: so many seconds it is being tried whether the old speed works again. real: so many seconds it is known that it doesn't
 #[derive(Default, Debug)]
-struct Side { full: u64, now: u64, roof: u64, calm: u32, rest: u8, tired: u8 }
+struct Side { full: u64, now: u64, roof: u64, calm: u32, rest: u8, tired: u8, low: u64, explore: bool, judge: bool, from: u64, hurt: f32, cuts: u8, deaf: u32, wait: u32, probe: u32, real: u32 }
 impl Side {
-    fn new(full: u64) -> Side { Side { full, now: full, roof: full, calm: 0, rest: 0, tired: 0 } }
+    fn new(full: u64) -> Side { Side { full, now: full, roof: full, low: full / 4, ..Side::default() } }
+    /// Downloads: 12 Mbit/s always stay (a Full HD video next to the game), as far as the line has them. What comes in is counted behind
+    /// the router, so two steps down are enough to know whether speed is the reason at all
+    fn down(full: u64) -> Side { Side { low: (full / 4).max(full.min(12_000)), judge: true, ..Side::new(full) } }
     /// Once a second: what went through and by how many ms the ping is above the best this line can do. Some(new speed) to set
     fn step(&mut self, load: u64, late: f32) -> Option<u64> {
         if self.full == 0 { return None }
         self.calm += 1;
+        (self.deaf, self.probe, self.real) = (self.deaf.saturating_sub(1), self.probe.saturating_sub(1), self.real.saturating_sub(1));
         if self.rest > 0 { self.rest -= 1; return None } // the router first has to get rid of what waits there already
         let old = self.now;
         // a lot of traffic, or a fair amount together with a ping that only a full router explains
         let full = load >= self.now * 7 / 10 || late > 60.0 && load >= self.now * 45 / 100;
         self.tired = if late > 15.0 { self.tired.saturating_add(1) } else { 0 };
         // a late ping while hardly anybody uses the line has another reason: less speed would not help. In between, only when it lasts
-        if late > 15.0 && (full || self.tired >= 3 && load > self.full / 4) {
-            self.now = (if full { load.min(old) } else { old } * 85 / 100).max(self.full / 4).min(old);
+        if late > 15.0 && self.deaf == 0 && (full || self.tired >= 3 && load > self.full / 4) {
+            if self.judge && self.cuts >= 2 && late > self.hurt * 0.6 {
+                // slower twice and the ping is as late as before: it is the Wi-Fi itself or somebody else. Full speed again, and longer
+                // each time before it is tried once more
+                self.wait = (self.wait * 2).clamp(60, 600);
+                (self.now, self.roof, self.cuts, self.tired, self.deaf) = (self.from.max(self.now), self.full, 0, 0, self.wait);
+                return (self.now != old).then_some(self.now);
+            }
+            // the old speed was tried again and it was too much again: then it really is the line, not a jump of the Wi-Fi
+            if self.probe > 0 && full { (self.real, self.probe) = (120, 0) }
+            if self.cuts == 0 { (self.from, self.hurt) = (old, late) }
+            self.cuts = self.cuts.saturating_add(1);
+            self.now = (if full { load.min(old) } else { old } * 85 / 100).max(self.low).min(old);
             self.tired = 0;
             (self.roof, self.calm, self.rest) = (self.now * 107 / 100, 0, 3);
-        } else if full && late < 6.0 && self.calm % 4 == 0 {
-            // soon back to just below the speed that was too much, above it only after two quiet minutes
-            let most = if self.calm < 120 { self.roof.min(self.full) } else { self.full };
-            self.now = (self.now * 103 / 100 + 1).min(most).max(self.now);
+        } else if late < 6.0 || self.deaf > 0 {
+            if self.judge && self.cuts > 0 && self.real == 0 && self.calm >= 5 && late < 6.0 {
+                (self.now, self.roof, self.cuts, self.probe) = (self.from.max(self.now), self.full, 0, 10);
+                return (self.now != old).then_some(self.now);
+            }
+            if self.calm > 8 { self.cuts = 0 }
+            if full && self.calm % 4 == 0 && late < 6.0 {
+                // soon back to just below the speed that was too much, above it only after two quiet minutes
+                let known = self.roof < self.full && self.calm < 120;
+                self.now = (self.now * 103 / 100 + 1).min(if known { self.roof } else { self.full }).max(self.now);
+                if self.explore && !known && old >= self.full && self.calm >= 12 { (self.now, self.full, self.roof) = (old * 108 / 100, old * 108 / 100, old * 108 / 100) }
+            } else if !full && self.calm >= 30 && self.calm % 4 == 0 {
+                // nobody fills it: then it need not stay slow for the next one who opens a page
+                self.now = (self.now * 105 / 100 + 1).min(self.full).max(self.now);
+            }
         }
         (self.now != old).then_some(self.now)
     }
@@ -416,7 +456,10 @@ fn start(l: &Link) -> Active {
             run("ip", &["link", "set", IFB, "up"]);
         }
         a.shaped = tc(&queues(&l.dev, down, up));
-        if a.shaped { (a.up, a.dn) = (Side::new(up * 92 / 100), Side::new(if a.down { down * 90 / 100 } else { 0 })) }
+        if a.shaped {
+            (a.up, a.dn) = (Side::new(up * 92 / 100), Side::down(if a.down { down * 90 / 100 } else { 0 }));
+            (a.up.explore, a.dn.explore) = (l.wifi, l.wifi);
+        }
     }
     if l.wifi {
         if run("iw", &["dev", &l.dev, "get", "power_save"]).is_some_and(|t| t.trim_end().ends_with("on")) {
@@ -601,13 +644,12 @@ fn daemon() {
                     let kbit = |old: u64, now: u64| (now.saturating_sub(old) as f64 * 8.0 / 1000.0 / t.elapsed().as_secs_f64()) as u64;
                     let late = seen.lock().map_or(0.0, |p| p.late());
                     // down to a quarter and still late: the way itself got longer (another provider, a VPN). Then speed is not the reason
-                    vain = if late > 15.0 && [&a.up, &a.dn].iter().any(|s| s.full > 0 && s.now <= s.full / 4) { vain + 1 } else { 0 };
+                    vain = if late > 15.0 && a.up.full > 0 && a.up.now <= a.up.low { vain + 1 } else { 0 };
                     if vain > 8 {
                         vain = 0;
                         if let Ok(mut p) = seen.lock() { p.best = None }
-                        for (s, dev) in [(&mut a.up, l.dev.as_str()), (&mut a.dn, IFB)] {
-                            if s.full > 0 { *s = Side::new(s.full); tc(&[format!("qdisc change dev {dev} root cake bandwidth {}kbit", s.full)]); }
-                        }
+                        a.up = Side { explore: a.up.explore, ..Side::new(a.up.full) };
+                        tc(&[format!("qdisc change dev {} root cake bandwidth {}kbit", l.dev, a.up.full)]);
                         continue;
                     }
                     let new = [(a.up.step(kbit(up, bytes(&l.dev, true)), late), l.dev.as_str()), (a.dn.step(kbit(down, bytes(&l.dev, false)), late), IFB)];
@@ -627,6 +669,7 @@ fn daemon() {
                 (before, at) = (next, Instant::now());
             }
             if let Some(p) = ping.as_mut() { let _ = p.kill(); let _ = p.wait(); }
+            learned(&l.id, a.dn.full * 100 / 90, a.up.full * 100 / 92);
             let last = seen.lock().map_or("null".into(), |p| p.text());
             if let Some(ms) = seen.lock().ok().filter(|p| p.came > 20).map(|p| p.part(0.1) as f32) { keep_best(&l.id, ms) }
             if last != "null" { let _ = fs::write("/var/lib/floppaos-gamenet/last", format!("{{\"game\":{},\"ping\":{last}}}\n", quoted(&name))); }
@@ -764,6 +807,42 @@ mod tests {
         // late without anybody using the line: the reason is somewhere else
         for _ in 0..50 { assert_eq!(s.step(5_000, 200.0), None) }
         assert_eq!((Side::default().step(5, 99.0), Side::default().percent()), (None, 100));
+    }
+    /// Wi-Fi whose ping jumps for 8 of every 25 seconds, no matter how fast the queue is. Returns how many seconds of 600 it was too slow
+    /// for a Full HD video, and the average speed
+    fn jumpy(mut s: Side) -> (u32, u64) {
+        let (mut slow, mut sum) = (0, 0);
+        for t in 0..600 {
+            s.step(s.now.min(40_000) * if t % 3 == 0 { 9 } else { 6 } / 10, if t % 25 < 8 { 45.0 } else { 3.0 });
+            slow += u32::from(s.now < 12_000);
+            sum += s.now;
+        }
+        (slow, sum / 600)
+    }
+    #[test]
+    fn jumpy_wifi_stays_usable() {
+        for full in [20_000, 45_000, 90_000] {
+            let (slow, average) = jumpy(Side::down(full));
+            assert!(slow == 0 && average > full.min(40_000) * 6 / 10, "{full}: {slow} s too slow, {average} on average");
+        }
+        // a line slower than that is not held back for something it can't do
+        assert_eq!(Side::down(6_000).low, 6_000);
+    }
+    #[test]
+    fn measured_in_a_bad_moment() {
+        // 12 Mbit/s measured, the Wi-Fi really has 60
+        let mut s = Side { explore: true, ..Side::down(10_800) };
+        let (mut waits, mut late) = (0.0f64, 0);
+        for _ in 0..180 {
+            waits = (waits + (s.now as f64 - 60_000.0) / 60.0).clamp(0.0, 120.0);
+            s.step(s.now.min(60_000), waits as f32);
+            late += u32::from(waits > 15.0);
+        }
+        assert!(s.now > 45_000 && late < 12, "{late} s late, {s:?}");
+        // a cable is what it was measured to be
+        let mut s = Side::down(10_800);
+        for _ in 0..180 { s.step(s.now, 0.0); }
+        assert_eq!(s.now, 10_800);
     }
     #[test]
     fn full_from_the_first_second() {

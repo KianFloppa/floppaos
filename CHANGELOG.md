@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.35 (2026-12-27)
+
+- Game Mode, network: a jumpy Wi-Fi no longer slows the whole PC down during a game. The queue took every late ping for a full line and went down to a quarter of the speed. Now it notices when slower doesn't help, goes back at once, and downloads always keep 12 Mbit/s as far as the line has them. Simulated Wi-Fi with 50 Mbit/s whose ping jumps a third of the time: 39 Mbit/s on average, before 12.
+- Game Mode, network: on Wi-Fi a line that was measured in a bad moment is found out during a game, and the next game starts with the better number.
+
 ## 0.6.34 (2026-12-27)
 
 - Game Mode: Steam's own windows (store, friends, overlay) step back while a game runs. They live in the game's group, so "all other apps step back" never reached them. With pretend apps on 4 cores (`tools/cpulab`): 216 FPS, 133 with busy Steam windows, 199 when they step back.
