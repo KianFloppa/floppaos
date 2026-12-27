@@ -6,7 +6,7 @@
 //!   gamemode status     what it does right now, as JSON (for the page in System Settings)
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
-//!   gamemode wait       comes back when no game runs: weekly jobs of the system ask this before they start
+//!   gamemode wait       comes back when no game runs and nobody streams: weekly jobs of the system ask this before they start
 //!   gamemode net ...    the network part's choices, see gamenet.rs
 //!   gamemode tune off | power | back   graphics card tuning (as root, through polkit)
 //!
@@ -293,6 +293,13 @@ fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -
         }
     }
     already.len()
+}
+
+/// Floppa Studio or OBS is open: maybe live, so nothing big starts by itself either
+fn streaming_app_open() -> bool {
+    fs::read_dir(at("/proc")).into_iter().flatten().flatten().any(|e| {
+        e.file_name().as_encoded_bytes()[0].is_ascii_digit() && fs::read_to_string(e.path().join("comm")).is_ok_and(|c| ["obs", "floppa-studio"].contains(&c.trim()))
+    })
 }
 
 /// Steam's windows are web pages (steamwebhelper) and live in the same group as the game, so nothing above reaches them: a busy one takes
@@ -1576,7 +1583,7 @@ fn main() {
         // at most 12 hours: a job that waits forever would never be done
         "wait" => {
             for _ in 0..720 {
-                if read(&format!("{RUN}/status")).is_none_or(|t| !t.starts_with("{\"game\":\"")) {
+                if !streaming_app_open() && read(&format!("{RUN}/status")).is_none_or(|t| !t.starts_with("{\"game\":\"")) {
                     break;
                 }
                 std::thread::sleep(Duration::from_secs(60));

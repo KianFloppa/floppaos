@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.36 (2026-12-27)
+
+- Jobs that start by themselves (SSD tidying, the newest GE-Proton and the like) also wait while Floppa Studio or OBS is open, not only during a game. What you start by hand always runs: checking for updates and installing them works during a stream too.
+- FINALS-DATA 1.14.0: lobby ranks need less than half the work, on one or two threads that only get what the game leaves. Before: up to six at full priority. The choice between Light and Live is on top of its settings.
+- Floppa StreamChat 0.5.34: no looking for updates and no downloads by itself while you play or stream.
+
 ## 0.6.35 (2026-12-27)
 
 - Game Mode, network: a jumpy Wi-Fi no longer slows the whole PC down during a game. The queue took every late ping for a full line and went down to a quarter of the speed. Now it notices when slower doesn't help, goes back at once, and downloads always keep 12 Mbit/s as far as the line has them. Simulated Wi-Fi with 50 Mbit/s whose ping jumps a third of the time: 39 Mbit/s on average, before 12.
