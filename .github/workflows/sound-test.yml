@@ -1,0 +1,15 @@
+# The sound panel in a real taskbar (tools/sound-test.sh). By hand, and on branches when it changes.
+name: sound-test
+on:
+  push:
+    paths: ['packages/floppaos-sound/**', 'tools/sound-test.sh', '.github/workflows/sound-test.yml']
+  workflow_dispatch:
+    inputs: {x: {default: '1400'}, y: {default: '880'}}
+permissions: {contents: read}
+jobs:
+  sound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker run --rm --privileged -v "$PWD:/r:ro" archlinux:base bash /r/tools/sound-test.sh ${{ inputs.x || '1400' }} ${{ inputs.y || '880' }}

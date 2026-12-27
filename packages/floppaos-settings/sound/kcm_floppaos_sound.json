@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Speakers, headphones and how loud every program is",
+        "Icon": "preferences-desktop-sound",
+        "Name": "Sound"
+    },
+    "X-KDE-Keywords": "sound,audio,volume,speakers,headphones,output,louder,200,discord,mute,balance,hdmi,ton,lautstärke,kopfhörer",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 57
+}

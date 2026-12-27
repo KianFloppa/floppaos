@@ -1,0 +1,20 @@
+[package]
+name = "floppaos-sound"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "sound"
+path = "src/main.rs"
+
+[dependencies]
+pulse = { package = "libpulse-binding", version = "2.30" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

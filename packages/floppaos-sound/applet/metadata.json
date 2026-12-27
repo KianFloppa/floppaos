@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Multimedia",
+        "Description": "How loud everything and every program is",
+        "EnabledByDefault": true,
+        "Icon": "audio-volume-high",
+        "Id": "org.floppaos.sound",
+        "License": "GPL-3.0+",
+        "Name": "Sound",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

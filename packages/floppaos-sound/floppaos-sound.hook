@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.volume.so
+Target = usr/share/plasma/plasmoids/org.floppaos.sound/metadata.json
+
+[Action]
+Description = One loudspeaker in the taskbar...
+When = PostTransaction
+Exec = /usr/lib/floppaos/one-loudspeaker
