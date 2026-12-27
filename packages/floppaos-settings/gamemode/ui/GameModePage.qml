@@ -394,10 +394,10 @@ ColumnLayout {
                 }
             }
             Part {
-                title: "Big downloads wait"
-                QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Steam, Epic and update downloads wait while I play"; checked: page.hold
+                title: "Downloads"
+                QQC2.Switch { font.pixelSize: page.u * 0.78; text: "Slow down downloads while I play"; checked: page.hold
                     onClicked: { page.service.act("net hold " + (page.hold ? "off" : "on")); checked = Qt.binding(() => page.hold) } }
-                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim; text: "They keep 2 Mbit/s so nothing breaks off, and go on at full speed after the game." }
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim; text: "Steam, Epic, updates and other big downloads get 2 Mbit/s during a game, so nothing breaks off. After it they have full speed again." }
             }
         }
         ColumnLayout {

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Shows the pages Update, Apps, Graphics card, More space and Numbers in several states and clicks their buttons: python3 test.py <folder
 for pictures>. Needs PyQt6 with QML."""
+import re
 import sys
 import tempfile
 import time
@@ -38,8 +39,13 @@ WIFI = dict(online=True, kind="wifi", radio=True, search=False, laptop=False, de
             near=[dict(name="Floppa Home", signal=62, safe=True, company=False, known=True, now=True, points=[["2C:91:AB:43:A3:C1", 62, "5 GHz", True, False, 5], ["50:E6:36:EC:74:27", 48, "5 GHz", False, True, 6], ["50:E6:36:EC:74:26", 55, "2.4 GHz", False, True, 6]]),
                   dict(name="Neighbour", signal=40, safe=True, company=False, known=False, now=False, points=[["AA:BB:CC:00:11:22", 40, "2.4 GHz", False]]), dict(name="Cafe", signal=20, safe=False, company=False, known=False, now=False, points=[["AA:BB:CC:00:11:23", 20, "2.4 GHz", False]])])
 CABLE = dict(online=True, kind="ethernet", radio=True, search=False, laptop=False, device="enp5s0", address="192.168.178.26", router="192.168.178.1", names="192.168.178.1", v6=True, cable=2500)
+LIVING = dict(on=True, cfg={m[1]: {"true": True, "false": False}.get(m[2], int(m[2]) if m[2].isdigit() else m[2]) for m in re.finditer(r'entry name="(\w+)".*?<default>(.*?)<', (HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/config/main.xml").read_text())})
+LIVING["cfg"]["Color"] = "245,130,32"   # as KDE writes a color
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
-CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),
+CASES = [("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"], [("Turn on", "tell --on")]),
+         ("living", "on", LIVING, {}, 2200, ["Style", "What it shows", "FPS", "100 %"], [("Turn off", "tell --off"), ("Use a picture", "start systemsettings")]),
+         ("living", "small", LIVING, {}, 1100, ["Colorful"], []),
+         ("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),
          ("update", "some", SOME, {}, 1500, ["Updates available"], [("Update now", "work --install"), ("Show details", "")]),
          ("update", "going", SOME, dict(working=True, percent=42, step="Installing 3 of 14: mesa", task=["--install"]), 1500, ["Updating FloppaOS", "Installing 3 of 14: mesa"], []),
          ("update", "restart", dict(UP, restart=True), {}, 1500, ["Restart the PC to finish"], [("Restart now", "restart")]),
@@ -127,13 +133,36 @@ def all_items(i):
         yield from all_items(c)
 
 
+def desktop_settings(made):
+    # the living desktop's page shows the desktop's own settings, with a few parts of KDE: pretend ones here
+    DESK = HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/ui"
+    (made / "desktop").mkdir()
+    for n in ("View", "Digits", "Numbers", "Console", "Arrow"):
+        (made / f"desktop/{n}.qml").write_text((DESK / f"{n}.qml").read_text())
+    (made / "desktop/Settings.qml").write_text((DESK / "config.qml").read_text())
+    for name, parts in {"kirigami": {"Units": "readonly property real gridUnit: 20", "Theme": 'readonly property color textColor: "#f2f2f2"; readonly property color highlightColor: "#ff9a2e"; readonly property color backgroundColor: "#0b0b0c"'},
+                        "kquickcontrols": {"ColorButton": None}}.items():
+        d = made / "kde/org/kde" / name
+        d.mkdir(parents=True)
+        lines = [f"module org.kde.{name}"]
+        for part, inside in parts.items():
+            if inside:
+                (d / f"{part}.qml").write_text(f"pragma Singleton\nimport QtQuick\nQtObject {{ {inside} }}")
+            else:
+                (d / f"{part}.qml").write_text("import QtQuick\nRectangle { property string dialogTitle; implicitWidth: 40; implicitHeight: 34 }")
+            lines.append(f"{'singleton ' if inside else ''}{part} 1.0 {part}.qml")
+        (d / "qmldir").write_text("\n".join(lines))
+
+
 app = QApplication(sys.argv[:1])
 made = Path(tempfile.mkdtemp())
+desktop_settings(made)
 for page, name, facts, more, width, there, press in [c for c in CASES if len(sys.argv) < 3 or c[0] == sys.argv[2]]:
     f = made / f"{page.capitalize()}Page.qml"
     f.write_text((HERE / "look.qml.in").read_text().replace("@CONTENT@", (HERE.parent / page / "page.qml.in").read_text()))
     s, v, warned = Service({}, more), QQuickView(), []   # as on a real PC: first nothing, then the facts arrive
     v.engine().warnings.connect(lambda l: warned.extend(w.toString() for w in l))
+    v.engine().addImportPath(str(made / "kde"))
     icon = QQmlComponent(v.engine())
     icon.setData(b'import QtQuick\nRectangle { property string source; color: "#444"; radius: 6 }', QUrl())
     v.setColor(QColor("#0b0b0c"))
@@ -189,6 +218,14 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
     for i in all_items(root):
         if i.isVisible() and i.metaObject().indexOfProperty("sayColor") >= 0:   # a Box
             assert i.height() >= i.implicitHeight() - 1, (page, name, "squeezed", i.height(), i.implicitHeight())
+    if (page, name) == ("living", "small"):   # a click and a slider go out together, the color stays as it was
+        there = [i for i in all_items(root) if i.metaObject().indexOfProperty("cfg_Style") >= 0][0]
+        assert there.property("cfg_Color").name() == "#f58220" and there.property("cfg_Size") == 100
+        there.setProperty("cfg_Style", "clock")
+        there.setProperty("cfg_Size", 120)
+        there.setProperty("cfg_Color", QColor("#5aa9ff"))
+        QTest.qWait(400)
+        assert s.did[-1:] == ["tell --set Style clock Size 120 Color #5aa9ff"], s.did
     if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu
         s.wanted.emit("Steam.desktop")
         QTest.qWait(50)

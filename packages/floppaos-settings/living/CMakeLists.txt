@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_living)
+set(PAGE living)
+set(COMMAND /usr/lib/floppaos/living)
+set(FACTS --facts)
+include(../tool/page.cmake)

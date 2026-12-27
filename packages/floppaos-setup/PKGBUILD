@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.57
+pkgver=3.58
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -22,6 +22,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar" "${startdir}/taskbar.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/usage" "${startdir}/usage.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/internet" "${startdir}/internet.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/living" "${startdir}/living.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -67,13 +68,13 @@ package() {
   for app in floppaos-gamemode floppaos-living floppaos-numbers; do
     install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
     install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
-    # Game Mode, Update, Apps, Graphics card and Numbers are pages of the settings itself (floppaos-settings)
-    [ "${app}" != floppaos-living ] ||
-      install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"
+    # Game Mode, Living desktop, Update, Apps, Graphics card and Numbers are pages of the settings itself (floppaos-settings)
     install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
   done
   # Wi-Fi & Internet (internet.rs): the page's program, and its choices again after every connection
   install -Dm755 "${srcdir}/internet" "${pkgdir}/usr/lib/floppaos/internet"
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-internet.svg"
+  install -Dm755 "${srcdir}/living" "${pkgdir}/usr/lib/floppaos/living"
   install -Dm755 "${startdir}/90-floppaos-internet" "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet"
   install -Dm644 "${startdir}/org.floppaos.internet.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.internet.policy"
   # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)

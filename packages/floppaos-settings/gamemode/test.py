@@ -30,7 +30,7 @@ CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE
          ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("nvidia-oc", dict(NVIDIA, tuning=NVT, status=dict(STATUS, tuning=NVT)), 1500, ["NVIDIA MODE", "+100 MHz, full power", "170 W now", "+100 MHz now"], {"Maximum": "tune level 5"}),
          ("net-slow", dict(PC, net=dict(NET, live=dict(NET["live"], awake=True, fit=[62, 100]))), 1500, ["Line at 62 %"], {}),
          ("off", dict(PC, on=False), 1500, ["Off"], {"On with every Steam game": "on"}),
-         ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else", "NETWORK OPTIMIZED", "Game and stream"], {"Game only": "net mode game", "Test again": None, "Steam, Epic and update downloads wait while I play": "net hold off"}),
+         ("net", PC, 1500, ["Stream 8.1 Mbit/s, everything else 0.5 Mbit/s up", "101 Mbit/s", "14 ms", "Everything else", "NETWORK OPTIMIZED", "Game and stream"], {"Game only": "net mode game", "Test again": None, "Slow down downloads while I play": "net hold off"}),
          ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox", "NETWORK NOT READY"],
           {"Test now": "net test", "Remove": "net order game", "Down": "net order game,spotify", "firefox": "net order spotify,game,firefox", "Off": "net mode off"}),
          ("net-small", dict(PC, net=OWN), 800, ["Who goes first"], {}), ("net-tall", PC, 2200, ["Who goes first"], {}), ("net-off", dict(PC, net=dict(NET, mode="off", live=None)), 1500, ["Nothing about your internet is changed.", "NETWORK OFF"], {}),

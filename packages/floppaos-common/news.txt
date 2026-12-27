@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.32
+Living desktop has its own page in System Settings, with a switch
+Wi-Fi & Internet has a new icon
+Game Mode: "Slow down downloads while I play" also slows down more programs
 0.6.31
 Living desktop: shows your FPS while you play, counted outside the game
 FINALS-DATA: the new logo is in the taskbar too

@@ -1,7 +1,7 @@
 {
     "KPlugin": {
         "Description": "Your network, its signal, and a test that finds the problem",
-        "Icon": "preferences-system-network",
+        "Icon": "floppaos-internet",
         "Name": "Wi-Fi & Internet"
     },
     "X-KDE-Keywords": "wifi,wi-fi,wlan,internet,network,cable,lan,ethernet,router,repeater,signal,ping,lag,password,vpn,dns,ip",

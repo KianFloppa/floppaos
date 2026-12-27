@@ -23,6 +23,7 @@ def cases_of(f):
 
 one, game = cases_of(HERE / "test.py"), cases_of(HERE.parent / "gamemode/test.py")
 made = Path(tempfile.mkdtemp())
+one["desktop_settings"](made)
 
 
 def numbers(facts, n):
@@ -34,6 +35,7 @@ def numbers(facts, n):
 
 def check(name, qml, service, facts, extra, width, high):
     v = QQuickView()
+    v.engine().addImportPath(str(made / "kde"))
     icon = QQmlComponent(v.engine())
     icon.setData(b"import QtQuick\nRectangle { property string source }", QUrl())
     more = {} if "GameMode" in qml.name else {"picture": icon}

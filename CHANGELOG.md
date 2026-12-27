@@ -7,6 +7,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.32 (2026-12-27)
+
+- System Settings: Living desktop is a page of its own (`packages/floppaos-settings/living`, program `living.rs`), with a switch, instead of a way to KDE's Wallpaper page. It shows the desktop's own settings (config.qml), every change counts at once and on every screen.
+- System Settings: Wi-Fi & Internet has an icon of ours.
+- Game Mode: "Big downloads wait" is called "Slow down downloads while I play", and more downloaders are known (curl, wget, aria2c, yt-dlp, rclone, Syncthing, Discover).
+
 ## 0.6.31 (2026-12-27)
 
 - Living desktop: FPS while a game runs. The kernel reports every picture that went to a screen (`drm_vblank_event_delivered`), a program of thirteen lines in it counts them (`usage.rs`, Frames); the desktop asks every three seconds. The game is not touched, nothing is drawn in it. It counts pictures that were shown, so never more than the screen's Hz. Off: System Settings, Living desktop, FPS.

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Time and PC numbers on the black desktop, with styles and colors",
+        "Icon": "floppaos-living",
+        "Name": "Living desktop"
+    },
+    "X-KDE-Keywords": "wallpaper,clock,desktop,dynamic,widget,oled,temperature,fps,background,hintergrund,uhr",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 2
+}

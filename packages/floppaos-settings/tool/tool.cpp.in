@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The engine behind the pages Update, Apps, Graphics card, More space, Numbers and Wi-Fi & Internet. Each has a small program (@COMMAND@) that knows
+// The engine behind the pages Update, Apps, Graphics card, More space, Numbers, Living desktop and Wi-Fi & Internet. Each has a small program (@COMMAND@) that knows
 // and does everything; this only runs it. tool/page.cmake makes one plugin per page from this file.
 //
 // Work (an update, a download) must survive a closed window: it runs on its own and writes into a file, which this reads.

@@ -36,7 +36,8 @@ const KNOWN: [(&str, &str, &[&str]); 3] = [
     ("stream", "Stream (Floppa Studio, OBS)", &["floppa-studio", "floppastudio", "obs"]),
 ];
 /// Big downloads that can wait. Steam itself, not its games: they are programs of their own
-const LOADERS: [&str; 9] = ["steam", "epicgameslauncher", "legendary", "heroic", "lutris", "flatpak", "pacman", "qbittorrent", "transmission"];
+const LOADERS: [&str; 17] = ["steam", "epicgameslauncher", "legendary", "heroic", "lutris", "flatpak", "pacman", "qbittorrent", "transmission",
+    "curl", "wget", "aria2c", "yt-dlp", "rclone", "syncthing", "packagekitd", "plasma-discover"];
 
 fn read(p: &str) -> Option<String> { fs::read_to_string(p).ok() }
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }

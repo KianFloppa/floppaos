@@ -1,0 +1,57 @@
+
+    // ---- Living desktop. The settings themselves (desktop/Settings.qml) are the desktop's own file config.qml, put there when this is built
+    readonly property real rows: 44
+    readonly property bool known: f.cfg !== undefined || !!f.missing
+    property var changes: ({})
+    Component.onCompleted: service.look("--facts")
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { if (what[0] === "--set") send.restart(); else page.service.look("--facts") }
+    }
+    // a slider says something many times: all of it goes at once, a moment after the last word
+    Timer {
+        id: send
+        interval: 250
+        onTriggered: {
+            const words = []
+            for (const k in page.changes) words.push(k, page.changes[k])
+            if (!words.length || page.f.busy) return
+            page.changes = ({})
+            page.service.tell(["--set", ...words], "")
+        }
+    }
+    function value(v) { const c = typeof v === "string" ? v.match(/^(\d+),(\d+),(\d+)/) : null; return c ? Qt.rgba(c[1] / 255, c[2] / 255, c[3] / 255, 1) : v }
+
+    Box {
+        Layout.fillHeight: false
+        title: "Living desktop"
+        say: !page.known ? "" : page.f.on ? "On" : "Off"
+        sayColor: page.f.on ? page.good : page.dim
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Fine { text: page.f.on ? "Time and your PC's numbers on a black desktop. Every change shows at once." : "Shows the time and your PC's numbers on a black desktop, made for OLED screens. Your picture stays saved." }
+            Pick { visible: page.known && !page.f.on; main: true; text: "Turn on"; enabled: !page.f.busy; onClicked: page.service.tell(["--on"], "") }
+            Pick { visible: !!page.f.on; text: "Turn off"; enabled: !page.f.busy; onClicked: page.service.tell(["--off"], "") }
+            Pick { text: "Use a picture"; onClicked: page.service.start("systemsettings", ["kcm_wallpaper"]) }
+        }
+        Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
+    }
+    Loader {
+        id: settings
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        active: !!page.f.on && page.f.cfg !== undefined
+        visible: active
+        source: "desktop/Settings.qml"
+        onLoaded: {
+            const all = page.f.cfg
+            for (const k in all) if (item["cfg_" + k] !== undefined) item["cfg_" + k] = page.value(all[k])
+            for (const k in all) if (item["cfg_" + k] !== undefined) item["cfg_" + k + "Changed"].connect(() => {
+                page.changes[k] = k === "Color" ? String(item["cfg_" + k]).slice(-6).padStart(7, "#") : String(item["cfg_" + k])
+                send.restart()
+            })
+        }
+    }
+    Item { Layout.fillHeight: true; visible: !settings.active }
