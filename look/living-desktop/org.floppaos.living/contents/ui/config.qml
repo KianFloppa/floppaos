@@ -284,7 +284,7 @@ ColumnLayout {
             Tile { id: disk; text: "Disk"; say: "Reading and writing" }
             Tile { id: gameBox; text: "Game Mode"; say: "And the network, in games" }
             Tile { id: ping; text: "Ping"; say: "And packet loss, in games"; enabled: gameBox.checked }
-            Tile { id: fps; text: "FPS"; say: "Pictures on the screen, in games"; enabled: gameBox.checked }
+            Tile { id: fps; text: "FPS"; say: "What the game makes, exactly"; enabled: gameBox.checked }
             Tile { id: who; text: "Which app"; say: "Uses the most of each" }
             Tile { id: three; text: "Top 3 apps"; say: "Instead of only one"; enabled: who.checked }
         }

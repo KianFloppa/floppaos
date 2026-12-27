@@ -7,6 +7,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.33 (2026-12-27)
+
+- Living desktop: FPS are exactly the game's now. 0.6.31 counted every picture the screen showed, with the pointer and overlays, which is more than the game makes. `fps.rs` listens to the X server instead: a game tells it about every finished picture (Present, CompleteNotify). Tested with pretend games at 60, 143 and 280 next to a faster program (`tools/fpslab`). A game that draws through Wayland itself shows no number.
+- Floppa Studio 0.8.5: streams start with a setup from Windows, a clear message when one doesn't, connects to Floppa StreamChat by itself.
+
 ## 0.6.32 (2026-12-27)
 
 - System Settings: Living desktop is a page of its own (`packages/floppaos-settings/living`, program `living.rs`), with a switch, instead of a way to KDE's Wallpaper page. It shows the desktop's own settings (config.qml), every change counts at once and on every screen.

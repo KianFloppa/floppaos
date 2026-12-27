@@ -85,7 +85,7 @@ WallpaperItem {
         const light = 0.25 + cfg.Brightness / 100 * 0.75, tint = c => { const k = Qt.color(c); return Qt.rgba(k.r * light, k.g * light, k.b * light, 1) }
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
-        if (users && users.fps !== undefined && playing && playing.game) add(cfg.ShowFps, { ready: true, value: users.fps }, "FPS", v => String(Math.round(v)), v => v / 240)
+        if (frames !== null && playing && playing.game) add(cfg.ShowFps, { ready: true, value: frames }, "FPS", v => String(Math.round(v)), v => v / 240)
         add(cfg.ShowCpu, cpu, "CPU", percent, v => v / 100)
         add(cfg.ShowGpu, gpu, "GPU", percent, v => v / 100)
         add(cfg.ShowRam, ram, "RAM", gb, v => ramAll.ready ? v / Number(ramAll.value) : 0)
@@ -113,7 +113,7 @@ WallpaperItem {
     property var users: null
     Plasma5Support.DataSource {
         engine: "executable"
-        readonly property string letters: Who.ask(root.cfg, root.cfg.ShowGame && !!root.playing && root.playing.game !== "")
+        readonly property string letters: Who.ask(root.cfg)
         connectedSources: letters && root.running ? ["/usr/lib/floppaos/usage " + letters] : []
         interval: 3000
         onNewData: (source, data) => root.users = Who.read(data.stdout)
@@ -132,6 +132,17 @@ WallpaperItem {
             root.said = data.stdout
             root.playing = Esports.read(data.stdout)
         }
+    }
+
+    // ---- the game's pictures per second (fps.rs): it listens for one second, then a second of rest. null: not known, nothing is shown ----
+    property var frames: null
+    Plasma5Support.DataSource {
+        engine: "executable"
+        readonly property bool wanted: root.cfg.ShowFps && root.cfg.ShowGame && root.running && !!root.playing && root.playing.game !== ""
+        connectedSources: wanted ? ["/usr/lib/floppaos/fps"] : []
+        interval: 2000
+        onWantedChanged: if (!wanted) root.frames = null
+        onNewData: (source, data) => root.frames = Who.read(data.stdout)?.fps ?? null
     }
 
     // ---- time: on the minute ----

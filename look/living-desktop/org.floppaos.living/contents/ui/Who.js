@@ -10,8 +10,8 @@ function read(text) {
     try { return JSON.parse(text) } catch (e) { return null }
 }
 // the letters usage.rs is asked with; empty: nobody wants to know
-function ask(cfg, game) {
-    const watts = (cfg.ShowPower ? "w" : "") + (cfg.ShowFps && game ? "f" : "")      // watts: KDE's own number is missing on some cards
+function ask(cfg) {
+    const watts = cfg.ShowPower ? "w" : ""      // KDE's own number is missing on some cards
     if (!cfg.ShowWho) return watts
     return (cfg.ShowCpu ? "c" : "") + (cfg.ShowGpu ? "g" : "") + (cfg.ShowRam ? "r" : "") + (cfg.ShowVram ? "v" : "") + (cfg.ShowNet ? "n" : "") + (cfg.ShowDisk ? "d" : "") + watts
 }

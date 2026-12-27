@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.33
+Living desktop: the FPS are exactly the game's now
+Floppa Studio: streams start with a setup from Windows, and it says why when one does not
+Floppa Studio and Floppa StreamChat find each other by themselves
 0.6.32
 Living desktop has its own page in System Settings, with a switch
 Wi-Fi & Internet has a new icon
