@@ -4,8 +4,8 @@ name: desk-test
 on:
   workflow_dispatch:
     inputs:
-      clicks: {description: 'picture=x,y ... on 1280 x 800', default: ''}
-      show: {description: 'numbers of the pictures to print', default: '030 045 060'}
+      clicks: {description: 'picture=x,y ... on 1280 x 800', default: '50=1194,780'}
+      show: {description: 'numbers of the pictures to print', default: '020 054 060'}
   push: {branches: [fps], paths: ['.github/workflows/desk-test.yml', 'dualboot/test/desk-test-run.sh', 'packages/floppaos-sound/**', 'packages/floppaos-settings/sound/**']}
 permissions: {contents: read}
 jobs:
@@ -46,7 +46,7 @@ jobs:
           rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
           echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
       - name: Run it
-        env: {CLICKS: "${{ inputs.clicks }}", SHOW: "${{ inputs.show || '030 045 060' }}"}
+        env: {CLICKS: "${{ inputs.clicks || '50=1194,780' }}", SHOW: "${{ inputs.show || '020 054 060' }}"}
         run: |
           sudo chmod 666 /dev/kvm || true
           sudo --preserve-env=CLICKS bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test

@@ -18,7 +18,7 @@ KCM.SimpleKCM {
             ink: Kirigami.Theme.textColor
             dim: Kirigami.Theme.disabledTextColor
             hot: Kirigami.Theme.negativeTextColor
-            picture: Component { Kirigami.Icon { fallback: "application-x-executable" } }
+            picture: Component { Kirigami.Icon { fallback: "audio-volume-high" } }
         }
     }
 }

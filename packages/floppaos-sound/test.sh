@@ -16,7 +16,7 @@ w=wave.open('$T/t.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframera
 w.writeframes(b''.join(struct.pack('<hh',*[int(1300*math.sin(i*2*math.pi*440/48000))]*2) for i in range(48000*60)))"
 play() { paplay --client-name="WEBRTC VoiceEngine" --property=application.process.binary=Discord "$T/t.wav" 7>&- & }
 loud() { timeout 1.5 parec -d "$1.monitor" --format=s16le --channels=1 --latency-msec=50 | python3 -c "import struct,sys; d=sys.stdin.buffer.read(); s=struct.unpack('<%dh'%(len(d)//2),d[:len(d)//2*2])[-9600:]; print(max(map(abs,s)) if s else 0)"; }
-pw-play -P '{ node.name=tone node.autoconnect=false }' "$T/t.wav" & tone=$!; sleep 1
+pw-play -P '{ node.name=tone node.autoconnect=false stream.monitor=true }' "$T/t.wav" & tone=$!; sleep 1
 for o in $(pw-link -o | grep ^tone:); do for i in $(pw-link -i | grep ^mic:); do pw-link "$o" "$i"; done; done
 play; player=$!; sleep 1
 mkfifo "$T/in"; "$S" <"$T/in" >"$T/out" & pid=$!; exec 7>"$T/in"

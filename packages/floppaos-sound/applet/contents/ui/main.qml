@@ -67,7 +67,7 @@ PlasmoidItem {
         Layout.preferredWidth: panel.implicitWidth
         Layout.minimumWidth: Kirigami.Units.gridUnit * 16
         Layout.preferredHeight: panel.implicitHeight
-        Layout.minimumHeight: Math.min(panel.implicitHeight, Kirigami.Units.gridUnit * 12)
+        Layout.minimumHeight: Math.min(panel.implicitHeight, Kirigami.Units.gridUnit * 24)
         Layout.maximumHeight: panel.implicitHeight
         SoundPanel {
             id: panel
@@ -80,7 +80,7 @@ PlasmoidItem {
                 ink: Kirigami.Theme.textColor
                 dim: Kirigami.Theme.disabledTextColor
                 hot: Kirigami.Theme.negativeTextColor
-                picture: Component { Kirigami.Icon { fallback: "application-x-executable" } }
+                picture: Component { Kirigami.Icon { fallback: "audio-volume-high" } }
             }
         }
     }
