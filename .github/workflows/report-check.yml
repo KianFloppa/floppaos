@@ -1,0 +1,12 @@
+name: report-check
+on:
+  push: {branches: [report-check]}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          (echo "FloppaOS automatic test, please ignore"; seq 1 9000) > t.txt; wc -c t.txt
+          python3 packages/floppaos-setup/report --send < t.txt | tee a.txt; grep -E '"sent": "[A-Z0-9]{6}"' a.txt
