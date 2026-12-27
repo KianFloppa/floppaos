@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_internet)
+set(PAGE internet)
+set(COMMAND /usr/lib/floppaos/internet)
+set(FACTS --facts)
+include(../tool/page.cmake)

@@ -16,7 +16,7 @@ HERE = Path(__file__).parent
 NOW = int(time.time())
 UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW - 30, updated=NOW - 86400 * 3, found="none", names="", output="")
 SOME = dict(UP, found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
-APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS DATA", "Calculator")],
+APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS-DATA", "Calculator")],
             missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], updates=dict(steam="1.2-3"), looked="some")
 LIVE = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, tuning=dict(mode="power", ready=True, step=3, levels=[[30, 0, 0]] * 3), card=dict(cap=182, most=200, normal=160, mv=0, mhz=0, busy=70, clock=2791, watts=124, heat=60, spot=84, rpm=1500))
 CARD = dict(live=LIVE, can=True, on=True, runs=False, armed=False, antilag=True, pending=False, locked=False, label=False,
@@ -32,6 +32,12 @@ ROOM = dict(drive=dict(stage="none", windows=dict(node="/dev/a3", size=700 * G, 
 FULL = dict(drive=dict(ROOM["drive"], max=10 * G))
 CLEAN = dict(ROOM, clean=dict(list=[dict(id="update", name="Old Windows updates", text="Windows does not need them any more.", size=4 * G, on=True), dict(id="game-1", name="Some Game", text="Can be installed again in Steam.", size=80 * G, on=False)]))
 stage = lambda s, **k: dict(drive=dict(stage=s, after=160 * G, problem="Power was lost.", **k))
+AIR = dict(name="Floppa Home", uuid="u", bssid="2C:91:AB:43:A3:C1", signal=-62, band="5 GHz", channel=36, width=80, down=866.7, up=780.0, generation=5, between=True, stay=None)
+WIFI = dict(online=True, kind="wifi", radio=True, search=False, laptop=False, device="wlan0", address="192.168.178.26", router="192.168.178.1", names="192.168.178.1", v6=False, wifi="wlan0", chip="MEDIATEK Corp. MT7925 802.11be 160MHz 2x2 PCIe Wireless Network Adapter [Filogic 360]", driver="mt7925e", can=7, air=AIR,
+            check=dict(driver="mt7925e", software="____000000-20260605184805", linux="7.1.4-arch1-1", waits=False, problem=None),
+            near=[dict(name="Floppa Home", signal=62, safe=True, company=False, known=True, now=True, points=[["2C:91:AB:43:A3:C1", 62, "5 GHz", True, False], ["50:E6:36:EC:74:27", 48, "5 GHz", False, True], ["50:E6:36:EC:74:26", 55, "2.4 GHz", False, True]]),
+                  dict(name="Neighbour", signal=40, safe=True, company=False, known=False, now=False, points=[["AA:BB:CC:00:11:22", 40, "2.4 GHz", False]]), dict(name="Cafe", signal=20, safe=False, company=False, known=False, now=False, points=[["AA:BB:CC:00:11:23", 20, "2.4 GHz", False]])])
+CABLE = dict(online=True, kind="ethernet", radio=True, search=False, laptop=False, device="enp5s0", address="192.168.178.26", router="192.168.178.1", names="192.168.178.1", v6=True, cable=2500)
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
 CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),
          ("update", "some", SOME, {}, 1500, ["Updates available"], [("Update now", "work --install"), ("Show details", "")]),
@@ -47,7 +53,7 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
          ("amd", "amd", CARD, {}, 2200, ["AMD MODE", "On: the AMD driver, the newest FSR 4, Anti-Lag 2 in THE FINALS, tuning \"Recommended\".", "Everything is good", "4 more without FSR files", "2791 MHz"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
          ("amd", "nvidia", NV, {}, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "NVIDIA 620.85.02"], []),
-         ("amd", "dlss", DLSS, {}, 2200, ["On: NVIDIA's own driver, the newest DLSS, and Game Mode for your games."], [("Newest DLSS in all Windows games", "work --off"), ("Show the DLSS version once", "work --show-fsr on")]), ("amd", "locked", dict(CARD, locked=True), {}, 1500, ["Anti-Lag 2: on"], [("Open FINALS DATA", "start floppaos-finals-data"), ("Overclock", "start systemsettings")]), ("amd", "nothing", {}, {}, 1500, [], []),
+         ("amd", "dlss", DLSS, {}, 2200, ["On: NVIDIA's own driver, the newest DLSS, and Game Mode for your games."], [("Newest DLSS in all Windows games", "work --off"), ("Show the DLSS version once", "work --show-fsr on")]), ("amd", "locked", dict(CARD, locked=True), {}, 1500, ["Anti-Lag 2: on"], [("Open FINALS-DATA", "start floppaos-finals-data"), ("Overclock", "start systemsettings")]), ("amd", "nothing", {}, {}, 1500, [], []),
          ("space", "choose", ROOM, {}, 2200, ["How much more space should FloppaOS get?", "100 GB more: FloppaOS 160 GB, Windows 600 GB", "Empty trash (3.0 GB)"],
           [("I have a backup of my important files", ""), ("Start", ""), ("Cancel", ""), ("Start", ""), ("Start now", "work --do /dev/a3 start 100")]),
          ("space", "trash", ROOM, {}, 1500, [], [("Empty trash (3.0 GB)", ""), ("Delete for good", "work --do /dev/a3 empty-trash")]), ("space", "full", FULL, {}, 1500, ["Windows needs more free space first"], [("Open Windows drive", "work --open-windows /dev/a3")]),
@@ -58,6 +64,13 @@ CASES = [("update", "none", UP, {}, 2200, ["Everything is up to date", "just now
          ("space", "broken", dict(drive=dict(stage="none", error="The Windows drive has small errors in its list of files. Your files are most likely fine.\n\n1. Start Windows.\n2. Type  chkdsk C: /f", said="Cluster accounting failed"), report="FloppaOS 0.6.21, space\nKernel: 7\n" + "Drive\n" * 40), {}, 1500,
           ["Not possible right now"], [("Send this error to FloppaOS", "report The Windows drive has small errors"), ("Send", "send FloppaOS 0.6.21, space")]),
          ("space", "error", stage("none", error="Start Windows, choose Restart there, then try again."), {}, 1500, ["Not possible right now"], [("Restart into Windows", "work --into-windows"), ("Read again", "look --facts")]), ("space", "nothing", {}, {}, 1500, ["Reading the drive"], []),
+         ("internet", "wifi", WIFI, {}, 2200, ["Floppa Home", "Fair", "Wi-Fi 5", "your chip can do Wi-Fi 7", "Repeater", "Search for other networks while connected"],
+          [("Test my connection", "look --test"), ("Router, 5 GHz, 48 %", "tell --stay 50:E6:36:EC:74:27"), ("Neighbour, 40 %", ""), ("Cancel", ""), ("Cafe, 20 % (open)", "tell --join Cafe"), ("Forget", "tell --forget"), ("VPN and special settings", "start kcmshell6")]),
+         ("internet", "home", dict(WIFI, test=dict(home=[60, 5, 4, 210], far=[60, 6, 18, 240], where="home")), {}, 1500, ["The problem is your Wi-Fi", "To your router: 4 ms, worst 210 ms, 5 of 60 packets lost"], [("Test again", "look --test")]),
+         ("internet", "old", dict(WIFI, check=dict(WIFI["check"], waits=True)), {}, 1500, ["A newer driver is ready: Update FloppaOS installs it."], [("Update", "start systemsettings")]),
+         ("internet", "bad", dict(WIFI, wrong="It did not connect. Is the password right?", check=dict(WIFI["check"], problem="This version loses packets.")), {}, 900, ["Known problem", "It did not connect. Is the password right?"], []),
+         ("internet", "off", dict(WIFI, online=False, kind="", radio=False, air=None, near=[]), {}, 1500, ["Wi-Fi is off"], [("Turn Wi-Fi on", "tell --radio on")]),
+         ("internet", "cable", CABLE, {}, 1500, ["Cable", "2.5 Gbit/s. The steadiest way to play."], []), ("internet", "nothing", {}, {}, 1500, ["Looking"], []),
          ("numbers", "numbers", NUM, {}, 2200, ["The system itself takes 5.6 GB, less than 1 % of this disk", "6.1 GB"], [("Open Apps", "start systemsettings")]), ("numbers", "nothing", {}, {}, 1500, ["Counting"], [])]
 
 
@@ -65,6 +78,7 @@ class Service(QObject):
     changed = pyqtSignal()
     wanted = pyqtSignal(str)
     done = pyqtSignal(list, bool)
+    told = pyqtSignal(list)
 
     def __init__(self, f, more):
         super().__init__()
@@ -81,6 +95,10 @@ class Service(QObject):
     @pyqtSlot(str)
     def look(self, what):
         self.did.append("look " + what)
+
+    @pyqtSlot("QStringList", str)
+    def tell(self, what, words):
+        self.did.append("tell " + " ".join(what))
 
     @pyqtSlot("QStringList")
     def work(self, what):

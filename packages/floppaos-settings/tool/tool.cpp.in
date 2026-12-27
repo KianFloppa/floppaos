@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The engine behind the pages Update, Apps, Graphics card, More space and Numbers. Each has a small program (@COMMAND@) that knows
+// The engine behind the pages Update, Apps, Graphics card, More space, Numbers and Wi-Fi & Internet. Each has a small program (@COMMAND@) that knows
 // and does everything; this only runs it. tool/page.cmake makes one plugin per page from this file.
 //
 // Work (an update, a download) must survive a closed window: it runs on its own and writes into a file, which this reads.
@@ -113,6 +113,41 @@ public:
         p->closeWriteChannel();
     }
 
+    // Lets the program do something short and hands it "words" (a password) through its input, never as an argument everybody can read.
+    // "busy" in the facts while it runs, then its answer.
+    Q_INVOKABLE void tell(const QStringList &what, const QString &words = {})
+    {
+        if (!m_facts.value(QStringLiteral("busy")).toString().isEmpty()) {
+            return;
+        }
+        m_facts[QStringLiteral("busy")] = what.join(QLatin1Char(' '));
+        m_facts.remove(QStringLiteral("wrong"));
+        auto p = new QProcess(this);
+        const auto end = [this, p, what] {
+            if (m_facts.value(QStringLiteral("busy")).toString().isEmpty()) {
+                return;
+            }
+            const QVariantMap now = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
+            for (auto i = now.cbegin(); i != now.cend(); ++i) {
+                m_facts[i.key()] = i.value();
+            }
+            m_facts[QStringLiteral("busy")] = QString();
+            p->deleteLater();
+            Q_EMIT changed();
+            Q_EMIT told(what);
+        };
+        connect(p, &QProcess::finished, this, end);
+        connect(p, &QProcess::errorOccurred, this, [end](QProcess::ProcessError e) {
+            if (e == QProcess::FailedToStart) {
+                end();
+            }
+        });
+        p->start(QStringLiteral("@COMMAND@"), what);
+        p->write(words.toUtf8() + '\n');
+        p->closeWriteChannel();
+        Q_EMIT changed();
+    }
+
     // The graphics card right now, from Game Mode's small tool: "live" in the facts
     Q_INVOKABLE void live()
     {
@@ -180,6 +215,7 @@ Q_SIGNALS:
     // another program asked this page for something (a file next to the log)
     void wanted(const QString &what);
     void done(const QStringList &task, bool well);
+    void told(const QStringList &what);
 
 private:
     void forget()

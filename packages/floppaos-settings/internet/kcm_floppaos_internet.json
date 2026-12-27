@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Your network, its signal, and a test that finds the problem",
+        "Icon": "preferences-system-network",
+        "Name": "Wi-Fi & Internet"
+    },
+    "X-KDE-Keywords": "wifi,wi-fi,wlan,internet,network,cable,lan,ethernet,router,repeater,signal,ping,lag,password,vpn,dns,ip",
+    "X-KDE-System-Settings-Parent-Category": "network",
+    "X-KDE-Weight": 1
+}

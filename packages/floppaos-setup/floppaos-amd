@@ -599,7 +599,7 @@ def write_antilag(on):
     if not f:
         raise RuntimeError("Start THE FINALS once, then try again.")
     if finals_locked():
-        raise RuntimeError("FINALS DATA has locked the game's settings. Unlock them there first.")
+        raise RuntimeError("FINALS-DATA has locked the game's settings. Unlock them there first.")
     old = f.read_bytes()
     new, n = re.subn(rb"(?mi)^(bAntiLag2Enabled=)[^\r\n]*", rb"\g<1>" + str(bool(on)).encode(), old)
     if not n:
@@ -612,7 +612,7 @@ def write_antilag(on):
 def set_antilag(on):
     """At once, or as soon as the game is closed: it writes its settings at the end and would undo it"""
     if finals_locked():
-        raise RuntimeError("FINALS DATA has locked the game's settings. Unlock them there first.")
+        raise RuntimeError("FINALS-DATA has locked the game's settings. Unlock them there first.")
     if not finals_runs():
         remember(antilag=None)
         return write_antilag(on)

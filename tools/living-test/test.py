@@ -47,7 +47,7 @@ assert [js.played(int(now / 1000) - s, now) for s in (20, 300, 5050)] == ["", "5
 N = [dict(label=l, text=t, part=p) for l, t, p in (("CPU", "37 %", .37), ("GPU", "88 %", .88), ("RAM", "12.7 GB", .4), ("VRAM", "5.6 GB", .35), ("CPU temp", "84 °C", .8), ("GPU temp", "55 °C", .4), ("Ping", "14 ms", .14), ("Packet loss", "0.0 %", 0), ("Down", "139 KB/s", .01), ("Up", "1.1 MB/s", .2))]
 N[8]["arrow"], N[9]["arrow"] = "down", "up"
 W = {"CPU": [["THE FINALS", "31 %"], ["Floppa Studio", "4 %"], ["A program with a very long name", "2 %"]], "GPU": [["THE FINALS", "88 %"], ["Desktop", "2 %"], ["", ""]], "Down": [["Steam", "3.1 MB/s"], ["", ""], ["", ""]]}
-MORE = [dict(label=l, text=t, part=p) for l, t, p in (("Disk", "12.0 MB/s", .1), ("CPU clock", "5.21 GHz", .8), ("GPU clock", "3.29 GHz", .9), ("GPU power", "182 W", .5), ("Downloaded", "12.4 GB", .1), ("Uploaded", "3.4 GB", .1))]
+MORE = [dict(label=l, text=t, part=p) for l, t, p in (("Disk", "12.0 MB/s", .1), ("CPU clock", "5.21 GHz", .8), ("GPU clock", "3.29 GHz", .9), ("GPU power", "182 W", .5))]
 EVERY = [dict(n, who=W.get(n["label"], W["CPU"])) if n["label"] in ("CPU", "GPU", "RAM", "VRAM", "Down", "Up", "Disk") else n for n in N + MORE]
 ONE = [dict(n, who=W[n["label"]][:1]) if n["label"] in W else n for n in N]
 for look in ("clock", "corner", "wander", "outline", "console"):

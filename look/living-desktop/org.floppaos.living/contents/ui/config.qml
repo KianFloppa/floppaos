@@ -26,7 +26,6 @@ ColumnLayout {
     property alias cfg_ShowDisk: disk.checked
     property alias cfg_ShowClock: clock.checked
     property alias cfg_ShowPower: power.checked
-    property alias cfg_ShowSum: sum.checked
     property alias cfg_ShowWho: who.checked
     property alias cfg_WhoThree: three.checked
     property alias cfg_ShowGame: gameBox.checked
@@ -49,7 +48,7 @@ ColumnLayout {
     readonly property var example: [[cpu, "CPU", "37 %", 0.37, "", "#ff9a2e"], [gpu, "GPU", "91 %", 0.91, "", "#ff5d6c"], [ram, "RAM", "12.6 GB", 0.4, "", "#5aa9ff"], [vram, "VRAM", "5.1 GB", 0.32, "", "#b58cff"],
         [cpuTemp, "CPU temp", "68 °C", 0.6, "", "#ffc24a"], [gpuTemp, "GPU temp", "57 °C", 0.46, "", "#ff8a5c"], [clock, "CPU clock", "5.21 GHz", 0.86, "", "#ffb56b"], [clock, "GPU clock", "3.29 GHz", 0.94, "", "#ff8f9a"],
         [power, "GPU power", "181 W", 0.52, "", "#ffd84a"], [ping, "Ping", "14 ms", 0.14, "", "#3ddc84"], [ping, "Packet loss", "0.0 %", 0, "", "#3ddc84"], [net, "Down", "3.2 MB/s", 0.13, "down", "#3ee58f"],
-        [net, "Up", "240 KB/s", 0.05, "up", "#4fd8ff"], [disk, "Disk", "12.0 MB/s", 0.02, "", "#9ad0ff"], [sum, "Downloaded", "12.4 GB", 0.12, "", "#3ee58f"], [sum, "Uploaded", "3.4 GB", 0.03, "", "#4fd8ff"]]
+        [net, "Up", "240 KB/s", 0.05, "up", "#4fd8ff"], [disk, "Disk", "12.0 MB/s", 0.02, "", "#9ad0ff"]]
         .filter(n => n[0].checked && (n[0] !== ping || gameBox.checked))
         .map(n => ({ label: n[1], text: n[2], part: n[3], arrow: n[4], busy: true, color: colorful.checked ? n[5] : undefined, who: who.checked && apps[n[1]] ? apps[n[1]].slice(0, three.checked ? 3 : 1) : [] }))
 
@@ -281,7 +280,6 @@ ColumnLayout {
             Tile { id: clock; text: "Clocks"; say: "CPU and GPU, in GHz" }
             Tile { id: power; text: "GPU power"; say: "181 W" }
             Tile { id: net; text: "Internet"; say: "Down and up right now" }
-            Tile { id: sum; text: "Internet total"; say: "Since the PC started" }
             Tile { id: disk; text: "Disk"; say: "Reading and writing" }
             Tile { id: gameBox; text: "Game Mode"; say: "And the network, in games" }
             Tile { id: ping; text: "Ping"; say: "And packet loss, in games"; enabled: gameBox.checked }

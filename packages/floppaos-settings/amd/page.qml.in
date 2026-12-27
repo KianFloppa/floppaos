@@ -87,10 +87,10 @@
             sayColor: page.good
             QQC2.Switch { visible: !page.f.nv; enabled: page.f.antilag !== null && !page.f.locked && !page.service.working; font.pixelSize: page.u * 0.78; text: "Anti-Lag 2" + (page.f.locked && page.f.antilag !== null ? (page.f.antilag ? ": on" : ": off") : ""); checked: page.f.antilag === true
                 onClicked: { page.go(["--set-antilag", page.f.antilag ? "off" : "on"]); checked = Qt.binding(() => page.f.antilag === true) } }
-            Fine { visible: !page.f.nv; text: page.f.locked ? "FINALS DATA has locked the game's settings. Unlock them there to change this."
+            Fine { visible: !page.f.nv; text: page.f.locked ? "FINALS-DATA has locked the game's settings. Unlock them there to change this."
                 : page.f.pending ? `Goes ${page.f.antilag ? "on" : "off"} as soon as you close THE FINALS. Right now: Settings, Video in the game.`
                 : "Less delay between your mouse and the picture. If matches stutter, try it without." }
-            Pick { visible: page.f.locked === true && !page.f.nv; text: "Open FINALS DATA"; onClicked: page.service.start("floppaos-finals-data", []) }
+            Pick { visible: page.f.locked === true && !page.f.nv; text: "Open FINALS-DATA"; onClicked: page.service.start("floppaos-finals-data", []) }
             Repeater { model: page.f.finals || []; Line {} }
             Pick { visible: page.f.on === true || page.f.label === true; enabled: !page.service.working
                 text: page.f.label ? "Remove the FSR text" : page.f.armed ? "Don't show it" : `Show the ${page.best} version once`

@@ -11,6 +11,8 @@ _gamemode() {
   systemctl daemon-reload || true
   modprobe -q ntsync 2>/dev/null || true   # now, not only at the next start
   systemctl restart floppaos-gamemode.service floppaos-gamenet.service || true
+  # Wi-Fi & Internet: its choices for the connection that is there already
+  local w; for w in /sys/class/net/*/phy80211; do [ ! -e "$w" ] || timeout 10 /usr/lib/floppaos/internet apply "$(basename "$(dirname "$w")")" >/dev/null || true; done
   # which app uses the most: new in 0.6.26, and only its socket has to be there. A running one is the old version: it comes back by itself
   systemctl stop floppaos-usage.service || true
   systemctl restart floppaos-usage.socket || true

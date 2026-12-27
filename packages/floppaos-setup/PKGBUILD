@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Setup as a system package.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.54
+pkgver=3.55
 pkgrel=1
 pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
 arch=('x86_64')
@@ -10,7 +10,7 @@ install=floppaos-setup.install
 license=('GPL-3.0-or-later')
 depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub' 'ntsync-autoload'
-         'iproute2' 'iw' 'ethtool' 'curl' 'iputils')   # ntsync: Proton uses it by itself when the kernel part is loaded
+         'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata')   # ntsync: Proton uses it by itself when the kernel part is loaded
 optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
             'pciutils: PC check: graphics and network chips'
             'libnotify: the short "setting up" notification at the first login (notify-send)'
@@ -21,6 +21,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamenet" "${startdir}/gamenet.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar" "${startdir}/taskbar.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/usage" "${startdir}/usage.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/internet" "${startdir}/internet.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -71,6 +72,10 @@ package() {
       install -Dm644 "${startdir}/${app}-settings.desktop" "${pkgdir}/usr/share/plasma/systemsettings/externalmodules/${app}.desktop"
     install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
   done
+  # Wi-Fi & Internet (internet.rs): the page's program, and its choices again after every connection
+  install -Dm755 "${srcdir}/internet" "${pkgdir}/usr/lib/floppaos/internet"
+  install -Dm755 "${startdir}/90-floppaos-internet" "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet"
+  install -Dm644 "${startdir}/org.floppaos.internet.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.internet.policy"
   # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)
   install -Dm755 "${startdir}/fortnite" "${pkgdir}/usr/lib/floppaos/fortnite"
   install -Dm644 "${startdir}/org.floppaos.fortnite.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.fortnite.policy"

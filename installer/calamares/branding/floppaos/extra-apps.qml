@@ -55,7 +55,7 @@ Pane {
                     { pkg: "floppaos-epic", name: "Epic Games" },
                     { pkg: "floppa-studio", name: "Floppa Studio (streaming, test version)" },
                     { pkg: "floppaos-streamchat", name: "Floppa StreamChat (chat for streamers)" },
-                    { pkg: "floppaos-finals-data", name: "FINALS DATA (stats for THE FINALS)" },
+                    { pkg: "floppaos-finals-data", name: "FINALS-DATA (stats for THE FINALS)" },
                     { pkg: "floppaos-claude", name: "Claude" },
                     { pkg: "wine", name: "Wine (Windows programs, about 1 GB)" }
                 ]

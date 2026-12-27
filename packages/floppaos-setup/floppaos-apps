@@ -26,7 +26,7 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
              ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"),
              ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher"),
-             ("FINALS DATA", "floppaos-finals-data", "floppaos-finals-data"),
+             ("FINALS-DATA", "floppaos-finals-data", "floppaos-finals-data"),
              ("Floppa Shot", "floppaos-shot", "floppa-shot"), ("Floppad", "floppaos-notepad", "floppa-notepad"),
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Files", "floppaos-files", "floppa-files"),

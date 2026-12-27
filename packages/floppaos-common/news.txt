@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.29
+New page Wi-Fi & Internet: signal, your chip, which access point, and a 12 second test that finds the problem
+Linux no longer searches for other networks while you are connected: no more lag from that. A switch brings it back
+Living desktop: the internet totals are gone
+FINALS-DATA has a new name and logo
 0.6.28
 Game Mode, Graphics card and other settings pages no longer change their size all the time
 Microphone: choose the right one there when several are connected

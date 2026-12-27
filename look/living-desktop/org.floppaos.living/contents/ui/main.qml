@@ -64,8 +64,8 @@ WallpaperItem {
     Reading { id: gpu2; sensorId: "gpu/gpu2/temperature"; wanted: root.cfg.ShowGpuTemp }
     Reading { id: ram; sensorId: "memory/physical/used"; wanted: root.cfg.ShowRam }
     Reading { id: ramAll; sensorId: "memory/physical/total"; wanted: root.cfg.ShowRam }
-    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
-    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet || root.cfg.ShowSum; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
+    Reading { id: downAll; sensorId: "network/all/totalDownload"; wanted: root.cfg.ShowNet; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
+    Reading { id: upAll; sensorId: "network/all/totalUpload"; wanted: root.cfg.ShowNet; updateRateLimit: root.playing && root.playing.game ? 2500 : 1000 }
     Reading { id: clockCpu; sensorId: "cpu/all/averageFrequency"; wanted: root.cfg.ShowClock }
     Reading { id: clock0; sensorId: "gpu/gpu0/coreFrequency"; wanted: root.cfg.ShowClock }
     Reading { id: clock1; sensorId: "gpu/gpu1/coreFrequency"; wanted: root.cfg.ShowClock }
@@ -81,7 +81,7 @@ WallpaperItem {
         }
         const percent = v => Math.round(v) + " %", degrees = v => Math.round(v) + " °C", gb = v => (v / 1073741824).toFixed(1) + " GB"
         const colors = { "CPU": "#ff9a2e", "GPU": "#ff5d6c", "RAM": "#5aa9ff", "VRAM": "#b58cff", "CPU temp": "#ffc24a", "GPU temp": "#ff8a5c", "Down": "#3ee58f", "Up": "#4fd8ff",
-            "CPU clock": "#ffb56b", "GPU clock": "#ff8f9a", "GPU power": "#ffd84a", "Disk": "#9ad0ff", "Downloaded": "#3ee58f", "Uploaded": "#4fd8ff" }
+            "CPU clock": "#ffb56b", "GPU clock": "#ff8f9a", "GPU power": "#ffd84a", "Disk": "#9ad0ff" }
         const light = 0.25 + cfg.Brightness / 100 * 0.75, tint = c => { const k = Qt.color(c); return Qt.rgba(k.r * light, k.g * light, k.b * light, 1) }
         const warm = v => (v - 25) / 70
         const card = [gpu0, gpu1, gpu2].find(s => s.ready && Number(s.value) > 0)
@@ -105,8 +105,6 @@ WallpaperItem {
         add(cfg.ShowNet, down, "Down", speed, v => v / 25000000, { arrow: "down", busy: down.value > 20000 })
         add(cfg.ShowNet, up, "Up", speed, v => v / 5000000, { arrow: "up", busy: up.value > 20000 })
         add(cfg.ShowDisk, diskRead.ready && diskWrite.ready ? { ready: true, value: Number(diskRead.value) + Number(diskWrite.value) } : null, "Disk", speed, v => v / 1000000000)
-        add(cfg.ShowSum, downAll, "Downloaded", gb, v => v / 107374182400)
-        add(cfg.ShowSum, upAll, "Uploaded", gb, v => v / 107374182400)
         return list
     }
 

@@ -7,6 +7,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+## 0.6.29 (2026-12-27)
+
+- System Settings: our own page Wi-Fi & Internet (`packages/floppaos-settings/internet`, program `internet.rs`). Signal, band, Wi-Fi generation, the name of the chip, its driver and software (and whether that version has a known problem), router or repeater, networks and passwords, and a test of 12 seconds that says whether the Wi-Fi or the line behind the router is the problem. KDE's page is a button there (VPN and special settings), the proxy too.
+- Wi-Fi: no search for other networks while connected. NetworkManager lets wpa_supplicant search every 30 seconds when the signal is below -70 dBm, and the chip leaves its channel for that. Off on PCs, on for laptops, with a switch. The list and a lost connection still search.
+- Wi-Fi: choose the access point (the router instead of the repeater). A request, not a lock: when it is gone, the PC takes another one.
+- Tested with pretend radios, a router and a repeater (`tools/wifilab`).
+- Living desktop: the totals "Downloaded" and "Uploaded" are gone.
+- FINALS-DATA: new name and logo.
 - New install image 0.6.28 and FloppaOS Dual Boot 0.1.18, which installs it (before: 0.6.11).
 
 ## 0.6.28 (2026-12-26)

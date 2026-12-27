@@ -1,9 +1,9 @@
-# FloppaOS: FINALS DATA. Takes the newest released Linux build when the package is built (checked against the
+# FloppaOS: FINALS-DATA. Takes the newest released Linux build when the package is built (checked against the
 # checksum the app's own update file names); after that the app keeps itself up to date (lib run-app).
 pkgname=floppaos-finals-data
 pkgver=0
 pkgrel=2
-pkgdesc="FINALS DATA: THE FINALS ranks and leaderboards"
+pkgdesc="FINALS-DATA: THE FINALS ranks and leaderboards"
 arch=('x86_64')
 license=('MIT')
 depends=('floppaos-setup' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'dbus' 'curl'

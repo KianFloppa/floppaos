@@ -1,0 +1,217 @@
+    // ---- Wi-Fi & Internet
+    readonly property real rows: 36
+    readonly property bool known: f.online !== undefined
+    readonly property var air: f.air || null
+    readonly property bool wifi: !!f.wifi
+    readonly property bool cable: f.kind === "ethernet"
+    readonly property string busy: f.busy || ""
+    readonly property var test: f.test || null
+    property bool asked: false          // the test was started here
+    property string want: ""            // the network whose password is asked for
+    Component.onCompleted: { service.look("--driver"); service.look("--near") }
+    Timer { interval: 5000; repeat: true; running: page.open && page.busy === ""; triggeredOnStart: true; onTriggered: page.service.look("--facts") }
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) {
+            page.service.look("--facts")
+            if (what[0] === "--join" && page.f.done) page.want = ""
+            if (["--join", "--forget", "--radio"].includes(what[0])) page.service.look("--near")
+        }
+    }
+    onWantChanged: secret.text = ""
+
+    function strength(n) { return n === null || n === undefined ? ["Connected", "good"] : n >= -60 ? ["Strong", "good"] : n >= -70 ? ["Fair", "better"] : ["Weak", "bad"] }
+    readonly property var near: f.near || []
+    readonly property var here: near.find(n => n.now) || null
+    // the same network from another box, and at least as strong
+    readonly property var points: here && air ? here.points.map(p => ({ id: p[0], signal: p[1], band: p[2], now: p[0] === air.bssid, name: (p[4] === true ? "Router" : p[4] === false ? "Repeater" : "Access point") + `, ${p[2]}` })) : []
+
+    readonly property var head: {
+        if (!known) return ["Looking", "", dim]
+        if (cable) return ["Cable", f.cable ? (f.cable >= 1000 ? f.cable / 1000 + " Gbit/s" : f.cable + " Mbit/s") + ". The steadiest way to play." : "The steadiest way to play.", good]
+        if (air) return [air.name, "Connected over Wi-Fi", good]
+        if (f.online) return ["Connected", "", good]
+        return [f.radio === false ? "Wi-Fi is off" : "Not connected", f.radio === false ? "" : wifi ? "Pick your network below." : "Plug in a cable. No Wi-Fi chip was found.", bad]
+    }
+    readonly property var tiles: {
+        if (!air || cable) return cable && f.address ? [[f.address, "address of this PC", ink], [f.router, "router", ink]] : []
+        const s = strength(air.signal), l = []
+        l.push([s[0], air.signal ? `signal, ${air.signal} dBm` : "signal", tone[s[1]]])
+        l.push([air.band, `channel ${air.channel}` + (air.width ? `, ${air.width} MHz wide` : ""), air.band === "2.4 GHz" ? wait : ink])
+        if (air.generation) l.push([`Wi-Fi ${air.generation}`, f.can > air.generation ? `your chip can do Wi-Fi ${f.can}` : "the best your chip can do", ink])
+        if (air.down || air.up) l.push([Math.round(Math.max(air.down, air.up)) + " Mbit/s", "speed to the access point", ink])
+        return l
+    }
+
+    // [name, what it is, state, good | better | bad, button]
+    readonly property var lines: {
+        const l = []
+        if (!known || !wifi) return l
+        const c = f.check || null
+        l.push([(f.chip || "Wi-Fi chip").replace(/ (Corp\.?|Corporation|Co\.|Ltd\.?|Inc\.?|PCIe|Wireless|Network|Adapter|Controller|Card)(?= |$)/g, ""), !c ? "" : c.problem || (c.waits ? "A newer driver is ready: Update FloppaOS installs it." : `Driver ${c.driver} from Linux ${c.linux.split("-")[0]}` + (/20\d{6}/.test(c.software) ? c.software.replace(/^.*?(20\d\d)(\d\d)(\d\d).*$/, ", the chip's own software is from $1-$2-$3") : c.software ? ", the chip's own software is " + c.software : "")),
+            !c ? "" : c.problem ? "Known problem" : c.waits ? "Update ready" : "Newest", !c ? "" : c.problem ? "bad" : c.waits ? "better" : "good", c && c.waits ? "Update" : ""])
+        if (air && !cable && air.between !== null) l.push(air.between
+            ? ["Access point", "You are not connected to the router itself. It looks like a repeater or a second router in between: every packet goes through the air twice, and that costs ping.", "Repeater", "better", ""]
+            : ["Access point", "You are connected to the router itself.", "Router", "good", ""])
+        return l
+    }
+
+    readonly property var result: {
+        const t = test
+        if (!t) return null
+        const way = (p, name) => p[0] ? `${name}: ${p[2]} ms, worst ${p[3]} ms, ${p[1] ? p[1] + " of " + p[0] + " packets lost" : "nothing lost"}` : `${name}: no answer`
+        const more = [way(t.home, "To your router"), way(t.far, "To the internet")]
+        return { good: ["Everything is good", "Your connection is steady right now. If a game still lags, test again while it happens.", good],
+                 home: [cable ? "The problem is between your PC and the router" : "The problem is your Wi-Fi", cable ? "Try another cable or another port." : air && air.between ? "Try the router itself instead of the repeater, or put the repeater closer." : "Closer to the router, 5 GHz, or a cable helps.", bad],
+                 line: ["Your Wi-Fi is good, the line behind the router is not", "Something at home uses it up, or it is your provider. Restart the router once; if it stays, call them.", wait],
+                 offline: ["Your router answers, the internet does not", "Restart the router. If it stays, your provider has a problem.", bad],
+                 nothing: ["No connection", "Not even the router answered.", bad] }[t.where].concat([more])
+    }
+
+    Box {
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 1.2
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Words { Layout.fillWidth: true; text: page.head[0]; color: page.ink; font.pixelSize: page.u * 1.7; font.weight: Font.Bold; elide: Text.ElideRight }
+                Words { visible: text !== ""; text: page.head[1]; color: page.head[2]; font.weight: Font.DemiBold }
+            }
+            Pick { visible: page.known && page.wifi && page.f.radio === false; main: true; text: "Turn Wi-Fi on"; enabled: page.busy === ""; onClicked: page.service.tell(["--radio", "on"], "") }
+            Pick { visible: page.known && page.wifi && page.f.radio !== false; text: "Turn Wi-Fi off"; enabled: page.busy === ""; onClicked: page.service.tell(["--radio", "off"], "") }
+            Pick { visible: !!page.air; text: "Forget"; enabled: page.busy === ""; onClicked: page.service.tell(["--forget"], "") }
+        }
+        GridLayout {
+            visible: page.tiles.length > 0
+            Layout.fillWidth: true
+            columns: page.width > page.unit * 44 ? 4 : 2
+            columnSpacing: page.u
+            rowSpacing: page.u * 0.6
+            uniformCellWidths: true
+            Repeater {
+                model: page.tiles
+                ColumnLayout {
+                    id: tile
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 0
+                    Words { Layout.fillWidth: true; text: tile.modelData[0]; color: tile.modelData[2]; font.pixelSize: page.u * 1.35; font.weight: Font.Bold; elide: Text.ElideRight }
+                    Fine { text: tile.modelData[1] }
+                }
+            }
+        }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width > page.unit * 50 ? 2 : 1
+        columnSpacing: page.u * 0.8
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+
+        Box {
+            title: "Is it steady?"
+            Fine { text: "Tests 12 seconds, once. It finds out where the problem is: your Wi-Fi, or the line behind the router." }
+            Pick { main: true; text: page.asked && page.service.looking && !page.test ? "Testing, 12 seconds" : page.test ? "Test again" : "Test my connection"; enabled: !(page.asked && testing.running) && page.f.online === true
+                onClicked: { page.asked = true; testing.start(); page.service.look("--test") } }
+            Timer { id: testing; interval: 14000 }
+            Drawer {
+                shows: page.asked && testing.running
+                QQC2.ProgressBar { width: parent.width; indeterminate: true }
+            }
+            Drawer {
+                shows: !!page.result && !testing.running
+                Say { text: page.result ? page.result[0] : ""; color: page.result ? page.result[2] : page.ink; font.pixelSize: page.u * 0.95; font.weight: Font.Bold }
+                Say { text: page.result ? page.result[1] : ""; color: page.ink }
+                Repeater { model: page.result ? page.result[3] : []; Say { required property string modelData; text: modelData } }
+            }
+        }
+
+        Box {
+            visible: page.lines.length > 0
+            title: "Your Wi-Fi"
+            Repeater {
+                model: page.lines
+                Line { onPressed: page.service.start("systemsettings", ["kcm_floppaos_update"]) }
+            }
+            Drawer {
+                shows: page.points.length > 1
+                Say { text: "Access points of this network" }
+                Flow {
+                    width: parent.width
+                    spacing: page.u * 0.4
+                    Pick { text: "Automatic"; main: !!page.air && !page.air.stay; enabled: page.busy === ""; onClicked: page.service.tell(["--stay", "auto"], "") }
+                    Repeater {
+                        model: page.points
+                        Pick {
+                            required property var modelData
+                            text: modelData.name + (page.points.filter(p => p.name === modelData.name).length > 1 ? ` ...${modelData.id.slice(-5)}` : "") + `, ${modelData.signal} %` + (modelData.now ? " (now)" : "")
+                            main: !!page.air && page.air.stay === modelData.id
+                            enabled: page.busy === ""
+                            onClicked: page.service.tell(["--stay", modelData.id], "")
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: page.u * 0.8
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Words { Layout.fillWidth: true; text: "Search for other networks while connected"; color: page.ink; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
+                    Fine { text: page.f.search ? "Good for a laptop that moves around. Each search can cost a short lag." : "Off: nothing interrupts your game. This list and a lost connection still search." }
+                }
+                QQC2.Switch { Accessible.name: "Search for other networks while connected"; checked: page.f.search === true; enabled: page.busy === ""; onClicked: page.service.tell(["--search", checked ? "on" : "off"], "") }
+            }
+        }
+    }
+
+    Box {
+        visible: page.wifi && page.f.radio !== false
+        Layout.minimumHeight: Math.max(implicitHeight, 0)
+        title: "Networks"
+        say: page.busy.startsWith("--join") ? "Connecting" : ""
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater {
+                model: page.near.slice(0, 14)
+                Pick {
+                    required property var modelData
+                    text: `${modelData.name}, ${modelData.signal} %` + (modelData.now ? " (connected)" : modelData.known ? " (saved)" : modelData.safe ? "" : " (open)")
+                    main: modelData.now || page.want === modelData.name
+                    enabled: !modelData.now && page.busy === ""
+                    opacity: modelData.now || enabled ? 1 : 0.4
+                    onClicked: if (modelData.company) page.service.start("kcmshell6", ["kcm_networkmanagement"])
+                               else if (modelData.known || !modelData.safe) { page.want = ""; page.service.tell(["--join", modelData.name], "") }
+                               else page.want = modelData.name
+                }
+            }
+            Pick { text: page.near.length ? "Search again" : page.service.looking ? "Searching" : "Search"; enabled: page.busy === "" && !page.service.looking; onClicked: page.service.look("--near") }
+        }
+        Drawer {
+            shows: page.want !== ""
+            Say { text: `Password of ${page.want}`; color: page.ink }
+            Row {
+                spacing: page.u * 0.6
+                QQC2.TextField { id: secret; width: page.u * 16; height: page.u * 2; echoMode: eye.checked ? TextInput.Normal : TextInput.Password; Accessible.name: "Password"; onAccepted: if (go.enabled) go.clicked() }
+                Pick { id: go; main: true; text: "Connect"; enabled: secret.text.length >= 8 && page.busy === ""; onClicked: page.service.tell(["--join", page.want], secret.text) }
+                Pick { id: eye; checkable: true; text: checked ? "Hide" : "Show" }
+                Pick { text: "Cancel"; onClicked: page.want = "" }
+            }
+        }
+        Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: page.u * 0.6
+        Fine { text: page.f.address ? `This PC ${page.f.address}, router ${page.f.router}, names from ${page.f.names}${page.f.v6 ? ", IPv6 works" : ""}` : "" }
+        Pick { text: "Proxy"; onClicked: page.service.start("kcmshell6", ["kcm_proxy"]) }
+        Pick { text: "VPN and special settings"; onClicked: page.service.start("kcmshell6", ["kcm_networkmanagement"]) }
+    }

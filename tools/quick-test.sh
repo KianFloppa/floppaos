@@ -18,7 +18,7 @@ check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{c
 now=own
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
 check "Taskbar restart: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-taskbar.sh'
-check "which app uses the most: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b sh -c "rustc --edition 2024 --test usage.rs -o /tmp/us && /tmp/us && rustc --edition 2024 --test gamenet.rs -o /tmp/gn && /tmp/gn"'
+check "which app uses the most: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b sh -c "rustc --edition 2024 --test usage.rs -o /tmp/us && /tmp/us && rustc --edition 2024 --test gamenet.rs -o /tmp/gn && /tmp/gn && rustc --edition 2024 --test internet.rs -o /tmp/inet && /tmp/inet"'
 check "the updater: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-update.sh'
 now=booted
 check "NVIDIA driver step: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-nvidia.sh'
