@@ -108,7 +108,7 @@ cd floppaos
     </div>
     <p>FloppaOS Dual Boot runs in Windows. It downloads FloppaOS, makes room on your drive and starts the installer. That installer has no "erase disk" button and only uses the new partition. The app can also remove FloppaOS again.</p>
     <p class="actions"><!--gen app2--><a class="button primary" href="/download/FloppaOS-Dual-Boot-0.1.18.exe" download>Download FloppaOS Dual Boot for Windows</a><!--/gen--></p>
-    <p><strong>Only 4 MB is right.</strong> It is a small app. It downloads FloppaOS itself (2.6 GB) after you click "Prepare FloppaOS".</p>
+    <p><strong>Only 4 MB is right.</strong> It is a small app. It downloads FloppaOS itself (2.5 GB) after you click "Prepare FloppaOS".</p>
     <p><strong>The file does not show up?</strong> The app is new and not signed yet, so some browsers and Windows Defender hold it back or delete it. Press <code>Ctrl+J</code> to see what the browser did with it. In Edge: the three dots next to the file, Keep, Show more, Keep anyway. If Defender deleted it, leave Defender on, use the <a href="#iso">USB stick</a> instead, and <a href="https://github.com/KianFloppa/floppaos/issues">tell us the name</a> it shows under Windows Security, Protection history.</p>
     <ol class="steps">
       <li>Back up your important files and open the app. Windows warns about it because it is not signed yet.</li>
@@ -128,9 +128,9 @@ cd floppaos
     <h2 id="iso-h">Or download the ISO for a USB stick</h2>
     <p>FloppaOS has been tested in virtual machines and on one real PC, not yet on many.</p>
     <!--gen iso-->
-    <p>Version 0.6.28, December 2026. Update FloppaOS brings it to 0.6.44 after the installation. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.6.28">release notes</a>.</p>
-    <p class="actions"><a class="button" href="/download/floppaos-0.6.28-x86_64.iso" download>Download the ISO (2.6 GB)</a></p>
-    <p>Check the download: its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">c79f8c249de02e128b24702f05a87d148c0b6ad68e36d6d9ef426bbc5825c668</code><br>On Windows type <code>Get-FileHash floppaos-0.6.28-x86_64.iso</code> in PowerShell, on Linux <code>sha256sum floppaos-0.6.28-x86_64.iso</code>.</p>
+    <p>Version 0.6.44, December 2026. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.6.44">release notes</a>.</p>
+    <p class="actions"><a class="button" href="/download/floppaos-0.6.44-x86_64.iso" download>Download the ISO (2.5 GB)</a></p>
+    <p>Check the download: its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">f59705e247a321c05b03ed93d4a5170f5909ce032d9d336a8a1c564d1b94dea9</code><br>On Windows type <code>Get-FileHash floppaos-0.6.44-x86_64.iso</code> in PowerShell, on Linux <code>sha256sum floppaos-0.6.44-x86_64.iso</code>.</p>
     <!--/gen-->
     <p>To install, write it to a USB stick, for example with Rufus in DD Image mode, switch Secure Boot off for the stick, start the PC from it and double-click "Install FloppaOS". The <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/install-guide.md">install guide</a> has every step, also for a virtual machine.</p>
     <dl class="needs">
@@ -155,7 +155,7 @@ cd floppaos
   <section id="source" aria-labelledby="source-h">
     <h2 id="source-h">Open source</h2>
     <p>The <a href="https://github.com/KianFloppa/floppaos">code is on GitHub</a> under GPL-3.0: read it, build the ISO yourself, or send fixes. The name FloppaOS, the caracal logo and the artwork are not under the GPL and stay with KianFloppa, so forks need their own name and logo (<a href="https://github.com/KianFloppa/floppaos/blob/main/TRADEMARKS.md">TRADEMARKS.md</a>).</p>
-    <p>The source code of every program in the ISO is online too: the <!--gen sources--><a href="https://github.com/KianFloppa/floppaos/releases/tag/sources-0.6.28">source release</a><!--/gen--> has each package's full source, and <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/source-code.md">source-code.md</a> says where everything is.</p>
+    <p>The source code of every program in the ISO is online too: the <!--gen sources--><a href="https://github.com/KianFloppa/floppaos/releases/tag/sources-0.6.44">source release</a><!--/gen--> has each package's full source, and <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/source-code.md">source-code.md</a> says where everything is.</p>
     <p>Found a security problem? Please report it privately first: the contact is in <a href="/.well-known/security.txt">security.txt</a>.</p>
   </section>
 </main>
