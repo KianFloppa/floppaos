@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The empty part of the taskbar. Plasma's own spacer has no menu entries of its own; this one adds
-// "Task Manager" to the right-click menu, as on Windows. With two of them on a taskbar, what is between them stands exactly in the
-// middle of the screen ("room" is made after KDE's panelspacer, SPDX-FileCopyrightText: 2014 Marco Martin <mart@kde.org>, GPL-3.0).
+// "Task Manager" to the right-click menu, as on Windows. With two of them on a taskbar, what is between them stands in the
+// middle (exactly in the middle of the screen is the aim, it is still a little left of it; "room" is made after KDE's panelspacer, SPDX-FileCopyrightText: 2014 Marco Martin <mart@kde.org>, GPL-3.0).
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid

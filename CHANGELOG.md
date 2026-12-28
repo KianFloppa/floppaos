@@ -13,7 +13,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.6.42 (2026-12-28)
 
-- Taskbar, a new page in System Settings. Icons on the left or in the middle, like Windows 11: the start button and the apps stay in the middle of the screen. One taskbar, or one on every monitor: the others get the start button, the apps and the clock, and show only the windows of their own monitor. A monitor that is new gets its taskbar at the next login.
+- Taskbar, a new page in System Settings. Icons on the left or in the middle, similar to Windows 11: the start button and the apps are in the middle of the room next to the clock, so a little left of the exact middle of the screen. One taskbar, or one on every monitor: the others get the start button, the apps and the clock, and show only the windows of their own monitor. A monitor that is new gets its taskbar at the next login.
 - Kill in the right-click menu of an app is off until you switch it on (System Settings, Taskbar), so nobody hits it by accident.
 - The check of the drives is written in Rust now. Start: 35.5 ms before, 2.6 ms now, 13 times faster. Processor time for each check: 36 ms before, 4 ms now, 89 % less. Memory: 14 MB before, 9 MB at most now. Measured on a PC without a real drive, so this is the program itself; the drive's own answer takes as long as before.
 - Also in Rust now: what the Secure Boot page asks for every 4 seconds, and what opens the personal folders on Windows drives. The Python versions took 36 ms and about 14 to 16 MB each time.
