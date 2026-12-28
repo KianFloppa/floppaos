@@ -4,6 +4,8 @@
 exec > >(sudo tee /mnt/result.txt) 2>&1
 pkill calamares; cd /tmp; sudo chmod 777 /mnt; L=/mnt/taskbar-look; n=0
 sudo rm -rf /usr/share/plasma/plasmoids/org.floppaos.spacer; sudo cp -r /mnt/spacer /usr/share/plasma/plasmoids/org.floppaos.spacer; sudo chmod -R a+rX /usr/share/plasma/plasmoids/org.floppaos.spacer
+# in the test it says what it works out
+sudo sed -i 's/^    readonly property bool pair:/    onRoomChanged: console.warn("SPACER room " + room + " of " + Plasmoid.containmentItem.width + " row " + row + ": " + Array.from(row?.children || []).map(c => c.applet?.plasmoid?.pluginName + " " + c.Layout.preferredWidth + "-" + c.Layout.maximumWidth + " is " + c.width).join(", "))\n&/' /usr/share/plasma/plasmoids/org.floppaos.spacer/contents/ui/main.qml
 sudo pacman -Udd --noconfirm --overwrite '*' /mnt/*.pkg.tar.zst 2>&1 | tail -2
 . /etc/xdg/plasma-workspace/env/floppaos-taskbar.sh; systemctl --user set-environment "QT_PLUGIN_PATH=${QT_PLUGIN_PATH:-}"
 again() { systemctl --user restart plasma-plasmashell.service; sleep 12; }
@@ -15,6 +17,7 @@ again; kscreen-doctor -o 2>/dev/null | grep -aE 'Output|Geometry'; bars
 is "as it comes" '"center":false,"every":false,"screens":2,"kill":false'
 kcalc & kwrite & sleep 7; pic "as it comes"
 $L --center on; is "centered" '"center":true,"every":false,"screens":2,"kill":false'; pic "centered"
+sudo journalctl -b --no-pager -o cat | grep -aE "SPACER|spacer.*(rror|arning|loop)" | tail -6
 $L --center on; [ "$(ask 'print(panels()[0].widgets("org.floppaos.spacer").length)' | tr -dc 0-9)" = 2 ] && echo "ok twice is the same" || bars
 $L --every on; is "every monitor" '"center":true,"every":true,"screens":2,"kill":false'; bars; pic "centered, every monitor"
 $L --kill on; is "Kill on" '"center":true,"every":true,"screens":2,"kill":true'

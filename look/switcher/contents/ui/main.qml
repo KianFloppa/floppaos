@@ -37,14 +37,14 @@ KWin.TabBoxSwitcher {
                     return Math.round(h)
                 }
                 readonly property real pictureWidth: Math.round(pictureHeight * tabBox.screenGeometry.width / tabBox.screenGeometry.height)
-                readonly property real cellWidth: pictureWidth + u * 1.6
-                readonly property real cellHeight: pictureHeight + u * 3.6
+                readonly property real cellWidth: Math.ceil(pictureWidth + u * 1.6)
+                readonly property real cellHeight: Math.ceil(pictureHeight + u * 3.6)
                 readonly property int columns: Math.max(1, Math.min(count, Math.floor((most - 2 * u) / cellWidth)))
 
-                width: Math.max(columns * cellWidth, u * 16) + u * 1.6
-                height: Math.max(1, Math.ceil(count / columns)) * cellHeight + u * 1.6
+                width: Math.ceil(Math.max(columns * cellWidth, u * 16) + u * 1.6) + 1      // 1: rounding must not cost a column
+                height: Math.max(1, Math.ceil(count / columns)) * cellHeight + Math.ceil(u * 1.6) + 1
                 radius: u * 0.8
-                color: "#f0121214"
+                color: "#121214"
                 border.color: "#33ffffff"
                 border.width: 1
                 focus: true

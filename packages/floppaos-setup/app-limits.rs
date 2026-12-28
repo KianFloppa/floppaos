@@ -55,13 +55,14 @@ fn run(app: &str, line: &[String]) -> std::io::Error {
     plain()
 }
 
-/// "inside": the app into "main", next to it one who looks for new tabs
+/// "inside": the app into "main", next to it one who looks after the group
 fn inside(app: &str, line: &[String]) -> std::io::Error {
     if let Some(g) = own_group().filter(|g| g.extension().is_some_and(|e| e == "scope")) {
         let main = g.join("main");
         let there = fs::create_dir(&main).is_ok() && put(main.join("cgroup.procs"), &std::process::id().to_string());
-        if there && app == "browser" && put(g.join("cgroup.subtree_control"), "+memory") {
-            if let Ok(me) = env::current_exe() { let _ = Command::new(me).arg("watch").arg(&g).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn(); }
+        if there {
+            let split = app == "browser" && put(g.join("cgroup.subtree_control"), "+memory");
+            if let Ok(me) = env::current_exe() { let _ = Command::new(me).arg("watch").arg(&g).args([std::process::id().to_string().as_str(), if split { "tabs" } else { "app" }]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn(); }
         }
     }
     Command::new(&line[0]).args(&line[1..]).exec()
@@ -74,25 +75,38 @@ fn is_tab(cmdline: &[u8]) -> bool {
 }
 fn bytes(mb: u64) -> String { if mb == 0 { "max".into() } else { (mb << 20).to_string() } }
 
-fn watch(g: &Path) {
+/// Chromium and everything made with it leaves for a group of its own right after the start. Everything that is there comes back
+fn bring_back(g: &Path, pid: u32) {
+    let Some(is) = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok().and_then(|t| Some(Path::new("/sys/fs/cgroup").join(t.lines().find_map(|l| l.strip_prefix("0::"))?.trim_start_matches('/')))) else { return };
+    // only from a group for this one app
+    if is.starts_with(g) || !is.file_name().is_some_and(|n| n.to_string_lossy().ends_with(&format!("-{pid}.scope"))) { return }
+    for p in pids(&is) { put(g.join("main/cgroup.procs"), &p.to_string()); }
+}
+
+fn watch(g: &Path, pid: u32, split: bool) {
     let watcher = g.join("watch");
     if fs::create_dir(&watcher).is_err() || !put(watcher.join("cgroup.procs"), &std::process::id().to_string()) { return }
     let main = g.join("main");
     let mut seen: Vec<u32> = vec![];
-    loop {
-        thread::sleep(Duration::from_millis(700));
+    for round in 0u32.. {
+        // often at the start, when the app sorts itself; later only new tabs come
+        thread::sleep(Duration::from_millis(if round < 80 { 100 } else { 700 }));
+        if round < 300 { bring_back(g, pid); }
         let now = pids(&main);
-        if now.is_empty() { return }        // the browser was closed
-        for p in now.iter().filter(|p| !seen.contains(p)) {
-            if !fs::read(format!("/proc/{p}/cmdline")).is_ok_and(|c| is_tab(&c)) { continue }
+        if now.is_empty() { return }        // the app was closed
+        if !split { if round > 300 { return } else { continue } }
+        for p in &now {
+            // a process has its final name only a moment after it was made, so a new one is looked at twice
+            if seen.iter().filter(|s| *s == p).count() > 1 || !fs::read(format!("/proc/{p}/cmdline")).is_ok_and(|c| is_tab(&c)) { continue }
             let tab = g.join(format!("tab-{p}"));
             if fs::create_dir(&tab).is_ok() {
                 put(tab.join("memory.high"), &bytes(of(&limits(), "tab")));
                 put(tab.join("cgroup.procs"), &p.to_string());
             }
         }
-        if now != seen { for t in tabs(g) { if pids(&t).is_empty() { let _ = fs::remove_dir(t); } } }
-        seen = now;
+        for t in tabs(g) { if pids(&t).is_empty() { let _ = fs::remove_dir(t); } }
+        let before = std::mem::take(&mut seen);
+        for p in now { if before.contains(&p) { seen.push(p); } seen.push(p); }
     }
 }
 fn tabs(g: &Path) -> Vec<PathBuf> {
@@ -143,7 +157,7 @@ fn main() {
     match words[..] {
         ["run", app, _, ..] => { eprintln!("{}: {}", args[2], run(app, &args[2..])); std::process::exit(127) }
         ["inside", app, _, ..] => { eprintln!("{}: {}", args[2], inside(app, &args[2..])); std::process::exit(127) }
-        ["watch", g] => watch(Path::new(g)),
+        ["watch", g, pid, what] => if let Ok(pid) = pid.parse() { watch(Path::new(g), pid, what == "tabs") },
         ["--facts"] => println!("{}", facts()),
         ["--set", key, n] if n.parse().is_ok_and(|n| allowed(key, n)) => println!("{{\"wrong\":\"{}\"}}", if set(key, n.parse().unwrap()) { "" } else { "It is saved, and counts from the next start of the app." }),
         _ => { eprintln!("app-limits run APP PROGRAM ... | --facts | --set KEY NUMBER"); std::process::exit(2) }
