@@ -47,6 +47,9 @@ jobs:
       - name: Collect
         if: always()
         run: sudo mkdir -p /tmp/shots && sudo cp -r /mnt/test/shots /mnt/test/*.log /mnt/test/*.txt /tmp/shots/ || true; sudo chmod -R a+rX /tmp/shots
+      - name: Pictures of the installer
+        if: always()
+        run: for f in /tmp/shots/shots/0*.png /tmp/shots/shots/1*.png; do case $f in *09-install-*[1-9].png) continue ;; esac; convert "$f" -resize 800x -quality 60 /tmp/p.jpg && echo "PIC $(basename "$f" .png) $(base64 -w0 /tmp/p.jpg)"; done
       - uses: actions/upload-artifact@v6
         if: always()
         with: {name: 'install-test-${{ matrix.tick }}', path: /tmp/shots/}

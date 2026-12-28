@@ -55,17 +55,17 @@ start() {
 stop() { vm cmd quit >/dev/null 2>&1 || true; wait "${pid}" || true; }
 
 say "Installer"
-start install; N="click 1003,699"
-vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome; vm window find
+start install; N="in 988,667"
+vm sleep "${WAIT_DESKTOP:-100}"; shot 01-welcome; vm installer find
 vm $N sleep 4; shot 02-before
 vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
-vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
+vm $N sleep 4 in 526,158 type tester sleep 2 in 373,317 type testtest1 in 681,317 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4; shot 05-apps
-[ -z "${APPS:-}" ] || { vm click 700,230 sleep 1; shot 05-apps-ticked; }  # the set Gaming. TODO: all clicks of the installer are still those of the look before 0.6.41
+[ -z "${APPS:-}" ] || { vm in 626,152 sleep 1; shot 05-apps-ticked; }  # the set Gaming
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
-vm click 746,448; began=$(date +%s)
+vm key alt-i; began=$(date +%s)
 for i in $(seq 1 40); do
   sleep 15; shot "09-install-$(printf %02d "$i")"
   # The finished system has a boot menu and the installer has let go of the disk (its last step)

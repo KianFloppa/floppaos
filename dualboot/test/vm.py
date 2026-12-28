@@ -55,4 +55,19 @@ while i<len(sys.argv):
         rows=[y for y in range(100,400) if (lambda r:r[0]>200 and 90<r[1]<170 and r[2]<80)(px[(y*w+135)*3:(y*w+135)*3+3])]
         if not rows:sys.exit('the installer window was not found')
         open('offset','w').write(str(rows[0]-182));print('installer window offset',rows[0]-182)
+    elif a=='installer':  # "find": where the installer is, by its orange button Next. Later clicks with "in" count from its corner
+        for _ in range(12):
+            c('screendump',filename='s.ppm');time.sleep(1)
+            with open('s.ppm','rb') as g:
+                g.readline();w,h=map(int,g.readline().split());g.readline();px=g.read()
+            orange=[(x,y) for y in range(h//2,h-56,2) for x in range(w//2,w,2) if (lambda r:r[0]>225 and 105<r[1]<160 and r[2]<70)(px[(y*w+x)*3:(y*w+x)*3+3])]
+            if len(orange)>200:break
+            time.sleep(5)
+        else:sys.exit('the button Next was not found')
+        xs=sorted(x for x,_ in orange);ys=sorted(y for _,y in orange);x,y=(xs[len(xs)//50]+xs[-len(xs)//50])//2,(ys[len(ys)//50]+ys[-len(ys)//50])//2
+        open('corner','w').write(f'{x-988},{y-667}');print('installer at',x-988,y-667,'Next at',x,y)
+    elif a=='in':
+        x,y=map(int,v.split(','));dx,dy=map(int,open('corner').read().split(','));x+=dx;y+=dy
+        c('input-send-event',events=[{"type":"abs","data":{"axis":"x","value":x*32767//1280}},{"type":"abs","data":{"axis":"y","value":y*32767//800}}]);time.sleep(.5)
+        for d in(True,False):c('input-send-event',events=[{"type":"btn","data":{"down":d,"button":"left"}}]);time.sleep(.2)
     elif a=='cmd':print(c(v))
