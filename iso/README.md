@@ -11,7 +11,7 @@
 The image is **based on Arch Linux** and uses only Arch's own servers plus our packages. It does not contain or
 point at CachyOS's packages or servers (README rule 1).
 
-It boots into the FloppaOS desktop with Floppa Setup; "Install FloppaOS" on the desktop starts the installer
+It boots into the FloppaOS desktop; "Install FloppaOS" on the desktop starts the installer
 (Calamares, see `installer/README.md`). Every ISO build also runs `tools/test-installer-cleanup.sh` on the new image
 before uploading it.
 

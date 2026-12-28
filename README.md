@@ -50,7 +50,7 @@ GitHub Actions do the same: [`packages`](.github/workflows/packages.yml) on ever
 | Folder | What is in it |
 |---|---|
 | `look/` | The look: global theme, FloppaOS Start menu, colours, theme parts (from their own projects) |
-| `setup/` | Floppa Setup (for the Floppa Launcher, which is optional: System Settings, Apps) |
+| `setup/` | Puts the PC check into the start menu (Setup Pack) |
 | `site/` | The website floppaos.pages.dev (one page, no scripts; see docs/website.md) |
 | `pc-check/` | FloppaOS PC check: read-only hardware report for trying FloppaOS on a real PC |
 | `installer/` | Calamares settings, branding and FloppaOS's install steps |

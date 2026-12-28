@@ -26,13 +26,14 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
              ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"),
              ("Floppa Cut (video editor)", "floppaos-cut", "floppa-cut"),
-             ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher"),
              ("FINALS-DATA", "floppaos-finals-data", "floppaos-finals-data"),
              ("Floppa Shot", "floppaos-shot", "floppa-shot"), ("Floppad", "floppaos-notepad", "floppa-notepad"),
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Files", "floppaos-files", "floppa-files"),
              ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),
-             ("Wine (Windows programs, about 1 GB)", "wine", "wine")]
+             ("Wine (Windows programs, about 1 GB)", "wine", "wine"),
+             # last on purpose: FloppaOS does not advertise its maker's own games and chat
+             ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher")]
 # sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
 SETS = [("Gaming", ("steam", "discord", "floppaos-epic")),
         ("THE FINALS", ("steam", "discord", "floppaos-finals-data")),

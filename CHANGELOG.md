@@ -10,6 +10,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Apps: sets that select several apps with one click: Gaming, THE FINALS, Streaming, Making videos. In System Settings, Apps, and in the installer (new image). Nothing is selected by itself.
 - Installer: the page "Extra apps" asks what the PC is for and shows only those four sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
+- No ads: Floppa Setup is gone. It only offered the Floppa Launcher, and ran at every login. The launcher is the last entry in System Settings, Apps, and is no longer pinned to the taskbar by the look.
 - FloppaChat is optional: new installations don't come with it any more. Whoever has it keeps it.
 
 ## 0.6.40 (2026-12-28)

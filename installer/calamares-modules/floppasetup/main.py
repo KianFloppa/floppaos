@@ -1,30 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""FloppaOS installer step "floppasetup": saves the "Extra apps" page's tick boxes into the new system.
+"""FloppaOS installer step "floppasetup": saves what was ticked on the "Extra apps" page into the new system.
 
-The page (/etc/calamares/branding/floppaos/extra-apps.qml) stores its choices in GlobalStorage as
-"floppaos_setup" = JSON text {"launcher": bool, "pin": bool, "wine": bool}. This step writes them, together with the
-new user's login name, to /etc/floppaos/setup-choices.conf on the new system. At that user's first login,
-Floppa Setup (setup/floppa-setup.py) does what is set to yes, once. Nothing is downloaded here.
+The page (/etc/calamares/branding/floppaos/extra-apps.qml) stores its choices in GlobalStorage as "floppaos_apps" = JSON text
+{package: bool}. This step writes the ticked ones to /etc/floppaos/chosen-apps; floppaos-chosen-apps.service installs them at the
+first start with internet. Nothing is downloaded here, and without a tick no file is written.
 
-This step never stops the installation: if something is missing it logs a warning, and Floppa Setup then
-simply asks at the first login, as it does without the installer.
+This step never stops the installation: if something is missing it logs a warning, and the apps can be added in System Settings.
 """
 import json
 import os
-import re
 
 import libcalamares
 
-CHOICES_FILE = "etc/floppaos/setup-choices.conf"
-# The same rule as Calamares' users page uses for login names.
-LOGIN_NAME = re.compile(r"[a-z_][a-z0-9_-]{0,30}\$?")
-# Optional apps on the same page ("floppaos_apps" = {package: bool}); installed at the first start with internet by
-# floppaos-chosen-apps.service. Only these names are ever written.
 APPS_FILE = "etc/floppaos/chosen-apps"
+# Only these names are ever written.
 APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude",
         "floppaos-cut", "wine", "lact")
-DEFAULTS = {"launcher": False, "pin": False, "wine": False}
 
 
 def pretty_name():
@@ -46,24 +38,6 @@ def _stored(gs, key):
     return value if isinstance(value, dict) else None
 
 
-def choices_text(choices, user):
-    """The file's content. choices: whatever the page stored (normally a dict), user: login name."""
-    if not isinstance(choices, dict):
-        choices = {}
-    picked = {k: _yes(choices.get(k, d)) for k, d in DEFAULTS.items()}
-    if not picked["launcher"]:
-        picked["pin"] = False
-    if not (isinstance(user, str) and LOGIN_NAME.fullmatch(user)):
-        user = ""
-    lines = [
-        "# Written by the FloppaOS installer (page \"Extra apps\"). At the first login of this user, Floppa",
-        "# Setup does once what is set to yes. To change things later, open Floppa Setup from the start menu.",
-        "user=" + user,
-    ]
-    lines += ["%s=%s" % (k, "yes" if picked[k] else "no") for k in DEFAULTS]
-    return "\n".join(lines) + "\n"
-
-
 def apps_text(apps):
     """One package a line for everything ticked, or an empty text."""
     if not isinstance(apps, dict):
@@ -77,23 +51,17 @@ def run():
     if not root or not os.path.isdir(root):
         libcalamares.utils.warning("floppasetup: no target system mounted, choices not saved")
         return None
-    choices = _stored(gs, "floppaos_setup")
-    if not isinstance(choices, dict):
-        libcalamares.utils.warning("floppasetup: the Extra apps page stored nothing, saving its defaults")
-    user = gs.value("username") if gs.contains("username") else ""
-    text = choices_text(choices, user)
-    path = os.path.join(root, CHOICES_FILE)
+    text = apps_text(_stored(gs, "floppaos_apps"))
+    if not text:
+        return None
+    path = os.path.join(root, APPS_FILE)
     try:
         os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(text)
         os.chmod(path, 0o644)
-        apps = apps_text(_stored(gs, "floppaos_apps"))
-        if apps:
-            with open(os.path.join(root, APPS_FILE), "w", encoding="utf-8") as f:
-                f.write(apps)
     except OSError as e:
         libcalamares.utils.warning("floppasetup: could not write %s: %s" % (path, e))
         return None
-    libcalamares.utils.debug("floppasetup: wrote /%s:\n%s" % (CHOICES_FILE, text))
+    libcalamares.utils.debug("floppasetup: wrote /%s:\n%s" % (APPS_FILE, text))
     return None

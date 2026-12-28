@@ -115,14 +115,13 @@ import importlib.util, sys
 sys.path.insert(0, sys.argv[1]); import libcalamares
 root = sys.argv[2]
 libcalamares.globalstorage = libcalamares._GS({"rootMountPoint": root, "username": "tester",
-                                               "floppaos_setup": '{"launcher":true,"pin":false,"wine":true}',
                                                "floppaos_apps": '{"lact":true,"discord":false,"evil":true}'})
 spec = importlib.util.spec_from_file_location("m", root + "/usr/lib/floppaos-installer/calamares-modules/floppasetup/main.py")
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 sys.exit(0 if m.run() is None else 1)
 PY
   rm -rf "${d}"
-  [ "$(grep -v '^#' "${T}/etc/floppaos/setup-choices.conf" | tr '\n' ' ')" = "user=tester launcher=yes pin=no wine=yes " ] && [ "$(cat "${T}/etc/floppaos/chosen-apps")" = lact ]
+  [ ! -e "${T}/etc/floppaos/setup-choices.conf" ] && [ "$(cat "${T}/etc/floppaos/chosen-apps")" = lact ]
   local ok=$?; rm -f "${T}/etc/floppaos/chosen-apps"; return "${ok}"
 }
 floppaflush_step_test() {  # the "floppaflush" step with a stand-in for Calamares' API: the right mount points from a
@@ -263,8 +262,8 @@ check "host name kept" grep -qx tester-floppaos "${T}/etc/hostname"
 check "installer shows the \"Before you start\" page (no warranty, back up first) right after the welcome page" bash -c "grep -A1 '^ *- welcome\$' '${T}/etc/calamares/settings.conf' | grep -q '^ *- notesqml@beforeyoustart\$' && grep -q 'no warranty' '${T}/etc/calamares/branding/floppaos/before-you-start.qml'"
 check "installer shows the \"Extra apps\" page" bash -c "grep -q '^ *- notesqml@extraapps\$' '${T}/etc/calamares/settings.conf' && test -s '${T}/etc/calamares/branding/floppaos/extra-apps.qml' && test -s '${T}/usr/lib/calamares/modules/notesqml/module.desc'"
 check "installer runs the floppasetup step" bash -c "grep -q '^ *- floppasetup\$' '${T}/etc/calamares/settings.conf' && test -s '${T}/usr/lib/floppaos-installer/calamares-modules/floppasetup/module.desc'"
-check "floppasetup step saves the choices for Floppa Setup" floppasetup_step_test
-check "Floppa Setup reads the installer's choices" grep -q '/etc/floppaos/setup-choices.conf' "${T}/usr/bin/floppa-setup"
+check "floppasetup step saves the ticked apps" floppasetup_step_test
+check "nothing offers the Floppa Launcher by itself" bash -c "[ ! -e '${T}/usr/bin/floppa-setup' ] && [ ! -e '${T}/etc/xdg/autostart/floppa-setup.desktop' ] && [ ! -e '${T}/usr/share/applications/floppa-launcher.desktop' ]"
 check "FloppaOS PC check is installed" test -x "${T}/usr/bin/floppaos-pc-check"
 check "FloppaOS PC check runs (read-only report)" bash -c "python3 '${T}/usr/bin/floppaos-pc-check' --print | grep -q '^FloppaOS PC check'"
 check "installer shows the \"Secure Boot\" page" bash -c "grep -q '^ *- notesqml@secureboot\$' '${T}/etc/calamares/settings.conf' && test -s '${T}/etc/calamares/branding/floppaos/secure-boot.qml'"

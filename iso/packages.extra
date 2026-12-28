@@ -34,7 +34,7 @@ gamemode
 # Apps
 # the default browser (2026-12-23)
 floppa-browser
-# Tools Floppa Setup and the look need
+# Tools FloppaOS's own parts and the look need
 python
 sudo
 # notify-send, which many scripts and programs use for notifications

@@ -1,9 +1,9 @@
-# FloppaOS: Floppa Setup as a system package.
+# FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
 pkgver=3.65
 pkgrel=1
-pkgdesc="Floppa Setup (Floppa Launcher, games, FloppaNet) and the FloppaOS PC check (hardware report)"
+pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 install=floppaos-setup.install
@@ -11,9 +11,6 @@ license=('GPL-3.0-or-later')
 depends=('efibootmgr' 'python' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub' 'ntsync-autoload'
          'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata' 'pciutils' 'switcheroo-control')   # ntsync: Proton uses it by itself when the kernel part is loaded
-optdepends=('qt6-tools: pin the Floppa Launcher to the taskbar (qdbus6)'
-            'libnotify: the short "setting up" notification at the first login (notify-send)'
-            'konsole: the optional Wine install runs in a terminal window')
 
 build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamemode" "${startdir}/gamemode.rs"
@@ -28,11 +25,6 @@ build() {
 
 package() {
   local root="${startdir}/../.."
-  install -Dm755 "${root}/setup/floppa-setup.py" "${pkgdir}/usr/bin/floppa-setup"
-  install -Dm644 "${startdir}/floppa-setup.desktop" "${pkgdir}/usr/share/applications/floppa-setup.desktop"
-  # Shown at login until the Floppa Launcher is installed, then it stays silent. After the FloppaOS installer it
-  # does the "Extra apps" page's choices at the new user's first login instead (/etc/floppaos/setup-choices.conf).
-  install -Dm644 "${startdir}/floppa-setup-autostart.desktop" "${pkgdir}/etc/xdg/autostart/floppa-setup.desktop"
   # "Update FloppaOS": there is no update app otherwise, and searching for "update" found nothing.
   install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
   install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"

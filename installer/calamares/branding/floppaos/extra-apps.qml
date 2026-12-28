@@ -41,7 +41,6 @@ Pane {
         // As JSON text: with newer Qt versions Calamares gives a JavaScript object to the Python steps as nothing.
         var all = {}
         for (var i = 0; i < apps.length; i++) all[apps[i].pkg] = has(apps[i].pkg)
-        Global.insert("floppaos_setup", JSON.stringify({ "launcher": false, "pin": false, "wine": false }))
         Global.insert("floppaos_apps", JSON.stringify(all))
     }
     function put(what, key, on) {

@@ -24,12 +24,7 @@ Two ways to get FloppaOS. The ISO has been tested in virtual machines so far
    cd floppaos
    ./install.sh
    ```
-   Floppa Setup uses **kdialog**, a small KDE program, for its windows. CachyOS with KDE has it; if it is
-   missing (for example on the CachyOS live system), `install.sh` asks: press **Enter** and type your
-   password. This updates CachyOS and adds kdialog (a few minutes).
-3. **What happens:** the FloppaOS look is applied (black taskbar, FloppaOS Start menu, icons, shortcuts) and
-   **Floppa Setup** opens. Tick what you want and press the button: it installs the Floppa Launcher and pins
-   it to the taskbar. The launcher then installs the games.
+3. **What happens:** the FloppaOS look is applied (black taskbar, FloppaOS Start menu, icons, shortcuts).
 4. **Log out and back in once**, so all Windows shortcuts work.
 5. **Optional:** a black login screen too (asks for your password): `sudo ./look/login-screen.sh`.
 

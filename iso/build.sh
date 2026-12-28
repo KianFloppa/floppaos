@@ -52,7 +52,7 @@ if [ -s "${ROOT}/keyring/floppaos.gpg" ]; then
   echo floppaos-keyring >> "${PROFILE}/packages.x86_64"
   cat >> "${PROFILE}/airootfs/etc/pacman.conf" <<'CONF'
 
-# FloppaOS's own packages (look, Floppa Setup, installer parts), signed with the key from floppaos-keyring.
+# FloppaOS's own packages (look, system parts, installer parts), signed with the key from floppaos-keyring.
 [floppaos]
 SigLevel = Required
 Server = https://github.com/KianFloppa/floppaos/releases/download/packages-$arch
@@ -120,7 +120,7 @@ find "${PROFILE}/efiboot" "${PROFILE}/grub" "${PROFILE}/syslinux" -type f \( -na
   -e 's/^MENU TITLE Arch Linux/MENU TITLE FloppaOS/' \
   -e 's/archisosearchuuid=%ARCHISO_UUID%/archisosearchuuid=%ARCHISO_UUID% cow_spacesize=50% modprobe.blacklist=nouveau,nova_core,nova_drm/g' {} +
 cp "${ROOT}/iso/boot/splash.png" "${PROFILE}/syslinux/splash.png"   # black instead of the Arch logo
-# Live system's writable space: archiso's default is 256 MB, too little for Floppa Setup's downloads (research §14).
+# Live system's writable space: archiso's default is 256 MB, too little for downloads (research §14).
 grep -rq cow_spacesize "${PROFILE}/efiboot/loader/entries" || echo "Warning: cow_spacesize did not reach the boot menu (archiso changed?)"
 if grep -rq 'Arch Linux' "${PROFILE}/efiboot/loader/entries" "${PROFILE}/grub/grub.cfg"; then
   echo "Warning: the boot menu still mentions Arch Linux somewhere:"; grep -rn 'Arch Linux' "${PROFILE}/efiboot/loader/entries" "${PROFILE}/grub/grub.cfg" || true

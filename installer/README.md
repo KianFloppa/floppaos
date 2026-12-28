@@ -22,7 +22,7 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
 
    The "Extra apps" page (`calamares/branding/floppaos/extra-apps.qml`, shown by Calamares' notesqml module) asks what the
    PC is for (four sets of apps, none ticked); the single apps and Wine are behind a button. Nothing is downloaded during the installation: the step "Saving the Extra apps choices"
-   (`calamares-modules/floppasetup`) writes them to `/etc/floppaos/chosen-apps` and `/etc/floppaos/setup-choices.conf`, and
+   (`calamares-modules/floppasetup`) writes them to `/etc/floppaos/chosen-apps`, and
    they are installed at the first start with internet. The Floppa Launcher and the Extra apps are not mentioned here; the
    launcher is in System Settings, Apps.
 
