@@ -5,7 +5,8 @@
 import os
 import tempfile
 
-FILE = "/usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.taskmanager.so"
+FILES = ("/usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.taskmanager.so",
+         "/usr/lib/floppaos/taskbar-kde/plasma/applets/org.kde.plasma.taskmanager.so")  # ours, with "Kill" (floppaos-taskbar)
 INFO = "/usr/share/plasma/plasmoids/org.kde.plasma.icontasks/metadata.json"
 WORDS = {"&Pin to Task Manager": "&Pin to taskbar", "Unpin from Task Manager": "Unpin from taskbar"}
 
@@ -57,5 +58,6 @@ def write(path, how):
 
 
 if __name__ == "__main__" and english():
-    write(FILE, change)
+    for f in FILES:
+        write(f, change)
     write(INFO, rename)

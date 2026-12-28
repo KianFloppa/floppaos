@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Taskbar: "Kill" under "Close" in the menu of an app. It ends an app that hangs at once, without asking; what is not saved is lost. New package `floppaos-taskbar`: KDE's taskbar with this one entry added, only used while it fits the installed Plasma. Log out and in once.
 - Installer: a new look. Large steps on the left, own pages for Welcome, Read first, Account, Extra apps and Summary, orange instead of blue on the others. The summary also shows the account and the apps.
 - Secure Boot moved from the installer to System Settings, Secure Boot (before: Fortnite mode, which is on the same page). The page shows what is set up, the code for the blue screen and the next step. Before, the installer's tick and Fortnite mode got in each other's way.
 - Apps: sets that select several apps with one click: Gaming, Streaming, Making videos. In System Settings, Apps, and in the installer (new image). Nothing is selected by itself.

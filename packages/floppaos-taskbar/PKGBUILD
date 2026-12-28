@@ -1,0 +1,42 @@
+# KDE's taskbar with "Kill" under "Close" in the menu of an app: ends an app that hangs, at once. Built from the plasma-desktop
+# version that is current at build time, like floppaos-mouse; when it does not fit the installed one, KDE's own taskbar is used.
+pkgname=floppaos-taskbar
+# Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
+pkgver=6.8.4
+pkgrel=1
+pkgdesc="Kill in the menu of the apps on the taskbar"
+arch=(x86_64)
+url="https://github.com/KianFloppa/floppaos"
+license=(GPL-2.0-or-later)
+depends=(plasma-desktop floppaos-look)
+makedepends=(git cmake extra-cmake-modules python)
+options=(!debug)
+source=(CMakeLists.txt patch.py floppaos-taskbar.sh)
+sha256sums=(SKIP SKIP SKIP)
+
+_version() { pacman -Q plasma-desktop | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
+
+pkgver() { _version; }
+
+prepare() {
+  rm -rf plasma-desktop part
+  git clone -q --depth 1 --branch "v$(_version)" https://github.com/KDE/plasma-desktop.git
+  mkdir -p part/kcms/recentFiles
+  cp CMakeLists.txt part/
+  cp -r plasma-desktop/applets/taskmanager part/
+  cp plasma-desktop/kcms/recentFiles/kactivitymanagerd_plugins_settings.kcfg* part/kcms/recentFiles/
+  python patch.py part/taskmanager
+}
+
+build() {
+  cmake -S part -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build build --target org.kde.plasma.taskmanager --parallel
+}
+
+package() {
+  local so
+  so="$(find build -name org.kde.plasma.taskmanager.so -print -quit)"
+  install -Dm755 "$so" "${pkgdir}/usr/lib/floppaos/taskbar-kde/plasma/applets/org.kde.plasma.taskmanager.so"
+  pacman -Q plasma-desktop > "${pkgdir}/usr/lib/floppaos/taskbar-kde/built-for"
+  install -Dm644 floppaos-taskbar.sh "${pkgdir}/etc/xdg/plasma-workspace/env/floppaos-taskbar.sh"
+}

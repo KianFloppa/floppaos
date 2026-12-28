@@ -53,6 +53,8 @@ floppaos-media
 floppaos-task-manager
 floppaos-files
 floppaos-mouse
+# "Kill" in the menu of the apps on the taskbar
+floppaos-taskbar
 floppaos-settings
 floppaos-defaults
 # Stands in for signon-ui, which would bring a second web browser engine (287 MB); see its PKGBUILD

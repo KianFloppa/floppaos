@@ -3,6 +3,7 @@ Operation = Install
 Operation = Upgrade
 Type = Path
 Target = usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.taskmanager.so
+Target = usr/lib/floppaos/taskbar-kde/plasma/applets/org.kde.plasma.taskmanager.so
 Target = usr/lib/floppaos/taskbar-words
 
 [Action]
