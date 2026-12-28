@@ -7,6 +7,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- New install image 0.6.44 with the new installer, and FloppaOS Dual Boot 0.1.19, which installs it (before: 0.6.28).
 - Installer: a new look. Large steps on the left, own pages for Welcome, Read first, Account, Extra apps and Summary, orange instead of blue on the others. The summary also shows the account and the apps.
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
