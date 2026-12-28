@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.41
+Taskbar: right-click an app that hangs and choose Kill, it ends at once. What is not saved is lost. Log out and in once after this update
+System Settings, Secure Boot: set it up for Windows next to FloppaOS, or for Fortnite, and see what is left to do
+Apps: select a whole set with one click: Gaming, Streaming or Making videos
+No ads: Floppa Setup is gone, and FloppaChat and the Floppa Launcher are only there if you want them
 0.6.40
 Sound: a new panel behind the loudspeaker in the taskbar. Every program goes up to 200 %, so Discord can be louder than the game
 Log out and in once after this update, then the new loudspeaker is there
