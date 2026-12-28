@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The empty part of the taskbar. Plasma's own spacer has no menu entries of its own; this one adds
 // "Task Manager" to the right-click menu, as on Windows. With two of them on a taskbar, what is between them stands in the
-// exact middle of the screen ("room" is made after KDE's panelspacer, SPDX-FileCopyrightText: 2014 Marco Martin <mart@kde.org>, GPL-3.0).
+// middle (exactly in the middle of the screen is the aim, it is still a little left of it; "room" is made after KDE's panelspacer, SPDX-FileCopyrightText: 2014 Marco Martin <mart@kde.org>, GPL-3.0).
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -11,11 +11,7 @@ import org.kde.plasma.plasma5support as Plasma5Support
 PlasmoidItem {
     id: root
     Layout.fillWidth: true
-    // never 0: for 0 the taskbar takes its own height instead. With one spacer (icons on the left) it fills what is left
-    readonly property bool pair: room > 0
-    Layout.minimumWidth: pair ? room : 1
-    Layout.preferredWidth: pair ? room : 1
-    Layout.maximumWidth: pair ? room : Infinity
+    Layout.minimumWidth: 0
     preferredRepresentation: fullRepresentation
 
     readonly property GridLayout row: {
@@ -37,10 +33,16 @@ PlasmoidItem {
                 parts[parts.length - 1] += Math.min(c.Layout.maximumWidth, Math.max(c.Layout.minimumWidth, c.Layout.preferredWidth)) + row.columnSpacing
             }
         }
-        if (me < 0 || parts.length < 3) return 0
+        if (me < 0) return 0
         parts[0] *= 2
         parts[parts.length - 1] *= 2
         return Math.max(0, Plasmoid.containmentItem.width / (parts.length - 1) - parts[me] / 2 - parts[me + 1] / 2)
+    }
+    // Plasma takes the sizes from here, not from the ones above
+    fullRepresentation: Item {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: root.room
     }
 
     Plasma5Support.DataSource {

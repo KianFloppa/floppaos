@@ -17,7 +17,6 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Mouse, a new page in System Settings in place of KDE's: DPI and polling rate (Logitech), pointer and wheel speed, acceleration, left-handed, direction. Each change counts at once. The program behind it is written in Rust. KDE's page for side buttons is one click away. FloppaOS no longer builds its own copy of KDE's Mouse page.
 - App limits, a new page in System Settings: how much memory and processor time Floppa Browser, Discord and Claude may take. For the browser there is one limit for everything together and one for each tab. Nothing is closed at a limit: the kernel packs what was not used for the longest time into compressed memory. Off until you choose one. The program behind it is written in Rust.
 - Alt+Tab is FloppaOS's own now: icon and title above a bigger picture of the window, close button, all windows on the screen at once. The other windows no longer turn see-through while you switch, which made KDE's one feel slow.
-- Taskbar: with Center, the start button and the apps are in the exact middle of the screen.
 - Apps: Floppa Cut, FINALS-DATA, Floppa StreamChat, FloppaChat and the Floppa Launcher show their icon before they are installed.
 - Apps: Wine is not offered any more. Nothing in FloppaOS uses it, and games from Windows run with Steam's Proton. Whoever has it keeps it.
 

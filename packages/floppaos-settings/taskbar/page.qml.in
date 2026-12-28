@@ -28,7 +28,7 @@
         }
     }
 
-    Two { title: "Icons"; text: "Where the start button and your apps are. Center puts them in the middle of the screen, like Windows 11."; off: "Left"; on: "Center"; now: page.f.center === true; what: "--center" }
+    Two { title: "Icons"; text: "Where the start button and your apps are. Center puts them in the middle of the room next to the clock."; off: "Left"; on: "Center"; now: page.f.center === true; what: "--center" }
     Two {
         title: "Monitors"
         can: (page.f.screens || 1) > 1
