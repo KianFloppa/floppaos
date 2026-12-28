@@ -22,7 +22,8 @@ LOGIN_NAME = re.compile(r"[a-z_][a-z0-9_-]{0,30}\$?")
 # Optional apps on the same page ("floppaos_apps" = {package: bool}); installed at the first start with internet by
 # floppaos-chosen-apps.service. Only these names are ever written.
 APPS_FILE = "etc/floppaos/chosen-apps"
-APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude", "lact")
+APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude",
+        "floppaos-cut", "lact")
 DEFAULTS = {"launcher": False, "pin": False, "wine": False}
 
 

@@ -7,6 +7,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Apps: sets that select several apps with one click: Gaming, THE FINALS, Streaming, Making videos. In System Settings, Apps, and in the installer (new image). Nothing is selected by itself.
+- The installer's page "Extra apps" also offers Floppa Cut.
+- FloppaChat is optional: new installations don't come with it any more. Whoever has it keeps it.
+
 ## 0.6.40 (2026-12-28)
 
 - A sound panel of our own, written new in Rust. It opens with a click on the loudspeaker in the taskbar and replaces KDE's. Every program has its own volume from 0 to 200 % (100 % is normal and stays the default), and each one is remembered. You see what is playing right now, choose the speakers for each program, mute, set left and right, pick the microphone and see which program listens to it.

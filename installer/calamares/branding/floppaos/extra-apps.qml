@@ -25,6 +25,23 @@ Pane {
         Global.insert("floppaos_setup", JSON.stringify({ "launcher": false, "pin": false, "wine": wine }))
         Global.insert("floppaos_apps", JSON.stringify(apps))
     }
+    // The same sets as in System Settings, Apps (packages/floppaos-setup/floppaos-apps); Steam is always there
+    readonly property var sets: [
+        { name: "Gaming", pkgs: ["discord", "floppaos-epic"] },
+        { name: "THE FINALS", pkgs: ["discord", "floppaos-finals-data"] },
+        { name: "Streaming", pkgs: ["discord", "floppa-studio", "floppaos-streamchat"] },
+        { name: "Making videos", pkgs: ["floppaos-cut", "floppa-studio"] },
+        { name: "None", pkgs: [] }
+    ]
+    // adds a set to what is ticked; "None" takes every tick away
+    function pick(pkgs) {
+        for (var i = 0; i < optional.count; i++) {
+            var box = optional.itemAt(i)
+            if (pkgs.length === 0) box.checked = false
+            else if (pkgs.indexOf(box.pkg) >= 0) box.checked = true
+        }
+        save()
+    }
     // The page is loaded when the installer starts, so the defaults are stored even before it is shown.
     Component.onCompleted: save()
 
@@ -56,6 +73,7 @@ Pane {
                     { pkg: "floppa-studio", name: "Floppa Studio (streaming, test version)" },
                     { pkg: "floppaos-streamchat", name: "Floppa StreamChat (chat for streamers)" },
                     { pkg: "floppaos-finals-data", name: "FINALS-DATA (stats for THE FINALS)" },
+                    { pkg: "floppaos-cut", name: "Floppa Cut (video editor, test version)" },
                     { pkg: "floppaos-claude", name: "Claude" },
                     { pkg: "wine", name: "Wine (Windows programs, about 1 GB)" }
                 ]
@@ -64,6 +82,24 @@ Pane {
                     property string pkg: modelData.pkg
                     text: modelData.name
                     onToggled: page.save()
+                }
+            }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 12
+            text: "Or tick a whole set:"
+        }
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: page.sets
+                Button {
+                    required property var modelData
+                    text: modelData.name
+                    onClicked: page.pick(modelData.pkgs)
                 }
             }
         }

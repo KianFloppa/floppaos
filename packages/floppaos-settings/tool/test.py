@@ -18,7 +18,7 @@ NOW = int(time.time())
 UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW - 30, updated=NOW - 86400 * 3, found="none", names="", output="")
 SOME = dict(UP, found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
 APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS-DATA", "Calculator")],
-            missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], updates=dict(steam="1.2-3"), looked="some")
+            missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], sets=[dict(name="Gaming", pkgs=["epic games"]), dict(name="Streaming", pkgs=["epic games", "floppa studio"])], updates=dict(steam="1.2-3"), looked="some")
 LIVE = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, tuning=dict(mode="power", ready=True, step=3, levels=[[30, 0, 0]] * 3), card=dict(cap=182, most=200, normal=160, mv=0, mhz=0, busy=70, clock=2791, watts=124, heat=60, spot=84, rpm=1500))
 CARD = dict(live=LIVE, can=True, on=True, runs=False, armed=False, antilag=True, pending=False, locked=False, label=False,
             rows=[["Graphics card", "AMD Radeon RX 9060 XT", "Found", "good"], ["Driver", "The newest one comes with Update FloppaOS.", "Mesa 26.3.3", "good"], ["Newest FSR", "Through GE-Proton99-1, which updates itself.", "On", "good"]],
@@ -56,6 +56,7 @@ CASES = [("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"],
           ["Up to date, but some open apps are not", "Floppad"], [("Restart app", "work --reopen floppa-files"), ("Restart all", "work --reopen floppa-files floppa-notepad")]),
          ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
          ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
+         ("apps", "sets", APPS, {}, 2200, ["Select a set:"], [("Streaming", ""), ("Install 2 apps, and waiting updates with it", "work --add epic games floppa studio"), ("Streaming", ""), ("Gaming", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),
          ("amd", "amd", CARD, {}, 2200, ["AMD MODE", "On: the AMD driver, the newest FSR 4, Anti-Lag 2 in THE FINALS, tuning \"Recommended\".", "Everything is good", "4 more without FSR files", "2791 MHz"], [("Newest FSR in all Windows games", "work --off"), ("Anti-Lag 2", "work --set-antilag off"), ("Show the FSR version once", "work --show-fsr on"), ("Use the newest FSR", "work --use 1091500")]),
          ("amd", "nvidia", NV, {}, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "NVIDIA 620.85.02"], []),

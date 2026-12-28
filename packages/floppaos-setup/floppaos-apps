@@ -32,6 +32,11 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Files", "floppaos-files", "floppa-files"),
              ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
+# sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
+SETS = [("Gaming", ("steam", "discord", "floppaos-epic")),
+        ("THE FINALS", ("steam", "discord", "floppaos-finals-data")),
+        ("Streaming", ("discord", "floppa-studio", "floppaos-streamchat")),
+        ("Making videos", ("floppaos-cut", "floppa-studio"))]
 OURS = {"floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",
         "floppaos-chat", "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut"}
 SYSTEM = ("floppaos-", "plasma-", "linux")
@@ -91,7 +96,8 @@ def facts():
     if "mangohud" in there:   # it has no menu entry of its own
         name, pkg, icon = KEPT[1]
         installed.append({"name": name, "icon": icon, "pkg": pkg, "desktop": "", "note": "Launch options in Steam: mangohud %command%"})
-    return {"installed": installed, "missing": [{"name": n, "icon": i, "pkg": p} for n, p, i in CATALOGUE if p not in there]}
+    return {"installed": installed, "missing": [{"name": n, "icon": i, "pkg": p} for n, p, i in CATALOGUE if p not in there],
+            "sets": [{"name": n, "pkgs": left} for n, pkgs in SETS if (left := [p for p in pkgs if p not in there])]}
 
 
 def updates():
