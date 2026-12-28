@@ -31,7 +31,8 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("Floppa Shot", "floppaos-shot", "floppa-shot"), ("Floppad", "floppaos-notepad", "floppa-notepad"),
              ("Floppa Media", "floppaos-media", "floppa-media"),
              ("Floppa Files", "floppaos-files", "floppa-files"),
-             ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager")]
+             ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),
+             ("Wine (Windows programs, about 1 GB)", "wine", "wine")]
 # sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
 SETS = [("Gaming", ("steam", "discord", "floppaos-epic")),
         ("THE FINALS", ("steam", "discord", "floppaos-finals-data")),

@@ -23,7 +23,7 @@ LOGIN_NAME = re.compile(r"[a-z_][a-z0-9_-]{0,30}\$?")
 # floppaos-chosen-apps.service. Only these names are ever written.
 APPS_FILE = "etc/floppaos/chosen-apps"
 APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude",
-        "floppaos-cut", "lact")
+        "floppaos-cut", "wine", "lact")
 DEFAULTS = {"launcher": False, "pin": False, "wine": False}
 
 

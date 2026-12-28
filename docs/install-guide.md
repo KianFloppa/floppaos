@@ -47,13 +47,13 @@ Update later: `cd floppaos && git pull && ./install.sh`. Undo: `./uninstall.sh` 
    on), and start the PC from the stick.
 3. **Install.** On the live desktop double-click **Install FloppaOS** (also pinned on the taskbar). Pick
    language, time zone and keyboard, then **Erase disk** (only the VM's own empty disk), then your name and
-   password. On **Floppa games** tick what Floppa Setup should do after the first start (Floppa Launcher and
-   taskbar pin are ticked; Wine is not). On **Secure Boot** tick the box if your PC needs Secure Boot (some Windows
+   password. On **Extra apps** tick what you use the PC for, or nothing; the apps are installed at the first start with
+   internet. On **Secure Boot** tick the box if your PC needs Secure Boot (some Windows
    games with anti-cheat do), and write the 8-digit code down. Wait until it says it is done, close the installer
    and shut down.
 4. **First start.** Remove the ISO from the VM (VirtualBox: Settings → Storage → remove the disk image),
-   start the VM, log in. Floppa Setup does what you ticked (it needs internet; offline it tries again at the
-   next login) and shows what it did. There is no boot menu when FloppaOS is the only
+   start the VM, log in. The apps you ticked are installed in the background (it needs internet; offline it tries again at
+   the next start). There is no boot menu when FloppaOS is the only
    system; press **Esc** right after the maker's logo to see it (for example for the "Advanced options").
 5. **Secure Boot** (only if you ticked it): at the first start a blue screen appears. Press a key within 10
    seconds, choose **Enroll MOK**, **Continue**, **Yes**, type the code at "Password:", choose **Reboot**. Then
