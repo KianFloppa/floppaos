@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.44
+Games are no longer closed when the memory is full: browser tabs go first, and there is spare room on the drive now (8 GB)
+Discord keeps its full speed during games again. 0.6.43 had slowed it down when the processor was busy
+The centered taskbar is in the exact middle of the screen
+Log out and in once after this update
 0.6.43
 Press the wheel and move the mouse to scroll, like Windows 11: in the browser, Discord and Claude. It no longer pastes text
 New Mouse page in System Settings: DPI, polling rate, speed and the wheel, each change counts at once

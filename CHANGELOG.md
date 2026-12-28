@@ -11,6 +11,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.44 (2026-12-29)
+
+- Games are no longer closed when the memory is full. Until now, Linux ended the biggest program then, and that is the game. Now tabs of the browser go first, other apps make room before it comes to that, and there is spare room on the drive: a file of 8 GB in /var/lib/floppaos/spare. It is only used when the compressed memory is full. It is not made with more than 40 GB of memory, on a drive with less than 38 GB left, or where there is a swap partition already. To do without it: `sudo touch /etc/floppaos/no-spare-memory`, then `sudo /usr/lib/floppaos/spare-memory stop`.
+- Game Mode uses big memory pages only from 24 GB on. They cost memory, which was too much for 16 GB.
+- Fixed: since 0.6.43 Game Mode took Discord for an ordinary app and gave it less processor time during a game, because App limits puts it in a group of its own.
+- Taskbar: with Center, the start button and the apps are in the exact middle of the screen.
+
 ## 0.6.43 (2026-12-28)
 
 - A click on the mouse wheel scrolls, like on Windows 11: click and move, or hold and pull. In Floppa Browser, Discord and Claude. Before, it pasted the text that was selected last. The old way is a switch in System Settings, Mouse. Old programs that don't use Wayland yet can still paste.

@@ -3,7 +3,7 @@ name: panel-test
 on:
   workflow_dispatch:
   push:
-    paths: ['look/spacer/**', 'dualboot/test/panel-test.sh', '.github/workflows/panel-test.yml']
+    paths: ['packages/floppaos-setup/spare-memory.rs', 'look/spacer/**', 'dualboot/test/panel-test.sh', '.github/workflows/panel-test.yml']
 permissions: {contents: read}
 jobs:
   test:
@@ -19,3 +19,18 @@ jobs:
           sed -i 's/^    fullRepresentation: Item {/    Timer { interval: 1500; running: true; repeat: true; onTriggered: console.warn("SPACER room " + root.room + " own " + root.width + " of " + root.row?.width + " row " + root.row + ": " + Array.from(root.row ? root.row.children : []).map(c => (c.applet ? c.applet.plasmoid.pluginName.split(".").pop() : "-") + " x" + Math.round(c.x) + " w" + Math.round(c.width) + " min" + c.Layout.minimumWidth + " pref" + c.Layout.preferredWidth + " max" + c.Layout.maximumWidth).join(" | ")) }\n&/' $d/contents/ui/main.qml; grep -c SPACER $d/contents/ui/main.qml
           useradd -m t; runuser -u t -- bash dualboot/test/panel-test.sh
           [ ! -f /tmp/out/center.png ] || { convert /tmp/out/center.png -gravity south -crop x60+0+0 /tmp/p.jpg; echo "PIC center $(base64 -w0 /tmp/p.jpg)"; }
+  spare-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get install -y -qq btrfs-progs xfsprogs >/dev/null; sudo swapoff -a
+          rustc --edition 2024 -o /tmp/sm packages/floppaos-setup/spare-memory.rs; sudo mkdir -p /var/lib/floppaos; d=/var/lib/floppaos/spare/memory
+          for k in ext4 xfs btrfs; do
+            sudo rm -f /mnt/$k.img; sudo truncate -s 60G /mnt/$k.img; sudo mkfs.$k -q /mnt/$k.img; sudo mount -o loop /mnt/$k.img /var/lib/floppaos
+            sudo /tmp/sm start; swapon --show; [ "$(swapon --show=NAME,PRIO --noheadings | xargs)" = "$d 10" ] && [ "$(sudo stat -c %a $d)" = 600 ] && echo "ok $k: on" || { echo "FAIL $k"; exit 1; }
+            sudo swapoff $d; sudo /tmp/sm start; [ -n "$(swapon --show --noheadings)" ] && echo "ok $k: on again at the next start" || exit 1
+            sudo /tmp/sm stop; [ -z "$(swapon --show --noheadings)" ] && [ ! -e /var/lib/floppaos/spare ] && echo "ok $k: gone without a trace" || { ls -la /var/lib/floppaos; exit 1; }
+            sudo umount /var/lib/floppaos
+          done
