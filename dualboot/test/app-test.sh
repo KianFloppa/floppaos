@@ -8,9 +8,10 @@ iso="$(realpath "$1")" files="$(realpath "$2")" here="$(cd "$(dirname "$0")" && 
 mkdir -p "$3/shots"; cd "$3"
 truncate -s 3G files.raw; mkfs.ext4 -q -L fdtest -d "${files}" files.raw
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+second=(); [ -z "${SECOND:-}" ] || second=(-device virtio-gpu-pci,xres=1920,yres=1080)   # SECOND=1: two monitors
 qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 10240 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
-  -cdrom "${iso}" -drive file=files.raw,format=raw,if=virtio -device virtio-vga,xres=1920,yres=1080 -device qemu-xhci -device usb-tablet \
+  -cdrom "${iso}" -drive file=files.raw,format=raw,if=virtio -device virtio-vga,xres=1920,yres=1080 "${second[@]}" -device qemu-xhci -device usb-tablet \
   -display none -serial file:serial.log -qmp unix:qmp.sock,server,nowait -nic user,model=virtio-net-pci & pid=$!
 vm() { python3 "${here}/vm.py" "$@"; }
 sleep 3; vm sleep "${WAIT_DESKTOP:-110}"; vm shot shots/000-desktop.png
@@ -30,6 +31,6 @@ s = socket.socket(socket.AF_UNIX); s.connect('qmp.sock'); f = s.makefile('rw'); 
 for e in ('qmp_capabilities', 'quit'): f.write(json.dumps({"execute": e}) + "\n"); f.flush(); f.readline()
 P
 wait "${pid}" || true
-mkdir -p m; mount files.raw m; cp m/result.txt . || true; umount m
+mkdir -p m; mount files.raw m; cp m/result.txt m/both-*.png . 2>/dev/null || true; umount m
 fdupes -dNq shots >/dev/null 2>&1 || true
 cat result.txt

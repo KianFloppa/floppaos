@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Taskbar: a screen with a bar and three icons in its middle. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <rect x="9" y="14" width="46" height="36" rx="4" fill="#000" stroke="#6d6d75" stroke-width="3"/>
+  <path d="M10.500 38h43v7a3.500 3.500 0 0 1-3.500 3.500h-36a3.500 3.500 0 0 1-3.500-3.500z" fill="#3b3b40"/>
+  <rect x="21" y="40.500" width="5.500" height="5.500" rx="1.500" fill="url(#o)"/><rect x="29.250" y="40.500" width="5.500" height="5.500" rx="1.500" fill="url(#o)"/><rect x="37.500" y="40.500" width="5.500" height="5.500" rx="1.500" fill="url(#o)"/>
+</svg>

@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.66
+pkgver=3.67
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -21,6 +21,9 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/living" "${startdir}/living.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fps" "${startdir}/fps.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/drive-health" "${startdir}/drive-health.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar-look" "${startdir}/taskbar_look.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/windows-folders" "${startdir}/windows-folders.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -67,7 +70,8 @@ package() {
   # Wi-Fi & Internet (internet.rs): the page's program, and its choices again after every connection
   install -Dm755 "${srcdir}/internet" "${pkgdir}/usr/lib/floppaos/internet"
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-internet.svg"
-  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps"
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps" "${srcdir}/taskbar-look" "${srcdir}/fortnite-status"
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-taskbar.svg"
   install -Dm755 "${startdir}/90-floppaos-internet" "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet"
   install -Dm644 "${startdir}/org.floppaos.internet.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.internet.policy"
   # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)
@@ -113,7 +117,7 @@ CFG
   install -Dm644 "${startdir}/org.floppaos.removeapp.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.removeapp.policy"
   install -Dm644 "${startdir}/90-floppaos-drives.rules" "${pkgdir}/usr/lib/udev/rules.d/90-floppaos-drives.rules"
   # Downloads, Documents and so on of a Windows drive can be changed
-  install -Dm755 "${startdir}/windows-folders" "${pkgdir}/usr/lib/floppaos/windows-folders"
+  install -Dm755 "${srcdir}/windows-folders" "${pkgdir}/usr/lib/floppaos/windows-folders"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-windows-folders.{service,path}
   install -d "${pkgdir}/usr/lib/systemd/user/default.target.wants"
   ln -s ../floppaos-windows-folders.path "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.path"

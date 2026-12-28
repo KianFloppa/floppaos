@@ -1,0 +1,41 @@
+
+    // ---- Taskbar (packages/floppaos-setup/taskbar_look.rs)
+    readonly property real rows: 34
+    readonly property bool known: f.center !== undefined
+    readonly property bool free: known && !f.busy
+    Component.onCompleted: service.look("--facts")
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { page.service.look("--facts") }
+    }
+    // a question with two answers, the chosen one is lit
+    component Two: Box {
+        id: two
+        property string text
+        property string off
+        property string on
+        property bool now
+        property bool can: true
+        property string what
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Fine { text: two.text }
+            Pick { text: two.off; main: page.known && !two.now; enabled: page.free && (two.can || two.now); onClicked: if (two.now) page.service.tell([two.what, "off"], "") }
+            Pick { text: two.on; main: page.known && two.now; enabled: page.free && (two.can || two.now); onClicked: if (!two.now) page.service.tell([two.what, "on"], "") }
+        }
+    }
+
+    Two { title: "Icons"; text: "Where the start button and your apps are. In the middle they stay in the middle of the screen, however many are open."; off: "Left"; on: "Center"; now: page.f.center === true; what: "--center" }
+    Two {
+        title: "Monitors"
+        can: (page.f.screens || 1) > 1
+        text: can || !page.known ? "The other monitors get the start button, your apps and the clock. There, only the windows of that monitor are shown. The small icons next to the clock stay on the main one."
+            : "Only one monitor is connected. Connect another one and open this page again."
+        off: "Main one only"; on: "Every monitor"; now: page.f.every === true; what: "--every"
+    }
+    Two { title: "Kill"; text: "An extra entry under Close when you right-click an app. It ends an app that hangs, at once. What is not saved is lost."; off: "Hide"; on: "Show"; now: page.f.kill === true; what: "--kill" }
+    Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "No taskbar was found."; color: page.bad } }
+    Item { Layout.fillHeight: true }

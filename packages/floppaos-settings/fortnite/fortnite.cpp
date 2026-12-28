@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -36,7 +38,13 @@ public:
             }
         });
         m_look.setInterval(4000);
-        connect(&m_look, &QTimer::timeout, this, &Fortnite::ask);
+        // only while somebody looks at it: the answer costs the start of a program
+        connect(&m_look, &QTimer::timeout, this, [this] {
+            const QQuickItem *page = mainUi();
+            if (page && page->isVisible() && page->window() && page->window()->isVisible()) {
+                ask();
+            }
+        });
         m_look.start();
         ask();
     }
@@ -83,7 +91,7 @@ private:
     void ask()
     {
         if (!working() && m_ask.state() == QProcess::NotRunning) {
-            m_ask.start(QStringLiteral("/usr/lib/floppaos/fortnite"), {QStringLiteral("status")});
+            m_ask.start(QStringLiteral("/usr/lib/floppaos/fortnite-status"), QStringList());
         }
     }
     void restart()

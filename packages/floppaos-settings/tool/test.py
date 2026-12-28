@@ -42,7 +42,11 @@ CABLE = dict(online=True, kind="ethernet", radio=True, search=False, laptop=Fals
 LIVING = dict(on=True, cfg={m[1]: {"true": True, "false": False}.get(m[2], int(m[2]) if m[2].isdigit() else m[2]) for m in re.finditer(r'entry name="(\w+)".*?<default>(.*?)<', (HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/config/main.xml").read_text())})
 LIVING["cfg"]["Color"] = "245,130,32"   # as KDE writes a color
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
-CASES = [("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"], [("Turn on", "tell --on")]),
+BAR = dict(center=False, every=False, screens=2, kill=False)
+CASES = [("taskbar", "left", BAR, {}, 2200, ["Icons", "Monitors", "Kill"], [("Center", "tell --center on"), ("Every monitor", "tell --every on"), ("Show", "tell --kill on")]),
+         ("taskbar", "center", dict(BAR, center=True, every=True, kill=True), {}, 1500, [], [("Left", "tell --center off"), ("Main one only", "tell --every off"), ("Hide", "tell --kill off")]),
+         ("taskbar", "one", dict(BAR, screens=1), {}, 900, ["Only one monitor is connected. Connect another one and open this page again."], []), ("taskbar", "missing", dict(missing=True), {}, 1500, ["No taskbar was found."], []),
+         ("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"], [("Turn on", "tell --on")]),
          ("living", "on", LIVING, {}, 2200, ["Style", "What it shows", "FPS", "100 %"], [("Turn off", "tell --off"), ("Use a picture", "start systemsettings")]),
          ("living", "small", LIVING, {}, 1100, ["Colorful"], []),
          ("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),

@@ -40,6 +40,9 @@ if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spa
   done
 fi
 
+# A taskbar on every monitor, when that was chosen: also on one that is new (System Settings, Taskbar)
+[ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-every" ] || [ ! -x /usr/lib/floppaos/taskbar-look ] || /usr/lib/floppaos/taskbar-look --login
+
 # No KDE Wallet (its password window came up with every browser start), once.
 wallet_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/wallet-off-1"
 if [ ! -e "$wallet_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then

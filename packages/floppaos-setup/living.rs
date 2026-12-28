@@ -3,9 +3,10 @@
 //   living --on | --off             this one on every screen, or the picture from before
 //   living --set KEY VALUE ...      changes settings, on every screen, at once
 //   living --script on|off|facts|set ...   only shows what would be sent (tests)
-// Only Plasma itself may change its desktop: it gets a few lines of its own scripting language. What the settings are called and what
+// What the settings are called and what
 // they may be stands in the desktop's own list (main.xml), so nothing else can get in.
-use std::process::Command;
+#[path = "plasma.rs"]
+mod plasma;
 
 const PLUGIN: &str = "org.floppaos.living";
 const LIST: &str = "/usr/share/plasma/wallpapers/org.floppaos.living/contents/config/main.xml";
@@ -50,29 +51,6 @@ fn script(args: &[String], list: &[(String, String, String)]) -> Option<String> 
     })
 }
 
-/// The text in busctl's answer: {"type":"s","data":["..."]}
-fn answer(json: &str) -> Option<String> {
-    let mut c = json.split_once("\"data\"")?.1.split_once('"')?.1.chars();
-    let mut out = String::new();
-    loop {
-        match c.next()? {
-            '"' => return Some(out),
-            '\\' => match c.next()? {
-                'n' => out.push('\n'),
-                't' => out.push('\t'),
-                'u' => out.push(char::from_u32(u32::from_str_radix(&c.by_ref().take(4).collect::<String>(), 16).ok()?)?),
-                x => out.push(x),
-            },
-            x => out.push(x),
-        }
-    }
-}
-
-fn plasma(script: &str) -> Option<String> {
-    let o = Command::new("busctl").args(["--user", "--json=short", "--timeout=8", "call", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell", "evaluateScript", "s", script]).output().ok()?;
-    o.status.success().then(|| answer(&String::from_utf8_lossy(&o.stdout))).flatten()
-}
-
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let show = args.first().is_some_and(|a| a == "--script");
@@ -81,7 +59,7 @@ fn main() {
     let list = keys(&std::fs::read_to_string(std::env::var("FLOPPAOS_LIVING").unwrap_or(LIST.into())).unwrap_or_default());
     let Some(s) = script(&args, &list) else { eprintln!("living --facts | --on | --off | --set KEY VALUE ..."); std::process::exit(2) };
     if show { println!("{s}"); return }
-    let said = plasma(&s);
+    let said = plasma::run(&s);
     if args[0] == "facts" {
         println!("{}", said.filter(|t| t.trim_start().starts_with('{')).map_or("{\"on\":false,\"missing\":true}".into(), |t| t.trim().to_string()));
     } else {
@@ -103,7 +81,7 @@ mod tests {
     }
     #[test]
     fn what_plasma_says() {
-        assert_eq!(answer("{\"type\":\"s\",\"data\":[\"{\\\"on\\\":true,\\\"a\\\":\\\"\\u0041\\\"}\\n\"]}").as_deref(), Some("{\"on\":true,\"a\":\"A\"}\n"));
-        assert_eq!(answer("{}"), None);
+        assert_eq!(plasma::answer("{\"type\":\"s\",\"data\":[\"{\\\"on\\\":true,\\\"a\\\":\\\"\\u0041\\\"}\\n\"]}").as_deref(), Some("{\"on\":true,\"a\":\"A\"}\n"));
+        assert_eq!(plasma::answer("{}"), None);
     }
 }

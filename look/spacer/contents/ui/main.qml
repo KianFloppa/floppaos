@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The empty part of the taskbar. Plasma's own spacer has no menu entries of its own; this one adds
-// "Task Manager" to the right-click menu, as on Windows.
+// "Task Manager" to the right-click menu, as on Windows. With two of them on a taskbar, what is between them stands exactly in the
+// middle of the screen ("room" is made after KDE's panelspacer, SPDX-FileCopyrightText: 2014 Marco Martin <mart@kde.org>, GPL-3.0).
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -11,7 +12,33 @@ PlasmoidItem {
     id: root
     Layout.fillWidth: true
     Layout.minimumWidth: 0
+    Layout.preferredWidth: room
     preferredRepresentation: fullRepresentation
+
+    readonly property GridLayout row: {
+        let at = root.parent
+        while (at && !(at instanceof GridLayout)) at = at.parent
+        return at as GridLayout
+    }
+    readonly property real room: {
+        if (!row || Plasmoid.formFactor === PlasmaCore.Types.Vertical) return 0
+        const parts = [0]       // how wide everything before, between and after the spacers is
+        let me = -1
+        for (const c of row.children) {
+            if (!c.visible) continue
+            const p = c.applet?.plasmoid
+            if (p?.pluginName === "org.floppaos.spacer" || p?.pluginName === "org.kde.plasma.panelspacer" && p.configuration.expanding) {
+                if (p === Plasmoid) me = parts.length - 1
+                parts.push(0)
+            } else {
+                parts[parts.length - 1] += Math.min(c.Layout.maximumWidth, Math.max(c.Layout.minimumWidth, c.Layout.preferredWidth)) + row.columnSpacing
+            }
+        }
+        if (me < 0) return 0
+        parts[0] *= 2
+        parts[parts.length - 1] *= 2
+        return Math.max(0, Plasmoid.containmentItem.width / (parts.length - 1) - parts[me] / 2 - parts[me + 1] / 2)
+    }
     fullRepresentation: Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
