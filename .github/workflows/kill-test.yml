@@ -57,5 +57,5 @@ jobs:
         env: {SECOND: '1', SECONDS_TO_WATCH: '150'}
         run: |
           sudo --preserve-env=SECOND,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files2 /mnt/test2 | tee /tmp/said
-          for n in $(seq 30 6 150); do f=/mnt/test2/shots/$(printf %03d $n).png; [ ! -f "$f" ] || { convert "$f" -resize 2000x -quality 55 /tmp/p.jpg; echo "PIC both-$n $(base64 -w0 /tmp/p.jpg)"; }; done
+          for n in $(seq 24 3 96); do f=/mnt/test2/shots/$(printf %03d $n).png; [ ! -f "$f" ] || { convert "$f" -resize 2000x -quality 55 /tmp/p.jpg; echo "PIC both-$n $(base64 -w0 /tmp/p.jpg)"; }; done
           ! grep FAIL /tmp/said && grep -q '^== done' /tmp/said
