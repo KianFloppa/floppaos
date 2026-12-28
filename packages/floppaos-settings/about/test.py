@@ -68,6 +68,8 @@ for name, w in (("wide", 2200), ("narrow", 700)):
         assert b and b.isEnabled(), f"no button {what!r}"
         b.metaObject().invokeMethod(b, "clicked")
         QTest.qWait(100)
+    assert not find("Feedback") and not find("Next: see what gets sent"), "the box is there before anybody asked"
+    press("Send feedback")
     assert not find("Next: see what gets sent").isEnabled(), "can be sent without a word"
     find("For example: Steam starts, but the game stays black").setProperty("text", "No sound")
     QTest.qWait(50)

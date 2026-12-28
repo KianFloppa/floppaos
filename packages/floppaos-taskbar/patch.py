@@ -39,7 +39,8 @@ swap("qml/ContextMenu.qml", """            tasksModel.requestClose(menu.modelInd
     // FloppaOS: for an app that hangs. What is not saved is lost
     PlasmaExtras.MenuItem {
         id: killItem
-        visible: closeWindowItem.visible
+        // off until somebody wants it: a wrong click would lose what is not saved
+        visible: closeWindowItem.visible && Plasmoid.configuration.showKill
         enabled: menu.visualParent && menu.get(TaskManager.AbstractTasksModel.AppPid) > 1
 
         text: "&Kill"
@@ -59,4 +60,39 @@ swap("qml/ContextMenu.qml", """            tasksModel.requestClose(menu.modelInd
         }
     }
 }
+""")
+swap("main.xml", """      <default>1</default>
+    </entry>
+  </group>
+
+</kcfg>""", """      <default>1</default>
+    </entry>
+    <entry name="showKill" type="Bool">
+      <label>FloppaOS: whether the menu of an app has "Kill" under "Close".</label>
+      <default>false</default>
+    </entry>
+  </group>
+
+</kcfg>""")
+swap("qml/ConfigBehavior.qml", "    property alias cfg_reverseMode: reverseMode.checked\n", "    property alias cfg_reverseMode: reverseMode.checked\n    property alias cfg_showKill: showKill.checked\n")
+swap("qml/ConfigBehavior.qml", """                    return i18nc("@option:check completes sentence: New tasks appear", "To the right");
+                }
+            }
+            QQC2.ButtonGroup.group: reverseModeRadioButtonGroup
+        }
+""", """                    return i18nc("@option:check completes sentence: New tasks appear", "To the right");
+                }
+            }
+            QQC2.ButtonGroup.group: reverseModeRadioButtonGroup
+        }
+
+        Item {
+            Kirigami.FormData.isSection: true
+        }
+
+        QQC2.CheckBox {
+            id: showKill
+            Kirigami.FormData.label: "Right-click menu:"
+            text: "Show Kill under Close"
+        }
 """)

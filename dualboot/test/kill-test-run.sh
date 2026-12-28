@@ -9,6 +9,8 @@ echo "installed: $(pacman -Q plasma-desktop), built for: $(cat /usr/lib/floppaos
 systemctl --user set-environment "QT_PLUGIN_PATH=${QT_PLUGIN_PATH:-}"
 systemctl --user restart plasma-plasmashell.service; sleep 12
 for p in $(pgrep -x plasmashell); do grep -o '/usr/lib.*taskmanager.so' /proc/$p/maps | sort -u; done
+# the entry is off until somebody switches it on (Configure Taskbar Apps)
+gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript 'panels().forEach(p => { const t = p.widgets("org.kde.plasma.icontasks")[0]; if (t) { t.currentConfigGroup = ["General"]; t.writeConfig("showKill", true); t.reloadConfig(); } })'; sleep 2
 kcalc & sleep 6; k=$(pgrep -x kcalc | head -1); kill -STOP "$k"; echo "READY, kcalc $k stopped"
 for i in $(seq 50); do sleep 1; kill -0 "$k" 2>/dev/null || { echo "ok Kill ended it after $i s"; break; }; done
 kill -0 "$k" 2>/dev/null && echo "FAIL kcalc is still there"
