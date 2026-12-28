@@ -23,6 +23,14 @@ $L --center off; is "left again" '"center":false,"every":true,"screens":2,"kill"
 ask 'panels().filter(p => !p.widgets("org.kde.plasma.systemtray").length).forEach(p => p.remove())' >/dev/null; $L --login; is "a new monitor gets its taskbar at the login" '"center":false,"every":true,"screens":2,"kill":true'
 $L --every off; $L --kill off; is "all as before" '"center":false,"every":false,"screens":2,"kill":false'; bars
 $L --login; is "the login adds nothing when it is off" '"center":false,"every":false,"screens":2,"kill":false'; pic "all as before"
+# the Mouse page's program with the real desktop
+M=/mnt/mouse; $M --facts; id=$($M --facts | python3 -c 'import json,sys; print(json.load(sys.stdin)["mice"][0]["id"])')
+has() { $M --facts | python3 -c 'import json,sys; m=json.load(sys.stdin); m.update(m["mice"][0]); sys.exit(str(m[sys.argv[1]]) != sys.argv[2])' "$2" "$3" && echo "ok mouse: $1" || { echo "FAIL mouse: $1"; $M --facts; }; }
+$M --set "$id" pointerAcceleration -0.35; has "slower pointer" pointerAcceleration -0.35
+$M --set "$id" scrollFactor 3; has "faster wheel" scrollFactor 3.0
+$M --set "$id" naturalScroll true; has "direction" naturalScroll True
+$M --middle paste; has "pastes" middle paste; [ "$(kreadconfig6 --file kwinrc --group Wayland --key EnablePrimarySelection)" = true ] && echo "ok mouse: KDE pastes" || echo "FAIL mouse: KDE pastes"
+$M --middle scroll; has "scrolls" middle scroll; [ "$(kreadconfig6 --file kwinrc --group Wayland --key EnablePrimarySelection)" = false ] && echo "ok mouse: KDE does not paste" || echo "FAIL mouse: KDE does not paste"
 pgrep -x plasmashell >/dev/null && echo "ok the desktop still runs" || echo "FAIL no desktop"
 journalctl --user -b --no-pager -o cat | grep -iE 'org.floppaos.spacer|binding loop.*spacer|recursive rearrange' | sort | uniq -c | tail -8
 echo "== done"; sync

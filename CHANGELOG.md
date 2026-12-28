@@ -11,6 +11,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.43 (2026-12-28)
+
+- A click on the mouse wheel scrolls, like on Windows 11: click and move, or hold and pull. In Floppa Browser, Discord and Claude. Before, it pasted the text that was selected last. The old way is a switch in System Settings, Mouse. Old programs that don't use Wayland yet can still paste.
+- Mouse, a new page in System Settings in place of KDE's: DPI and polling rate (Logitech), pointer and wheel speed, acceleration, left-handed, direction. Each change counts at once. The program behind it is written in Rust. KDE's page for side buttons is one click away. FloppaOS no longer builds its own copy of KDE's Mouse page.
+- Apps: Floppa Cut, FINALS-DATA, Floppa StreamChat, FloppaChat and the Floppa Launcher show their icon before they are installed.
+- Apps: Wine is not offered any more. Nothing in FloppaOS uses it, and games from Windows run with Steam's Proton. Whoever has it keeps it.
+
 ## 0.6.42 (2026-12-28)
 
 - Taskbar, a new page in System Settings. Icons on the left or in the middle, like Windows 11: the start button and the apps stay in the middle of the screen. One taskbar, or one on every monitor: the others get the start button, the apps and the clock, and show only the windows of their own monitor. A monitor that is new gets its taskbar at the next login.
