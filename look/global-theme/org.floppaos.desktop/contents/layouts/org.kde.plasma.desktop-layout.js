@@ -35,7 +35,6 @@ var pinned = [
     "applications:systemsettings.desktop"
 ];
 try {
-    if (applicationExists("floppa-launcher.desktop")) { pinned.push("applications:floppa-launcher.desktop"); }
     // Only on the live USB system: the installer removes itself from the systems it installs.
     if (applicationExists("floppaos-install.desktop")) { pinned.push("applications:floppaos-install.desktop"); }
 } catch (e) {}

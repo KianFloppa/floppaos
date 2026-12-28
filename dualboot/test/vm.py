@@ -21,7 +21,11 @@ M={' ':'spc','.':'dot','/':'slash','\n':'ret','-':'minus','=':'equal',';':'semic
 i=1
 while i<len(sys.argv):
     a=sys.argv[i];v=sys.argv[i+1];i+=2
-    if a=='key':[key(k) for k in v.split()]
+    if a=='rclick':
+        x,y=map(int,v.split(','));to=[{"type":"abs","data":{"axis":"x","value":x*32767//1280}},{"type":"abs","data":{"axis":"y","value":y*32767//800}}]
+        c('input-send-event',events=to);time.sleep(.5)
+        for d in(True,False):c('input-send-event',events=[{"type":"btn","data":{"down":d,"button":"right"}}]);time.sleep(.2)
+    elif a=='key':[key(k) for k in v.split()]
     elif a=='type':
         for ch in v: key(M.get(ch) or ('shift-'+ch.lower() if ch.isupper() else ch))
     elif a=='click':

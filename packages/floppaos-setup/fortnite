@@ -124,6 +124,9 @@ def status():
         "own_key": any(k.startswith(OWN_KEY) for k in enrolled),
         "other_keys": [k for k in enrolled if not k.startswith(KNOWN_KEYS) and not k.startswith(OWN_KEY)],
         "installed": (OWN / "vmlinuz").is_file(), "on": (STATE / "on").is_file(), "error": text(STATE.relative_to(ROOT) / "error"),
+        # Secure Boot for the normal FloppaOS (floppaos-secureboot): set up, and the code while the blue screen has not been answered
+        "own_set": (ROOT / "var/lib/floppaos-secureboot/MOK.crt").is_file(), "own_code": text("var/lib/floppaos-secureboot/enroll-code"),
+        "can_own": (ROOT / "usr/bin/floppaos-secureboot").is_file(),
         "removing_key": (STATE / "code").is_file(),
         "running": MARK in line.split(),
         "lockdown": "[integrity]" in text("sys/kernel/security/lockdown") or "[confidentiality]" in text("sys/kernel/security/lockdown"),

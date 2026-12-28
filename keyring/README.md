@@ -1,6 +1,6 @@
 # FloppaOS's package signing key
 
-Installed FloppaOS PCs get FloppaOS's own packages (look, Floppa Setup, installer parts, Secure Boot tool) from a
+Installed FloppaOS PCs get FloppaOS's own packages (look, system parts, installer parts, Secure Boot tool) from a
 pacman repository on the release [`packages-x86_64`](https://github.com/KianFloppa/floppaos/releases/tag/packages-x86_64)
 of this repo. pacman installs them only when they are signed with this key.
 

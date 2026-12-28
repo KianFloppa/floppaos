@@ -27,6 +27,12 @@
         want = ""
         if (a) { ask = a; message = "" } else message = "This app is part of the system, or was not installed as a package."
     }
+    function whole(set) { return set.pkgs.every(p => ticks[p] === true) }
+    function tick(set) {                // a whole set at once, a second click takes it back; apps that are there already are not in it
+        const t = Object.assign({}, ticks), on = !whole(set)
+        for (const p of set.pkgs) t[p] = on
+        ticks = t
+    }
     function go(words, list) { message = ""; last = list; service.work(words) }
 
     Box {
@@ -93,6 +99,16 @@
         visible: (page.f.missing || []).length > 0
         Layout.fillHeight: false
         title: "Get apps"
+        Flow {
+            visible: (page.f.sets || []).length > 0
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Words { height: page.u * 2; verticalAlignment: Text.AlignVCenter; color: page.dim; text: "Select a set:" }
+            Repeater {
+                model: page.f.sets || []
+                Pick { required property var modelData; text: modelData.name; main: page.whole(modelData); enabled: !page.service.working; onClicked: page.tick(modelData) }
+            }
+        }
         Grid { list: page.f.missing || []; add: true }
         Pick { main: true; visible: page.chosen.length > 0; enabled: !page.service.working; text: `Install ${page.chosen.length} app${page.chosen.length === 1 ? "" : "s"}, and waiting updates with it`
             onClicked: page.go(["--add"].concat(page.chosen.map(a => a.pkg)), page.chosen.map(a => a.name)) }

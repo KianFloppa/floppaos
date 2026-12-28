@@ -3,7 +3,7 @@
 A Windows 11-style gaming Linux: KDE Plasma 6 with a Windows-like taskbar and start menu, pure-black colours for OLED
 screens, and its own apps and settings.
 
-<!--gen status-->**Newest version: 0.6.40** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
+<!--gen status-->**Newest version: 0.6.41** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
 Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `c79f8c249de02e128b24702f05a87d148c0b6ad68e36d6d9ef426bbc5825c668`<!--/gen-->); release notes:
 <!--gen iso-->[0.6.28](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.28)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).
@@ -50,7 +50,7 @@ GitHub Actions do the same: [`packages`](.github/workflows/packages.yml) on ever
 | Folder | What is in it |
 |---|---|
 | `look/` | The look: global theme, FloppaOS Start menu, colours, theme parts (from their own projects) |
-| `setup/` | Floppa Setup (for the Floppa Launcher, which is optional: System Settings, Apps) |
+| `setup/` | Puts the PC check into the start menu (Setup Pack) |
 | `site/` | The website floppaos.pages.dev (one page, no scripts; see docs/website.md) |
 | `pc-check/` | FloppaOS PC check: read-only hardware report for trying FloppaOS on a real PC |
 | `installer/` | Calamares settings, branding and FloppaOS's install steps |

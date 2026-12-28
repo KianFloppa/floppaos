@@ -7,6 +7,18 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## Unreleased
 
+- Installer: a new look. Large steps on the left, own pages for Welcome, Read first, Account, Extra apps and Summary, orange instead of blue on the others. The summary also shows the account and the apps.
+- Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
+- Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
+
+## 0.6.41 (2026-12-28)
+
+- Taskbar: "Kill" under "Close" in the menu of an app. It ends an app that hangs at once, without asking; what is not saved is lost. New package `floppaos-taskbar`: KDE's taskbar with this one entry added, only used while it fits the installed Plasma. Log out and in once.
+- Secure Boot is a page of System Settings now (before: Fortnite mode, which is on the same page). The page shows what is set up, the code for the blue screen and the next step. The installer's tick for it made a key that Fortnite mode does not want; it goes with the next image.
+- Apps: sets that select several apps with one click: Gaming, Streaming, Making videos. In System Settings, Apps. Nothing is selected by itself.
+- No ads: Floppa Setup is gone. It only offered the Floppa Launcher, and ran at every login. The launcher is the last entry in System Settings, Apps, and is no longer pinned to the taskbar by the look.
+- FloppaChat is optional: it is no longer added to PCs that don't have it, and new images come without it. Whoever has it keeps it.
+
 ## 0.6.40 (2026-12-28)
 
 - A sound panel of our own, written new in Rust. It opens with a click on the loudspeaker in the taskbar and replaces KDE's. Every program has its own volume from 0 to 200 % (100 % is normal and stays the default), and each one is remembered. You see what is playing right now, choose the speakers for each program, mute, set left and right, pick the microphone and see which program listens to it.

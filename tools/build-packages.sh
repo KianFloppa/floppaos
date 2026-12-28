@@ -72,17 +72,18 @@ for dir in "${ROOT}"/packages/*/; do
     continue
   fi
   echo "::group::${name}"
-  if [ "${name}" = floppaos-mouse ] || [ "${name}" = floppaos-settings ]; then
+  if [ "${name}" = floppaos-mouse ] || [ "${name}" = floppaos-taskbar ] || [ "${name}" = floppaos-settings ]; then
     # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
-    # the other packages still publish and PCs keep KDE's own Mouse page.
+    # the other packages still publish and PCs keep KDE's own Mouse page and taskbar.
     # Kept until the folder or KDE's version changes: compiling it takes a minute.
-    kde=plasma-desktop; [ "${name}" = floppaos-mouse ] || kde=systemsettings
+    kde=plasma-desktop; [ "${name}" != floppaos-settings ] || kde=systemsettings
     key="$(fingerprint "${name}")-$(pacman -Si "${kde}" | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
     kept="${CACHE:+${CACHE}/${name}-${key}}"
     if [ -n "${kept}" ] && compgen -G "${kept}/*.pkg.tar.zst" >/dev/null; then
       echo "${name}: using the kept build (${key})"
       copy_packages "${kept}" "${OUT}"
-    elif { [ "${name}" = floppaos-mouse ] || pacman -S --needed --noconfirm systemsettings git cmake extra-cmake-modules python wireplumber pipewire-audio >/dev/null; } &&
+    elif { [ "${name}" != floppaos-settings ] || pacman -S --needed --noconfirm systemsettings git cmake extra-cmake-modules python wireplumber pipewire-audio >/dev/null; } &&
+      { [ "${name}" != floppaos-taskbar ] || pacman -S --needed --noconfirm plasma-desktop plasma-workspace libplasma git cmake extra-cmake-modules python >/dev/null; } &&
       (cd "${dir}" && deps=--syncdeps; [ "${name}" = floppaos-mouse ] || deps=--nodeps; sudo -u builder makepkg --force "${deps}" --noconfirm); then
       copy_packages "${dir}" "${OUT}"
       keep_build

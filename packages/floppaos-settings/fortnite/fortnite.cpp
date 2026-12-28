@@ -48,7 +48,7 @@ public:
     QString code() const { return m_code; }
     // clang-format on
 
-    // on, off, forget-key, next: the tool, as root. restart, firmware, epic: here
+    // own-key, own-code: floppaos-secureboot, as root. on, off, forget-key, next: the tool, as root. restart, firmware, epic: here
     Q_INVOKABLE void act(const QString &what)
     {
         m_problem.clear();
@@ -67,7 +67,11 @@ public:
             QProcess::startDetached(there ? QStringLiteral("epic-games") : QStringLiteral("systemsettings"), there ? QStringList() : QStringList{QStringLiteral("kcm_floppaos_apps")});
         } else if (!working()) {
             m_asked = what;
-            m_work.start(QStringLiteral("pkexec"), {QStringLiteral("/usr/lib/floppaos/fortnite"), what});
+            if (what == QLatin1String("own-key") || what == QLatin1String("own-code")) {
+                m_work.start(QStringLiteral("pkexec"), {QStringLiteral("/usr/bin/floppaos-secureboot"), what == QLatin1String("own-key") ? QStringLiteral("setup") : QStringLiteral("enroll")});
+            } else {
+                m_work.start(QStringLiteral("pkexec"), {QStringLiteral("/usr/lib/floppaos/fortnite"), what});
+            }
         }
         Q_EMIT changed();
     }

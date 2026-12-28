@@ -23,7 +23,7 @@ firmware (Microsoft keys) -> shimx64.efi (Microsoft-signed) -> grubx64.efi (this
 
 ## What the user sees
 
-The installer's **Secure Boot** page has one tick box. When it is ticked the page shows the code and these steps:
+System Settings, **Secure Boot** (`packages/floppaos-settings/fortnite`) has a button "Set up". Then it shows the code and these steps:
 
 1. At the first start of FloppaOS a blue screen appears ("Press any key to perform MOK management"). Press any key within 10 seconds.
 2. Choose **Enroll MOK**, then **Continue**, then **Yes**.
@@ -59,9 +59,7 @@ switch Secure Boot off in the PC's settings, start FloppaOS, run `sudo floppaos-
 | `floppaos-secureboot-check.service` | at start-up: forgets the code once the key is confirmed |
 | `floppaos-secureboot-reminder.desktop` | `/etc/xdg/autostart/`: the reminder at login |
 
-Packages: `packages/floppaos-secureboot`, `packages/floppaos-shim`. Installer: `installer/calamares/branding/floppaos/secure-boot.qml`
-(page) and `installer/calamares-modules/floppasecureboot` (step, runs `floppaos-secureboot setup` right after the
-boot loader is installed; it never stops the installation).
+Packages: `packages/floppaos-secureboot`, `packages/floppaos-shim`. The page: `packages/floppaos-settings/fortnite`. Until 0.6.40 it was a tick box in the installer.
 
 ## Tested (2026-11-22, QEMU with OVMF's Secure Boot firmware and Microsoft's keys)
 
