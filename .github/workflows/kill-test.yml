@@ -4,7 +4,7 @@ name: kill-test
 on:
   workflow_dispatch:
     inputs:
-      rclick: {description: 'picture=x,y on 1280 x 800', default: '50=370,780'}
+      rclick: {description: 'picture=x,y on 1280 x 800', default: '50=295,780'}
       show: {description: 'numbers of the pictures to print', default: '040 052 054 060'}
   push: {branches-ignore: [main], paths: ['.github/workflows/kill-test.yml', 'dualboot/test/kill-test-run.sh', 'packages/floppaos-taskbar/**']}
 permissions: {contents: read}
@@ -44,7 +44,7 @@ jobs:
           rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
           echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE} $(cat /tmp/sum)"
       - name: Run it
-        env: {RCLICK: "${{ inputs.rclick || '50=370,780' }}", KEYS: '53=up 55=ret', SHOW: "${{ inputs.show || '040 052 054 060' }}"}
+        env: {RCLICK: "${{ inputs.rclick || '50=295,780' }}", KEYS: '53=up 55=ret', SHOW: "${{ inputs.show || '040 052 054 060' }}"}
         run: |
           sudo chmod 666 /dev/kvm || true
           sudo --preserve-env=RCLICK,KEYS bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test
