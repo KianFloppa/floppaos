@@ -40,7 +40,9 @@ while i<len(sys.argv):
         c('input-send-event',events=[{"type":"btn","data":{"down":False,"button":"left"}}])
     elif a=='sleep':time.sleep(float(v))
     elif a=='shot':
-        c('screendump',filename='s.ppm');time.sleep(1);subprocess.run(['convert','s.ppm',''+v])
+        c('screendump',filename='s.ppm');both=['s.ppm']
+        if os.environ.get('SECOND'):c('screendump',filename='t.ppm',device='second');both.append('t.ppm')   # two monitors side by side
+        time.sleep(1);subprocess.run(['convert',*both,'+append',v])
     elif a=='window':  # moves later clicks: the installer opens before or after the taskbar, so higher or lower
         c('screendump',filename='s.ppm');time.sleep(1)
         with open('s.ppm','rb') as g:
