@@ -158,7 +158,8 @@ def still_old():
             exe = os.readlink(p / "exe")
             if not exe.endswith(" (deleted)") or not Path(exe[:-10]).exists():
                 continue
-            group = (p / "cgroup").read_text().strip().rsplit("/", 1)[-1]
+            group = (p / "cgroup").read_text().strip()
+            group = next((g for g in reversed(group.split("/")) if g.startswith("app-")), "")   # tabs have groups inside
         except OSError:
             continue
         exe = exe[:-10]

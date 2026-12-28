@@ -3,6 +3,9 @@
 0.6.43
 Press the wheel and move the mouse to scroll, like Windows 11: in the browser, Discord and Claude. It no longer pastes text
 New Mouse page in System Settings: DPI, polling rate, speed and the wheel, each change counts at once
+New page App limits: how much memory and processor time the browser, each tab, Discord and Claude may take
+Alt+Tab is new: bigger pictures, icon and title above, and it no longer makes all other windows see-through
+The centered taskbar is now in the exact middle of the screen
 Apps: apps you don't have yet show their own icon. Wine is no longer offered, games run with Steam's Proton
 Log out and in once after this update
 0.6.42

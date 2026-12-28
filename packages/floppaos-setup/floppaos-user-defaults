@@ -125,6 +125,17 @@ if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ]
   done
 fi
 
+# Alt+Tab is FloppaOS's own (look/switcher), once, for whoever still has the one FloppaOS came with before.
+tab_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/alt-tab-1"
+if [ ! -e "$tab_done" ] && [ -d /usr/share/kwin/tabbox/floppaos ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  if [ "$(kreadconfig6 --file kwinrc --group TabBox --key LayoutName --default thumbnail_grid)" = thumbnail_grid ]; then
+    kwriteconfig6 --file kwinrc --group TabBox --key LayoutName floppaos
+    kwriteconfig6 --file kwinrc --group TabBox --key HighlightWindows --type bool false
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1
+  fi
+  mkdir -p "$(dirname "$tab_done")" && : > "$tab_done"
+fi
+
 # At every login: System Settings without pages for hardware this PC does not have. They come back with the hardware, at
 # the next login. (Udev marks each input device; reading that takes no time.)
 if [ -x /usr/bin/kwriteconfig6 ]; then

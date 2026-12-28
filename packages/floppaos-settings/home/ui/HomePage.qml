@@ -20,7 +20,7 @@ ColumnLayout {
         ["kcm_kscreen", "Display", "Resolution, Hz, HDR"], ["kcm_floppaos_sound", "Sound", "Every program, up to 200 %"], ["kcm_floppaos_mic", "Microphone", "Louder, with a level bar"],
         ["kcm_floppaos_mouse", "Mouse", "Speed, DPI, polling rate"], ["kcm_keyboard", "Keyboard", "Layout and languages"], ["kcm_floppaos_gamemode", "Game Mode", "More speed in games"],
         ["kcm_floppaos_amd", "Graphics card", "FSR, Anti-Lag, driver"], ["kcm_floppaos_fortnite", "Secure Boot", "Windows next to it, Fortnite"], ["kcm_floppaos_power", "Power", "Sleep, screen, start"],
-        ["kcm_wallpaper", "Wallpaper", "Picture of the desktop"], ["kcm_floppaos_living", "Living desktop", "Clock and numbers"], ["kcm_floppaos_taskbar", "Taskbar", "Centered, every monitor"], ["kcm_floppaos_apps", "Apps", "Add and remove"],
+        ["kcm_wallpaper", "Wallpaper", "Picture of the desktop"], ["kcm_floppaos_living", "Living desktop", "Clock and numbers"], ["kcm_floppaos_taskbar", "Taskbar", "Centered, every monitor"], ["kcm_floppaos_limits", "App limits", "Memory of the browser"], ["kcm_floppaos_apps", "Apps", "Add and remove"],
         ["kcm_floppaos_internet", "Internet", "Wi-Fi and cable"], ["kcm_bluetooth", "Bluetooth", "Headsets, controllers"], ["kcm_floppaos_space", "More space", "Take some from Windows"],
         ["kcm_users", "Users", "Name, picture, password"], ["kcm_floppaos_update", "Update FloppaOS", ""], ["kcm_floppaos_about", "About this PC", "Parts and versions"]
     ].map(p => ({ id: p[0], name: p[1], what: p[0] === "kcm_floppaos_update" && service.version !== "" ? "You have " + service.version : p[2], icon: service.icon(p[0]) })).filter(p => p.icon !== "")

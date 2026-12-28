@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Description": "Alt+Tab of FloppaOS: big pictures of the windows, each with its icon and title above",
+        "Icon": "floppaos",
+        "Id": "floppaos",
+        "License": "GPL",
+        "Name": "FloppaOS"
+    },
+    "X-Plasma-API": "declarativeappletscript"
+}

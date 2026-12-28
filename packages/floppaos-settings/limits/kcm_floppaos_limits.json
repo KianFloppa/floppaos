@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "How much memory and processor time the browser, Discord and Claude may take",
+        "Icon": "floppaos-limits",
+        "Name": "App limits"
+    },
+    "X-KDE-Keywords": "ram,memory,limit,limiter,cpu,processor,browser,tab,tabs,discord,claude,chrome,arbeitsspeicher,begrenzen",
+    "X-KDE-System-Settings-Parent-Category": "system-administration",
+    "X-KDE-Weight": 40
+}

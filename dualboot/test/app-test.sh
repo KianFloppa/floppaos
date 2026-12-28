@@ -22,6 +22,8 @@ for i in $(seq 1 "${SECONDS_TO_WATCH:-110}"); do
   # RCLICK="40=230,780": right click there; KEYS="44=up 46=ret": keys at a picture
   for c in ${RCLICK:-}; do [ "${c%%=*}" != "$i" ] || vm rclick "${c#*=}"; done
   for c in ${KEYS:-}; do [ "${c%%=*}" != "$i" ] || vm key "${c#*=}"; done
+  # HOLD="120=alt-tab:2": at which picture to hold Alt and press Tab twice
+  for c in ${HOLD:-}; do [ "${c%%=*}" != "$i" ] || vm hold "${c#*=}:hold-$i.png"; done
   vm shot "shots/$(printf %03d "$i").png" || break
 done
 vm type "" sleep 1 || true

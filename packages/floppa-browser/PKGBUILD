@@ -19,8 +19,9 @@ sha256sums=('7c804509359fbbaa2f493b5233c61fa48e628e0005e8a6c523752e22402762e6')
 
 package() {
   cp -a --no-preserve=ownership "${srcdir}/opt" "${srcdir}/usr" "${pkgdir}/"
-  # a click on the wheel scrolls, as on Windows, unless the middle button should paste (System Settings, Mouse)
+  # a click on the wheel scrolls, as on Windows, unless the middle button should paste (System Settings, Mouse); and in a group
+  # of its own, for System Settings, App limits
   local start="${pkgdir}/usr/bin/floppa-browser"
-  sed -i 's|^FLAGS=""$|FLAGS=""\n[ -e "$CONFIG/floppaos/middle-pastes" ] \|\| SCROLL=--enable-features=MiddleClickAutoscroll|; s|^  \$FLAGS "\$@"|  ${SCROLL:-} $FLAGS "$@"|' "${start}"
-  [ "$(grep -c SCROLL "${start}")" = 2 ] && sh -n "${start}"
+  sed -i 's|^FLAGS=""$|FLAGS=""\n[ -e "$CONFIG/floppaos/middle-pastes" ] \|\| SCROLL=--enable-features=MiddleClickAutoscroll\n[ ! -x /usr/lib/floppaos/app-limits ] \|\| LIMITS="/usr/lib/floppaos/app-limits run browser"|; s|^exec "\$APP/chrome"|exec ${LIMITS:-} "$APP/chrome"|; s|^  \$FLAGS "\$@"|  ${SCROLL:-} $FLAGS "$@"|' "${start}"
+  [ "$(grep -c "SCROLL\|LIMITS" "${start}")" = 4 ] && sh -n "${start}"
 }

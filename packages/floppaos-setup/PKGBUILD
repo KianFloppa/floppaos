@@ -25,6 +25,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/windows-folders" "${startdir}/windows-folders.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
 
@@ -71,14 +72,14 @@ package() {
   # Wi-Fi & Internet (internet.rs): the page's program, and its choices again after every connection
   install -Dm755 "${srcdir}/internet" "${pkgdir}/usr/lib/floppaos/internet"
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-internet.svg"
-  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps" "${srcdir}/taskbar-look" "${srcdir}/fortnite-status" "${srcdir}/mouse" "${startdir}/scroll-like-windows"
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps" "${srcdir}/taskbar-look" "${srcdir}/fortnite-status" "${srcdir}/mouse" "${srcdir}/app-limits" "${startdir}/scroll-like-windows"
   install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${startdir}/floppaos-discord-scroll.hook"
   # pictures for the page Apps of what is not installed yet: until then nothing else brings them
   local app
   for app in chat cut finals-data-2 launcher streamchat; do
     install -Dm644 "${startdir}/../floppaos-${app%-2}/floppaos-${app}.png" "${pkgdir}/usr/share/floppaos/app-icons/floppaos-${app%-2}.png"
   done
-  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-taskbar.svg"
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-taskbar.svg" "${startdir}/floppaos-limits.svg"
   install -Dm755 "${startdir}/90-floppaos-internet" "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet"
   install -Dm644 "${startdir}/org.floppaos.internet.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.internet.policy"
   # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)

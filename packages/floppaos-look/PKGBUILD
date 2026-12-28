@@ -2,7 +2,7 @@
 # the FloppaOS start menu widget and the pure-black colour scheme. Each user switches to it with `floppaos-look` and back with
 # `floppaos-look-remove`. Making it the default for new users is the job of a later package (ISO only).
 pkgname=floppaos-look
-pkgver=0.39
+pkgver=0.40
 pkgrel=1
 pkgdesc="FloppaOS look for KDE Plasma 6: global theme with a Windows-style taskbar and pure-black colours"
 arch=('any')
@@ -25,6 +25,9 @@ package() {
   # the empty part of the taskbar, with Task Manager on right-click (look/spacer)
   install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.spacer"
   cp -r "${root}/look/spacer/metadata.json" "${root}/look/spacer/contents" "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.spacer/"
+  # Alt+Tab (look/switcher)
+  install -d "${pkgdir}/usr/share/kwin/tabbox/floppaos"
+  cp -r "${root}/look/switcher/metadata.json" "${root}/look/switcher/contents" "${pkgdir}/usr/share/kwin/tabbox/floppaos/"
   # "Pin to taskbar" on the taskbar's own menu
   install -Dm755 "${startdir}/taskbar-words" "${pkgdir}/usr/lib/floppaos/taskbar-words"
   install -Dm644 "${startdir}/floppaos-taskbar-words.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-taskbar-words.hook"

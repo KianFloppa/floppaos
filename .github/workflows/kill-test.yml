@@ -6,7 +6,7 @@ on:
     inputs:
       rclick: {description: 'picture=x,y on 1280 x 800', default: '50=295,780'}
       show: {description: 'numbers of the pictures to print', default: '040 052 054 060'}
-  push: {branches-ignore: [main], paths: ['.github/workflows/kill-test.yml', 'dualboot/test/kill-test-run.sh', 'dualboot/test/taskbar-test-run.sh', 'packages/floppaos-taskbar/**', 'packages/floppaos-setup/taskbar_look.rs', 'packages/floppaos-setup/mouse.rs', 'look/spacer/**']}
+  push: {branches-ignore: [main], paths: ['.github/workflows/kill-test.yml', 'dualboot/test/kill-test-run.sh', 'dualboot/test/taskbar-test-run.sh', 'packages/floppaos-taskbar/**', 'packages/floppaos-setup/taskbar_look.rs', 'packages/floppaos-setup/mouse.rs', 'packages/floppaos-setup/app-limits.rs', 'look/spacer/**', 'look/switcher/**']}
 permissions: {contents: read}
 jobs:
   desk:
@@ -21,8 +21,8 @@ jobs:
             set -e; pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace libplasma git cmake extra-cmake-modules python rust >/dev/null 2>&1
             useradd -m b; chown -R b /src; cd /src/packages/floppaos-taskbar; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/a 2>&1 || { grep -iE "error|not found|could not" -A4 /tmp/a | head -60; tail -30 /tmp/a; exit 1; }
             cp *.pkg.tar.zst /out/; rm -f /out/*-debug-*
-            rustc --edition 2024 -C opt-level=s -o /out/taskbar-look /src/packages/floppaos-setup/taskbar_look.rs; rustc --edition 2024 -C opt-level=s -o /out/mouse /src/packages/floppaos-setup/mouse.rs'
-          mkdir /tmp/files2; sudo cp -r /tmp/files/*.zst look/spacer /tmp/files2/; sudo mv /tmp/files/taskbar-look /tmp/files/mouse /tmp/files2/; sudo cp dualboot/test/taskbar-test-run.sh /tmp/files2/run.sh
+            rustc --edition 2024 -C opt-level=s -o /out/taskbar-look /src/packages/floppaos-setup/taskbar_look.rs; rustc --edition 2024 -C opt-level=s -o /out/mouse /src/packages/floppaos-setup/mouse.rs; rustc --edition 2024 -C opt-level=s -o /out/app-limits /src/packages/floppaos-setup/app-limits.rs'
+          mkdir /tmp/files2; sudo cp -r /tmp/files/*.zst look/spacer look/switcher /tmp/files2/; sudo mv /tmp/files/taskbar-look /tmp/files/mouse /tmp/files/app-limits /tmp/files2/; grep 'sed -i' packages/floppa-browser/PKGBUILD | sed 's/^ *sed/sudo sed/' | sudo tee /tmp/files2/browser-start; sudo cp dualboot/test/taskbar-test-run.sh /tmp/files2/run.sh
           sudo cp dualboot/test/kill-test-run.sh /tmp/files/run.sh; ls -la /tmp/files
       - name: Tools
         timeout-minutes: 8
@@ -54,8 +54,9 @@ jobs:
           ls /mnt/test/shots | tr '\n' ' '
       - name: Two monitors, centered and on both
         if: always()
-        env: {SECOND: '1', SECONDS_TO_WATCH: '150'}
+        env: {SECOND: '1', SECONDS_TO_WATCH: '150', HOLD: '108=alt-tab:1 116=alt-tab:2 124=alt-tab:3 132=alt-tab:2'}
         run: |
-          sudo --preserve-env=SECOND,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files2 /mnt/test2 | tee /tmp/said
-          for n in $(seq 24 3 96); do f=/mnt/test2/shots/$(printf %03d $n).png; [ ! -f "$f" ] || { convert "$f" -resize 2000x -quality 55 /tmp/p.jpg; echo "PIC both-$n $(base64 -w0 /tmp/p.jpg)"; }; done
+          sudo --preserve-env=SECOND,SECONDS_TO_WATCH,HOLD bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files2 /mnt/test2 | tee /tmp/said
+          for n in $(seq 24 6 60); do f=/mnt/test2/shots/$(printf %03d $n).png; [ ! -f "$f" ] || { convert "$f" -resize 2000x -quality 55 /tmp/p.jpg; echo "PIC both-$n $(base64 -w0 /tmp/p.jpg)"; }; done
+          for f in /mnt/test2/hold-*.png; do convert "$f" -resize 1500x -quality 70 /tmp/p.jpg; echo "PIC $(basename "$f" .png) $(base64 -w0 /tmp/p.jpg)"; done
           ! grep FAIL /tmp/said && grep -q '^== done' /tmp/said

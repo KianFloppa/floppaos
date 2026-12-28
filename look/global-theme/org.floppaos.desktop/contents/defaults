@@ -20,7 +20,8 @@ ButtonsOnLeft=M
 ButtonsOnRight=IAX
 
 [kwinrc][WindowSwitcher]
-LayoutName=thumbnail_grid
+LayoutName=floppaos
+HighlightWindows=false
 
 [kwinrc][DesktopSwitcher]
 LayoutName=org.kde.breeze.desktop
