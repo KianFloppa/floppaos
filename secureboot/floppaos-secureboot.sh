@@ -7,7 +7,7 @@
 # that FloppaOS starts with Secure Boot on. Microsoft's keys in the firmware are not touched, so Windows
 # keeps working.
 #
-#   floppaos-secureboot setup [--code-file FILE]   set it up (the installer's "Secure Boot" tick box runs this)
+#   floppaos-secureboot setup [--code-file FILE]   set it up (System Settings, Secure Boot runs this)
 #   floppaos-secureboot enroll [--code-file FILE]  ask again to add the key at the next start (prints a new code)
 #   floppaos-secureboot status                     what is set up, signed and confirmed
 #   floppaos-secureboot update                     rebuild and sign GRUB, copy shim, sign kernels (pacman hook)

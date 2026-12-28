@@ -1,8 +1,8 @@
 {
     "KPlugin": {
-        "Description": "What Epic's anti-cheat needs to start Fortnite",
+        "Description": "Start with Secure Boot on: for Windows next to FloppaOS, or for Fortnite",
         "Icon": "floppaos-fortnite",
-        "Name": "Fortnite mode"
+        "Name": "Secure Boot"
     },
     "X-KDE-Keywords": "fortnite,epic,easy anti-cheat,eac,secure boot,tpm,iommu,kernel,anti-cheat",
     "X-KDE-System-Settings-Parent-Category": "hardware",

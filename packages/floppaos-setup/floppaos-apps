@@ -36,7 +36,6 @@ CATALOGUE = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "appli
              ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher")]
 # sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
 SETS = [("Gaming", ("steam", "discord", "floppaos-epic")),
-        ("THE FINALS", ("steam", "discord", "floppaos-finals-data")),
         ("Streaming", ("discord", "floppa-studio", "floppaos-streamchat")),
         ("Making videos", ("floppaos-cut", "floppa-studio"))]
 OURS = {"floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher",

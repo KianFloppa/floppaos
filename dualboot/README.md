@@ -34,8 +34,8 @@ The normal installer has a disk page with "Erase disk". Here a second start-up i
 
 ## Limits
 
-- **Secure Boot must be off** while installing (the live system is not signed). The installer's "Secure Boot" page sets
-  it up for afterwards.
+- **Secure Boot must be off** while installing (the live system is not signed). Afterwards it is set up
+  in System Settings, Secure Boot.
 - **BitLocker** must be paused first. The app asks, and switches it on again when the installer files are deleted.
   Windows may then want the recovery key when it is started from the FloppaOS menu.
 - Only GPT disks with an NTFS drive. At least 40 GB for FloppaOS, and 20 GB stay free for Windows.

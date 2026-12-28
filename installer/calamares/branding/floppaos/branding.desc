@@ -6,10 +6,10 @@ componentName:  floppaos
 welcomeStyleCalamares:   false
 welcomeExpandingLogo:    true
 windowExpanding:    normal
-windowSize: 900px,620px
+windowSize: 1060px,700px
 windowPlacement: center
-sidebar: widget
-navigation: widget
+sidebar: qml,left
+navigation: qml,bottom
 
 strings:
     productName:         "FloppaOS"

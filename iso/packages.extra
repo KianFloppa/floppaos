@@ -63,7 +63,7 @@ calamares
 floppaos-installer
 os-prober
 # Secure Boot support (decision 27): the Microsoft-signed shim from Fedora, our tool, and Arch's signing tools.
-# Stays on installed systems; it does nothing until the installer's "Secure Boot" box or the tool sets it up.
+# Stays on installed systems; it does nothing until System Settings, Secure Boot or the tool sets it up.
 floppaos-shim
 floppaos-secureboot
 sbsigntools

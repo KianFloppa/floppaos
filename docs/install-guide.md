@@ -43,14 +43,13 @@ Update later: `cd floppaos && git pull && ./install.sh`. Undo: `./uninstall.sh` 
 3. **Install.** On the live desktop double-click **Install FloppaOS** (also pinned on the taskbar). Pick
    language, time zone and keyboard, then **Erase disk** (only the VM's own empty disk), then your name and
    password. On **Extra apps** tick what you use the PC for, or nothing; the apps are installed at the first start with
-   internet. On **Secure Boot** tick the box if your PC needs Secure Boot (some Windows
-   games with anti-cheat do), and write the 8-digit code down. Wait until it says it is done, close the installer
+   internet. Wait until it says it is done, close the installer
    and shut down.
 4. **First start.** Remove the ISO from the VM (VirtualBox: Settings → Storage → remove the disk image),
    start the VM, log in. The apps you ticked are installed in the background (it needs internet; offline it tries again at
    the next start). There is no boot menu when FloppaOS is the only
    system; press **Esc** right after the maker's logo to see it (for example for the "Advanced options").
-5. **Secure Boot** (only if you ticked it): at the first start a blue screen appears. Press a key within 10
+5. **Secure Boot** (only if a Windows game on this PC needs it): System Settings, **Secure Boot**, **Set up**. At the next start a blue screen appears. Press a key within 10
    seconds, choose **Enroll MOK**, **Continue**, **Yes**, type the code at "Password:", choose **Reboot**. Then
    switch Secure Boot back on in the PC's settings. Missed it? After login FloppaOS offers a new code.
 

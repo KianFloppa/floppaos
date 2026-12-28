@@ -6,9 +6,9 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
 
 ## How it installs
 
-1. **Pages:** welcome (checks: 20 GiB disk, 2 GiB RAM, power), **Before you start**, language and time zone,
+1. **Pages:** welcome (checks: 20 GiB disk, 2 GiB RAM, power), **Read first**, language and time zone,
    keyboard, disk (erase disk, install alongside another system, or manual), user account, **Extra apps**,
-   **Secure Boot**, summary. Nothing touches the disk before the user confirms on the summary page.
+   summary. Nothing touches the disk before the user confirms on the summary page.
 
    The last step before the unmount, "Writing everything to the disk" (`calamares-modules/floppaflush`), freezes
    and thaws every real file system of the new system (`fsfreeze`), which writes ext4's journal out completely.
@@ -16,23 +16,17 @@ settings and branding (this folder, packaged as `packages/floppaos-installer`). 
    and the installer ended with "Could not unmount the root of the target system" although everything was
    written (2026-11-22).
 
-   The "Before you start" page (`calamares/branding/floppaos/before-you-start.qml`) is text only: FloppaOS is a
-   hobby project with no warranty, installing is at your own risk, back up your files first
-   (especially next to Windows), and this is a preview tested in virtual machines. Same wording as the website.
+   The "Read first" page (`calamares/branding/floppaos/before-you-start.qml`) is text only: back up your files first (especially
+   next to Windows), which graphics cards, no warranty and at your own risk, an early version. The website says the same.
+   Welcome, account and summary are our own too (`welcomeq.qml`, `usersq.qml`, `summaryq.qml`), made from the parts `F*.qml`.
 
    The "Extra apps" page (`calamares/branding/floppaos/extra-apps.qml`, shown by Calamares' notesqml module) asks what the
-   PC is for (four sets of apps, none ticked); the single apps and Wine are behind a button. Nothing is downloaded during the installation: the step "Saving the Extra apps choices"
+   PC is for (three sets of apps, none ticked); the single apps and Wine are behind a button. Nothing is downloaded during the installation: the step "Saving the Extra apps choices"
    (`calamares-modules/floppasetup`) writes them to `/etc/floppaos/chosen-apps`, and
    they are installed at the first start with internet. The Floppa Launcher and the Extra apps are not mentioned here; the
    launcher is in System Settings, Apps.
 
-   The "Secure Boot" page (`calamares/branding/floppaos/secure-boot.qml`) has one tick box, "Start FloppaOS with
-   Secure Boot on" (not ticked). Ticked, it shows an 8-digit code and the four steps for the blue key-confirmation
-   screen at the next start. The step "Setting up Secure Boot" (`calamares-modules/floppasecureboot`, right after
-   the boot loader step) runs `floppaos-secureboot setup` in the new system: a key for this PC, GRUB and the
-   kernel signed with it, Fedora's Microsoft-signed shim in front of GRUB (see `secureboot/README.md`). The code
-   goes in a root-only file that is deleted right after, and never into the install log. If the setup fails, the
-   installation still finishes and FloppaOS starts with Secure Boot off.
+   Secure Boot is set up later, in System Settings (`secureboot/README.md`).
 2. **Unpack the system** (`calamares-modules/floppaunpack`): the read-only system image is unpacked onto the disk with
    `unsquashfs`, which uses every processor core. It needs no internet and installs exactly what was tested live,
    without anything that changed during the live session. Until 0.1.2-preview Calamares' `unpackfs` copied the
@@ -87,7 +81,6 @@ password with the US layout (y and z swapped) and could not log in afterwards.
 | `calamares/modules/*.conf` | `/etc/calamares/modules/`: one file per step, each with a comment saying why |
 | `calamares/branding/floppaos/` | branding: logo, welcome banner, slideshow (`show.qml`), sidebar colours, the "Extra apps" page (`extra-apps.qml`) |
 | `calamares-modules/floppasetup/` | `/usr/lib/floppaos-installer/calamares-modules/floppasetup/`: FloppaOS's own step that saves the "Extra apps" choices |
-| `calamares-modules/floppasecureboot/` | `/usr/lib/floppaos-installer/calamares-modules/floppasecureboot/`: FloppaOS's own step that runs `floppaos-secureboot setup` when the "Secure Boot" box is ticked |
 | `art/*.svg`, `art/render.sh` | sources of the branding PNGs (FloppaOS logo: the caracal head) |
 | `target-cleanup.sh` | `/usr/lib/floppaos-installer/target-cleanup` |
 | `live-keyboard.sh` | `/usr/lib/floppaos-installer/live-keyboard` |

@@ -5,7 +5,6 @@
 # APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
 # RESTART=1 tests "Restart into Windows" and "Restart to the boot menu" (packages/floppaos-setup/restart-into).
 # MEASURE=1 measures an idle desktop: startup time, memory and processes (own programs and the system's).
-# SECUREBOOT=1 ticks Secure Boot, checks the files and ends before the first start.
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
@@ -63,9 +62,7 @@ vm $N sleep 6; shot 03-location
 vm $N sleep 4; shot 04-keyboard
 vm $N sleep 4 click 424,153 type tester sleep 2 click 424,357 type testtest1 click 630,357 type testtest1 sleep 2; shot 05-user
 vm $N sleep 4; shot 05-apps
-[ -z "${APPS:-}" ] || { vm click 342,215 sleep 1; shot 05-apps-ticked; }  # the set THE FINALS: Discord and FINALS-DATA
-vm $N sleep 4; shot 06-secureboot
-[ -z "${SECUREBOOT:-}" ] || { vm click 341,179 sleep 1; shot 06-secureboot-ticked; }
+[ -z "${APPS:-}" ] || { vm click 700,230 sleep 1; shot 05-apps-ticked; }  # the set Gaming. TODO: all clicks of the installer are still those of the look before 0.6.41
 vm $N sleep 4; shot 07-summary
 vm $N sleep 3; shot 08-confirm
 vm click 746,448; began=$(date +%s)
@@ -93,16 +90,10 @@ check "nothing from the dual-boot live system was copied" test ! -e m/etc/xdg/au
 check "the user exists, the live user does not" bash -c "grep -q ^tester: m/etc/passwd && ! grep -q ^floppa: m/etc/passwd"
 check "file capabilities were kept" bash -c "getcap m/usr/bin/newuidmap | grep -q setuid"
 if [ -n "${APPS:-}" ]; then
-  check "the ticks for apps were saved" test "$(sort m/etc/floppaos/chosen-apps 2>/dev/null | tr '\n' ' ')" = "discord floppaos-finals-data "
-fi
-if [ -n "${SECUREBOOT:-}" ]; then
-  check "Secure Boot was set up (shim and signed start files)" bash -c "test -s e/EFI/FloppaOS/shimx64.efi && test -s e/EFI/FloppaOS/mmx64.efi && test -d m/var/lib/floppaos-secureboot"
-  check "the code file is gone" test ! -e m/root/.floppaos-secureboot-code
+  check "the ticks for apps were saved" test "$(sort m/etc/floppaos/chosen-apps 2>/dev/null | tr '\n' ' ')" = "discord floppaos-epic "
 fi
 cat m/etc/fstab; du -shx m; cp m/var/log/floppaos-install.log . 2>/dev/null || true
 umount e m; losetup -d "${loop}"
-
-[ -z "${SECUREBOOT:-}" ] || exit "${bad}"  # its first start waits for the code on the blue screen
 
 say "First starts"
 # "up" stays on the first entry (FloppaOS) and stops the menu's countdown
@@ -184,7 +175,7 @@ L
   nic=user,model=virtio-net-pci start online; menu; vm key ret sleep 60 type testtest1 key ret sleep 75; shot 17-living; sleep 60; shot 18-living-settings; sleep 85; shot 16-online; stop
   loop="$(losetup -Pf --show disk.raw)"; mount "${loop}p5" m
   has() { compgen -G "m/var/lib/pacman/local/$1-[0-9]*" >/dev/null; }
-  check "the ticked apps are installed" eval "has discord && has floppaos-finals-data"
+  check "the ticked apps are installed" eval "has discord && has floppaos-epic"
   check "the list of ticked apps is empty again" test ! -s m/etc/floppaos/chosen-apps
   check "an app without a tick is not installed" bash -c "! compgen -G 'm/var/lib/pacman/local/floppa-studio-[0-9]*'"
   check "Okular and Kate are not there" bash -c "! compgen -G 'm/var/lib/pacman/local/okular-[0-9]*' && ! compgen -G 'm/var/lib/pacman/local/kate-[0-9]*'"

@@ -5,7 +5,7 @@
 # left out (floppaos-installer brings "Install FloppaOS"). Research §14 has the details.
 pkgname=calamares
 pkgver=3.4.3
-pkgrel=2
+pkgrel=3
 pkgdesc="Distribution-independent installer framework (built for FloppaOS)"
 arch=('x86_64')
 url="https://codeberg.org/Calamares/calamares"
@@ -25,9 +25,10 @@ build() {
     dummycpp dummyprocess dummypython oemid tracking zfs zfshostid fsresizer rawfs
     # needs KDE Plasma's package API, and a terminal widget
     plasmalnf interactiveterminal
-    # QML variants of pages FloppaOS shows as normal (widget) pages. notesqml (any QML file as a page) is
+    # FloppaOS has its own pages for welcome, account and summary (welcomeq, usersq, summaryq) and shows the others as normal
+    # (widget) pages. notesqml (any QML file as a page) is
     # built: the "Extra apps" page with tick boxes uses it (installer/calamares/modules/notesqml-extraapps.conf)
-    finishedq keyboardq localeq summaryq usersq welcomeq packagechooserq
+    finishedq keyboardq localeq packagechooserq users welcome summary
     # not used by FloppaOS (yet)
     packagechooser license
   )

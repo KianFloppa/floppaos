@@ -11,25 +11,26 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import io.calamares.core 1.0
 
-Pane {
+FPage {
     id: page
+    title: "What do you use this PC for?"
+    say: "Pick as many as you like, or none. They are installed at the first start with internet."
 
     readonly property var apps: [
         { pkg: "discord", name: "Discord" },
         { pkg: "floppaos-epic", name: "Epic Games" },
-        { pkg: "floppa-studio", name: "Floppa Studio (streaming, test version)" },
-        { pkg: "floppaos-streamchat", name: "Floppa StreamChat (chat for streamers)" },
-        { pkg: "floppaos-finals-data", name: "FINALS-DATA (stats for THE FINALS)" },
-        { pkg: "floppaos-cut", name: "Floppa Cut (video editor, test version)" },
+        { pkg: "floppa-studio", name: "Floppa Studio (test version)" },
+        { pkg: "floppaos-streamchat", name: "Floppa StreamChat" },
+        { pkg: "floppaos-finals-data", name: "FINALS-DATA" },
+        { pkg: "floppaos-cut", name: "Floppa Cut (test version)" },
         { pkg: "floppaos-claude", name: "Claude" },
-        { pkg: "wine", name: "Wine (Windows programs, about 1 GB)" }
+        { pkg: "wine", name: "Wine (Windows programs, 1 GB)" }
     ]
-    // The same sets as in System Settings, Apps (packages/floppaos-setup/floppaos-apps); Steam is always there
+    // The same sets as in System Settings, Apps (packages/floppaos-setup/floppaos-apps); Steam is always there already, so it is only named
     readonly property var sets: [
-        { name: "Gaming", say: "Discord, Epic Games", pkgs: ["discord", "floppaos-epic"] },
-        { name: "THE FINALS", say: "Discord, FINALS-DATA", pkgs: ["discord", "floppaos-finals-data"] },
-        { name: "Streaming", say: "Discord, Floppa Studio, Floppa StreamChat", pkgs: ["discord", "floppa-studio", "floppaos-streamchat"] },
-        { name: "Making videos", say: "Floppa Cut, Floppa Studio", pkgs: ["floppaos-cut", "floppa-studio"] }
+        { name: "Gaming", picture: "gaming", say: "Steam, Discord, Epic Games", pkgs: ["discord", "floppaos-epic"] },
+        { name: "Streaming", picture: "streaming", say: "Discord, Floppa Studio, Floppa StreamChat", pkgs: ["discord", "floppa-studio", "floppaos-streamchat"] },
+        { name: "Making videos", picture: "videos", say: "Floppa Cut, Floppa Studio", pkgs: ["floppaos-cut", "floppa-studio"] }
     ]
     property var chosen: ({})       // set name: ticked
     property var single: ({})       // package: ticked by itself
@@ -53,65 +54,49 @@ Pane {
     Component.onCompleted: save()
 
     ColumnLayout {
-        anchors.fill: parent
-        spacing: 6
-
-        Label {
-            Layout.fillWidth: true
-            font.bold: true
-            text: "What do you use this PC for?"
-        }
-        Label {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 12
-            wrapMode: Text.WordWrap
-            text: "Tick what fits, or nothing. The apps are installed at the first start with internet."
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4
-            Repeater {
-                model: page.sets
-                CheckBox {
-                    required property var modelData
-                    text: modelData.name + ": " + modelData.say
-                    checked: page.chosen[modelData.name] === true
-                    onToggled: page.put("chosen", modelData.name, checked)
-                }
+        Layout.fillWidth: true
+        spacing: 10
+        Repeater {
+            model: page.sets
+            FTile {
+                required property var modelData
+                Layout.preferredHeight: 76
+                picture: modelData.picture
+                text: modelData.name
+                say: modelData.say
+                checked: page.chosen[modelData.name] === true
+                onToggled: page.put("chosen", modelData.name, checked)
             }
-        }
-        Button {
-            Layout.topMargin: 12
-            text: page.open ? "Hide single apps" : "Choose single apps"
-            onClicked: page.open = !page.open
-        }
-        GridLayout {
-            visible: page.open
-            Layout.fillWidth: true
-            columns: page.width > 620 ? 2 : 1
-            columnSpacing: 24
-            rowSpacing: 4
-            Repeater {
-                model: page.apps
-                CheckBox {
-                    id: box
-                    required property var modelData
-                    text: modelData.name
-                    enabled: !page.inSet(modelData.pkg)     // comes with a set
-                    onToggled: page.put("single", modelData.pkg, checked)
-                    // a click ends a plain binding, this one stays
-                    Binding { target: box; property: "checked"; value: page.has(box.modelData.pkg) }
-                }
-            }
-        }
-
-        Item { Layout.fillHeight: true }
-
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            opacity: 0.75
-            text: "Steam and everything else you need is already there. You can add and remove apps at any time: System Settings, Apps."
         }
     }
+    FButton {
+        Layout.alignment: Qt.AlignLeft
+        text: page.open ? "Hide single apps" : "Choose single apps"
+        onClicked: page.open = !page.open
+    }
+    Flow {
+        visible: page.open
+        Layout.fillWidth: true
+        spacing: 8
+        Repeater {
+            model: page.apps
+            AbstractButton {    // a small tile
+                id: box
+                required property var modelData
+                readonly property bool on: page.has(modelData.pkg)
+                implicitWidth: name.implicitWidth + 30
+                implicitHeight: 36
+                text: modelData.name
+                enabled: !page.inSet(modelData.pkg)     // comes with a set
+                onClicked: page.put("single", modelData.pkg, !on)
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: text
+                Accessible.checked: on
+                background: Rectangle { radius: 18; opacity: box.enabled ? 1 : 0.6; color: box.on ? "#2a1a0c" : box.hovered ? "#1a1a1e" : "#121215"; border.color: box.on ? "#f58220" : box.visualFocus ? "#ffffff" : "#36363d" }
+                contentItem: Label { id: name; text: (box.on ? "\u2713  " : "") + box.text; color: box.enabled ? "#ffffff" : "#b9b9c1"; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+            }
+        }
+    }
+    Item { Layout.fillHeight: true }
+    FText { color: page.dim; font.pixelSize: 13; text: "Steam, the browser and everything else you need is already there. Add or remove apps at any time: System Settings, Apps." }
 }

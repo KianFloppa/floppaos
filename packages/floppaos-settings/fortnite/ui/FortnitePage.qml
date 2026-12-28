@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What is on the Fortnite mode page. Only Qt's own parts, so it can be looked at without KDE (test.py).
+// What is on the page Secure Boot: Secure Boot for the normal FloppaOS, and Fortnite mode. Only one of the two can be on. Only Qt's own parts, so it can be looked at without KDE (test.py).
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -25,7 +25,7 @@ ColumnLayout {
         if (s.no_start && !s.on) return ["Not possible on this PC yet", bad, "It only starts systems with Microsoft's key from 2023. The signed start file for NVIDIA cards does not have it yet.", "", ""]
         if (!(s.on && s.installed)) return ["Off", wait, `Turning it on downloads about ${s.nvidia ? "500" : "250"} MB and adds a second way to start. Your normal FloppaOS stays exactly as it is: it starts whenever Secure Boot is off.` + (s.nvidia ? "\n\nNew for NVIDIA cards and not yet tested on a real one. If there is no picture: turn Secure Boot off again and everything is as before." : ""), "Turn on Fortnite mode", "on"]
         if (s.error) return ["Something went wrong", bad, s.error, "Try again", "on"]
-        if (s.own_key && !s.removing_key) return ["One key has to go", bad, "It was made for \"Secure Boot\" in the FloppaOS installer. Without it, Secure Boot on always means Fortnite mode.", "Remove the key", "forget-key"]
+        if (s.own_key && !s.removing_key) return ["One key has to go", bad, "It was made for \"Secure Boot for the normal FloppaOS\". Without it, Secure Boot on always means Fortnite mode.", "Remove the key", "forget-key"]
         if (s.own_key) return ["Restart once", wait, "A blue screen appears. Press any key, choose \"Delete MOK\", Continue, Yes, type the code, then Reboot.", "Restart", "restart"]
         const missing = [["Secure Boot", s.secure_boot], ["TPM 2.0", s.tpm], ["IOMMU", s.iommu]].filter(x => !x[1]).map(x => x[0])
         if (missing.length) return ["Now the PC's settings", wait, "Turn on there: " + missing.join(", ") + ". Save and leave, often with F10. FloppaOS then starts in Fortnite mode by itself. To go back to the normal, faster FloppaOS, turn Secure Boot off again.", "Restart into the PC's settings", "firmware"]
@@ -50,6 +50,17 @@ ColumnLayout {
         return l
     }
 
+    // Secure Boot for the normal FloppaOS, the same way: [headline, color, text, button, action]
+    readonly property var own: {
+        if (!known || !s.uefi || !s.can_own || s.on) return null       // with Fortnite mode on, Secure Boot always means Fortnite mode
+        if (service.working) return ["Working", wait, "This can take a few minutes. The page may be closed.", "", ""]
+        if (s.own_key && s.secure_boot) return ["On", good, "FloppaOS and Windows both start with Secure Boot on. Nothing left to do.", "", ""]
+        if (s.own_key) return ["Ready", wait, "FloppaOS can start with Secure Boot on. Now turn it on in the PC's settings.", "Restart into the PC's settings", "firmware"]
+        if (s.own_set && s.own_code) return ["Restart once", wait, "A blue screen appears, press any key within 10 seconds. Then: \"Enroll MOK\", Continue, Yes, type this code, Reboot.", "Restart", "restart"]
+        if (s.own_set) return ["Not confirmed yet", wait, "The blue screen was missed. Make a new code and try once more.", "New code", "own-code"]
+        return ["Off", dim, "Only needed if Windows on this PC has games that want Secure Boot. Then it can stay on for both. It is no help for Fortnite on FloppaOS, that is Fortnite mode below.", "Set up", "own-key"]
+    }
+
     spacing: unit
 
     component Tile: Rectangle {
@@ -59,6 +70,30 @@ ColumnLayout {
         Layout.fillWidth: true
     }
 
+    QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: page.dim
+        text: "Secure Boot is a switch in the PC's settings (BIOS). FloppaOS does not need it. There are two reasons to use it, and only one of them can be set up at a time."
+    }
+    Tile {
+        visible: page.own !== null
+        implicitHeight: normal.implicitHeight + page.unit * 1.8
+        ColumnLayout {
+            id: normal
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.unit * 0.9 }
+            spacing: page.unit * 0.5
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.Label { Layout.fillWidth: true; text: "Secure Boot for the normal FloppaOS"; color: page.ink; font.pixelSize: page.unit * 1.15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                QQC2.Label { text: page.own ? page.own[0] : ""; color: page.own ? page.own[1] : page.dim; font.weight: Font.DemiBold }
+            }
+            QQC2.Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.own ? page.own[2] : ""; color: page.dim }
+            QQC2.Label { visible: page.own !== null && page.own[4] === "restart"; text: "Code: " + String(page.s.own_code || "").replace(/(....)/, "$1 "); color: page.wait; font.pixelSize: page.unit * 1.5; font.weight: Font.Bold }
+            QQC2.Button { visible: page.own !== null && page.own[3] !== ""; text: page.own ? page.own[3] : ""; onClicked: page.service.act(page.own[4]) }
+        }
+    }
+    QQC2.Label { Layout.topMargin: page.unit * 0.3; text: "Fortnite mode"; color: page.ink; font.pixelSize: page.unit * 1.15; font.weight: Font.DemiBold }
     QQC2.Label {
         Layout.fillWidth: true
         wrapMode: Text.Wrap

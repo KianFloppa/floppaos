@@ -446,7 +446,7 @@ impl App {
             card(ui, |ui| {
                 ui.label(RichText::new("Secure Boot is on").size(18.0).color(ORANGE));
                 ui.label("The FloppaOS installer cannot start with it. You can prepare everything now, but switch it off before the last restart. \
-                          Afterwards you can turn it back on: tick \"Secure Boot\" in the installer. Some games need it in Windows.");
+                          Afterwards you can turn it back on: set it up in FloppaOS first, System Settings, Secure Boot. Some games need it in Windows.");
                 ui.label(RichText::new("The app offers to open the PC settings once everything is prepared.").color(DIM));
             });
         }

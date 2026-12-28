@@ -33,8 +33,6 @@ package() {
   install -Dm644 "${root}/installer/calamares-modules/floppaunpack/main.py" "${m}/floppaunpack/main.py"
   install -Dm644 "${root}/installer/calamares-modules/floppasetup/module.desc" "${m}/floppasetup/module.desc"
   install -Dm644 "${root}/installer/calamares-modules/floppasetup/main.py" "${m}/floppasetup/main.py"
-  install -Dm644 "${root}/installer/calamares-modules/floppasecureboot/module.desc" "${m}/floppasecureboot/module.desc"
-  install -Dm644 "${root}/installer/calamares-modules/floppasecureboot/main.py" "${m}/floppasecureboot/main.py"
   install -Dm644 "${root}/installer/calamares-modules/floppaflush/module.desc" "${m}/floppaflush/module.desc"
   install -Dm644 "${root}/installer/calamares-modules/floppaflush/main.py" "${m}/floppaflush/main.py"
   install -Dm755 "${root}/installer/floppaos-install.sh" "${pkgdir}/usr/bin/floppaos-install"

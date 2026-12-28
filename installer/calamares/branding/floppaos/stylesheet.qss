@@ -1,0 +1,4 @@
+/* The pages that are still Calamares' own (location, keyboard, disk, finished): FloppaOS's orange instead of blue */
+* { selection-background-color: #f58220; selection-color: #000000; }
+QListView::item:selected, QTreeView::item:selected, QComboBox QAbstractItemView::item:selected { background: #f58220; color: #000000; }
+QProgressBar::chunk { background: #f58220; }
