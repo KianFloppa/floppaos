@@ -23,8 +23,7 @@ FPage {
         { pkg: "floppaos-streamchat", name: "Floppa StreamChat" },
         { pkg: "floppaos-finals-data", name: "FINALS-DATA" },
         { pkg: "floppaos-cut", name: "Floppa Cut (test version)" },
-        { pkg: "floppaos-claude", name: "Claude" },
-        { pkg: "wine", name: "Wine (Windows programs, 1 GB)" }
+        { pkg: "floppaos-claude", name: "Claude" }
     ]
     // The same sets as in System Settings, Apps (packages/floppaos-setup/floppaos-apps); Steam is always there already, so it is only named
     readonly property var sets: [

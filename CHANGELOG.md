@@ -17,6 +17,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Game Mode uses big memory pages only from 24 GB on. They cost memory, which was too much for 16 GB.
 - Fixed: since 0.6.43 Game Mode took Discord for an ordinary app and gave it less processor time during a game, because App limits puts it in a group of its own.
 - Taskbar: with Center, the start button and the apps are in the exact middle of the screen.
+- New installer: a design of its own, sets of apps to pick from (gaming, streaming, making videos) and a clear summary. Secure Boot moved from the installer to System Settings.
 
 ## 0.6.43 (2026-12-28)
 
