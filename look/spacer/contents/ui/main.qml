@@ -23,7 +23,8 @@ PlasmoidItem {
         if (!row || Plasmoid.formFactor === PlasmaCore.Types.Vertical) return 0
         const parts = [0]       // how wide everything before, between and after the spacers is
         let me = -1
-        for (const c of row.children) {
+        // by their place on the taskbar: the list itself does not tell when somebody moved one
+        for (const c of Array.from(row.children).sort((a, b) => (a.index ?? 999) - (b.index ?? 999))) {
             if (!c.visible) continue
             const p = c.applet?.plasmoid
             if (p?.pluginName === "org.floppaos.spacer" || p?.pluginName === "org.kde.plasma.panelspacer" && p.configuration.expanding) {
