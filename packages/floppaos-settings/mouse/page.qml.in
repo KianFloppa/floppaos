@@ -1,0 +1,183 @@
+
+    // ---- Mouse (packages/floppaos-setup/mouse.rs)
+    readonly property real rows: 45
+    property int which: 0
+    readonly property var mice: f.mice || []
+    readonly property var m: mice[Math.min(which, mice.length - 1)] || ({})
+    readonly property var hw: f.hw || ({})
+    readonly property bool known: f.mice !== undefined
+    readonly property var steps: [0.1, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7, 9, 12, 15, 20]     // as on KDE's page
+    property var waiting: []        // what was changed while the program was still busy
+    function send(what) {
+        const same = w => w.slice(0, -1).join(" ") === what.slice(0, -1).join(" ")
+        waiting = waiting.filter(w => !same(w)).concat([what])
+        next()
+    }
+    function next() { if (waiting.length && !page.f.busy) { const w = waiting[0]; waiting = waiting.slice(1); page.service.tell(w, "") } }
+    function set(key, v) { send(["--set", m.id, key, String(v)]) }
+    function hertz(name) { const n = parseInt(name); return Math.round(String(name).endsWith("us") ? 1000000 / n : 1000 / n) }
+    Component.onCompleted: { service.look("--facts"); service.look("--hardware") }
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { if (page.waiting.length) page.next(); else if (what[0] !== "--dpi" && what[0] !== "--rate") page.service.look("--facts") }
+    }
+
+    // a value on a line; it follows the hand at once and is sent a moment after the last move
+    component Slide: RowLayout {
+        id: slide
+        property string text
+        property string say
+        property real from: 0
+        property real to: 1
+        property real step: 1
+        property real now
+        property real hand: NaN
+        readonly property real shown: isNaN(hand) ? now : hand
+        signal chosen(real v)
+        onNowChanged: hand = NaN
+        Layout.fillWidth: true
+        spacing: page.u * 0.8
+        function to_(v) { hand = Math.max(from, Math.min(to, Math.round(v / step) * step)); later.restart() }
+        Timer { id: later; interval: 220; onTriggered: slide.chosen(slide.hand) }
+        Words { text: slide.text; color: page.ink; font.weight: Font.DemiBold; Layout.preferredWidth: page.u * 7 }
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: page.u * 1.6
+            activeFocusOnTab: true
+            opacity: enabled ? 1 : 0.4
+            Keys.onLeftPressed: slide.to_(slide.shown - slide.step)
+            Keys.onRightPressed: slide.to_(slide.shown + slide.step)
+            readonly property real part: (slide.shown - slide.from) / (slide.to - slide.from)
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                height: page.u * 0.3; radius: height / 2
+                color: Qt.alpha(page.ink, 0.13)
+                Rectangle { width: Math.max(height, parent.width * parent.parent.part); height: parent.height; radius: height / 2; color: page.accent }
+            }
+            Rectangle {
+                x: (parent.width - width) * parent.part
+                anchors.verticalCenter: parent.verticalCenter
+                width: page.u * (grab.pressed ? 1.05 : 0.9); height: width; radius: width / 2
+                color: page.ink
+                border.color: parent.activeFocus ? page.accent : Qt.rgba(0, 0, 0, 0.35)
+                border.width: parent.activeFocus ? 2 : 1
+            }
+            MouseArea {
+                id: grab
+                anchors.fill: parent
+                preventStealing: true
+                function at(x) { const edge = page.u * 0.45; slide.to_(slide.from + (x - edge) / (width - 2 * edge) * (slide.to - slide.from)) }
+                onPressed: e => { parent.forceActiveFocus(Qt.MouseFocusReason); at(e.x) }
+                onPositionChanged: e => { if (pressed) at(e.x) }
+            }
+        }
+        Words { text: slide.say; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; Layout.preferredWidth: page.u * 4 }
+    }
+    // a question with two answers, the chosen one is lit
+    component Two: RowLayout {
+        id: two
+        property string name
+        property string text
+        property string off: "Off"
+        property string on: "On"
+        property bool now
+        signal chosen(bool on)
+        Layout.fillWidth: true
+        spacing: page.u * 0.6
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            Words { Layout.fillWidth: true; text: two.name; color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Fine { visible: text !== ""; text: two.text }
+        }
+        Pick { text: two.off; main: page.known && !two.now; onClicked: if (two.now) two.chosen(false) }
+        Pick { text: two.on; main: page.known && two.now; onClicked: if (!two.now) two.chosen(true) }
+    }
+
+    Box {
+        Layout.fillHeight: false
+        title: page.m.name || (page.known ? "No mouse was found" : "Mouse")
+        Flow {
+            visible: page.mice.length > 1
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater { model: page.mice; Pick { required property var modelData; required property int index; text: modelData.name; main: page.m.id === modelData.id; onClicked: page.which = index } }
+        }
+        Slide {
+            text: "DPI"
+            visible: (page.hw.dpiList || []).length > 1
+            enabled: !page.f.busy
+            readonly property var all: page.hw.dpiList || [0, 1]
+            // most hands need less than 6400; whoever is at the end gets more room
+            from: all[0]; to: Math.min(all[all.length - 1], now >= 6400 ? now * 2 : 6400); step: 50
+            now: page.hw.dpi || 0
+            say: Math.round(shown)
+            onChosen: v => page.send(["--dpi", String(all.reduce((best, c) => Math.abs(c - v) < Math.abs(best - v) ? c : best, all[0]))])
+        }
+        RowLayout {
+            visible: (page.hw.rates || []).length > 0
+            Layout.fillWidth: true
+            spacing: page.u * 0.8
+            Words { text: "Polling rate"; color: page.ink; font.weight: Font.DemiBold; Layout.preferredWidth: page.u * 7 }
+            Flow {
+                Layout.fillWidth: true
+                spacing: page.u * 0.5
+                Repeater {
+                    model: (page.hw.rates || []).slice().sort((a, b) => page.hertz(a) - page.hertz(b))
+                    Pick { required property string modelData; text: `${page.hertz(modelData)} Hz`; main: page.hw.rate === modelData; enabled: !page.f.busy; onClicked: page.send(["--rate", modelData]) }
+                }
+            }
+        }
+        RowLayout {
+            visible: !(page.hw.dpiList || []).length && !(page.hw.rates || []).length
+            Layout.fillWidth: true
+            Fine { text: page.f.hw === undefined ? "Asking the mouse for its DPI and polling rate" : page.hw.found ? "This mouse does not offer its DPI and polling rate." : "DPI and polling rate can be set here for Logitech mice. " + (page.hw.reason || "") }
+            Pick { visible: page.f.hw !== undefined && !page.hw.found; text: "Try again"; onClicked: page.service.look("--hardware") }
+        }
+    }
+    Box {
+        Layout.fillHeight: false
+        title: "Pointer"
+        enabled: !!page.m.id
+        Slide { text: "Speed"; from: -1; to: 1; step: 0.05; now: page.m.pointerAcceleration || 0; say: Math.abs(shown) < 0.01 ? "Normal" : (shown > 0 ? "+" : "") + Math.round(shown * 100); onChosen: v => page.set("pointerAcceleration", v.toFixed(2)) }
+        Two {
+            visible: page.m.supportsPointerAccelerationProfileAdaptive !== false
+            name: "Acceleration"; text: "Off is best for games: the same way of your hand is always the same way on the screen."
+            now: page.m.pointerAccelerationProfileAdaptive === true
+            onChosen: on => page.set(on ? "pointerAccelerationProfileAdaptive" : "pointerAccelerationProfileFlat", true)
+        }
+        Two { visible: page.m.supportsLeftHanded !== false; name: "Main button"; off: "Left"; on: "Right"; now: page.m.leftHanded === true; onChosen: on => page.set("leftHanded", on) }
+    }
+    Box {
+        Layout.fillHeight: false
+        title: "Wheel"
+        enabled: !!page.m.id
+        Slide {
+            text: "Speed"; from: 0; to: 14; step: 1
+            now: Math.max(0, page.steps.indexOf(page.m.scrollFactor ?? 1))
+            say: page.steps[shown] + "x"
+            onChosen: v => page.set("scrollFactor", page.steps[v])
+        }
+        Two { name: "Direction"; off: "Normal"; on: "Reversed"; now: page.m.naturalScroll === true; onChosen: on => page.set("naturalScroll", on) }
+        Two {
+            name: "Press the wheel"; off: "Scroll"; on: "Paste"
+            text: "Scroll: click and move the mouse, like Windows 11, in the browser, Discord and Claude. Paste: puts in the text you selected last. Sign out and in once after a change."
+            now: page.f.middle === "paste"
+            onChosen: on => page.send(["--middle", on ? "paste" : "scroll"])
+        }
+        Two {
+            visible: page.m.supportsScrollOnButtonDown !== false
+            name: "Scroll that way in every program"
+            text: "Hold the wheel down and move. Games can then not use the wheel's button any more, so it is better off for playing."
+            now: page.m.scrollOnButtonDown === true
+            onChosen: on => page.set("scrollOnButtonDown", on)
+        }
+    }
+    Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
+    RowLayout {
+        Layout.fillWidth: true
+        Item { Layout.fillWidth: true }
+        Pick { text: "Side buttons"; onClicked: page.service.start("kcmshell6", ["kcm_mouse"]) }
+    }
+    Item { Layout.fillHeight: true }

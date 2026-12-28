@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Speed, DPI, polling rate and what the middle button does",
+        "Icon": "preferences-desktop-mouse",
+        "Name": "Mouse"
+    },
+    "X-KDE-Keywords": "mouse,dpi,polling rate,hertz,pointer,speed,acceleration,scroll,wheel,middle click,paste,autoscroll,left-handed,buttons,logitech,maus,zeiger,mausrad",
+    "X-KDE-System-Settings-Parent-Category": "pointing-devices",
+    "X-KDE-Weight": 1
+}

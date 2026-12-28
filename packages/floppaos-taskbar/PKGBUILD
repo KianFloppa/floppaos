@@ -3,7 +3,7 @@
 pkgname=floppaos-taskbar
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=1
+pkgrel=2
 pkgdesc="Kill in the menu of the apps on the taskbar"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"

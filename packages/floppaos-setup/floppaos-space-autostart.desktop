@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
 Name=More space for FloppaOS
-Exec=floppaos-space --login
+Exec=sh -c "[ ! -e /var/lib/floppaos/space.json ] || exec floppaos-space --login"
 NoDisplay=true

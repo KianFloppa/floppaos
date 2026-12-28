@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_limits)
+set(PAGE limits)
+set(COMMAND /usr/lib/floppaos/app-limits)
+set(FACTS --facts)
+include(../tool/page.cmake)

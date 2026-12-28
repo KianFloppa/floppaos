@@ -42,7 +42,19 @@ CABLE = dict(online=True, kind="ethernet", radio=True, search=False, laptop=Fals
 LIVING = dict(on=True, cfg={m[1]: {"true": True, "false": False}.get(m[2], int(m[2]) if m[2].isdigit() else m[2]) for m in re.finditer(r'entry name="(\w+)".*?<default>(.*?)<', (HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/config/main.xml").read_text())})
 LIVING["cfg"]["Color"] = "245,130,32"   # as KDE writes a color
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
-CASES = [("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"], [("Turn on", "tell --on")]),
+BAR = dict(center=False, every=False, screens=2, kill=False)
+PRO = dict(id="event3", name="Logitech PRO X 2", enabled=True, leftHanded=False, middleEmulation=False, pointerAcceleration=0, pointerAccelerationProfileFlat=True, pointerAccelerationProfileAdaptive=False, scrollFactor=1,
+           naturalScroll=False, scrollOnButtonDown=False, scrollButtonLock=False)
+MOUSE = dict(mice=[PRO], middle="scroll", hw=dict(found=True, name="PRO X 2", dpi=1600, dpiList=list(range(100, 32001, 50)), rate="1ms", rates=["8ms", "4ms", "2ms", "1ms", "500us", "250us", "125us"]))
+LIMITS = dict(total=31900, tab=512, tabs=14, biggest=488, apps=[dict(id="browser", name="Floppa Browser", least=1024, limit=4096, cpu=0, runs=True, used=2310), dict(id="discord", name="Discord", least=512, limit=0, cpu=25, runs=True, used=640), dict(id="claude", name="Claude", least=512, limit=1500, cpu=0, runs=False, used=0)])
+CASES = [("limits", "some", LIMITS, {}, 2200, ["Floppa Browser", "Not open right now.", "1.5 GB"], [("3 GB", "tell --set browser 3072"), ("256 MB", "tell --set tab 256"), ("10 %", "tell --set browser-cpu 10")]),
+         ("mouse", "pro", MOUSE, {}, 2200, ["Logitech PRO X 2", "1600", "8000 Hz", "Normal"], [("8000 Hz", "tell --rate 125us"), ("Paste", "tell --middle paste"), ("Reversed", "tell --set event3 naturalScroll true"), ("Side buttons", "start kcmshell6")]),
+         ("mouse", "two", dict(MOUSE, mice=[PRO, dict(PRO, id="event9", name="Razer Viper")], hw=dict(found=False, reason="No Logitech mouse or receiver is plugged in.")), {}, 1300, ["Razer Viper"], [("Razer Viper", ""), ("Reversed", "tell --set event9 naturalScroll true"), ("Try again", "look --hardware")]),
+         ("mouse", "none", dict(mice=[], middle="scroll", hw=dict(found=False)), {}, 900, ["No mouse was found"], []),
+         ("taskbar", "left", BAR, {}, 2200, ["Icons", "Monitors", "Kill"], [("Center", "tell --center on"), ("Every monitor", "tell --every on"), ("Show", "tell --kill on")]),
+         ("taskbar", "center", dict(BAR, center=True, every=True, kill=True), {}, 1500, [], [("Left", "tell --center off"), ("Main one only", "tell --every off"), ("Hide", "tell --kill off")]),
+         ("taskbar", "one", dict(BAR, screens=1), {}, 900, ["Only one monitor is connected. Connect another one and open this page again."], []), ("taskbar", "missing", dict(missing=True), {}, 1500, ["No taskbar was found."], []),
+         ("living", "off", dict(on=False, cfg=LIVING["cfg"]), {}, 1500, ["Off"], [("Turn on", "tell --on")]),
          ("living", "on", LIVING, {}, 2200, ["Style", "What it shows", "FPS", "100 %"], [("Turn off", "tell --off"), ("Use a picture", "start systemsettings")]),
          ("living", "small", LIVING, {}, 1100, ["Colorful"], []),
          ("update", "none", UP, {}, 2200, ["Everything is up to date", "just now", "FloppaOS 0.6.15"], [("Check for updates", "look --check")]),

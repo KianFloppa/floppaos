@@ -40,6 +40,9 @@ if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spa
   done
 fi
 
+# A taskbar on every monitor, when that was chosen: also on one that is new (System Settings, Taskbar)
+[ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-every" ] || [ ! -x /usr/lib/floppaos/taskbar-look ] || /usr/lib/floppaos/taskbar-look --login
+
 # No KDE Wallet (its password window came up with every browser start), once.
 wallet_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/wallet-off-1"
 if [ ! -e "$wallet_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
@@ -120,6 +123,17 @@ if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ]
     if [[ $out == *floppaos-ok* ]]; then mkdir -p "$(dirname "$files_done")" && : > "$files_done"; break; fi
     sleep 5
   done
+fi
+
+# Alt+Tab is FloppaOS's own (look/switcher), once, for whoever still has the one FloppaOS came with before.
+tab_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/alt-tab-1"
+if [ ! -e "$tab_done" ] && [ -d /usr/share/kwin/tabbox/floppaos ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  if [ "$(kreadconfig6 --file kwinrc --group TabBox --key LayoutName --default thumbnail_grid)" = thumbnail_grid ]; then
+    kwriteconfig6 --file kwinrc --group TabBox --key LayoutName floppaos
+    kwriteconfig6 --file kwinrc --group TabBox --key HighlightWindows --type bool false
+    gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1
+  fi
+  mkdir -p "$(dirname "$tab_done")" && : > "$tab_done"
 fi
 
 # At every login: System Settings without pages for hardware this PC does not have. They come back with the hardware, at

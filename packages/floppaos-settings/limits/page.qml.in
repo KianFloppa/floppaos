@@ -1,0 +1,59 @@
+
+    // ---- App limits (packages/floppaos-setup/app-limits.rs)
+    readonly property real rows: 40
+    readonly property var apps: f.apps || []
+    Timer { interval: 4000; repeat: true; running: page.open && !page.f.busy; triggeredOnStart: true; onTriggered: page.service.look("--facts") }
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { page.service.look("--facts") }
+    }
+    function size(mb) { return mb >= 1024 ? `${Math.round(mb / 102.4) / 10} GB` : `${mb} MB` }
+
+    // one limit: a few steps, the chosen one is lit
+    component Steps: RowLayout {
+        id: steps
+        property string name
+        property string key
+        property real now
+        property var all: []
+        property bool percent
+        Layout.fillWidth: true
+        spacing: page.u * 0.6
+        Words { text: steps.name; color: page.ink; font.weight: Font.DemiBold; Layout.preferredWidth: page.u * 8 }
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater {
+                // one that was set by hand shows as well
+                model: [0].concat(steps.all.indexOf(steps.now) < 0 && steps.now ? steps.all.concat([steps.now]).sort((a, b) => a - b) : steps.all)
+                Pick {
+                    required property real modelData
+                    text: !modelData ? "No limit" : steps.percent ? `${modelData} %` : page.size(modelData)
+                    main: steps.now === modelData
+                    enabled: !page.f.busy
+                    onClicked: if (steps.now !== modelData) page.service.tell(["--set", steps.key, String(modelData)], "")
+                }
+            }
+        }
+    }
+
+    Repeater {
+        model: page.apps
+        Box {
+            id: app
+            required property var modelData
+            readonly property bool browser: modelData.id === "browser"
+            Layout.fillHeight: false
+            title: modelData.name
+            Fine {
+                text: !app.modelData.runs ? "Not open right now." : `Uses ${page.size(app.modelData.used)} of memory now.` + (app.browser && page.f.tabs ? ` The biggest of ${page.f.tabs} ${page.f.tabs === 1 ? "tab" : "tabs"} uses ${page.size(page.f.biggest)}.` : "")
+            }
+            Steps { name: app.browser ? "Memory, all together" : "Memory"; key: app.modelData.id; now: app.modelData.limit; all: (app.browser ? [2048, 3072, 4096, 6144, 8192] : [512, 1024, 2048, 4096]).filter(n => !page.f.total || n < page.f.total) }
+            Steps { visible: app.browser; name: "Memory, each tab"; key: "tab"; now: page.f.tab || 0; all: [256, 512, 1024, 2048] }
+            Steps { name: "Processor"; key: app.modelData.id + "-cpu"; now: app.modelData.cpu; all: [10, 25, 50, 75]; percent: true }
+        }
+    }
+    Fine { text: "Nothing is closed at a limit. What was not used for the longest time is packed smaller, so a tab or app that really needs more gets slower. A limit counts at once. An app that was already open before this update has to be started again once." }
+    Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
+    Item { Layout.fillHeight: true }

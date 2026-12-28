@@ -25,6 +25,11 @@ while i<len(sys.argv):
         x,y=map(int,v.split(','));to=[{"type":"abs","data":{"axis":"x","value":x*32767//1280}},{"type":"abs","data":{"axis":"y","value":y*32767//800}}]
         c('input-send-event',events=to);time.sleep(.5)
         for d in(True,False):c('input-send-event',events=[{"type":"btn","data":{"down":d,"button":"right"}}]);time.sleep(.2)
+    elif a=='hold':  # alt-tab 3 FILE: holds the first key, presses the second as often, takes a picture, lets go
+        k,n,to=v.split(':');one,two=k.split('-');ev=lambda x,d:c('input-send-event',events=[{"type":"key","data":{"down":d,"key":{"type":"qcode","data":x}}}])
+        ev(one,True);time.sleep(.1)
+        for _ in range(int(n)):ev(two,True);time.sleep(.05);ev(two,False);time.sleep(.4)
+        c('screendump',filename='h.ppm');time.sleep(1);ev(one,False);subprocess.run(['convert','h.ppm',to])
     elif a=='key':[key(k) for k in v.split()]
     elif a=='type':
         for ch in v: key(M.get(ch) or ('shift-'+ch.lower() if ch.isupper() else ch))
@@ -40,7 +45,9 @@ while i<len(sys.argv):
         c('input-send-event',events=[{"type":"btn","data":{"down":False,"button":"left"}}])
     elif a=='sleep':time.sleep(float(v))
     elif a=='shot':
-        c('screendump',filename='s.ppm');time.sleep(1);subprocess.run(['convert','s.ppm',''+v])
+        c('screendump',filename='s.ppm');both=['s.ppm']
+        if os.environ.get('SECOND'):c('screendump',filename='t.ppm',device='second');both.append('t.ppm')   # two monitors side by side
+        time.sleep(1);subprocess.run(['convert',*both,'+append',v])
     elif a=='window':  # moves later clicks: the installer opens before or after the taskbar, so higher or lower
         c('screendump',filename='s.ppm');time.sleep(1)
         with open('s.ppm','rb') as g:

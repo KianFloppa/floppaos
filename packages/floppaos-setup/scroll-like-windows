@@ -1,0 +1,6 @@
+#!/bin/sh
+# FloppaOS: starts a Chromium-based app (Discord, Claude) so that a click with the wheel scrolls, as on Windows. Chromium can do it on
+# Linux too, it is only off there. Not when the middle button should paste (System Settings, Mouse). SPDX-License-Identifier: GPL-3.0-or-later
+app=$1; shift
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/floppaos/middle-pastes" ] || set -- --enable-blink-features=MiddleClickAutoscroll "$@"
+exec "$app" "$@"

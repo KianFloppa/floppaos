@@ -8,7 +8,7 @@
 #  - FloppaOS's own (packages/floppaos-*): small; built every time, without installing dependencies
 #    (they depend on each other, and pacman cannot install those from Arch's servers). Their few build
 #    tools (librsvg, plymouth, grub and noto-fonts for floppaos-defaults, rust for floppaos-setup) are installed by the workflows' "Tools" step.
-#    floppaos-fortnite downloads 250 MB, floppaos-fortnite-nvidia 700 MB, floppaos-theme-parts and floppaos-mouse take minutes and rarely change: they are kept in the cache as well.
+#    floppaos-fortnite downloads 250 MB, floppaos-fortnite-nvidia 700 MB, floppaos-theme-parts take minutes and rarely change: they are kept in the cache as well.
 #  - Compiled third-party packages (every other folder, e.g. packages/calamares): their build dependencies
 #    are installed with pacman, and the built package is kept in the cache folder under a fingerprint of
 #    the package folder. The slow compile only happens again when that folder changes.
@@ -72,9 +72,9 @@ for dir in "${ROOT}"/packages/*/; do
     continue
   fi
   echo "::group::${name}"
-  if [ "${name}" = floppaos-mouse ] || [ "${name}" = floppaos-taskbar ] || [ "${name}" = floppaos-settings ]; then
+  if [ "${name}" = floppaos-taskbar ] || [ "${name}" = floppaos-settings ]; then
     # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
-    # the other packages still publish and PCs keep KDE's own Mouse page and taskbar.
+    # the other packages still publish and PCs keep KDE's own taskbar.
     # Kept until the folder or KDE's version changes: compiling it takes a minute.
     kde=plasma-desktop; [ "${name}" != floppaos-settings ] || kde=systemsettings
     key="$(fingerprint "${name}")-$(pacman -Si "${kde}" | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
@@ -84,7 +84,7 @@ for dir in "${ROOT}"/packages/*/; do
       copy_packages "${kept}" "${OUT}"
     elif { [ "${name}" != floppaos-settings ] || pacman -S --needed --noconfirm systemsettings git cmake extra-cmake-modules python wireplumber pipewire-audio >/dev/null; } &&
       { [ "${name}" != floppaos-taskbar ] || pacman -S --needed --noconfirm plasma-desktop plasma-workspace libplasma git cmake extra-cmake-modules python >/dev/null; } &&
-      (cd "${dir}" && deps=--syncdeps; [ "${name}" = floppaos-mouse ] || deps=--nodeps; sudo -u builder makepkg --force "${deps}" --noconfirm); then
+      (cd "${dir}" && sudo -u builder makepkg --force --nodeps --noconfirm); then
       copy_packages "${dir}" "${OUT}"
       keep_build
     else

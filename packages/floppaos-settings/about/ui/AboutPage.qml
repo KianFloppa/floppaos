@@ -69,7 +69,7 @@ ColumnLayout {
                 QQC2.Label { Layout.fillWidth: true; text: (page.service.updated !== "" ? "From " + page.service.updated + ". " : "") + "Made by KianFloppa."; color: page.dim; elide: Text.ElideRight }
             }
             GridLayout {
-                columns: page.width > page.unit * 48 ? 3 : 1
+                columns: page.width > page.unit * 48 ? 4 : 1
                 QQC2.Button { Layout.fillWidth: true; text: "Website"; onClicked: Qt.openUrlExternally("https://floppaos.pages.dev") }
                 QQC2.Button { Layout.fillWidth: true; text: "What's new"; onClicked: Qt.openUrlExternally("https://floppaos.pages.dev/changelog/") }
                 QQC2.Button {
@@ -79,25 +79,28 @@ ColumnLayout {
                     onClicked: { page.service.copy(); said.restart() }
                     Timer { id: said; interval: 1500 }
                 }
+                QQC2.Button { Layout.fillWidth: true; text: "Send feedback"; onClicked: report.open = !report.open }
             }
         }
     }
-    // Something doesn't work: what it is, then the whole text that would be sent, and only then it goes
+    // Only there after "Send feedback". Something doesn't work: what it is, then the whole text that would be sent, and only then it goes
     Tile {
         id: report
+        property bool open: false
+        visible: open
         property string step: ""            // "", "shown", "sending"
         implicitHeight: form.implicitHeight + page.unit * 2
         ColumnLayout {
             id: form
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: page.unit }
             spacing: page.unit * 0.6
-            QQC2.Label { text: "Something doesn't work?"; color: page.ink; font.pixelSize: page.unit * 1.25; font.weight: Font.DemiBold }
+            QQC2.Label { text: "Feedback"; color: page.ink; font.pixelSize: page.unit * 1.05; font.weight: Font.DemiBold }
             QQC2.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: page.service.sent !== "" ? page.good : page.dim
                 text: page.service.sent !== "" ? "Sent. Its number: " + page.service.sent + ". Tell it to whoever helps you."
-                    : report.step === "" ? "Write what happens. FloppaOS adds what is needed to find it: graphics card and driver, error messages, versions, drives and screens."
+                    : report.step === "" ? "Write what could be better or what happens. FloppaOS adds what helps to find it: graphics card and driver, error messages, versions, drives and screens."
                     : "This is everything that gets sent. Your name, networks, addresses and files are not in it. It is deleted after 30 days."
             }
             QQC2.TextArea {

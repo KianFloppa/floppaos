@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Icons on the left or in the middle, one taskbar or one on every monitor",
+        "Icon": "floppaos-taskbar",
+        "Name": "Taskbar"
+    },
+    "X-KDE-Keywords": "taskbar,panel,center,centered,middle,windows 11,monitor,second screen,dual monitor,kill,start button,taskleiste,mitte,bildschirm",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 1
+}

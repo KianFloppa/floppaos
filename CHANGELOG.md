@@ -11,6 +11,24 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.43 (2026-12-28)
+
+- A click on the mouse wheel scrolls, like on Windows 11: click and move, or hold and pull. In Floppa Browser, Discord and Claude. Before, it pasted the text that was selected last. The old way is a switch in System Settings, Mouse. Old programs that don't use Wayland yet can still paste.
+- Mouse, a new page in System Settings in place of KDE's: DPI and polling rate (Logitech), pointer and wheel speed, acceleration, left-handed, direction. Each change counts at once. The program behind it is written in Rust. KDE's page for side buttons is one click away. FloppaOS no longer builds its own copy of KDE's Mouse page.
+- App limits, a new page in System Settings: how much memory and processor time Floppa Browser, Discord and Claude may take. For the browser there is one limit for everything together and one for each tab. Nothing is closed at a limit: the kernel packs what was not used for the longest time into compressed memory. Off until you choose one. The program behind it is written in Rust.
+- Alt+Tab is FloppaOS's own now: icon and title above a bigger picture of the window, close button, all windows on the screen at once. The other windows no longer turn see-through while you switch, which made KDE's one feel slow.
+- Apps: Floppa Cut, FINALS-DATA, Floppa StreamChat, FloppaChat and the Floppa Launcher show their icon before they are installed.
+- Apps: Wine is not offered any more. Nothing in FloppaOS uses it, and games from Windows run with Steam's Proton. Whoever has it keeps it.
+
+## 0.6.42 (2026-12-28)
+
+- Taskbar, a new page in System Settings. Icons on the left or in the middle, similar to Windows 11: the start button and the apps are in the middle of the room next to the clock, so a little left of the exact middle of the screen. One taskbar, or one on every monitor: the others get the start button, the apps and the clock, and show only the windows of their own monitor. A monitor that is new gets its taskbar at the next login.
+- Kill in the right-click menu of an app is off until you switch it on (System Settings, Taskbar), so nobody hits it by accident.
+- The check of the drives is written in Rust now. Start: 35.5 ms before, 2.6 ms now, 13 times faster. Processor time for each check: 36 ms before, 4 ms now, 89 % less. Memory: 14 MB before, 9 MB at most now. Measured on a PC without a real drive, so this is the program itself; the drive's own answer takes as long as before.
+- Also in Rust now: what the Secure Boot page asks for every 4 seconds, and what opens the personal folders on Windows drives. The Python versions took 36 ms and about 14 to 16 MB each time.
+- The Secure Boot page stops asking when nobody looks at it. The check for "More space" at the login no longer starts Python when there is nothing to do, which was 36 ms of processor time and 15 MB at every login.
+- About this PC: the box for a problem opens with a small button.
+
 ## 0.6.41 (2026-12-28)
 
 - Taskbar: "Kill" under "Close" in the menu of an app. It ends an app that hangs at once, without asking; what is not saved is lost. New package `floppaos-taskbar`: KDE's taskbar with this one entry added, only used while it fits the installed Plasma. Log out and in once.

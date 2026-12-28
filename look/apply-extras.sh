@@ -41,7 +41,8 @@ kwriteconfig6 --notify --file kwinrc --group NightColor --key Active --type bool
 # Windows without side borders; Alt+Tab as a grid of window thumbnails, like Windows.
 kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSize "NoSides"
 kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key BorderSizeAuto "false"
-kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
+kwriteconfig6 --file kwinrc --group TabBox --key LayoutName "floppaos"
+kwriteconfig6 --file kwinrc --group TabBox --key HighlightWindows --type bool false
 
 # Pure black lock screen, and the FloppaOS logo on black at login (OLED). The login screen itself is a system
 # setting; the floppaos-defaults package makes it black.

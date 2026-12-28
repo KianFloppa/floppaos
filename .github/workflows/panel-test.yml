@@ -1,0 +1,21 @@
+# The taskbar's layout in a real Plasma, in a few minutes: dualboot/test/panel-test.sh
+name: panel-test
+on:
+  workflow_dispatch:
+  push:
+    paths: ['look/spacer/**', 'dualboot/test/panel-test.sh', '.github/workflows/panel-test.yml']
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: {image: 'archlinux:latest', options: --privileged}
+    steps:
+      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin spectacle glib2 dbus rust imagemagick git noto-fonts mesa >/dev/null 2>&1; pacman -Q plasma-workspace kwin
+      - uses: actions/checkout@v6
+      - run: |
+          rustc --edition 2024 -o /tmp/taskbar-look packages/floppaos-setup/taskbar_look.rs
+          d=/usr/share/plasma/plasmoids/org.floppaos.spacer; mkdir -p $d; cp -r look/spacer/* $d/
+          sed -i 's/^    fullRepresentation: Item {/    Timer { interval: 1500; running: true; repeat: true; onTriggered: console.warn("SPACER room " + root.room + " own " + root.width + " of " + Plasmoid.containmentItem.width + " row " + root.row + ": " + Array.from(root.row ? root.row.children : []).map(c => (c.applet ? c.applet.plasmoid.pluginName.split(".").pop() : "-") + " x" + Math.round(c.x) + " w" + Math.round(c.width) + " min" + c.Layout.minimumWidth + " pref" + c.Layout.preferredWidth + " max" + c.Layout.maximumWidth).join(" | ")) }\n&/' $d/contents/ui/main.qml; grep -c SPACER $d/contents/ui/main.qml
+          useradd -m t; runuser -u t -- bash dualboot/test/panel-test.sh
+          [ ! -f /tmp/out/center.png ] || { convert /tmp/out/center.png -gravity south -crop x60+0+0 /tmp/p.jpg; echo "PIC center $(base64 -w0 /tmp/p.jpg)"; }
