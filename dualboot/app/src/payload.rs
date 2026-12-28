@@ -44,14 +44,14 @@ pub fn boot_entry(t: &Target) -> String {
 /// The released installer's settings with the disk page and disk step replaced.
 pub fn settings() -> Result<String> {
     let text = include_str!("../../../installer/calamares/settings.conf").replace("\r\n", "\n");
-    let page = "      - partition\n      - users\n";
+    let page = "      - partition\n      - usersq\n";
     let step = "      - partition\n      - mount\n";
     let clock = "      - hwclock\n";
     for part in [page, step, clock] {
         ensure!(text.matches(part).count() == 1, "the installer's settings have changed: {part:?}");
     }
     let out = text
-        .replace(page, "      - users\n")
+        .replace(page, "      - usersq\n")
         .replace(step, "      - floppadualboot\n      - mount\n")
         .replace(clock, "      - floppalocalclock\n");
     ensure!(!out.contains("- partition\n"), "the installer would still show the disk page");

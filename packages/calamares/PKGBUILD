@@ -28,8 +28,8 @@ build() {
     # FloppaOS has its own pages for welcome, account and summary (welcomeq, usersq, summaryq) and shows the others as normal
     # (widget) pages. notesqml (any QML file as a page) is
     # built: the "Extra apps" page with tick boxes uses it (installer/calamares/modules/notesqml-extraapps.conf)
-    finishedq keyboardq localeq packagechooserq users welcome summary
-    # not used by FloppaOS (yet)
+    finishedq keyboardq localeq packagechooserq welcome summary
+    # not used by FloppaOS (yet). "users" is not used either, but usersq is linked with a part of it
     packagechooser license
   )
   cmake -B build -S "calamares-${pkgver}" -G Ninja \

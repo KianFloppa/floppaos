@@ -18,6 +18,9 @@ vm key ctrl-alt-t sleep 8 type "sudo mount /dev/disk/by-label/fdtest /mnt; bash 
 # CLICKS="30=1200,790 40=..": at which picture to click where (counted on a screen of 1280 x 800)
 for i in $(seq 1 "${SECONDS_TO_WATCH:-110}"); do
   for c in ${CLICKS:-}; do [ "${c%%=*}" != "$i" ] || vm click "${c#*=}"; done
+  # RCLICK="40=230,780": right click there; KEYS="44=up 46=ret": keys at a picture
+  for c in ${RCLICK:-}; do [ "${c%%=*}" != "$i" ] || vm rclick "${c#*=}"; done
+  for c in ${KEYS:-}; do [ "${c%%=*}" != "$i" ] || vm key "${c#*=}"; done
   vm shot "shots/$(printf %03d "$i").png" || break
 done
 vm type "" sleep 1 || true
