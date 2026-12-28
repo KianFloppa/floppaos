@@ -14,6 +14,11 @@ p=""; echo "cpu memory" > "$C/cgroup.subtree_control"
 IFS=/; for d in ${S#/}; do p="$p/$d"; echo "cpu memory" > "$C$p/cgroup.subtree_control"; echo "$card 0" > "$C$p/dmem.low"; done; unset IFS; echo 100 > "$C$S/cpu.weight"
 echo steam > "$R/proc/10/comm"
 O="${S%/*}/app-browser@2.service" V="${S%/*}/app-discord@3.service" BG="${G%/*}/background.slice"; for x in "$O:21:chrome" "$V:22:Discord" "$BG:23:baloo_file"; do IFS=: read -r g p n <<< "$x"; mkdir -p "$C$g" "$R/proc/$p"; echo 100 > "$C$g/cpu.weight"; echo 0 > "$C$g/cpu.idle"; echo "$p" > "$C$g/cgroup.procs"; echo "$n" > "$R/proc/$p/comm"; done
+# since app-limits, Discord and the browser have groups inside theirs: the processes are in there
+mv "$C$V/cgroup.procs" "$C$V/procs"; mkdir "$C$V/main"; mv "$C$V/procs" "$C$V/main/cgroup.procs"; : > "$C$V/cgroup.procs"
+mkdir "$C$O/tab-24" "$C$V/main/x"; mkdir "$R/proc/24" "$R/proc/25"; echo 24 > "$C$O/tab-24/cgroup.procs"; echo 25 > "$C$V/main/x/cgroup.procs"; echo chrome > "$R/proc/24/comm"; echo Discord > "$R/proc/25/comm"
+for x in 21:0 24:300 25:300; do echo "${x#*:}" > "$R/proc/${x%:*}/oom_score_adj"; done; : > "$C$O/memory.reclaim"; : > "$C$V/memory.reclaim"
+first() { echo "$(cat "$R/proc/21/oom_score_adj") $(cat "$R/proc/24/oom_score_adj") $(cat "$R/proc/25/oom_score_adj")"; }
 idle() { echo "$(cat "$C$O/cpu.idle") $(cat "$C$V/cpu.idle") $(cat "$C$BG/cpu.idle")"; }; mkdir -p "$R/proc/sys/vm" "$R/sys/kernel/mm/transparent_hugepage"; echo 20 > "$R/proc/sys/vm/compaction_proactiveness"; echo 15000 > "$R/proc/sys/vm/watermark_boost_factor"; echo 1 > "$R/proc/sys/kernel/nmi_watchdog"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"; echo "MemTotal: 32000000 kB" > "$R/proc/meminfo"
 mem() { echo "$(cat "$R/proc/sys/vm/compaction_proactiveness") $(cat "$R/proc/sys/vm/watermark_boost_factor") $(cat "$R/proc/sys/kernel/nmi_watchdog") $(cat "$R/sys/kernel/mm/transparent_hugepage/enabled")"; }
 B="$R/sys/class/hwmon/hwmon4"; mkdir -p "$B"; echo nct6799 > "$B/name"; for n in 1 2 3; do echo 900 > "$B/fan${n}_input"; echo 9$n > "$B/pwm$n"; echo 5 > "$B/pwm${n}_enable"; done; echo 0 > "$B/fan3_input"
@@ -46,6 +51,10 @@ is "game: its video memory is protected" "$(low)" "$card 8573157376"
 is "game: the processor has 91 degrees, all fans that turn go up" "$(fans)" "255 1 255 1 93 "
 is "game: processor time" "$(cat "$C$S/cpu.weight")" 300
 is "game: browser and background step back, voice does not" "$(idle)" "1 0 1"
+is "game: a tab goes before the game when the memory is full, voice does not" "$(first)" "0 900 300"
+is "game: with enough memory nothing is packed away" "$(cat "$C$O/memory.reclaim")" ""
+printf 'MemTotal: 32000000 kB\nMemAvailable: 900000 kB\nSwapFree: 8000000 kB\n' > "$R/proc/meminfo"; sleep 0.7
+is "game: with little memory left the browser makes room, voice does not" "$(cat "$C$O/memory.reclaim") $(cat "$C$V/memory.reclaim")" "128M "
 is "a weekly job waits while the game runs" "$(timeout 1 "$T/gm" wait; echo $?)" 124
 is "game: memory is left alone" "$(mem)" "0 0 0 always"
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
@@ -54,6 +63,7 @@ sleep 6.5
 python3 -c "import json,sys; d=json.loads(sys.argv[1])['last']; assert (d['gpu'],d['gpu_hot'],d['cpu_hot'])==(61,68,91),d" "$("$T/gm" status)"; echo "ok load and heat during the game"
 rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd") $(cat "$C$S/cpu.weight")" "1 frequency $card 0 1 100"
+is "game over: the tab is like any other again" "$(first)" "0 300 300"
 is "a weekly job starts after the game" "$(timeout 1 "$T/gm" wait; echo $?)" 0
 is "game over: nobody steps back any more" "$(idle)" "0 0 0"; is "game over: memory as before" "$(mem)" "20 15000 1 madvise"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"
 is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"

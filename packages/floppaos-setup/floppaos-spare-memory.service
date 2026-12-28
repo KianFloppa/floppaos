@@ -1,0 +1,15 @@
+# Spare room on the drive for when the memory is full (spare-memory.rs): otherwise Linux ends the game then
+[Unit]
+Description=FloppaOS spare memory on the drive
+ConditionPathExists=!/run/archiso
+ConditionPathExists=!/etc/floppaos/no-spare-memory
+After=local-fs.target systemd-zram-setup@zram0.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/floppaos/spare-memory start
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

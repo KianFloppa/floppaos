@@ -266,6 +266,49 @@ fn is_live(name: &str) -> bool {
     LIVE.iter().any(|w| n == *w || (w.len() > 4 && n.starts_with(w)))
 }
 
+/// Every process of a group and of the groups in it: the browser, Discord and Claude have some inside theirs (app-limits.rs)
+fn members(group: &str) -> Vec<String> {
+    let mut out: Vec<String> = read(&format!("{CG}{group}/cgroup.procs")).unwrap_or_default().lines().map(String::from).collect();
+    for e in fs::read_dir(at(&format!("{CG}{group}"))).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
+        out.extend(members(&format!("{group}/{}", e.file_name().to_string_lossy())));
+    }
+    out
+}
+fn live_group(group: &str) -> bool {
+    members(group).iter().any(|p| {
+        let exe = fs::read_link(at(&format!("/proc/{p}/exe"))).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        is_live(&read(&format!("/proc/{p}/comm")).unwrap_or_default()) || is_live(&exe)
+    })
+}
+
+/// When the memory runs full, Linux ends one program: the biggest, so the game. Tabs of a browser and the like say about themselves
+/// that they can go first (oom_score_adj 200 to 300), but that is too little against a game. During one it is 900, so they do go first.
+/// And before it comes to that, the other apps' memory that was not used for long is packed away.
+fn room_for_the_game(g: &Game, first: &mut std::collections::HashSet<String>) {
+    let own = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from)));
+    let Some((above, own)) = own.as_deref().and_then(|c| c.rsplit_once('/')).filter(|(a, _)| a.ends_with("/app.slice")) else { return };
+    let meminfo = read("/proc/meminfo").unwrap_or_default();
+    let kb = |what: &str| meminfo.lines().find_map(|l| l.strip_prefix(what)?.trim_start_matches(':').split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
+    let low = kb("MemAvailable") < kb("MemTotal") / 10;
+    for e in fs::read_dir(at(&format!("{CG}{above}"))).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let group = format!("{above}/{name}");
+        if name == own || live_group(&group) {
+            continue;
+        }
+        for p in members(&group) {
+            let f = format!("/proc/{p}/oom_score_adj");
+            if !first.contains(&p) && let Some(old) = read(&f).and_then(|t| t.trim().parse::<i32>().ok()).filter(|n| (100..900).contains(n)) && change(&f, "900", &old.to_string()) {
+                first.insert(p);
+            }
+        }
+        if low && kb("SwapFree") > 400_000 {
+            // less than asked for is an error for the kernel, not for us
+            let _ = fs::write(at(&format!("{CG}{group}/memory.reclaim")), "128M");
+        }
+    }
+}
+
 /// All other open apps step back: the kernel gives them only the processor time that the game leaves (cpu.idle, a class of its
 /// own below everybody else). They go on working, a video on the second screen too, but the game never waits for them.
 /// Called again and again, for apps that are opened during the game. Returns how many step back.
@@ -283,12 +326,7 @@ fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -
         let file = format!("{CG}{group}/cpu.idle");
         // somebody who gave it a share of its own wanted that
         let usual = read(&format!("{CG}{group}/cpu.weight")).is_some_and(|w| w.trim() == "100") && read(&file).is_some_and(|i| i.trim() == "0");
-        let pids = read(&format!("{CG}{group}/cgroup.procs")).unwrap_or_default();
-        let live = pids.lines().any(|p| {
-            let exe = fs::read_link(at(&format!("/proc/{p}/exe"))).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-            is_live(&read(&format!("/proc/{p}/comm")).unwrap_or_default()) || is_live(&exe)
-        });
-        if usual && !live && change(&file, "1", "0") {
+        if usual && !live_group(&group) && change(&file, "1", "0") {
             already.insert(group);
         }
     }
@@ -347,7 +385,8 @@ fn calm_memory() -> bool {
     let gb = read("/proc/meminfo").and_then(|t| t.split_whitespace().nth(1)?.parse::<u64>().ok()).unwrap_or(0) >> 20;
     let huge = "/sys/kernel/mm/transparent_hugepage/enabled";
     // "always [madvise] never": the word in brackets is the current one
-    if gb >= 15
+    // they cost memory too: with 16 GB that was what made a game fail in the end
+    if gb >= 23
         && let Some(now) = read(huge).and_then(|t| Some(t.split_once('[')?.1.split_once(']')?.0.to_string()))
         && now == "madvise"
     {
@@ -1491,6 +1530,8 @@ fn daemon() {
         if let Some(g) = watch.look() {
             let hold = power(&g.name);
             let mut back = std::collections::HashSet::new();
+            let mut first = std::collections::HashSet::new();
+            room_for_the_game(&g, &mut first);
             let mut done = Done { power: hold.is_some(), split_lock: split_lock(), memory: calm_memory(), vram: protect_memory(&g), x3d: x3d(), first: processor_first(&g), quiet: 0 };
             done.quiet = others_step_back(&g, &mut back);
             println!("Steam's windows: {} threads step back", steam_steps_back(&g));
@@ -1509,6 +1550,7 @@ fn daemon() {
                 hung |= !already && card_hung();
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let quiet = others_step_back(&g, &mut back);
+                room_for_the_game(&g, &mut first);
                 if load.n % 5 == 0 {
                     steam_steps_back(&g); // Steam opens new ones: the overlay, a chat
                 }
