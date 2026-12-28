@@ -12,7 +12,6 @@ PlasmoidItem {
     id: root
     Layout.fillWidth: true
     Layout.minimumWidth: 0
-    Layout.preferredWidth: room
     preferredRepresentation: fullRepresentation
 
     readonly property GridLayout row: {
@@ -39,9 +38,11 @@ PlasmoidItem {
         parts[parts.length - 1] *= 2
         return Math.max(0, Plasmoid.containmentItem.width / (parts.length - 1) - parts[me] / 2 - parts[me + 1] / 2)
     }
+    // Plasma takes the sizes from here, not from the ones above
     fullRepresentation: Item {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+        Layout.preferredWidth: root.room
     }
 
     Plasma5Support.DataSource {

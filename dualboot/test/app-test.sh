@@ -8,7 +8,7 @@ iso="$(realpath "$1")" files="$(realpath "$2")" here="$(cd "$(dirname "$0")" && 
 mkdir -p "$3/shots"; cd "$3"
 truncate -s 3G files.raw; mkfs.ext4 -q -L fdtest -d "${files}" files.raw
 cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
-second=(); [ -z "${SECOND:-}" ] || second=(-device virtio-gpu-pci,xres=1920,yres=1080)   # SECOND=1: two monitors
+second=(); [ -z "${SECOND:-}" ] || second=(-device virtio-gpu-pci,id=second,xres=1920,yres=1080)   # SECOND=1: two monitors
 qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 4 -m 10240 \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
   -cdrom "${iso}" -drive file=files.raw,format=raw,if=virtio -device virtio-vga,xres=1920,yres=1080 "${second[@]}" -device qemu-xhci -device usb-tablet \
