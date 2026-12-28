@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(kcm_floppaos_mouse)
+set(PAGE mouse)
+set(COMMAND /usr/lib/floppaos/mouse)
+set(FACTS --facts)
+include(../tool/page.cmake)

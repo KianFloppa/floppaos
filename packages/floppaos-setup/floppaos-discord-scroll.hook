@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/share/applications/discord.desktop
+Target = usr/lib/floppaos/scroll-like-windows
+
+[Action]
+Description = Discord: scrolls with a click on the wheel, as on Windows...
+When = PostTransaction
+Exec = /usr/bin/sh -c "[ ! -f /usr/share/applications/discord.desktop ] || sed -i '/scroll-like-windows/!s|^Exec=|Exec=/usr/lib/floppaos/scroll-like-windows |' /usr/share/applications/discord.desktop"

@@ -9,7 +9,7 @@ app = Path(sys.argv[1]) / "app"
 OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
        "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode",
        "floppaos-update": "kcm_floppaos_update", "floppaos-apps": "kcm_floppaos_apps", "floppaos-amd": "kcm_floppaos_amd", "floppaos-numbers": "kcm_floppaos_numbers", "floppaos-living": "kcm_floppaos_living", "floppaos-space": "kcm_floppaos_space",
-       "kcm_networkmanagement": "kcm_floppaos_internet", "kcm_pulseaudio": "kcm_floppaos_sound"}  # KDE's own is a button there: VPN and special settings
+       "kcm_networkmanagement": "kcm_floppaos_internet", "kcm_pulseaudio": "kcm_floppaos_sound", "kcm_mouse": "kcm_floppaos_mouse"}  # KDE's own is a button there: VPN and special settings
 # Pages hardly anybody needs; "kcmshell6 NAME" in a terminal still opens each of them: what to do with cameras and media players
 # (Device Actions), Device Auto-Mount, old cameras, KDE's background services, web search keywords, the proxy (a button on Wi-Fi & Internet)
 HIDDEN = ["kcm_solid_actions", "kcm_device_automounter", "kcm_kamera", "kcm_kded", "kcm_webshortcuts", "kcm_proxy"]

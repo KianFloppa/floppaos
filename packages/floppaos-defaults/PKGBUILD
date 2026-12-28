@@ -62,6 +62,10 @@ BorderSizeAuto=false
 
 [TabBox]
 LayoutName=thumbnail_grid
+
+# A click on the wheel scrolls as on Windows and does not paste what is selected (System Settings, Mouse)
+[Wayland]
+EnablePrimarySelection=false
 CFG
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/plasmarc" <<'CFG'
 [Theme]

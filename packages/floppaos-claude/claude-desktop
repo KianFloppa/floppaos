@@ -49,4 +49,4 @@ elif ! running; then
   fetch >/dev/null 2>&1 &
 fi
 /usr/lib/floppaos/app-keyring
-exec "$home/$(readlink "$home/current")/usr/lib/claude-desktop/claude-desktop" --password-store=gnome-libsecret "$@"
+exec /usr/lib/floppaos/scroll-like-windows "$home/$(readlink "$home/current")/usr/lib/claude-desktop/claude-desktop" --password-store=gnome-libsecret "$@"
