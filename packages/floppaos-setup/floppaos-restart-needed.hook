@@ -27,6 +27,7 @@ Target = qt6-declarative
 Target = qt6-wayland
 Target = kirigami
 Target = xorg-xwayland
+Target = floppaos-taskbar
 Target = pipewire
 Target = wireplumber
 

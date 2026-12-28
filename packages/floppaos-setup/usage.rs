@@ -343,6 +343,7 @@ impl State {
     /// AMD and Intel cards: every open connection to the card has a file with what it used. (percent, bytes) for each app
     fn card(&mut self, secs: f64, app: &dyn Fn(&State, u32) -> String) -> (Sum, Sum) {
         let (mut busy, mut memory, mut now, mut seen) = (Sum::new(), Sum::new(), HashMap::new(), HashSet::new());
+        let mut shared = Sum::new();
         let pids: Vec<u32> = self.known.keys().copied().collect();
         for pid in pids {
             // which files are the card's is looked up for new processes and then now and then
@@ -353,18 +354,20 @@ impl State {
             }
             for fd in self.known.get(&pid).map(|p| p.cards.clone()).unwrap_or_default() {
                 let Some(t) = read(&format!("/proc/{pid}/fdinfo/{fd}")) else { continue };
-                let Some((id, work, all, bytes)) = card_file(&t) else { continue };
+                let Some((id, work, all, bytes, common)) = card_file(&t) else { continue };
                 if !seen.insert(id.clone()) { continue } // the same connection, open twice
                 let who = app(self, pid);
                 if let Some(old) = self.cards.get(&id) {
                     let part = if all > 0 { work.saturating_sub(old.0) as f64 / all.saturating_sub(old.1).max(1) as f64 } else { work.saturating_sub(old.0) as f64 / (secs * 1e9) };
                     *busy.entry(who.clone()).or_default() += (part * 100.0).min(100.0);
                 }
+                *shared.entry(who.clone()).or_default() += common as f64;
                 *memory.entry(who).or_default() += bytes as f64;
                 now.insert(id, (work, all));
             }
         }
         self.cards = now;
+        only_once(&mut memory, &shared);
         (busy, memory)
     }
 
@@ -440,20 +443,27 @@ impl State {
     }
 }
 
-/// One connection to the card: (which, work so far, all work possible (0: in nanoseconds), bytes of graphics memory)
-fn card_file(t: &str) -> Option<(String, u64, u64, u64)> {
+/// The desktop shows the windows of all apps, so their pictures are in its count too. They belong to the app
+fn only_once(memory: &mut Sum, shared: &Sum) {
+    let apps: f64 = shared.iter().filter(|(n, _)| *n != "Desktop").map(|x| x.1).sum();
+    if let Some(m) = memory.get_mut("Desktop") { *m -= shared.get("Desktop").map_or(0.0, |s| s.min(apps)) }
+}
+
+/// One connection to the card: (which, work so far, all work possible (0: in nanoseconds), bytes of graphics memory, how many of them somebody else has too)
+fn card_file(t: &str) -> Option<(String, u64, u64, u64, u64)> {
     let field = |k: &str| t.lines().find_map(|l| l.strip_prefix(k)).map(str::trim);
     let number = |l: &str| l.split_once(':').and_then(|(_, v)| v.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
     let id = format!("{} {}", field("drm-pdev:").unwrap_or(""), field("drm-client-id:")?);
     // the busiest of its parts (3D, compute, video)
     let ns = t.lines().filter(|l| l.starts_with("drm-engine-") && !l.starts_with("drm-engine-capacity")).map(number).max().unwrap_or(0);
     let cycles = t.lines().filter_map(|l| Some((number(l), field(&format!("drm-total-cycles-{}:", l.strip_prefix("drm-cycles-")?.split(':').next()?))?.parse::<u64>().ok()?))).max();
-    let bytes = ["drm-resident-vram", "drm-memory-vram", "drm-total-vram"].iter().find_map(|k| {
+    let bytes = |keys: &[&str]| keys.iter().find_map(|k| {
         let l = t.lines().find(|l| l.starts_with(k))?;
         Some(number(l) * match l.rsplit(' ').next()? { "KiB" => 1024, "MiB" => 1 << 20, _ => 1 })
     }).unwrap_or(0);
+    let memory = bytes(&["drm-resident-vram", "drm-memory-vram", "drm-total-vram"]);
     let (work, all) = cycles.filter(|_| ns == 0).unwrap_or((ns, 0));
-    Some((id, work, all, bytes))
+    Some((id, work, all, memory, bytes(&["drm-shared-vram"]).min(memory)))
 }
 
 /// The game's name, from Game Mode. Only the very first word counts: further back stands the last game
@@ -534,11 +544,18 @@ mod tests {
     fn a_process() { assert_eq!(stat("7 (a) b (c)) S 5 1 1 0 -1 0 0 0 0 0 30 12 0 0 20 0 1 0 4711 0 0"), Some(("a) b (c)", 5, 42, 4711))) }
     #[test]
     fn cards() {
-        let amd = "pos:\t0\ndrm-driver:\tamdgpu\ndrm-client-id:\t42\ndrm-pdev:\t0000:03:00.0\ndrm-total-vram:\t9 MiB\ndrm-memory-vram:\t2048 KiB\ndrm-engine-gfx:\t5000 ns\ndrm-engine-compute:\t70 ns\n";
-        assert_eq!(card_file(amd), Some(("0000:03:00.0 42".into(), 5000, 0, 2 << 20)));
+        let amd = "pos:\t0\ndrm-driver:\tamdgpu\ndrm-client-id:\t42\ndrm-pdev:\t0000:03:00.0\ndrm-total-vram:\t9 MiB\ndrm-memory-vram:\t2048 KiB\ndrm-shared-vram:\t1 MiB\ndrm-engine-gfx:\t5000 ns\ndrm-engine-compute:\t70 ns\n";
+        assert_eq!(card_file(amd), Some(("0000:03:00.0 42".into(), 5000, 0, 2 << 20, 1 << 20)));
         let xe = "drm-client-id:\t7\ndrm-cycles-rcs:\t300\ndrm-total-cycles-rcs:\t9000\ndrm-resident-vram0:\t3 MiB\n";
-        assert_eq!(card_file(xe), Some((" 7".into(), 300, 9000, 3 << 20)));
+        assert_eq!(card_file(xe), Some((" 7".into(), 300, 9000, 3 << 20, 0)));
         assert_eq!(card_file("pos:\t0\n"), None);
+    }
+    #[test]
+    fn a_window_counts_for_its_app() {
+        let sum = |l: &[(&str, f64)]| l.iter().map(|(n, x)| (n.to_string(), *x)).collect::<Sum>();
+        let mut m = sum(&[("Desktop", 900.0), ("Browser", 400.0), ("Game", 6000.0)]);
+        only_once(&mut m, &sum(&[("Desktop", 500.0), ("Browser", 100.0), ("Game", 150.0)]));
+        assert_eq!((m["Desktop"], m["Browser"], m["Game"]), (650.0, 400.0, 6000.0));
     }
     #[test]
     fn power_of_the_card() {

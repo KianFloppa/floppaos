@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.45 (2026-12-29)
+
+- Floppa Browser 1.0.6: "Memory limits" on the new tab page. On FloppaOS the page asks `app-limits` (native messaging, `app.floppa.limits`), so there is one limiter and one setting, the one in System Settings, App limits. On other systems the browser does it itself and puts unused tabs to sleep.
+- Floppa Browser 1.0.6: a sleeping tab gives its memory back. Chromium 159 kept all of it.
+- Living desktop: under VRAM, "Desktop" also counted the windows of every open app, because the desktop shows their pictures. They count only for their app now.
+- After an update of the taskbar, Update FloppaOS says that a restart is needed.
+
 ## 0.6.44 (2026-12-29)
 
 - Games are no longer closed when the memory is full. Until now, Linux ended the biggest program then, and that is the game. Now tabs of the browser go first, other apps make room before it comes to that, and there is spare room on the drive: a file of 8 GB in /var/lib/floppaos/spare. It is only used when the compressed memory is full. It is not made with more than 40 GB of memory, on a drive with less than 38 GB left, or where there is a swap partition already. To do without it: `sudo touch /etc/floppaos/no-spare-memory`, then `sudo /usr/lib/floppaos/spare-memory stop`.

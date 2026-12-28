@@ -2,6 +2,8 @@
 //   app-limits run APP PROGRAM ...   starts it in a group of its own (their launchers do this)
 //   app-limits --facts               for the page "App limits" in System Settings
 //   app-limits --set KEY NUMBER      browser, discord, claude, tab: MB of memory; browser-cpu, ...: percent of the processor. 0: no limit
+//   app-limits chrome-extension://...   Floppa Browser asks for its own page Limits: the same settings, so there is only one limiter
+//                                    (native messaging: 4 bytes of length, then JSON; app.floppa.limits.json names this program)
 // The kernel does the work (cgroup, memory.high): what is over the limit and was not used for the longest time is packed into zram.
 // Nothing is ended. Of the browser every tab gets a group of its own inside the browser's, so one tab cannot take what is there for all.
 use std::os::unix::process::CommandExt;
@@ -151,6 +153,27 @@ fn set(key: &str, n: u64) -> bool {
     groups(app).iter().all(|g| Command::new("systemctl").args(["--user", "set-property", "--runtime"]).arg(g.file_name().unwrap()).args(properties(app, &l)).status().is_ok_and(|s| s.success()))
 }
 
+/// The number and the word in {"set":["tab",512]}. Everything else asks for the facts
+fn wish(json: &str) -> Option<(String, u64)> {
+    let (key, n) = json.split_once("\"set\":[\"")?.1.split_once("\",")?;
+    Some((key.to_string(), n.split(']').next()?.trim().parse().ok()?)).filter(|(k, n)| allowed(k, *n))
+}
+fn browser() {
+    use std::io::{Read, Write};
+    let mut size = [0u8; 4];
+    let mut input = std::io::stdin().lock();
+    while input.read_exact(&mut size).is_ok() {
+        let n = u32::from_ne_bytes(size) as usize;
+        if n > 4096 { return }
+        let mut text = vec![0; n];
+        if input.read_exact(&mut text).is_err() { return }
+        if let Some((key, n)) = wish(&String::from_utf8_lossy(&text)) { set(&key, n); }
+        let f = facts();
+        let mut out = std::io::stdout().lock();
+        if out.write_all(&(f.len() as u32).to_ne_bytes()).and_then(|()| out.write_all(f.as_bytes())).and_then(|()| out.flush()).is_err() { return }
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -158,6 +181,7 @@ fn main() {
         ["run", app, _, ..] => { eprintln!("{}: {}", args[2], run(app, &args[2..])); std::process::exit(127) }
         ["inside", app, _, ..] => { eprintln!("{}: {}", args[2], inside(app, &args[2..])); std::process::exit(127) }
         ["watch", g, pid, what] => if let Ok(pid) = pid.parse() { watch(Path::new(g), pid, what == "tabs") },
+        [from, ..] if from.starts_with("chrome-extension://") => browser(),
         ["--facts"] => println!("{}", facts()),
         ["--set", key, n] if n.parse().is_ok_and(|n| allowed(key, n)) => println!("{{\"wrong\":\"{}\"}}", if set(key, n.parse().unwrap()) { "" } else { "It is saved, and counts from the next start of the app." }),
         _ => { eprintln!("app-limits run APP PROGRAM ... | --facts | --set KEY NUMBER"); std::process::exit(2) }
@@ -174,6 +198,11 @@ mod tests {
         assert_eq!(parse("browser=3000\nx=1\ntab = 500\nbrowser-cpu=nope").into_iter().collect::<Vec<_>>(), [("browser".into(), 3000), ("tab".into(), 500)]);
         assert_eq!(properties("browser", &parse("browser=2048"))[0], "MemoryHigh=2048M");
         assert_eq!(properties("claude", &Limits::new()), ["MemoryHigh=infinity", "CPUQuota="]);
+    }
+    #[test]
+    fn what_the_browser_asks() {
+        assert_eq!(wish(r#"{"set":["tab",512]}"#), Some(("tab".into(), 512)));
+        for bad in [r#"{"facts":true}"#, r#"{"set":["tab",3]}"#, r#"{"set":["steam",4096]}"#, r#"{"set":["tab","x"]}"#] { assert!(wish(bad).is_none(), "{bad}") }
     }
     #[test]
     fn what_a_tab_is() {
