@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.58
+Floppa Browser: "Check for updates" looks first and tells you if you are up to date
 0.6.57
 More space and Fortnite mode are Rust now instead of Python. They work the same
 More space: works with Windows drives that have a space in their name

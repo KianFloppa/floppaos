@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.58 (2026-12-29)
+
+- Floppa Browser 1.0.8: Settings, About, "Check for updates" looks first and says what it found. Only when there is a new version it offers to open Update FloppaOS.
+
 ## 0.6.57 (2026-12-29)
 
 - "More space" (the root helper, the page's helper and the Windows clean-up) and Fortnite mode are Rust instead of Python, with the same steps, checks and texts. A change that was begun with the old version goes on with the new one.
