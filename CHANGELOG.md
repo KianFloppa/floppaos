@@ -12,6 +12,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.48 (2026-12-29)
+
+- App limits finds apps by their running programs instead of three fixed group names, so it shows every open app from the start menu. Claude showed as "Not open" and Floppa Browser with far too little memory when they were in a group with another name.
+- Every app can get a limit for memory and processor. It counts at once and at every later start (systemd reads it, nothing runs for it in the background).
+- The memory of an app includes what is packed smaller. The page is one list, the limits open with "Change".
+
 ## 0.6.47 (2026-12-29)
 
 - Update FloppaOS is written in Rust (before: Python). While it looks for updates it says what it does, how much of the package lists has come and how long it has been waiting for a server. The same while an update loads the lists: until now it said nothing there.

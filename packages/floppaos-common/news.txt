@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.48
+App limits shows every open app now, and each of them can get a limit. Before, it knew only Floppa Browser, Discord and Claude, and often did not see that they were open
+App limits counts all memory of an app, also what is packed smaller
 0.6.47
 Update FloppaOS always shows what it is doing: while it looks for updates, and while it loads the package lists
 Update FloppaOS has a tidier page and lists what gets updated, with old and new version

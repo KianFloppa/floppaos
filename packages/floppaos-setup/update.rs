@@ -14,6 +14,9 @@ use std::{env, fs, thread};
 #[path = "json.rs"]
 mod json;
 use json::{list, quoted};
+#[path = "desktop.rs"]
+mod desktop;
+use desktop::{app_of, base, entry, folders, text};
 
 fn place(name: &str, usual: &str) -> PathBuf { env::var_os(name).map_or_else(|| usual.into(), PathBuf::from) }
 fn home(name: &str, usual: &str) -> PathBuf {
@@ -36,7 +39,6 @@ const PAGE: &str = "/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_floppaos
 
 unsafe extern "C" { safe fn getuid() -> u32; safe fn kill(pid: i32, signal: i32) -> i32; }
 fn me() -> u32 { getuid() }
-fn text(p: &Path) -> Option<String> { fs::read(p).ok().map(|b| String::from_utf8_lossy(&b).into_owned()) }
 fn seconds(t: SystemTime) -> f64 { t.duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64()) }
 fn changed(p: &Path) -> Option<f64> { fs::metadata(p).ok()?.modified().ok().map(seconds) }
 fn version() -> String { text(&place("FLOPPAOS_VERSION_FILE", "/usr/share/floppaos/version")).map_or("unknown".into(), |v| v.trim().into()) }
@@ -141,27 +143,6 @@ fn progress(log: &str, bytes: Option<(u64, u64)>) -> (u32, String) {
 
 // ---------------------------------------------------------------- open apps that are still the old version
 
-fn folders() -> Vec<PathBuf> { env::var("FLOPPAOS_ENTRIES").unwrap_or("/usr/local/share/applications:/usr/share/applications".into()).split(':').map(PathBuf::from).collect() }
-struct Entry { name: String, icon: String, command: String }
-fn base(p: &str) -> &str { p.rsplit('/').next().unwrap_or(p) }
-/// A start menu entry that is shown
-fn entry(id: &str, all: &[PathBuf]) -> Option<Entry> {
-    let t = all.iter().find_map(|f| text(&f.join(format!("{id}.desktop"))))?;
-    let mut d: HashMap<&str, &str> = HashMap::new();
-    d.extend(t.split("\n[").next()?.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')));
-    if d.get("NoDisplay") == Some(&"true") || d.get("Hidden") == Some(&"true") { return None }
-    let command = d.get("Exec").and_then(|e| e.split_whitespace().next()).unwrap_or("").trim_matches('"');
-    Some(Entry { name: d.get("Name").unwrap_or(&id).to_string(), icon: d.get("Icon").unwrap_or(&"").to_string(), command: base(command).into() })
-}
-/// "/a/app-org.kde.konsole@12ab.service/tab" was started from the start menu or taskbar as org.kde.konsole
-fn app_of(group: &str) -> String {
-    let g = group.trim().rsplit('/').find(|g| g.starts_with("app-")).unwrap_or("");   // tabs have groups inside
-    let g = g.strip_prefix("app-").unwrap_or("");
-    let name = if let Some(s) = g.strip_suffix(".service") { s.rsplit_once('@').map(|x| x.0) } else { g.strip_suffix(".scope").and_then(|s| s.rsplit_once('-')).filter(|x| !x.1.is_empty() && x.1.bytes().all(|b| b.is_ascii_digit())).map(|x| x.0) };
-    let mut parts = name.unwrap_or("").split("\\x");
-    let first = parts.next().unwrap_or("").to_string();
-    parts.fold(first, |all, p| match p.get(..2).and_then(|h| u8::from_str_radix(h, 16).ok()) { Some(c) => format!("{all}{}{}", c as char, &p[2..]), None => format!("{all}\\x{p}") })
-}
 struct Old { id: String, name: String, icon: String, pids: Vec<i32> }
 /// Open apps whose program file was replaced by an update: they go on running in the old version until they are opened again
 fn still_old() -> Vec<Old> {
@@ -178,10 +159,7 @@ fn still_old() -> Vec<Old> {
         let mut e = if id.is_empty() { None } else { entry(&id, &entries) };
         // a program that was started by another app is in that app's group
         if e.as_ref().is_none_or(|e| e.command != base(exe) && id != "systemsettings") {
-            let all = by_command.get_or_insert_with(|| {
-                let files = entries.iter().rev().flat_map(|f| fs::read_dir(f).into_iter().flatten().flatten()).filter_map(|f| f.file_name().to_str()?.strip_suffix(".desktop").map(String::from));
-                files.filter_map(|id| Some((entry(&id, &entries)?.command, id))).collect()
-            });
+            let all = by_command.get_or_insert_with(|| desktop::by_command(&entries));
             id = all.get(base(exe)).cloned().unwrap_or_default();
             e = if id.is_empty() { None } else { entry(&id, &entries) };
         }
@@ -448,6 +426,7 @@ mod tests {
     fn whose_window_it_is() {
         assert_eq!(app_of("0::/user.slice/app.slice/app-org.kde.konsole@12ab.service/tab(5).scope\n"), "org.kde.konsole");
         assert_eq!(app_of("0::/a/app-floppa\\x2dfiles-4711.scope"), "floppa-files");
+        assert_eq!(app_of("0::/a/app.slice/dbus-:1.2-org.kde.dolphin@0.service"), "org.kde.dolphin");
         assert_eq!((app_of("0::/a/session.scope"), app_of("0::/a/app-x-y.scope")), (String::new(), String::new()));
     }
 }

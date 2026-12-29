@@ -38,22 +38,47 @@
         }
     }
 
-    Repeater {
-        model: page.apps
-        Box {
-            id: app
-            required property var modelData
-            readonly property bool browser: modelData.id === "browser"
-            Layout.fillHeight: false
-            title: modelData.name
-            Fine {
-                text: !app.modelData.runs ? "Not open right now." : `Uses ${page.size(app.modelData.used)} of memory now.` + (app.browser && page.f.tabs ? ` The biggest of ${page.f.tabs} ${page.f.tabs === 1 ? "tab" : "tabs"} uses ${page.size(page.f.biggest)}.` : "")
+    property string opened: ""      // the app whose limits are shown
+    function said(a) {
+        const l = [a.limit ? size(a.limit) : "", a.id === "browser" && f.tab ? size(f.tab) + " each tab" : "", a.cpu ? a.cpu + " % processor" : ""].filter(s => s)
+        return l.length ? "Limit: " + l.join(", ") : "No limit"
+    }
+    Fine { text: "Every open app, and every app that has a limit. Nothing is closed at a limit: what was not used for the longest time is packed smaller, so an app that really needs more gets slower. A limit counts at once and at every later start." }
+    Box {
+        Layout.fillHeight: false
+        Repeater {
+            // by number: the lines stay the same ones while their memory changes, or a click could land on nothing
+            model: page.apps.length
+            ColumnLayout {
+                id: app
+                required property int index
+                readonly property var a: page.apps[index] || ({})
+                readonly property bool browser: a.id === "browser"
+                readonly property bool shown: !!a.id && page.opened === a.id
+                Layout.fillWidth: true
+                spacing: page.u * 0.6
+                Rectangle { visible: app.index > 0; Layout.fillWidth: true; implicitHeight: 1; color: Qt.alpha(page.ink, 0.08) }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: page.u * 0.8
+                    Loader { sourceComponent: page.picture; Layout.preferredWidth: page.u * 2; Layout.preferredHeight: page.u * 2; onLoaded: item.source = Qt.binding(() => app.a.icon || "") }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Words { Layout.fillWidth: true; elide: Text.ElideRight; text: app.a.name || ""; color: page.ink; font.weight: Font.DemiBold }
+                        Fine {
+                            text: !app.a.runs ? "Not open right now." : `Uses ${page.size(app.a.used)} of memory now` + (app.a.packed > 9 ? `, ${page.size(app.a.packed)} of it packed smaller.` : ".") + (app.browser && page.f.tabs ? ` The biggest of ${page.f.tabs} ${page.f.tabs === 1 ? "tab" : "tabs"} uses ${page.size(page.f.biggest)}.` : "")
+                        }
+                    }
+                    Words { text: page.said(app.a); color: app.a.limit || app.a.cpu || app.browser && page.f.tab ? page.accent : page.dim; font.weight: Font.DemiBold }
+                    Pick { text: app.shown ? "Close" : "Change"; onClicked: page.opened = app.shown ? "" : app.a.id }
+                }
+                Steps { visible: app.shown; name: app.browser ? "Memory, all together" : "Memory"; key: app.a.id || ""; now: app.a.limit || 0; all: (app.browser ? [2048, 3072, 4096, 6144, 8192] : [256, 512, 1024, 2048, 4096, 8192]).filter(n => n >= (app.a.least || 0) && (!page.f.total || n < page.f.total)) }
+                Steps { visible: app.shown && app.browser; name: "Memory, each tab"; key: "tab"; now: page.f.tab || 0; all: [256, 512, 1024, 2048] }
+                Steps { visible: app.shown; name: "Processor"; key: (app.a.id || "") + "-cpu"; now: app.a.cpu || 0; all: [10, 25, 50, 75]; percent: true }
+                Fine { visible: app.shown && app.a.id === "steam"; text: "Games started from Steam count as Steam. A limit here slows them down too."; color: page.wait }
             }
-            Steps { name: app.browser ? "Memory, all together" : "Memory"; key: app.modelData.id; now: app.modelData.limit; all: (app.browser ? [2048, 3072, 4096, 6144, 8192] : [512, 1024, 2048, 4096]).filter(n => !page.f.total || n < page.f.total) }
-            Steps { visible: app.browser; name: "Memory, each tab"; key: "tab"; now: page.f.tab || 0; all: [256, 512, 1024, 2048] }
-            Steps { name: "Processor"; key: app.modelData.id + "-cpu"; now: app.modelData.cpu; all: [10, 25, 50, 75]; percent: true }
         }
     }
-    Fine { text: "Nothing is closed at a limit. What was not used for the longest time is packed smaller, so a tab or app that really needs more gets slower. A limit counts at once. An app that was already open before this update has to be started again once." }
     Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
     Item { Layout.fillHeight: true }
