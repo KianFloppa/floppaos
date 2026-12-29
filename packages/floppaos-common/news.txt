@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.51
+System Settings: the page Graphics card opens faster
 0.6.50
 System Settings no longer shows as "KDE System Settings" with KDE's icon in the taskbar and Alt+Tab
 Less work at every login: one small Rust program instead of about 20 programs

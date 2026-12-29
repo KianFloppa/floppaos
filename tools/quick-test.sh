@@ -28,7 +28,7 @@ check "NVIDIA: the packages exist and fit together, the open drivers stay out" '
 now=own
 check "Fortnite mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fortnite.sh'
 check "what starts by itself: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-restart-into.sh'
-check "programs in Rust: own tests" 'cd /home/b/r/packages/floppaos-setup && for f in living taskbar_look windows-folders mouse app-limits spare-memory numbers apps mail update report taskbar-words login; do sudo -u b rustc --edition 2024 -D warnings --test -o /tmp/own-$f $f.rs && /tmp/own-$f || exit 1; done'
+check "programs in Rust: own tests" 'cd /home/b/r/packages/floppaos-setup && for f in living taskbar_look windows-folders mouse app-limits spare-memory numbers apps mail update report taskbar-words login amd; do sudo -u b rustc --edition 2024 -D warnings --test -o /tmp/own-$f $f.rs && /tmp/own-$f || exit 1; done'
 now=pages
 check "our pages in System Settings" 'cd /home/b/r/packages/floppaos-settings && for p in home power mic gamemode fortnite about tool; do sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 $p/test.py /tmp || exit 1; done'
 check "the sound panel" 'cd /home/b/r/packages/floppaos-sound && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 test.py /tmp' 

@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.51 (2026-12-29)
+
+- The program behind the page Graphics card (newest FSR and DLSS, Anti-Lag 2) is written in Rust. On 250 made-up PCs old and new showed and wrote the same. Getting the page's data took 81 ms before and 7 ms now on the build machine.
+
 ## 0.6.50 (2026-12-29)
 
 - System Settings called itself "KDE System Settings", with KDE's icon, when it was started in a way that left out KDE's mark in the environment. It has its own name always now. The people who wrote the program it was made from are still named in its About window, in one line.

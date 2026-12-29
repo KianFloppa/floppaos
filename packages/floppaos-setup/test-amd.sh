@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test of floppaos-amd with a stand-in Steam folder. "real": also downloads the real GE-Proton. SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
-app="$(cd "$(dirname "$0")" && pwd)/floppaos-amd"; export HOME="$(mktemp -d)"; unset XDG_CONFIG_HOME; S="$HOME/.local/share/Steam"
+cd "$(dirname "$0")"; app="${APP:-}"; [ -n "$app" ] || { app="$(mktemp -d)/amd"; rustc --edition 2024 -o "$app" amd.rs; }; export HOME="$(mktemp -d)"; unset XDG_CONFIG_HOME; S="$HOME/.local/share/Steam"
 mkdir -p "$S/config"
 printf 'GPU0:\n\tdeviceName = AMD Radeon RX 9060 XT (RADV GFX1200)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdriverInfo = Mesa 26.3.3-arch1.1\n\tVK_AMD_anti_lag : extension revision 1\nGPU1:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n' > "$HOME/vk"; export FLOPPAOS_VULKANINFO="$HOME/vk"
 printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"path"\t\t"C:\\\\\\\\x \\"y\\""\n\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n\t\t\t\t\t"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_experimental"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"75"\n\t\t\t\t\t}\n\t\t\t\t\t"2073850"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_11"\n\t\t\t\t\t\t"config"\t\t""\n\t\t\t\t\t\t"priority"\t\t"250"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$S/config/config.vdf"
@@ -10,9 +10,9 @@ if [ "${1:-}" != real ]; then   # a small stand-in for GE-Proton
   mkdir -p "$HOME/w/GE-Proton99-1"; printf '"compatibilitytools"\n{\n  "compat_tools"\n  {\n    "GE-Proton99-1" // name\n    {\n      "install_path" "."\n      "display_name" "GE-Proton99-1"\n      "from_oslist"  "windows"\n      "to_oslist"    "linux"\n    }\n  }\n}\n' > "$HOME/w/GE-Proton99-1/compatibilitytool.vdf"; echo x > "$HOME/w/GE-Proton99-1/proton"
   tar -C "$HOME/w" -czf "$HOME/GE-Proton99-1.tar.gz" GE-Proton99-1; (cd "$HOME"; sha512sum GE-Proton99-1.tar.gz > GE-Proton99-1.sha512sum)
   printf '{"tag_name":"GE-Proton99-1","assets":[{"name":"GE-Proton99-1.tar.gz","browser_download_url":"file://%s/GE-Proton99-1.tar.gz"},{"name":"GE-Proton99-1.sha512sum","browser_download_url":"file://%s/GE-Proton99-1.sha512sum"}]}' "$HOME" "$HOME" > "$HOME/api"
-  sed "s|^API = .*|API = \"file://$HOME/api\"|; s|^SPACE = .*|SPACE = 0|" "$app" > "$HOME/app"; app="$HOME/app"
+  export FLOPPAOS_AMD_API="file://$HOME/api" FLOPPAOS_AMD_SPACE=0
 fi
-run() { python3 "$app" "$@"; }
+run() { "$app" "$@"; }
 run --status; run --on | grep -v Downloading; run --status
 grep -A2 '"0"' "$S/config/config.vdf" | grep -q FloppaOS-GE-Proton && echo "ok all games"
 grep -A2 '"2073850"' "$S/config/config.vdf" | grep -q proton_11 && echo "ok own choice kept"
@@ -24,11 +24,7 @@ if [ "${1:-}" != real ]; then   # a damaged download must leave the old one in p
   test "$(cat "$T/floppaos-version")" = GE-Proton99-1 && echo "ok damaged download refused"
 fi
 run --off; run --status
-python3 - "$app" "$HOME/before" "$S/config/config.vdf" <<'P'
-import sys, importlib.util, importlib.machinery
-l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-s = lambda f: sorted(map(str, a.mapping(a.vdf_read(open(f).read())))); assert s(sys.argv[2]) == s(sys.argv[3]); line = lambda f: next(l.strip() for l in open(f) if "path" in l); assert line(sys.argv[2]) == line(sys.argv[3]); print("ok Steam's file is as before")
-P
+diff <(sort "$HOME/before") <(sort "$S/config/config.vdf") && echo "ok Steam's file is as before"
 test ! -e "$T" && test ! -e "$HOME/.config/environment.d/60-floppaos-fsr.conf" && echo "ok all gone again"
 # the list of games
 G="$S/steamapps"; mk() { mkdir -p "$G/common/$2" ; printf '"AppState"\n{\n"appid" "%s"\n"name" "%s"\n"installdir" "%s"\n}\n' "$1" "$2" "$2" > "$G/appmanifest_$1.acf"; shift 2; for f in "$@"; do touch "$G/common/$n/$f"; done; }
@@ -43,12 +39,7 @@ if [ "${1:-}" != real ]; then
   U="$T/user_settings.py"; E="$HOME/.config/environment.d/60-floppaos-fsr.conf"
   printf 'import sys, os, types\ng_session = types.SimpleNamespace(env=dict(os.environ))\nimport user_settings\nfor k, v in user_settings.user_settings.items():\n    g_session.env.setdefault(k, v)\nprint(g_session.env["PROTON_FSR4_INDICATOR"], g_session.env["PROTON_FSR4_UPGRADE"])\n' > "$T/start"
   is() { local want="$1" t="$2"; shift 2; got=$(cd / && env "$@" python3 "$T/start" waitforexitandrun /x/game.exe); [ "$got" = "$want 1" ] && echo "ok text on screen: $t" || { echo "FAIL $t: $got"; exit 1; }; }
-  arm() { python3 - "$app" "$1" <<'P'
-import sys, importlib.util, importlib.machinery
-l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-a.arm(sys.argv[2] == "1"); assert a.armed() == (sys.argv[2] == "1")
-P
-  }
+  arm() { local w; w=$([ "$1" = 1 ] && echo on || echo off); run --show-fsr $w; run --quick | grep -q "\"armed\": $([ "$1" = 1 ] && echo true || echo false)"; }
   is 0 "off at first" A=1; is 0 "an old variable does not switch it on" PROTON_FSR4_INDICATOR=1 FSR_WATERMARK=1
   arm 1; python3 "$T/start" run /x/iscriptevaluator.exe >/dev/null; python3 "$T/start" waitforexitandrun /x/iscriptevaluator.exe >/dev/null
   is 1 "at the start it was asked for" A=1; is 0 "gone at the next one" A=1; arm 1; arm 0; is 0 "taken back" A=1
@@ -56,33 +47,17 @@ P
   grep -q INDICATOR "$E" && { echo "FAIL still in the session"; exit 1; }
   # the text switched on in Steam's own launch options: only those words go
   L="$S/userdata/77/config"; mkdir -p "$L"; printf '"UserLocalConfigStore"\n{\n\t"apps"\n\t{\n\t\t"2073850"\n\t\t{\n\t\t\t"LaunchOptions"\t\t"PROTON_FSR4_UPGRADE=1 PROTON_FSR4_INDICATOR=1 A=\\"x y\\" %%command%% -dx12"\n\t\t}\n\t\t"5"\n\t\t{\n\t\t\t"LaunchOptions"\t\t"PROTON_FSR4_INDICATOR=0 %%command%%"\n\t\t\t"Name"\t\t"FSR_WATERMARK=1"\n\t\t}\n\t}\n}\n' > "$L/localconfig.vdf"; cp "$L/localconfig.vdf" "$HOME/lc"
-  python3 - "$app" "$L/localconfig.vdf" "$HOME/lc" <<'P'
-import sys, importlib.util, importlib.machinery
-l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-old = open(sys.argv[3]).read(); assert a.label_in_steam()
-a.take_label_out(); assert open(sys.argv[2]).read() == old.replace("PROTON_FSR4_INDICATOR=1 ", "") and not a.label_in_steam(); print("ok the text is out of Steam's launch options, the rest stays")
-P
+  run --quick | grep -q '"label": true'; run --no-label; sed -i 's/PROTON_FSR4_INDICATOR=1 //' "$HOME/lc"; cmp "$L/localconfig.vdf" "$HOME/lc"; run --quick | grep -q '"label": false'; echo "ok the text is out of Steam's launch options, the rest stays"
   echo old > "$T/floppaos-version"; run --update | tail -1; test -s "$U"; [ ! -e "$T/start" ] && echo "ok a new Proton gets the file too"
   # THE FINALS' own settings
   D="$G/compatdata/2073850/pfx/drive_c/users/steamuser/AppData/Local/Discovery/Saved/Config/WindowsClient"; mkdir -p "$D"; I="$D/GameUserSettings.ini"
   printf '[ScalabilityGroups]\r\nsg.ShadowQuality=0\r\n\r\n[/Script/EmbarkUserSettings.EmbarkGameUserSettings]\r\nbAntiLag2Enabled=True\r\nResolutionScalingMethod=FSR3\r\nFSRMode=Quality\r\nFSRFrameGenerationMode=Off\r\nVersion=7\r\n\r\n[Other]\r\nFSRMode=x\r\n' > "$I"; cp "$I" "$HOME/ini"
   has "Upscaling: FSR, Quality"; has "Frame generation: Off"; has "THE FINALS Anti-Lag 2: on"
-  python3 - "$app" "$I" <<'P'
-import sys, os, subprocess, time, importlib.util, importlib.machinery
-l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-old = open(sys.argv[2], "rb").read()
-a.set_antilag(False); new = open(sys.argv[2], "rb").read(); assert new == old.replace(b"Enabled=True", b"Enabled=False") and a.antilag() is False; print("ok only its own line changes")
-os.chmod(sys.argv[2], 0o444); assert a.finals_locked()
-try: a.set_antilag(True); raise SystemExit("FAIL wrote a locked file")
-except RuntimeError: print("ok a locked file stays")
-os.chmod(sys.argv[2], 0o644)
-game = subprocess.Popen(["bash", "-c", "sleep 5; true", "SteamLaunch", "AppId=2073850"]); time.sleep(.3); assert a.finals_runs()
-a.set_antilag(True); assert a.antilag() is True and open(sys.argv[2], "rb").read() == new; game.wait()
-for _ in range(20):
-    if a.state().get("antilag") is None: break
-    time.sleep(1)
-time.sleep(.3); assert open(sys.argv[2], "rb").read() == old; print("ok during a match: written when the game is closed")
-P
+  run --set-antilag off; sed -i 's/Enabled=True/Enabled=False/' "$HOME/ini"; cmp "$I" "$HOME/ini"; run --quick | grep -q '"antilag": false'; echo "ok only its own line changes"
+  chmod 444 "$I"; run --quick | grep -q '"locked": true'; if run --set-antilag on; then echo "FAIL wrote a locked file"; exit 1; fi; cmp "$I" "$HOME/ini"; echo "ok a locked file stays"; chmod 644 "$I"
+  bash -c 'sleep 5; true' SteamLaunch AppId=2073850 & sleep .3; run --quick | grep -q '"runs": true'
+  run --set-antilag on; run --quick | grep -q '"antilag": true, "pending": true'; cmp "$I" "$HOME/ini"; wait; for _ in $(seq 20); do run --quick | grep -q '"pending": true' || break; sleep 1; done
+  sed -i 's/Enabled=False/Enabled=True/' "$HOME/ini"; sleep .3; cmp "$I" "$HOME/ini"; echo "ok during a match: written when the game is closed"
   cmp "$I" "$HOME/ini"
 fi
 # NVIDIA: what the page says in every state
@@ -91,15 +66,4 @@ printf 'GPU0:\n\tdeviceName = AMD Ryzen 5 (RADV RAPHAEL_MENDOCINO)\n\tdriverInfo
 says() { if CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status > "$HOME/said"; grep -q "$4" "$HOME/said"; then echo "ok $1"; else echo "FAIL $1"; CARD="$2" FLOPPAOS_VULKANINFO="$HOME/$3" run --status; exit 1; fi; }
 says "NVIDIA running" "new 2882" vkn "Driver: NVIDIA 620.85.02"; says "NVIDIA name" "new 2882" vkn "NVIDIA GeForce RTX 4060"
 says "NVIDIA too old" "old 1b80" vk "no longer supports"; says "NVIDIA without a driver" "new 2882" vk "Not installed yet\|not running yet"; says "AMD stays AMD" none vk "RX 9060 XT"
-# DLSS: an RTX card gets the same switch, with NVIDIA's own updater
-CARD="new 2882" FLOPPAOS_VULKANINFO="$HOME/vkn" python3 - "$app" <<'P'
-import sys, importlib.util, importlib.machinery, tempfile, pathlib
-l = importlib.machinery.SourceFileLoader("a", sys.argv[1]); a = importlib.util.module_from_spec(importlib.util.spec_from_loader("a", l)); l.exec_module(a)
-assert a.geforce() and a.facts()[-1][0] == "Newest DLSS"
-was = a.state(); a.remember(dlss=True); s = a.settings(); compile(s, "s", "exec"); a.remember(dlss=was.get("dlss"))
-assert "'PROTON_ENABLE_NGX_UPDATER': '1'" in s and "PROTON_DLSS_INDICATOR'] = '1'" in s and "FSR4" not in s
-d = pathlib.Path(tempfile.mkdtemp()); (d / "x.exe").touch(); (d / "nvngx_dlss.dll").touch(); (d / "amd_fidelityfx_dx12.dll").touch(); assert a.look(d) == ("DLSS", True)
-a.finals = lambda: {"ResolutionScalingMethod": "DLSS", "DLSSMode": "Quality", "NvReflexMode": "Off"}; r = a.finals_rows()
-assert r[0][2] == "DLSS, Quality" and r[1][2:] == ("Off", a.BETTER), r
-print("ok DLSS on RTX cards")
-P
+CARD="new 2882" FLOPPAOS_VULKANINFO="$HOME/vkn" run --facts | grep -q '"nv": true.*"Newest DLSS"' && echo "ok DLSS on RTX cards"

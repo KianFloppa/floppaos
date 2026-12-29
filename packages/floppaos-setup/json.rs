@@ -32,6 +32,13 @@ impl Json {
     pub fn read(t: &str) -> Option<Json> { let (b, mut i) = (t.as_bytes(), 0); let v = value(t, b, &mut i, 0)?; space(b, &mut i); (i == b.len()).then_some(v) }
     pub fn get(&self, k: &str) -> &Json { match self { Json::Map(m) => m.iter().find(|x| x.0 == k).map_or(&Json::Nothing, |x| &x.1), _ => &Json::Nothing } }
     pub fn list(&self) -> &[Json] { if let Json::List(l) = self { l } else { &[] } }
+    pub fn text(&self) -> Option<&str> { if let Json::Text(s) = self { Some(s) } else { None } }
+    pub fn write(&self) -> String {
+        match self {
+            Json::Nothing => "null".into(), Json::Is(b) => b.to_string(), Json::Number(n) => n.to_string(), Json::Text(s) => quoted(s), Json::List(l) => list(l.iter().map(Json::write)),
+            Json::Map(m) => format!("{{{}}}", m.iter().map(|(k, v)| format!("{}: {}", quoted(k), v.write())).collect::<Vec<_>>().join(", ")),
+        }
+    }
     pub fn number(&self) -> Option<f64> { if let Json::Number(n) = self { Some(*n) } else { None } }
 }
 #[allow(dead_code)]
