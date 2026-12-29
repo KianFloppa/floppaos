@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.55 (2026-12-29)
+
+- Emoji picker (new package floppaos-emoji, Rust): Win + . opens our own window in place of KDE's. Search in English and German, skin tones, groups, the ones used last. A click or Enter puts the emoji into the program below; KDE's only copies it. In our test it starts in about 0.03 seconds and takes about 10 MB of memory; KDE's took 0.55 seconds and 229 MB. KDE's stays on the disk because it belongs to a larger package, but it is out of the menu.
+- Floppa Notepad 1.1.3, Floppa Files 0.1.10, Floppa Task Manager 0.1.4 and Floppa Shot 1.2.5 draw their windows with the processor, and only the parts that changed. The graphics driver is no longer loaded for them. In our test: Notepad 119 to 21 MB, Files 130 to 31 MB, Task Manager 121 to 22 MB, Shot 137 to 44 MB (while taking a picture 230 to 118 MB). They look the same.
+- Floppa Notepad: "Emoji" in the right-click menu.
+- Floppa Notepad, Files, Media and Shot ask once whether they may update themselves; on FloppaOS the system does that, so nothing asks there.
+
 ## 0.6.54 (2026-12-29)
 
 - Living desktop, graphics card list: each app's percent counts 3D and compute only, like the percent of the whole card. Before, an app that read or wrote a video could show more than 100 % (AMD and Intel). On NVIDIA cards an app that draws only now and then no longer shows too much.

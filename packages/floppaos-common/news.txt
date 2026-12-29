@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.55
+New emoji picker for Win + . in place of KDE's: search in English and German, and a click puts the emoji right into your text. It opens at once
+Floppa Notepad: right-click in the text has "Emoji" now
+Floppa Files, Floppa Task Manager, Floppa Notepad and Floppa Shot look the same but need far less memory, and none of the graphics card's
 0.6.54
 Living desktop: the graphics card list no longer shows more than 100 % for an app that reads or writes a video
 App limits: System Settings no longer shows up there as "Report a problem"
