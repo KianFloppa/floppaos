@@ -16,7 +16,7 @@ whole() {
   desktop whole 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/arrived.txt; sleep 30" >/dev/null 2>&1 & sleep 6
 /tmp/press 2>/dev/null; sleep 2; echo "PRESSING"; /tmp/press 106 28 2>/dev/null; sleep 2; /tmp/press 28 2>/dev/null; sleep 2' > /tmp/whole.log 2>&1
   unset WAYLAND_DEBUG
-  grep -aE "^(ok|FAIL)" /tmp/whole.log; grep -aE "PRESSING|wl_keyboard.*(enter|leave|key)\(|xdg_toplevel.*set_title|activate" /tmp/out/whole.txt | cut -c1-170 | tail -40
+  grep -aE "^(ok|FAIL)" /tmp/whole.log; grep -aE 'PRESSING|^\[' /tmp/out/whole.txt | grep -vE 'wl_registry|wl_shm|damage_buffer|delete_id|wl_output' | sed -n '/set_title("Emoji/,$p' | cut -c1-150 | head -130
   is arrived.txt "😃" "Win + ., arrow, Enter: in the terminal"
 }
 [ "${1:-}" != whole ] || { export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1; sudo sh /tmp/left-out; kbuildsycoca6 >/dev/null 2>&1; desktop first 20 "sleep 3; bash /tmp/once.sh"; whole; exit $bad; }
