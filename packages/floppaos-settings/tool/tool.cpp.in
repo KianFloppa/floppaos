@@ -64,7 +64,7 @@ public:
     QStringList task() const { return m_task; }
     // clang-format on
 
-    // Asks the program; its answer (JSON) goes into "facts"
+    // Asks the program; its answer (JSON) goes into "facts". It may answer in parts, each a line of its own: they count at once
     Q_INVOKABLE void look(const QString &what)
     {
         if (m_asked.contains(what)) {
@@ -73,15 +73,35 @@ public:
         m_asked << what;
         ++m_looks;
         auto p = new QProcess(this);
-        const auto end = [this, p, what] {
+        const auto add = [this](const QByteArray &json) {
+            const QVariantMap now = QJsonDocument::fromJson(json).object().toVariantMap();
+            for (auto i = now.cbegin(); i != now.cend(); ++i) {
+                m_facts[i.key()] = i.value();
+            }
+            return !now.isEmpty();
+        };
+        connect(p, &QProcess::readyReadStandardOutput, this, [this, p, add] {
+            QByteArray rest = p->property("rest").toByteArray();
+            bool news = false;
+            while (p->canReadLine()) {
+                const QByteArray line = p->readLine();
+                if (rest.isEmpty() && add(line)) {
+                    news = true;
+                } else {
+                    rest += line;
+                }
+            }
+            p->setProperty("rest", rest);
+            if (news) {
+                Q_EMIT changed();
+            }
+        });
+        const auto end = [this, p, what, add] {
             if (!m_asked.removeOne(what)) {
                 return;
             }
             --m_looks;
-            const QVariantMap now = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
-            for (auto i = now.cbegin(); i != now.cend(); ++i) {
-                m_facts[i.key()] = i.value();
-            }
+            add(p->property("rest").toByteArray() + p->readAllStandardOutput());
             p->deleteLater();
             Q_EMIT changed();
         };

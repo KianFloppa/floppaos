@@ -21,7 +21,7 @@ if findmnt -n /usr/lib 2>/dev/null | grep -q floppaos-fortnite; then
   exit 1
 fi
 conf=${FLOPPAOS_PACMAN_CONF:-/etc/pacman.conf} mirrors=${FLOPPAOS_MIRRORS:-/etc/pacman.d/mirrorlist} cache=${FLOPPAOS_CACHE:-/var/cache/pacman/pkg}
-got=/run/floppaos-update.bytes work=$(mktemp -d)
+got=/run/floppaos-update.bytes work=$(mktemp -d /run/floppaos-update.XXXXXX)
 trap 'c=$?; rm -rf "$work" "$got"; echo $c >/run/floppaos-update.result; exit $c' EXIT
 
 # Once: Arch's own fast servers first (a worldwide network, so there is one near every PC); the others stay behind them.
@@ -36,7 +36,8 @@ fi
 #    200 KB in 40 seconds, and it starts again with the servers in another order. Nothing is installed in this step.
 cp "$mirrors" "$work/list"
 sed "s|^Include *= */etc/pacman.d/mirrorlist|Include = $work/list|" "$conf" >"$work/pacman.conf"
-arrived() { find "$@" -newer "$work/start" -type f ! -name '*.sig' -printf '%s\n' 2>/dev/null | awk '{n += $1} END {printf "%d", n}'; }
+# (-cnewer: pacman gives finished files the date of the server)
+arrived() { find "$@" -cnewer "$work/start" -type f ! -name '*.sig' -printf '%s\n' 2>/dev/null | awk '{n += $1} END {printf "%d", n}'; }
 # A pacman that was stopped leaves its lock behind. A running one keeps the file open, so a lock nobody has open is a leftover.
 free_lock() {
   [ -e /var/lib/pacman/db.lck ] || return 0
@@ -50,8 +51,8 @@ while :; do
   pid=$! last=0 quiet=0 stuck=
   while kill -0 $pid 2>/dev/null; do
     sleep 2
-    arrived "$cache" >"$got"
     now=$(arrived "$cache" /var/lib/pacman/sync)   # the package lists count as progress too
+    echo "$(arrived "$cache") $now" >"$work/got" && mv "$work/got" "$got"
     if [ $((now - last)) -gt 200000 ]; then last=$now quiet=0; else quiet=$((quiet + 2)); fi
     ! tail -n 2 /run/floppaos-update.log | grep -q '^checking' || quiet=0   # everything is here, it is being checked
     if [ $quiet -ge ${FLOPPAOS_STALL:-40} ] && [ $try -lt 4 ] && kill -0 $pid 2>/dev/null; then stuck=1; kill -TERM $pid; break; fi

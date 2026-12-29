@@ -1,6 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
 0.6.47
+Update FloppaOS always shows what it is doing: while it looks for updates, and while it loads the package lists
+Update FloppaOS has a tidier page and lists what gets updated, with old and new version
 System Settings: the pages Apps and FloppaOS in numbers get their data about six times faster
 0.6.46
 Game Mode leaves some graphics memory for the desktop. With a full card the screen could freeze during a game

@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.72
+pkgver=3.73
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -26,7 +26,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in numbers apps mail update; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -34,7 +34,7 @@ build() {
 package() {
   local root="${startdir}/../.."
   # "Update FloppaOS": there is no update app otherwise, and searching for "update" found nothing.
-  install -Dm755 "${startdir}/floppaos-update" "${pkgdir}/usr/bin/floppaos-update"
+  install -Dm755 "${srcdir}/update" "${pkgdir}/usr/bin/floppaos-update"
   install -Dm644 "${startdir}/floppaos-update.desktop" "${pkgdir}/usr/share/applications/floppaos-update.desktop"
   install -Dm755 "${startdir}/update-system" "${pkgdir}/usr/lib/floppaos/update-system"
   # AMD graphics: card, driver, Anti-Lag 2, newest FSR (GE-Proton). The timer is off until someone switches that on.

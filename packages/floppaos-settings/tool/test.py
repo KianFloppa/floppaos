@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QApplication
 HERE = Path(__file__).parent
 NOW = int(time.time())
 UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW - 30, updated=NOW - 86400 * 3, found="none", names="", output="")
-SOME = dict(UP, found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
+SOME = dict(UP, list=[{"name": "FloppaOS system", "from": "0.6.15", "to": "0.6.16"}, {"name": "Floppa Files", "from": "1.4", "to": "1.5"}, {"name": "12 other system parts", "from": "", "to": ""}], found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
 APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="") for n in ("Discord", "Floppa Browser", "Floppa Files", "Floppad", "Steam", "FINALS-DATA", "Calculator")],
             missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], sets=[dict(name="Gaming", pkgs=["epic games"]), dict(name="Streaming", pkgs=["epic games", "floppa studio"])], updates=dict(steam="1.2-3"), looked="some")
 LIVE = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, tuning=dict(mode="power", ready=True, step=3, levels=[[30, 0, 0]] * 3), card=dict(cap=182, most=200, normal=160, mv=0, mhz=0, busy=70, clock=2791, watts=124, heat=60, spot=84, rpm=1500))
@@ -66,7 +66,7 @@ CASES = [("limits", "some", LIMITS, {}, 2200, ["Floppa Browser", "Not open right
          ("update", "running", dict(UP, running=True), {}, 1500, [], [("Check for updates", "work --install --follow")]),
          ("update", "old", dict(UP, old=[dict(id="floppa-files", name="Floppa Files", icon=""), dict(id="floppa-notepad", name="Floppad", icon=""), dict(id="systemsettings", name="System Settings", icon="")]), {}, 2200,
           ["Up to date, but some open apps are not", "Floppad"], [("Restart app", "work --reopen floppa-files"), ("Restart all", "work --reopen floppa-files floppa-notepad")]),
-         ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", {}, dict(looking=True), 1500, ["Looking for updates"], []),
+         ("update", "never", dict(UP, looked=0, found="failed"), {}, 1500, ["never", "Could not look for updates"], []), ("update", "nothing", dict(step="Loading the package lists: 3.4 MB"), dict(looking=True), 1500, ["Looking for updates", "Loading the package lists: 3.4 MB"], []),
          ("apps", "all", APPS, {}, 2200, ["Installed", "Get apps", "Update: 1.2-3"], [("Uninstall", ""), ("Uninstall now", "work --remove discord"), ("Select", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "sets", APPS, {}, 2200, ["Select a set:"], [("Streaming", ""), ("Install 2 apps, and waiting updates with it", "work --add epic games floppa studio"), ("Streaming", ""), ("Gaming", ""), ("Install 1 app, and waiting updates with it", "work --add epic games")]),
          ("apps", "going", APPS, dict(working=True, task=["--add", "steam"]), 800, ["Working"], []), ("apps", "nothing", {}, {}, 1500, ["Looking for updates"], []),

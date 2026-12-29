@@ -14,6 +14,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.6.47 (2026-12-29)
 
+- Update FloppaOS is written in Rust (before: Python). While it looks for updates it says what it does, how much of the package lists has come and how long it has been waiting for a server. The same while an update loads the lists: until now it said nothing there.
+- The size of a finished download counts too. Before, finished files could drop out of the count, because pacman gives them the date of the server.
+- "Last update" and "Last check" are right again after every look, without opening the page anew.
+- The page: version, last check and last update are in the first box, a new box lists what gets updated with old and new version, and no box is stretched over an empty page.
 - The programs behind the pages Apps and FloppaOS in numbers, and the one that opens email links, are written in Rust (before: Python). Measured on the build machine: Numbers 42 to 7 ms, Apps 64 to 9 ms. Old and new gave the same answers on 40 made-up systems, 25 sets of apps and 900 email links.
 
 ## 0.6.46 (2026-12-29)
