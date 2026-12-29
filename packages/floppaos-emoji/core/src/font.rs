@@ -45,7 +45,7 @@ mod tests {
         // the newest ones may be newer than the font
         assert!(gone.len() < 40, "{} without: {gone:?}", gone.len());
         for e in ["😀", "❤️", "👋🏿", "👨‍👩‍👧", "🇩🇪", "🏴‍☠️"] {
-            assert!(f.picture(e).is_some_and(|p| p.size[0] > 40), "{e}");
+            assert!(f.picture(e).is_some_and(|p| p.width() > 40), "{e}");
         }
         assert!(!f.has("😀😀") && !f.has("a"));
     }
