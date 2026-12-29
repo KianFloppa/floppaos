@@ -443,14 +443,12 @@ name = "emoji"
 version = "1.0.0"
 dependencies = [
  "egui",
- "egui-winit",
+ "floppa-window",
  "harfrust",
  "image",
  "memmap2",
- "rustix 1.1.7",
  "wayland-client",
  "wayland-protocols-plasma",
- "winit",
  "wl-clipboard-rs",
 ]
 
@@ -564,6 +562,18 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "sirocco",
  "zlib-rs",
+]
+
+[[package]]
+name = "floppa-window"
+version = "1.0.0"
+dependencies = [
+ "egui",
+ "egui-winit",
+ "memmap2",
+ "rustix 1.1.7",
+ "wayland-client",
+ "winit",
 ]
 
 [[package]]

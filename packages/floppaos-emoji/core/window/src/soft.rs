@@ -475,6 +475,9 @@ impl Screen {
             return Ok(self.queue.flush()?);
         }
         // the desktop may still read the last one
+        if self.sheets.len() > 2 && !self.sheets.iter().any(|s| s.free.load(Ordering::Acquire)) {
+            self.queue.roundtrip(&mut Nothing)?;
+        }
         let n = match self.sheets.iter().position(|s| s.free.load(Ordering::Acquire)) {
             Some(n) => n,
             None => {
