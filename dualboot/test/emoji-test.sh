@@ -21,6 +21,15 @@ whole() {
   grep -aviE '^\[|dbus-daemon|portal' /tmp/out/whole.txt | tail -20
   is arrived.txt "😃" "Win + ., arrow, Enter: in the terminal"
 }
+# does the desktop ask for the next picture? other programs next to ours
+frames() {
+  for how in "O2 1" "Q 1" "O2 0"; do set -- $how; export KWIN_COMPOSE=$1 LIBGL_ALWAYS_SOFTWARE=$2
+  for w in "weston-simple-shm" "weston-simple-egl" "$e" "/tmp/notepad" "env FLOPPA_GRAPHICS_CARD=1 /tmp/notepad"; do n=$(basename "${w##* }")-$1-$2-${#w}
+    desktop "$n" 20 "sleep 1; WAYLAND_DEBUG=1 $w >/dev/null 2>/tmp/out/$n.say & sleep 5; kill \$!; sleep .5" > /tmp/o.log 2>&1
+    echo "$w, KWIN_COMPOSE=$1, software=$2: asked $(grep -ac 'wl_surface.*frame(new id' /tmp/out/$n.say), pictures $(grep -ac 'attach(wl_buffer' /tmp/out/$n.say), answers $(grep -aE 'wl_callback.*done' /tmp/out/$n.say | wc -l)"
+  done; grep -avE 'dbus-daemon|portal|^$' "/tmp/out/$n.txt" | head -12; done
+}
+[ "${1:-}" != frames ] || { frames; exit 0; }
 [ "${1:-}" != whole ] || { export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1; sudo sh /tmp/left-out; kbuildsycoca6 >/dev/null 2>&1; desktop first 20 "sleep 3; bash /tmp/once.sh"; whole; exit $bad; }
 kbuildsycoca6 >/dev/null 2>&1
 desktop terminal 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/konsole.txt; sleep 30" >/dev/null 2>&1 & sleep 6

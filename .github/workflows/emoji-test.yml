@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 20
     container: {image: 'archlinux:base-devel', options: --privileged}
     steps:
-      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin konsole kde-cli-tools sudo glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
+      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin konsole kde-cli-tools sudo glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa weston wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
       - uses: actions/checkout@v6
       - run: |
           useradd -m t; cp -r packages/floppaos-emoji /tmp/e; chown -R t /tmp/e; cd /tmp/e
@@ -19,4 +19,5 @@ jobs:
       - run: |
           sed -n '/^emoji_done=/,/^fi/p' packages/floppaos-setup/first-login > /tmp/once.sh; cp packages/floppaos-look/left-out /tmp/left-out; chmod a+r /tmp/once.sh /tmp/left-out; chmod a+rx /tmp/press
           echo 't ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/t; echo "/tmp/core.%p.%e" > /proc/sys/kernel/core_pattern; ulimit -c unlimited
+          curl -sfLo /tmp/notepad https://raw.githubusercontent.com/KianFloppa/floppa-notepad/main/site/floppa-notepad-linux-x86_64; chmod a+rx /tmp/notepad
           runuser -u t -- bash dualboot/test/emoji-test.sh ${{ inputs.only }}
