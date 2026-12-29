@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.71
+pkgver=3.72
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -26,6 +26,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
+  local f; for f in numbers apps mail; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -50,6 +51,7 @@ package() {
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-usage.{socket,service}
   install -d "${pkgdir}/usr/lib/systemd/system/sockets.target.wants"
   ln -s ../floppaos-usage.socket "${pkgdir}/usr/lib/systemd/system/sockets.target.wants/floppaos-usage.socket"
+  install -Dm755 "${srcdir}/numbers" "${pkgdir}/usr/bin/floppaos-numbers"
   # voice apps don't turn the microphone down for everybody
   install -Dm644 -t "${pkgdir}/usr/share/pipewire/pipewire-pulse.conf.d" "${startdir}/60-floppaos-microphone.conf"
   # Game Mode: a small service that makes the PC faster while a Steam game runs (gamemode.rs), and its switch
@@ -65,7 +67,7 @@ package() {
   # "Living desktop": switches that wallpaper type on and opens its styles. "FloppaOS in numbers": who uses the disk
   local app
   for app in floppaos-gamemode floppaos-living floppaos-numbers; do
-    install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
+    [ "${app}" = floppaos-numbers ] || install -Dm755 "${startdir}/${app}" "${pkgdir}/usr/bin/${app}"
     install -Dm644 "${startdir}/${app}.desktop" "${pkgdir}/usr/share/applications/${app}.desktop"
     # Game Mode, Living desktop, Update, Apps, Graphics card and Numbers are pages of the settings itself (floppaos-settings)
     install -Dm644 "${startdir}/${app}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${app}.svg"
@@ -89,7 +91,7 @@ package() {
   install -Dm755 "${startdir}/fortnite" "${pkgdir}/usr/lib/floppaos/fortnite"
   install -Dm644 "${startdir}/org.floppaos.fortnite.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.fortnite.policy"
   # "Email": the mail site in the browser, for email links and KDE's Default Applications page
-  install -Dm755 "${startdir}/floppaos-mail" "${pkgdir}/usr/bin/floppaos-mail"
+  install -Dm755 "${srcdir}/mail" "${pkgdir}/usr/bin/floppaos-mail"
   install -Dm644 "${startdir}/floppaos-mail.desktop" "${pkgdir}/usr/share/applications/floppaos-mail.desktop"
   # System Settings, bigger on large screens: found before /usr/bin/systemsettings
   install -Dm755 "${startdir}/systemsettings" "${pkgdir}/usr/local/bin/systemsettings"
@@ -120,7 +122,7 @@ CFG
   install -Dm755 "${startdir}/floppaos-user-defaults" "${pkgdir}/usr/bin/floppaos-user-defaults"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
   # "Uninstall apps", and the apps FloppaOS comes with
-  install -Dm755 "${startdir}/floppaos-apps" "${pkgdir}/usr/bin/floppaos-apps"
+  install -Dm755 "${srcdir}/apps" "${pkgdir}/usr/bin/floppaos-apps"
   install -Dm644 "${startdir}/floppaos-apps.desktop" "${pkgdir}/usr/share/applications/floppaos-apps.desktop"
   install -Dm755 "${startdir}/remove-app" "${pkgdir}/usr/lib/floppaos/remove-app"
   install -Dm755 "${startdir}/install-app" "${pkgdir}/usr/lib/floppaos/install-app"

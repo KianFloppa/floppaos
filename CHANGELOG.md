@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.47 (2026-12-29)
+
+- The programs behind the pages Apps and FloppaOS in numbers, and the one that opens email links, are written in Rust (before: Python). Measured on the build machine: Numbers 42 to 7 ms, Apps 64 to 9 ms. Old and new gave the same answers on 40 made-up systems, 25 sets of apps and 900 email links.
+
 ## 0.6.46 (2026-12-29)
 
 - Game Mode: up to now all of the graphics card's memory was protected for the game. An eighth (512 MB to 1.5 GB) is not any more, so the desktop gets memory for its own picture when the card is full. The game can still use it. Reason: on a real PC KWin got no memory for a picture while a screenshot was taken during THE FINALS, and the screens were gone seconds later. That the full card was the cause is likely, not proven.
