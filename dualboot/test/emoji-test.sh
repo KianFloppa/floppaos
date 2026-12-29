@@ -25,7 +25,7 @@ whole() {
 browser() {
   echo '<!doctype html><title>empty</title><textarea id=t autofocus style=position:fixed;inset:0;width:100%;height:100%></textarea><script>t.oninput=()=>document.title="has "+encodeURIComponent(t.value)</script>' > /tmp/out/page.html
   export WAYLAND_DEBUG=client
-  desktop browser 80 'floppa-browser --no-sandbox --no-first-run --password-store=basic file:///tmp/out/page.html & sleep 14
+  desktop browser 80 '/tmp/press stay 2>/dev/null & floppa-browser --no-sandbox --no-first-run --password-store=basic file:///tmp/out/page.html & sleep 14
 /tmp/press 30 2>/dev/null; sleep 1; { printf "\\x10\\0\\0\\0{\"open\":\"emoji\"}"; sleep 2; } | /usr/lib/floppaos/app-limits chrome-extension://x/ | head -c 60; echo; echo "PICKER $(pgrep -ax emoji)"; /tmp/press 28 2>/dev/null; sleep 3; echo "PICKER AFTER $(pgrep -ax emoji)"' > /tmp/browser.log 2>&1
   unset WAYLAND_DEBUG
   grep -aE "^(ok|FAIL)" /tmp/browser.log; grep -aE "PICKER|MENU|set_title|"emoji":|keyboard.*(key|enter|leave)\(" /tmp/out/browser.txt | cut -c1-200; grep -aviE '^ *\[ *[0-9.]+\]|dbus-daemon|portal|\{.*queue' /tmp/out/browser.txt | tail -20 | cut -c1-200
