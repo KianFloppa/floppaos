@@ -1,0 +1,24 @@
+# FloppaOS: the emoji picker (Win + .). A small window in Rust: search, the ones used last, and a click puts the emoji into the text.
+# KDE's own one only copies; floppaos-look takes it out of the menu (left-out).
+pkgname=floppaos-emoji
+pkgver=1.0
+pkgrel=1
+pkgdesc="FloppaOS emoji picker"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later' 'MIT')  # the names: emojibase, MIT
+depends=('noto-fonts-emoji' 'wayland' 'libxkbcommon' 'libglvnd')
+makedepends=('rust')
+options=(!debug)
+
+build() {
+  cp -r "${startdir}/core" "${srcdir}/"
+  cd core && cargo build --release --locked
+}
+
+package() {
+  install -Dm755 core/target/release/emoji "${pkgdir}/usr/lib/floppaos/emoji"
+  install -Dm644 "${startdir}/floppaos-emoji.desktop" "${pkgdir}/usr/share/applications/floppaos-emoji.desktop"
+  install -Dm644 "${startdir}/floppaos-emoji.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/floppaos-emoji.svg"
+  install -Dm644 "${startdir}/LICENSE.emojibase" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.emojibase"
+}

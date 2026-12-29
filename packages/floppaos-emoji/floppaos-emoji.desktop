@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Emoji
+Comment=Find an emoji and put it into the text
+Exec=/usr/lib/floppaos/emoji
+Icon=floppaos-emoji
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=emoji;smiley;symbol;emoticon;flag;Flagge;Zeichen;
+# KWin lets it press "paste" after the click, and hands it the clipboard
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input,ext_data_control_manager_v1,zwlr_data_control_manager_v1
+X-KDE-Shortcuts=Meta+.
