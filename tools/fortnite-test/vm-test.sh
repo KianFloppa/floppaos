@@ -14,7 +14,7 @@ loop="$(losetup -Pf --show disk.raw)"; mkfs.fat -F32 "${loop}p1" >/dev/null; mkf
 mkdir -p r; mount "${loop}p2" r; mkdir -p r/boot/efi; mount "${loop}p1" r/boot/efi
 cat > setup.sh <<'S'
 set -euo pipefail
-pack=$(cat /w/pack); more=; [ $pack = floppaos-fortnite ] || more=nvidia-utils
+pack=$(cat /w/pack); more=; [ $pack = floppaos-fortnite ] || more="nvidia-utils python"
 pacman -Syu --noconfirm --needed arch-install-scripts base-devel git rust python >/dev/null
 pacstrap -c /r base linux mkinitcpio grub efibootmgr openssh amd-ucode mokutil $more > /w/pacstrap.log 2>&1 || { tail -30 /w/pacstrap.log; exit 1; }
 u() { blkid -p -o value -s UUID "$(findmnt -no SOURCE "$1")"; }
