@@ -276,7 +276,7 @@ fn main() {
     let result = Rc::new(RefCell::new(String::new()));
     let window = egui::ViewportBuilder::default().with_app_id("floppaos-emoji").with_title("Emoji").with_inner_size(SIZE).with_resizable(false).with_decorations(false).with_transparent(true).with_always_on_top();
     let r = result.clone();
-    if let Err(e) = soft::run(window, |ctx| App::new(ctx, r)) {
+    if let Err(e) = soft::run(window, |ctx, _| Ok(App::new(ctx, r))) {
         eprintln!("the window could not be opened: {e}");
     }
     let text = result.take();

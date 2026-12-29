@@ -7,7 +7,7 @@ pub struct Emoji {
     /// light to dark, or empty
     pub tones: Vec<&'static str>,
     pub name: &'static str,
-    /// English and German
+    /// English and German, the German name with a = in front
     words: &'static str,
 }
 
@@ -40,14 +40,17 @@ pub fn find(all: &[Emoji], text: &str) -> Vec<usize> {
     }
     let rank = |e: &Emoji| -> Option<u32> {
         let name = e.name.to_lowercase();
+        let german = e.words.split(", ").find_map(|w| w.strip_prefix('=')).unwrap_or("");
         parts.iter().map(|p| {
             let starts = |t: &str| t.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(p));
-            if name == *p { Some(0) }
-            else if e.words.split(", ").any(|w| w == *p) || name.split_whitespace().any(|w| w == *p) { Some(1) }
-            else if name.starts_with(p) { Some(2) }
-            else if starts(&name) { Some(3) }
-            else if starts(e.words) { Some(4) }
-            else if p.len() > 2 && (name.contains(p) || e.words.contains(p)) { Some(6) }
+            let names = |f: &dyn Fn(&str) -> bool| f(&name) || f(german);
+            if names(&|n| n == *p) { Some(0) }
+            else if names(&|n| n.split_whitespace().any(|w| w == *p)) { Some(1) }
+            else if names(&|n| n.starts_with(p)) { Some(2) }
+            else if e.words.split(", ").any(|w| w == *p) { Some(3) }
+            else if names(&starts) { Some(4) }
+            else if starts(e.words) { Some(5) }
+            else if p.len() > 2 && (name.contains(p) || e.words.contains(p)) { Some(7) }
             else { None }
         }).sum::<Option<u32>>()
     };
@@ -115,6 +118,7 @@ mod tests {
         let first = |t: &str| find(&a, t).first().map(|i| a[*i].plain).unwrap_or("");
         let has = |t: &str, e: &str| find(&a, t).iter().take(12).any(|i| a[*i].plain == e);
         assert_eq!((first("pizza"), first("skull"), first("fire")), ("🍕", "💀", "🔥"));
+        assert_eq!((first("hund"), first("feuer"), first("katze"), first("sonne")), ("🐕", "🔥", "🐈", "☀️"));
         assert!(has("lachen", "😂") && has("herz", "❤️") && has("katze", "🐱") && has("germany", "🇩🇪") && has("deutschland", "🇩🇪"));
         assert!(has(":thumbs_up:", "👍️") || has(":thumbs_up:", "👍"));
         assert!(find(&a, "  ").is_empty() && find(&a, "xqzw").is_empty());
