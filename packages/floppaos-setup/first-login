@@ -91,6 +91,17 @@ if [ ! -e "$bar_done" ] && [ -f /usr/share/applications/floppaos-taskbar.desktop
   mkdir -p "$(dirname "$bar_done")" && : > "$bar_done"
 fi
 
+# Win + . opens FloppaOS's emoji picker instead of KDE's, once: now, and in the file for later.
+emoji_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/emoji-1"
+if [ ! -e "$emoji_done" ] && [ -f /usr/share/applications/floppaos-emoji.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  keys() { gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.setForeignShortcutKeys "['$1', '_launch', '$2', '$2']" "[([$3,0,0,0],)]" >/dev/null 2>&1; }
+  keys org.kde.plasma.emojier.desktop 'Emoji Selector' 0
+  keys floppaos-emoji.desktop Emoji 268435502   # Win and .
+  kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.plasma.emojier.desktop --key _launch none
+  kwriteconfig6 --file kglobalshortcutsrc --group services --group floppaos-emoji.desktop --key _launch "Meta+."
+  mkdir -p "$(dirname "$emoji_done")" && : > "$emoji_done"
+fi
+
 # Floppa Files takes Dolphin's place in the taskbar and on Win+E, once.
 files_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/files-1"
 if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then

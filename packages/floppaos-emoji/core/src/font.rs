@@ -1,36 +1,67 @@
-//! The pictures of the emoji, out of the system's own emoji font.
-use rustybuzz::{Face, UnicodeBuffer};
+//! The pictures of the emoji, out of the system's own emoji font. The file is only looked into, not loaded: it has 10 MB.
+use harfrust::{Buffer, Direction, Font as Face, GlyphId, ShapeOptions, ShapePlan, ShaperFont, font::{Blob, glyph::bitmap::Pixels}};
+use std::sync::Arc;
 
-pub struct Font(Face<'static>);
+/// The letters: the same file as the rest of the desktop, so it is in memory already
+pub fn letters(ctx: &egui::Context) {
+    const PLACES: [&str; 4] = ["/usr/share/fonts/noto/NotoSans-Regular.ttf", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", "/usr/share/fonts/google-noto/NotoSans-Regular.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf"];
+    let Some(map) = PLACES.iter().find_map(|p| unsafe { memmap2::Mmap::map(&std::fs::File::open(p).ok()?) }.ok()) else { return };
+    let mut f = egui::FontDefinitions::empty();
+    // needed as long as the program runs
+    f.font_data.insert("letters".into(), Arc::new(egui::FontData::from_static(Box::leak(Box::new(map)))));
+    for kind in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        f.families.insert(kind, vec!["letters".into()]);
+    }
+    ctx.set_fonts(f);
+}
+
+pub struct Font {
+    face: Face,
+    plan: ShapePlan,
+}
 
 impl Font {
     pub fn load() -> Option<Self> {
         const PLACES: [&str; 4] = ["/usr/share/fonts/noto/NotoColorEmoji.ttf", "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf", "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf"];
-        let data = PLACES.iter().find_map(|p| std::fs::read(p).ok())?;
-        // it lives as long as the program
-        Some(Font(Face::from_slice(Vec::leak(data), 0)?))
+        let file = PLACES.iter().find_map(|p| std::fs::File::open(p).ok())?;
+        // an update puts a new file in its place and leaves this one as it is
+        let data: Arc<dyn AsRef<[u8]> + Send + Sync> = Arc::new(unsafe { memmap2::Mmap::map(&file) }.ok()?);
+        let face = Face::new(Blob::from(data), 0)?;
+        let plan = ShapePlan::new(&face, Direction::LeftToRight, None, None, &[]);
+        Some(Font { face, plan })
     }
 
     /// The glyph for a whole emoji, None when this font has none (then it would be several pictures side by side)
-    fn glyph(&self, e: &str) -> Option<rustybuzz::ttf_parser::GlyphId> {
-        let mut b = UnicodeBuffer::new();
+    fn glyph(&self, shaper: &ShaperFont, b: &mut Buffer, e: &str) -> Option<GlyphId> {
+        b.clear();
         b.push_str(e);
-        let out = rustybuzz::shape(&self.0, &[], b);
-        let mut ids = out.glyph_infos().iter().zip(out.glyph_positions()).filter(|(i, p)| i.glyph_id != 0 && p.x_advance != 0).map(|(i, _)| i.glyph_id);
+        b.set_direction(Direction::LeftToRight);
+        harfrust::shape(shaper, b, ShapeOptions::new().plan(Some(&self.plan))).ok()?;
+        let mut ids = b.glyph_infos().iter().zip(b.glyph_positions()).filter(|(i, p)| i.glyph_id != 0 && p.x_advance != 0).map(|(i, _)| i.glyph_id);
         let id = ids.next()?;
-        ids.next().is_none().then_some(rustybuzz::ttf_parser::GlyphId(id as u16))
+        ids.next().is_none().then_some(GlyphId::new(id))
     }
 
-    pub fn has(&self, e: &str) -> bool {
-        self.glyph(e).is_some()
+    /// Keeps the ones that this font has a picture for
+    pub fn keep(&self, all: &mut Vec<crate::list::Emoji>) {
+        let (shaper, mut b) = (ShaperFont::new(&self.face), Buffer::new());
+        all.retain(|e| self.glyph(&shaper, &mut b, e.plain).is_some());
     }
 
-    pub fn picture(&self, e: &str) -> Option<egui::ColorImage> {
-        let i = self.0.glyph_raster_image(self.glyph(e)?, u16::MAX)?;
-        let i = image::load_from_memory(i.data).ok()?.to_rgba8();
-        // drawn at about 30 points: half the size is enough also for big screens, and a quarter of the memory
-        let i = image::imageops::resize(&i, i.width() / 2, i.height() / 2, image::imageops::FilterType::Triangle);
-        Some(egui::ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i))
+    /// As large as fits into `side` pixels
+    pub fn picture(&self, e: &str, side: usize) -> Option<egui::ColorImage> {
+        let id = self.glyph(&ShaperFont::new(&self.face), &mut Buffer::new(), e)?;
+        let Pixels::Png(data) = self.face.bitmap_strikes().select_bitmap(id, None)?.pixels() else { return None };
+        let mut i = image::load_from_memory(data).ok()?.to_rgba8();
+        // first times alpha, then smaller: otherwise the edges get dark
+        for p in i.pixels_mut() {
+            let a = p.0[3] as u16;
+            p.0[..3].iter_mut().for_each(|c| *c = ((*c as u16 * a + 127) / 255) as u8);
+        }
+        let by = side as f32 / i.width().max(i.height()) as f32;
+        let small = |n: u32| ((n as f32 * by).round() as u32).max(1);
+        let i = image::imageops::resize(&i, small(i.width()), small(i.height()), image::imageops::FilterType::CatmullRom);
+        Some(egui::ColorImage::from_rgba_premultiplied([i.width() as usize, i.height() as usize], &i))
     }
 }
 
@@ -40,13 +71,18 @@ mod tests {
     #[test]
     fn every_emoji_has_a_picture() {
         let Some(f) = Font::load() else { return eprintln!("no emoji font here") };
-        let all = crate::list::all();
-        let gone: Vec<&str> = all.iter().filter(|e| !f.has(e.plain)).map(|e| e.plain).collect();
+        let mut all = crate::list::all();
+        let before = all.len();
+        let t = std::time::Instant::now();
+        f.keep(&mut all);
+        eprintln!("{before} looked up in {:?}", t.elapsed());
         // the newest ones may be newer than the font
-        assert!(gone.len() < 40, "{} without: {gone:?}", gone.len());
+        assert!(before - all.len() < 40, "{} without", before - all.len());
+        let t = std::time::Instant::now();
         for e in ["😀", "❤️", "👋🏿", "👨‍👩‍👧", "🇩🇪", "🏴‍☠️"] {
-            assert!(f.picture(e).is_some_and(|p| p.width() > 40), "{e}");
+            assert!(f.picture(e, 60).is_some_and(|p| p.width() == 60), "{e}");
         }
-        assert!(!f.has("😀😀") && !f.has("a"));
+        eprintln!("6 pictures in {:?}", t.elapsed());
+        assert!(f.picture("😀😀", 60).is_none() && f.picture("a", 60).is_none());
     }
 }

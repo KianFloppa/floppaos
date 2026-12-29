@@ -2,6 +2,7 @@
 mod font;
 mod insert;
 mod list;
+mod soft;
 
 use egui::{Color32, CornerRadius, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
 use std::cell::RefCell;
@@ -16,11 +17,12 @@ const DIM: Color32 = Color32::from_rgb(0x9C, 0x9C, 0xA6);
 const ACCENT: Color32 = Color32::from_rgb(0xFF, 0x9F, 0x2E);
 const ACROSS: usize = 9;
 const CELL: f32 = 44.0;
+const SIZE: [f32; 2] = [ACROSS as f32 * CELL + 28.0, 430.0];
 
 struct App {
     all: Vec<list::Emoji>,
     font: Option<font::Font>,
-    pictures: HashMap<String, Option<TextureHandle>>,
+    pictures: HashMap<(String, usize), Option<TextureHandle>>,
     used: list::Used,
     search: String,
     /// 0 = used last, then GROUPS
@@ -35,9 +37,10 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext, result: Rc<RefCell<String>>) -> Self {
-        cc.egui_ctx.set_theme(egui::Theme::Dark);
-        cc.egui_ctx.all_styles_mut(|s| {
+    fn new(ctx: &egui::Context, result: Rc<RefCell<String>>) -> Self {
+        font::letters(ctx);
+        ctx.set_theme(egui::Theme::Dark);
+        ctx.all_styles_mut(|s| {
             s.visuals.panel_fill = BACK;
             s.visuals.extreme_bg_color = RAISED;
             s.visuals.override_text_color = Some(INK);
@@ -48,28 +51,30 @@ impl App {
         let font = font::Font::load();
         let mut all = list::all();
         if let Some(f) = &font {
-            all.retain(|e| f.has(e.plain));
+            f.keep(&mut all);
         }
         let used = list::Used::load();
         App { all, font, pictures: HashMap::new(), tab: usize::from(used.last.is_empty()), used, search: String::new(), chosen: 0, out: String::new(), result, tones_of: None, had_focus: false, made: 0 }
     }
 
     fn draw(&mut self, ui: &Ui, e: &str, r: Rect) {
-        // a few new ones for each picture on the screen, so it never stutters
-        if !self.pictures.contains_key(e) {
+        // made exactly as large as it is shown. A few new ones for each picture on the screen, so it never stutters
+        let scale = ui.pixels_per_point();
+        let key = (e.to_string(), (r.width() * scale).round() as usize);
+        if !self.pictures.contains_key(&key) {
             if self.made >= 24 {
                 ui.ctx().request_repaint();
                 return;
             }
             self.made += 1;
-            let t = self.font.as_ref().and_then(|f| f.picture(e)).map(|p| ui.ctx().load_texture(e, p, egui::TextureOptions::LINEAR));
-            self.pictures.insert(e.into(), t);
+            let t = self.font.as_ref().and_then(|f| f.picture(e, key.1)).map(|p| ui.ctx().load_texture(e, p, egui::TextureOptions::LINEAR));
+            self.pictures.insert(key.clone(), t);
         }
-        match self.pictures.get(e) {
-            Some(Some(t)) => {
-                let s = t.resolution_vec2();
-                let r = Rect::from_center_size(r.center(), s * (r.width() / s.x).min(r.height() / s.y));
-                ui.painter().image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        match &self.pictures[&key] {
+            Some(t) => {
+                let s = t.resolution_vec2() / scale;
+                let at = ((r.center() - s / 2.0).to_vec2() * scale).round() / scale;
+                ui.painter().image(t.id(), Rect::from_min_size(at.to_pos2(), s), Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
             _ => drop(ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(16.0), DIM)),
         }
@@ -90,8 +95,8 @@ impl App {
     }
 }
 
-impl eframe::App for App {
-    fn ui(&mut self, root: &mut Ui, _: &mut eframe::Frame) {
+impl soft::App for App {
+    fn ui(&mut self, root: &mut Ui) {
         let ctx = root.ctx().clone();
         self.made = 0;
         // a click somewhere else closes it, like every menu
@@ -261,10 +266,6 @@ impl eframe::App for App {
             }
         }
     }
-
-    fn clear_color(&self, _: &egui::Visuals) -> [f32; 4] {
-        [0.0; 4]
-    }
 }
 
 fn main() {
@@ -273,16 +274,37 @@ fn main() {
         return insert::insert(text);
     }
     let result = Rc::new(RefCell::new(String::new()));
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_app_id("floppaos-emoji").with_title("Emoji").with_inner_size([ACROSS as f32 * CELL + 28.0, 430.0]).with_resizable(false).with_decorations(false).with_transparent(true).with_always_on_top(),
-        ..Default::default()
-    };
+    let window = egui::ViewportBuilder::default().with_app_id("floppaos-emoji").with_title("Emoji").with_inner_size(SIZE).with_resizable(false).with_decorations(false).with_transparent(true).with_always_on_top();
     let r = result.clone();
-    if let Err(e) = eframe::run_native("floppaos-emoji", options, Box::new(|cc| Ok(Box::new(App::new(cc, r))))) {
+    if let Err(e) = soft::run(window, |ctx| App::new(ctx, r)) {
         eprintln!("the window could not be opened: {e}");
     }
     let text = result.take();
     if !text.is_empty() {
         insert::insert(&text);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Draws it without a window. With PICTURES=<folder> the pictures are kept
+    #[test]
+    fn draws() {
+        for (name, scale, search) in [("groups", 1.0f32, ""), ("search", 1.0, "heart"), ("large", 2.0, "")] {
+            let size = SIZE.map(|n| (n * scale) as usize);
+            let px = soft::picture(size, scale, |ctx| {
+                let mut a = App::new(ctx, Default::default());
+                (a.search, a.tab) = (search.into(), 1);
+                a
+            }, 8);
+            assert_eq!(px[0] >> 24, 0, "the corners are round");
+            assert!(px.iter().filter(|p| **p >> 24 == 255).count() > px.len() * 9 / 10);
+            assert!(px.iter().collect::<std::collections::HashSet<_>>().len() > 1000, "no pictures");
+            if let Ok(to) = std::env::var("PICTURES") {
+                let raw: Vec<u8> = px.iter().flat_map(|p| { let [b, g, r, a] = p.to_le_bytes(); [r, g, b, a] }).collect();
+                image::save_buffer(format!("{to}/{name}.png"), &raw, size[0] as u32, size[1] as u32, image::ColorType::Rgba8).unwrap();
+            }
+        }
     }
 }

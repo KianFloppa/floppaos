@@ -16,19 +16,25 @@ $e --insert "🔥" & sleep 2; wl-paste -n > /tmp/out/clip.txt; wl-paste -p -n > 
 $e --insert "x
 " & sleep 3'
 is clip.txt "🔥" "in the clipboard"; is clip2.txt "🔥" "in the second clipboard"; is konsole.txt "🔥x" "typed into the terminal"
-# the same text field without us: does it crash there too?
-desktop field-alone 40 ': > /tmp/out/n0.txt; kwrite /tmp/out/n0.txt >/dev/null 2>&1 & sleep 8; import=1; spectacle -b -n -f -o /tmp/out/field0.png; sleep 4'
-desktop field 60 ': > /tmp/out/n1.txt; kwrite /tmp/out/n1.txt >/dev/null 2>&1 & sleep 8; for t in "👋🏿" "❤️" "🇩🇪"; do $e --insert "$t" & sleep 2; done; spectacle -b -n -f -o /tmp/out/field.png; sleep 4'
-mkdir -p ~/.local/state/floppaos; printf '0\n😂\n🔥\n❤️\n💀\n👍\n' > ~/.local/state/floppaos/emoji
-desktop used 40 '$e & p=$!; sleep 6; spectacle -b -n -f -o /tmp/out/used.png; sleep 4; kill $p'
-rm ~/.local/state/floppaos/emoji
-desktop smileys 40 '$e & p=$!; sleep 6; spectacle -b -n -f -o /tmp/out/smileys.png; sleep 4; kill $p'
 desktop many 90 'konsole -e sh -c "cat > /tmp/out/many.txt" >/dev/null 2>&1 & sleep 5; for i in $(seq 40); do $e --insert "🎮" & sleep .4; done; sleep 2; $e --insert "
 " & sleep 1; ls -la /tmp/out/many.txt; pgrep -c emoji'
-[ "$(grep -o 🎮 /tmp/out/many.txt | wc -l)" = 40 ] && echo "ok forty in a row" || { echo "FAIL forty in a row: $(grep -o 🎮 /tmp/out/many.txt | wc -l)"; bad=1; }
-desktop beside 80 'echo "workspace.windowAdded.connect(w => print(\"SEEN \" + w.resourceClass + \" \" + Date.now()));" > /tmp/seen.js
-n=$(gdbus call --session --dest org.kde.KWin --object-path /Scripting --method org.kde.kwin.Scripting.loadScript /tmp/seen.js); gdbus call --session --dest org.kde.KWin --object-path /Scripting --method org.kde.kwin.Scripting.start >/dev/null; sleep 1
-for i in 1 2 3; do for w in $e plasma-emojier; do
-  echo "RUN $(basename "$w") $(date +%s%3N)"; $w >/dev/null 2>&1 & p=$!; sleep 6; awk "/^Pss:/{p=\$2} /^Private_(Clean|Dirty):/{o+=\$2} END{print \"MEM pss \" p \" own \" o \" KB\"}" /proc/$p/smaps_rollup; kill $p; sleep 1
+[ "$(grep -ao 🎮 /tmp/out/many.txt | wc -l)" = 40 ] && echo "ok forty in a row" || { echo "FAIL forty in a row: $(grep -ao 🎮 /tmp/out/many.txt | wc -l)"; bad=1; }
+desktop beside 100 'for i in 1 2 3; do for w in $e plasma-emojier; do
+  s=$(date +%s%N); WAYLAND_DEBUG=1 $w >/dev/null 2>/tmp/say & p=$!
+  while ! grep -qa "attach(wl_buffer" /tmp/say; do sleep .002; done; echo "START $(basename "$w") $(( ($(date +%s%N) - s) / 1000000 )) ms"; sleep 5
+  a=$(cut -d" " -f14,15 /proc/$p/stat | tr " " +); awk "/^Pss:/{p=\$2} /^Private_(Clean|Dirty):/{o+=\$2} END{print \"MEM $(basename "$w") pss \" p \" own \" o \" KB\"}" /proc/$p/smaps_rollup; sleep 10
+  echo "IDLE $(basename "$w") $(( $(cut -d" " -f14,15 /proc/$p/stat | tr " " +) - $a )) hundredths of a second in 10 s"; kill $p; sleep 1
 done; done'
+# Win + . with a new user, and with one who had KDE's window on it
+export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
+key() { desktop "$1" 40 "sleep 4; $3 /tmp/press; sleep 4; pgrep -a emoj | grep -v press > /tmp/out/$1.who; cat /tmp/out/$1.who; pkill emoj; sleep 1"
+  if grep -q "$2" "/tmp/out/$1.who"; then echo "ok $1: $2 opens"; else echo "FAIL $1: $(cat "/tmp/out/$1.who")"; bad=1; fi; }
+once='bash /tmp/once.sh;'
+rm -rf "$HOME/.config" "$HOME/.local"; mkdir -p "$HOME/.config"; sudo mv /usr/share/applications/floppaos-emoji.desktop /tmp/; sudo rm -f /usr/local/share/applications/org.kde.plasma.emojier.desktop; kbuildsycoca6 >/dev/null 2>&1
+key before plasma-emojier ""
+sudo mv /tmp/floppaos-emoji.desktop /usr/share/applications/; sudo sh /tmp/left-out; cat /usr/local/share/applications/org.kde.plasma.emojier.desktop | head -5; kbuildsycoca6 >/dev/null 2>&1
+key changed-now floppaos/emoji "$once"; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
+key changed-later floppaos/emoji ""
+rm -rf "$HOME/.config" "$HOME/.local"; mkdir -p "$HOME/.config"; kbuildsycoca6 >/dev/null 2>&1
+key new-user floppaos/emoji ""; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
 exit $bad

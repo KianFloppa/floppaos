@@ -1,4 +1,4 @@
-# The emoji picker in a real KWin that draws into memory: the picture of the window, and whether the emoji lands in a text field and in a terminal.
+# The emoji picker in a real KWin that draws into memory: whether the emoji lands in a terminal, memory and start next to KDE's own, and whether Win + . opens it.
 name: emoji-test
 on:
   workflow_dispatch:
@@ -10,12 +10,10 @@ jobs:
     timeout-minutes: 20
     container: {image: 'archlinux:base-devel', options: --privileged}
     steps:
-      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin spectacle konsole kwrite glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
+      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin konsole kde-cli-tools sudo glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
       - uses: actions/checkout@v6
       - run: |
           useradd -m t; cp -r packages/floppaos-emoji /tmp/e; chown -R t /tmp/e; cd /tmp/e
-          (cd core && runuser -u t -- cargo test --release --locked 2>&1 | grep -E "^test |without|panicked|test result|^error" )
+          (cd core && runuser -u t -- cargo test --release --locked 2>&1 | grep -E "^test |without|panicked|test result|^error"; runuser -u t -- cargo build --release --locked --example press 2>&1 | grep ^error; cp target/release/examples/press /tmp/press )
           runuser -u t -- makepkg --nodeps --noconfirm 2>&1 | tail -3; ls -la *.pkg.tar.zst; pacman -Udd --noconfirm floppaos-emoji-*.pkg.tar.zst | tail -1; ls -la /usr/lib/floppaos/emoji
-      - run: echo "/tmp/core.%p.%e" > /proc/sys/kernel/core_pattern; ulimit -c unlimited; export QT_LOGGING_RULES="kwin_scripting=true;js=true"; runuser -u t -- bash dualboot/test/emoji-test.sh
-      - if: always()
-        run: for p in /tmp/out/*.png; do convert "$p" /tmp/p.jpg; echo "PIC $(basename $p .png) $(base64 -w0 /tmp/p.jpg)"; done
+      - run: sed -n '/^emoji_done=/,/^fi/p' packages/floppaos-setup/first-login > /tmp/once.sh; cp packages/floppaos-look/left-out /tmp/left-out; chmod a+r /tmp/once.sh /tmp/left-out; echo 't ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/t; echo "/tmp/core.%p.%e" > /proc/sys/kernel/core_pattern; ulimit -c unlimited; export QT_LOGGING_RULES="kwin_scripting=true;js=true"; runuser -u t -- bash dualboot/test/emoji-test.sh

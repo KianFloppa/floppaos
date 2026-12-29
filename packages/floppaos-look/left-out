@@ -7,6 +7,7 @@
 #    A picture someone already uses stays, the system has its own copy of it.
 #  - start menu entries of test programs that only came along as parts of something else (Qt Designer, vkcube, mpv next
 #    to Floppa Media, ...). The programs stay. An entry comes back when its package is installed on purpose.
+#    KDE's emoji window as well, with its key: FloppaOS has its own (floppaos-emoji).
 #  - KDE's other looks in System Settings, so that only FloppaOS's own are listed. Icons and cursors are only hidden, because
 #    names that our icons don't have fall back to Breeze. Color schemes, Plasma styles and global themes are deleted, but
 #    not one that somebody uses. "Breeze" itself stays as a global theme, window frame and application style: Plasma needs
@@ -46,4 +47,10 @@ for f in assistant designer linguist qdbusviewer qv4l2 qvidcap lstopo vkcube vkc
     rm -f "$copy"
   fi
 done
+f=org.kde.plasma.emojier.desktop
+if [ -x "$root/usr/lib/floppaos/emoji" ] && [ -f "$root/usr/share/applications/$f" ]; then
+  [ -e "$own/$f" ] || { mkdir -p "$own"; { echo '# Hidden by FloppaOS (/usr/lib/floppaos/left-out)'; sed '/^X-KDE-Shortcuts=/d; 0,/^\[Desktop Entry\]/s//[Desktop Entry]\nNoDisplay=true/' "$root/usr/share/applications/$f"; } >"$own/$f"; chmod 644 "$own/$f"; }
+elif [ -f "$own/$f" ] && head -n 1 "$own/$f" | grep -q '^# Hidden by FloppaOS'; then
+  rm -f "$own/$f"
+fi
 exit 0

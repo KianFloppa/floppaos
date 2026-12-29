@@ -9,9 +9,9 @@ mod json;
 use json::Json;
 
 /// (its mark, what it needs): the parts of first-login. A part whose need is not there is left for later
-const ONCE: [(&str, &str); 13] = [("taskbar-2", "/usr/share/plasma/plasmoids/org.floppaos.spacer"), ("wallet-off-1", "/usr/bin/kwriteconfig6"), ("media-1", "/usr/share/applications/floppa-media.desktop"), ("scale-1", "/usr/bin/kscreen-doctor"),
+const ONCE: [(&str, &str); 14] = [("taskbar-2", "/usr/share/plasma/plasmoids/org.floppaos.spacer"), ("wallet-off-1", "/usr/bin/kwriteconfig6"), ("media-1", "/usr/share/applications/floppa-media.desktop"), ("scale-1", "/usr/bin/kscreen-doctor"),
     ("splash-animations-1", "/usr/bin/kwriteconfig6"), ("taskmanager-1", "/usr/share/applications/floppa-task-manager.desktop"), ("taskbar-1", "/usr/share/applications/floppaos-taskbar.desktop"), ("files-1", "/usr/share/applications/floppa-files.desktop"),
-    ("alt-tab-1", "/usr/share/kwin/tabbox/floppaos"), ("pages-1", "/usr/bin/kwriteconfig6"), ("mail-1", "/usr/share/applications/floppaos-mail.desktop"), ("user-defaults-2", "/usr/bin/kwriteconfig6"),
+    ("alt-tab-1", "/usr/share/kwin/tabbox/floppaos"), ("pages-1", "/usr/bin/kwriteconfig6"), ("mail-1", "/usr/share/applications/floppaos-mail.desktop"), ("emoji-1", "/usr/share/applications/floppaos-emoji.desktop"), ("user-defaults-2", "/usr/bin/kwriteconfig6"),
     // asked only when Windows is here too, and then once
     ("starts-1", "/usr/bin/kdialog")];
 const GROUP: &str = "KDE Control Module Restrictions";

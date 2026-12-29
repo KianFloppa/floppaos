@@ -7,7 +7,7 @@ pkgdesc="FloppaOS emoji picker"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later' 'MIT')  # the names: emojibase, MIT
-depends=('noto-fonts-emoji' 'wayland' 'libxkbcommon' 'libglvnd')
+depends=('noto-fonts' 'noto-fonts-emoji' 'wayland' 'libxkbcommon')  # no graphics driver: the processor draws it (core/src/soft.rs)
 makedepends=('rust')
 options=(!debug)
 
