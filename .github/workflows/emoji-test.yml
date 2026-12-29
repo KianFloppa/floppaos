@@ -1,7 +1,7 @@
 # The emoji picker in a real KWin that draws into memory: whether the emoji lands in a terminal, memory and start next to KDE's own, and whether Win + . opens it.
 name: emoji-test
 on:
-  workflow_dispatch:
+  workflow_dispatch: {inputs: {only: {description: 'only this step', default: ''}}}
   push: {paths: ['packages/floppaos-emoji/**', 'dualboot/test/emoji-test.sh', '.github/workflows/emoji-test.yml']}
 permissions: {contents: read}
 jobs:
@@ -19,4 +19,4 @@ jobs:
       - run: |
           sed -n '/^emoji_done=/,/^fi/p' packages/floppaos-setup/first-login > /tmp/once.sh; cp packages/floppaos-look/left-out /tmp/left-out; chmod a+r /tmp/once.sh /tmp/left-out; chmod a+rx /tmp/press
           echo 't ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/t; echo "/tmp/core.%p.%e" > /proc/sys/kernel/core_pattern; ulimit -c unlimited
-          runuser -u t -- bash dualboot/test/emoji-test.sh
+          runuser -u t -- bash dualboot/test/emoji-test.sh ${{ inputs.only }}

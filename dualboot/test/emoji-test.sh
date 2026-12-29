@@ -10,6 +10,16 @@ desktop() { # name, seconds, script
   if grep -qa "dumped core" "/tmp/out/$1.txt"; then echo "FAIL $1: KWin crashed"; bad=1; for c in /tmp/core.*kwin*; do [ -e "$c" ] || continue; DEBUGINFOD_URLS=https://debuginfod.archlinux.org timeout 240 gdb -batch -ex "set debuginfod enabled on" -ex bt /usr/bin/kwin_wayland "$c" 2>/dev/null | grep "^#" | head -25 | cut -c1-260; rm -f "$c"; done; else echo "ok $1: KWin is fine"; fi
 }
 is() { if [ "$(cat "/tmp/out/$1" 2>/dev/null)" = "$2" ]; then echo "ok $3"; else echo "FAIL $3: [$(cat "/tmp/out/$1" 2>/dev/null)]"; bad=1; fi; }
+# all of it: Win + ., an arrow, Enter, and it is in the terminal that had the keyboard before
+whole() {
+  export WAYLAND_DEBUG=client
+  desktop whole 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/arrived.txt; sleep 30" >/dev/null 2>&1 & sleep 6
+/tmp/press 2>/dev/null; sleep 2; echo "PRESSING"; /tmp/press 106 28 2>/dev/null; sleep 2; /tmp/press 28 2>/dev/null; sleep 2' > /tmp/whole.log 2>&1
+  unset WAYLAND_DEBUG
+  grep -aE "^(ok|FAIL)" /tmp/whole.log; grep -aE "PRESSING|wl_keyboard.*(enter|leave|key)\(|xdg_toplevel.*set_title|activate" /tmp/out/whole.txt | cut -c1-170 | tail -40
+  is arrived.txt "😃" "Win + ., arrow, Enter: in the terminal"
+}
+[ "${1:-}" != whole ] || { export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1; sudo sh /tmp/left-out; kbuildsycoca6 >/dev/null 2>&1; desktop first 20 "sleep 3; bash /tmp/once.sh"; whole; exit $bad; }
 kbuildsycoca6 >/dev/null 2>&1
 desktop terminal 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/konsole.txt; sleep 30" >/dev/null 2>&1 & sleep 6
 $e --insert "🔥" & sleep 2; wl-paste -n > /tmp/out/clip.txt; wl-paste -p -n > /tmp/out/clip2.txt
@@ -37,8 +47,5 @@ key changed-now floppaos/emoji "$once"; grep -A3 -i emoj "$HOME/.config/kglobals
 key changed-later floppaos/emoji ""
 rm -rf "$HOME/.config" "$HOME/.local"; mkdir -p "$HOME/.config"; kbuildsycoca6 >/dev/null 2>&1
 key new-user floppaos/emoji "$once"; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
-# all of it: Win + ., an arrow, Enter, and it is in the terminal that had the keyboard before
-desktop whole 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/whole.txt; sleep 30" >/dev/null 2>&1 & sleep 6
-/tmp/press; sleep 2; /tmp/press 106 28; sleep 2; /tmp/press 28; sleep 2'
-is whole.txt "😃" "Win + ., arrow, Enter: in the terminal"
+whole
 exit $bad
