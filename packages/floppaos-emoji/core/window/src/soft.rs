@@ -222,7 +222,16 @@ impl Painter {
                             shows[i] = 1;
                         }
                         tiles[i].push(n);
-                        shows[i] = mix(shows[i], h);
+                        // of a plain area only the part inside this tile counts: when it grows, only its edges are drawn again
+                        shows[i] = mix(shows[i], match flat {
+                            Some(c) if square => {
+                                let first = |v: f32| (v - 0.5).ceil() as i32;
+                                let from = (first(l).max(clip[0]).max(px), first(t).max(clip[1]).max(py));
+                                let to = (first(r).min(clip[2]).min(ex), first(b).min(clip[3]).min(ey));
+                                mix(mix(c as u64, (from.0 as u64) << 32 | from.1 as u32 as u64), (to.0 as u64) << 32 | to.1 as u32 as u64)
+                            }
+                            _ => h,
+                        });
                     }
                 }
             };
@@ -598,6 +607,10 @@ pub trait App {
     fn logic(&mut self, _: &Context) {}
     fn input(&mut self, _: &Context, _: &mut egui::RawInput) {}
     fn exit(&mut self) {}
+    /// Does logic() do everything that has to go on while the window can't be seen? Otherwise ui() gets its turn then too
+    fn hidden_is_enough(&self) -> bool {
+        false
+    }
     /// Where nothing is drawn
     fn back(&self, _: &Context) -> Color32 {
         Color32::TRANSPARENT
@@ -622,8 +635,8 @@ fn go(mut c: std::process::Command, token: Option<String>) {
     }
 }
 
-/// "Draw again at this time", asked for when picture number .1 was drawn
-struct Again(Instant, u64);
+/// "Draw again at this time", asked for by window .2 when its picture number .1 was drawn
+struct Again(Instant, u64, ViewportId);
 
 struct Open {
     painter: Painter,
@@ -761,6 +774,7 @@ struct Run<A, F> {
     windows: Shared,
     next: Option<Instant>,
     last: Instant,
+    drawn: Instant,
     /// the next picture is our own wish
     asked: bool,
     /// the desktop asks for no picture while a window is hidden: at this time the app gets its turn anyway
@@ -871,9 +885,10 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> Run<A, F> {
                     return;
                 }
             }
-            o.window.request_redraw();
             self.asked = true;
         }
+        // any of them can be the one that is not covered
+        self.windows.borrow().all.values().for_each(|o| o.window.request_redraw());
         self.late.get_or_insert(Instant::now() + LATE);
     }
 }
@@ -886,9 +901,9 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> ApplicationHandle
         }
     }
 
-    fn user_event(&mut self, _: &ActiveEventLoop, Again(when, nr): Again) {
+    fn user_event(&mut self, _: &ActiveEventLoop, Again(when, nr, of): Again) {
         // an older wish was answered by a picture since then
-        let now = self.ctx.cumulative_pass_nr();
+        let now = self.ctx.cumulative_pass_nr_for(of);
         if now == nr || now == nr + 1 {
             self.next = Some(self.next.map_or(when, |n| n.min(when)));
         }
@@ -896,10 +911,12 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> ApplicationHandle
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, e: WindowEvent) {
         match &e {
-            // the further windows are drawn together with the app's own
+            // the further windows are drawn together with the app's own: one picture answers all of them
+            WindowEvent::RedrawRequested if !self.asked && self.drawn.elapsed() < Duration::from_millis(3) => return,
             WindowEvent::RedrawRequested => {
                 self.windows.borrow_mut().again = !std::mem::take(&mut self.asked);
                 let r = self.draw(el);
+                self.drawn = Instant::now();
                 return self.check(el, r);
             }
             WindowEvent::ActivationTokenDone { token, .. } => {
@@ -931,7 +948,16 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> ApplicationHandle
         }
         if self.late.is_some_and(|t| t <= now) {
             self.late = None;
-            self.hidden(el);
+            // with further windows, or when its own one is only there to keep it going, the app needs its whole turn
+            let w = self.windows.borrow();
+            let whole = !self.app.as_ref().is_some_and(App::hidden_is_enough) || w.all.len() > 1 || w.all.get(&ViewportId::ROOT).is_some_and(|o| o.window.inner_size().width.max(o.window.inner_size().height) < 9);
+            drop(w);
+            if whole {
+                let r = self.draw(el);
+                self.check(el, r);
+            } else {
+                self.hidden(el);
+            }
         }
         el.set_control_flow([self.next, self.late].into_iter().flatten().min().map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
@@ -965,10 +991,10 @@ pub fn run_on<A: App>(x11: bool, how: ViewportBuilder, make: impl FnOnce(&Contex
     let to = std::sync::Mutex::new(el.create_proxy());
     ctx.set_request_repaint_callback(move |i| {
         if let (Some(when), Ok(to)) = (Instant::now().checked_add(i.delay), to.lock()) {
-            let _ = to.send_event(Again(when, i.current_cumulative_pass_nr));
+            let _ = to.send_event(Again(when, i.current_cumulative_pass_nr, i.viewport_id));
         }
     });
-    let mut r = Run { ctx, how, make: Some(make), app: None, windows: Shared::default(), next: None, last: Instant::now(), asked: false, late: None, kept: None, failed: None };
+    let mut r = Run { ctx, how, make: Some(make), app: None, windows: Shared::default(), next: None, last: Instant::now(), drawn: Instant::now(), asked: false, late: None, kept: None, failed: None };
     el.run_app(&mut r)?;
     r.failed.map_or(Ok(()), Err)
 }

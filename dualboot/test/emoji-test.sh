@@ -16,7 +16,9 @@ whole() {
   desktop whole 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/arrived.txt; sleep 30" >/dev/null 2>&1 & sleep 6
 /tmp/press 2>/dev/null; sleep 2; echo "PRESSING"; /tmp/press 106 28 2>/dev/null; sleep 2; /tmp/press 28 2>/dev/null; sleep 2' > /tmp/whole.log 2>&1
   unset WAYLAND_DEBUG
-  grep -aE "^(ok|FAIL)" /tmp/whole.log; grep -aE 'PRESSING|^\[' /tmp/out/whole.txt | grep -vE 'wl_registry|wl_shm|damage_buffer|delete_id|wl_output' | sed -n '/set_title("Emoji/,$p' | cut -c1-150 | head -130
+  grep -aE "^(ok|FAIL)" /tmp/whole.log; echo "pictures: $(grep -ac 'attach(wl_buffer' /tmp/out/whole.txt), asked for the next: $(grep -ac 'surface.*frame(new id' /tmp/out/whole.txt), answers: $(grep -ac 'callback.*done' /tmp/out/whole.txt)"
+  grep -aE 'PRESSING|^\[' /tmp/out/whole.txt | grep -E 'PRESSING|frame\(new id|attach\(|set_title|callback#[0-9]+.done|keyboard.*(key|enter|leave)\(|commit' | cut -c1-110 | tail -90
+  grep -aviE '^\[|dbus-daemon|portal' /tmp/out/whole.txt | tail -20
   is arrived.txt "😃" "Win + ., arrow, Enter: in the terminal"
 }
 [ "${1:-}" != whole ] || { export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1; sudo sh /tmp/left-out; kbuildsycoca6 >/dev/null 2>&1; desktop first 20 "sleep 3; bash /tmp/once.sh"; whole; exit $bad; }
