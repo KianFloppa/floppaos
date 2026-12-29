@@ -19,6 +19,9 @@ pub fn entry(id: &str, all: &[PathBuf]) -> Option<Entry> {
     let mut d: HashMap<&str, &str> = HashMap::new();
     d.extend(t.split("\n[").next()?.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('=')));
     if d.get("NoDisplay") == Some(&"true") || d.get("Hidden") == Some(&"true") { return None }
+    // for other desktops only
+    let kde = |k: &str| d.get(k).map(|v| v.split(';').any(|x| x == "KDE"));
+    if kde("NotShowIn") == Some(true) || kde("OnlyShowIn") == Some(false) { return None }
     let command = d.get("Exec").and_then(|e| e.split_whitespace().next()).unwrap_or("").trim_matches('"');
     Some(Entry { name: d.get("Name").unwrap_or(&id).to_string(), icon: d.get("Icon").unwrap_or(&"").to_string(), command: base(command).into() })
 }

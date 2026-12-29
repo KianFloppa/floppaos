@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.50
+System Settings no longer shows as "KDE System Settings" with KDE's icon in the taskbar and Alt+Tab
+Less work at every login: one small Rust program instead of about 20 programs
 0.6.49
 Two more parts of the system are written in Rust: the problem report and the words on the taskbar's menu
 0.6.48

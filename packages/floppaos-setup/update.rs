@@ -423,6 +423,18 @@ mod tests {
         assert_eq!(r, [s(SYSTEM, "0.6.46", "0.6.47"), s("Graphics driver", "26.3.2", "26.3.3"), s("Linux kernel", "", ""), s("2 other system parts", "", "")]);
     }
     #[test]
+    fn only_entries_of_this_desktop() {
+        let d = env::temp_dir().join(format!("fos-entries-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        for (n, more) in [("a", ""), ("kdesystemsettings", "NotShowIn=KDE;"), ("b", "OnlyShowIn=GNOME;"), ("c", "OnlyShowIn=KDE;"), ("d", "NoDisplay=true")] {
+            fs::write(d.join(format!("{n}.desktop")), format!("[Desktop Entry]\nName={n}\nExec=/usr/bin/{n} %U\n{more}\n")).unwrap();
+        }
+        let mut all: Vec<String> = desktop::by_command(&[d.clone()]).into_values().collect();
+        all.sort();
+        fs::remove_dir_all(d).unwrap();
+        assert_eq!(all, ["a", "c"]);
+    }
+    #[test]
     fn whose_window_it_is() {
         assert_eq!(app_of("0::/user.slice/app.slice/app-org.kde.konsole@12ab.service/tab(5).scope\n"), "org.kde.konsole");
         assert_eq!(app_of("0::/a/app-floppa\\x2dfiles-4711.scope"), "floppa-files");

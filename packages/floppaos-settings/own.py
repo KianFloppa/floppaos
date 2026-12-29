@@ -65,7 +65,7 @@ AUTHORS = [("Ben Cooksley", "Maintainer", "bcooksley@kde.org"), ("Marco Martin",
 BUGS = "https://github.com/KianFloppa/floppaos/issues"
 swap("main.cpp", ("".join(f'    aboutData.addAuthor(i18n("{n}"), i18n("{w}"), QStringLiteral("{m}"));\n' for n, w, m in AUTHORS),
                   "    aboutData.addAuthor(QStringLiteral(\"KianFloppa\"), QStringLiteral(\"FloppaOS, its own pages and all changes\"));\n"
-                  + "".join(f'    aboutData.addCredit(QStringLiteral("{n}"), QStringLiteral("KDE\'s System Settings, which this was made from"));\n' for n, _, _ in AUTHORS)
+                  + f'    aboutData.addCredit(QStringLiteral("{", ".join(n for n, _, _ in AUTHORS)}"), QStringLiteral("Wrote the program this was made from"));\n'
                   + f'    aboutData.setBugAddress(QByteArrayLiteral("{BUGS}"));\n'
                   f'    aboutData.setCustomAuthorText(QStringLiteral("Something is wrong? {BUGS}"), QStringLiteral("Something is wrong? <a href=\\"{BUGS}\\">Tell us here</a>."));\n'
                   '    if (QFile version(QStringLiteral("/usr/share/floppaos/version")); version.open(QIODevice::ReadOnly)) {\n'
@@ -73,6 +73,8 @@ swap("main.cpp", ("".join(f'    aboutData.addAuthor(i18n("{n}"), i18n("{w}"), QS
      ("int main(int argc, char *argv[])\n", "#include <QFile>\n\nint main(int argc, char *argv[])\n"))
 swap("main.cpp", ("            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n",
                   "            aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));\n            aboutData.setOrganizationDomain(QByteArrayLiteral(\"kde.org\"));\n"))
+# without KDE's mark in the environment (some ways to start it leave it out) it called itself "KDE System Settings", with KDE's icon
+swap("main.cpp", ("aboutData.setDesktopFileName(QStringLiteral(\"kdesystemsettings\"));", "aboutData.setDesktopFileName(QStringLiteral(\"systemsettings\"));"))
 swap("kcmmetadatahelpers.h",
      ("    auto filter = [](const KPluginMetaData &data) {\n",
       "    auto filter = [](const KPluginMetaData &data) {\n        // FloppaOS has its own pages for these, or leaves them out\n"

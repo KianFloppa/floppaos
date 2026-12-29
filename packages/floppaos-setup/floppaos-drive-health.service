@@ -1,0 +1,6 @@
+[Unit]
+Description=Says something only when a drive is failing
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/drive-health --warn

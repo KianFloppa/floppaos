@@ -3,18 +3,16 @@
   "KPlugin": {
     "Authors": [
       {
-        "Name": "FloppaOS (port to Plasma's own popup, defaults)"
+        "Name": "FloppaOS"
       },
       {
-        "Email": "hello@eisteed.com",
-        "Name": "Eisteed (Menu 11)"
+        "Name": "Eisteed (Menu 11, which it was made from)"
       },
       {
         "Name": "kurojs (Menu 11 Enhanced)"
       },
       {
-        "Email": "hein@kde.org",
-        "Name": "Eike Hein (Kicker, the code it grew from)"
+        "Name": "Eike Hein (Kicker, which Menu 11 was made from)"
       }
     ],
     "Category": "Application Launchers",
@@ -25,7 +23,7 @@
     "License": "GPL-2.0+",
     "Name": "FloppaOS Start",
     "Version": "0.1.0",
-    "Website": "https://github.com/kurojs/Menu-11-Enhanced"
+    "Website": "https://floppaos.pages.dev"
   },
   "X-Plasma-API-Minimum-Version": "6.0",
   "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]

@@ -1,0 +1,7 @@
+[Unit]
+Description=Looks at the drives once a day
+ConditionPathExists=!/run/archiso
+
+[Timer]
+OnStartupSec=2min
+OnUnitActiveSec=1d

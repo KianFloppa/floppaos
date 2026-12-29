@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.75
+pkgver=3.76
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -26,7 +26,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail update report taskbar-words; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in numbers apps mail update report taskbar-words login; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -119,7 +119,11 @@ CFG
   install -Dm755 "${startdir}/restart-needed" "${pkgdir}/usr/lib/floppaos/restart-needed"
   install -Dm644 "${startdir}/floppaos-restart-needed.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-restart-needed.hook"
   install -Dm644 "${startdir}/org.floppaos.update.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.update.policy"
-  install -Dm755 "${startdir}/floppaos-user-defaults" "${pkgdir}/usr/bin/floppaos-user-defaults"
+  install -Dm755 "${srcdir}/login" "${pkgdir}/usr/bin/floppaos-user-defaults"
+  install -Dm755 "${startdir}/first-login" "${pkgdir}/usr/lib/floppaos/first-login"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-drive-health.{timer,service}
+  install -d "${pkgdir}/usr/lib/systemd/user/timers.target.wants"
+  ln -s ../floppaos-drive-health.timer "${pkgdir}/usr/lib/systemd/user/timers.target.wants/floppaos-drive-health.timer"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
   # "Uninstall apps", and the apps FloppaOS comes with
   install -Dm755 "${srcdir}/apps" "${pkgdir}/usr/bin/floppaos-apps"

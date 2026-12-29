@@ -4,7 +4,7 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=35
+pkgrel=36
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -73,6 +73,9 @@ package() {
   install -Dm755 "$(find build -type f -name systemsettings -perm -u+x -print -quit)" "${pkgdir}/usr/lib/floppaos/settings/systemsettings"
   # found before KDE's own entry of the same name, so pinned icons and shortcuts lead here
   install -Dm644 systemsettings/app/systemsettings.desktop "${pkgdir}/usr/local/share/applications/systemsettings.desktop"
+  # KDE's second entry, "KDE System Settings", is for other desktops: here it is ours too, and in no menu
+  printf '[Desktop Entry]\nType=Application\nName=System Settings\nIcon=floppaos-settings\nExec=systemsettings\nNoDisplay=true\n' |
+    install -Dm644 /dev/stdin "${pkgdir}/usr/local/share/applications/kdesystemsettings.desktop"
   local page
   for page in "${_pages[@]}"; do DESTDIR="${pkgdir}" cmake --install "build-${page}"; done
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" floppaos-{settings,power,fortnite}.svg

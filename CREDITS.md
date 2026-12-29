@@ -27,11 +27,4 @@ FloppaOS's look is built on other people's open-source work. Thank you.
 | Boot screen spinner and settings | [Plymouth](https://gitlab.freedesktop.org/plymouth/plymouth)'s `spinner` pictures and `bgrt` theme (Arch package) | The Plymouth authors | GPL-2.0-or-later | Copied into FloppaOS's own theme by `floppaos-defaults` (ISO only); the Arch-logo watermark is replaced by the FloppaOS mark |
 | Boot menu fonts | [Noto Sans](https://notofonts.github.io/) (Arch package `noto-fonts`) | Google and the Noto project | SIL Open Font License 1.1 | Converted to GRUB's font format with `grub-mkfont` when `floppaos-defaults` is built (`packages/floppaos-defaults/grub-theme/`) |
 
-## No longer used
-
-| Part | Project | Author | Until | Why |
-|---|---|---|---|---|
-| Window decoration, cursors, Plasma style, colour scheme | [NeoWin](https://github.com/TuxLux40/NeoWin) (a collection of the parts above) | TuxLux40 | 2026-11-22 | FloppaOS now takes each part from its own project; NeoWin also carries Windows icons and sounds |
-| Icons | Windows-Eleven icon set (basis of NeoWin's icons) | zayronXIO | 2026-11-21 | It copies Microsoft's own drawings (research §15) |
-
 Not affiliated with Microsoft, CachyOS or Arch Linux.

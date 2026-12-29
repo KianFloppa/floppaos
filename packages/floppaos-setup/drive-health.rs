@@ -2,7 +2,7 @@
 //! How the built-in drives are doing, as they say themselves (SMART), asked from udisks, which runs anyway. No password.
 //!
 //!   drive-health          JSON for the page About this PC: [[name, "good" | "bad" | "unknown", what]]
-//!   drive-health --warn   at login and once a day (floppaos-user-defaults): a message, only when a drive says it is failing
+//!   drive-health --warn   at login and once a day (floppaos-drive-health.timer): a message, only when a drive says it is failing
 use std::collections::BTreeMap;
 use std::process::{Command, Stdio};
 

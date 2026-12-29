@@ -1,9 +1,7 @@
 #!/bin/bash
-# Once per user, at login: Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
+# What happens once per user. floppaos-user-defaults (login.rs) starts this only while something of it is still to do; a new part needs its
+# line there too. Print Screen and Win+Shift+S go to Floppa Shot, and Plasma's dark mode switch uses the
 # FloppaOS theme instead of Breeze Dark. Shortcut changes to files are read at the following login.
-# At every login: looks at the drives after two minutes and then once a day, and only says something when one is failing
-[ ! -x /usr/lib/floppaos/drive-health ] || [ -d /run/archiso ] ||
-  systemd-run --user --quiet --collect --unit=floppaos-drive-health --on-active=2min --on-unit-active=1d /usr/lib/floppaos/drive-health --warn 2>/dev/null
 # Taskbars that already exist, once: the empty part is FloppaOS's own (Task Manager on right-click), and the app icons
 # take only the room they need. KDE lets them fill the taskbar, so a right-click on the "empty" part hit them instead.
 taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-2"
@@ -40,9 +38,6 @@ if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spa
   done
 fi
 
-# A taskbar on every monitor, when that was chosen: also on one that is new (System Settings, Taskbar)
-[ ! -e "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-every" ] || [ ! -x /usr/lib/floppaos/taskbar-look ] || /usr/lib/floppaos/taskbar-look --login
-
 # No KDE Wallet (its password window came up with every browser start), once.
 wallet_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/wallet-off-1"
 if [ ! -e "$wallet_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
@@ -63,15 +58,8 @@ fi
 # Display changes it afterwards.
 scale_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/scale-1"
 if [ ! -e "$scale_done" ] && [ -x /usr/bin/kscreen-doctor ]; then
-  if outputs=$(kscreen-doctor -j 2>/dev/null); then
-    for o in $(printf '%s' "$outputs" | python3 -c '
-import json, sys
-for o in json.load(sys.stdin).get("outputs", []):
-    modes = {m.get("id"): m.get("size", {}) for m in o.get("modes", [])}
-    size = modes.get(o.get("currentModeId"), {})
-    if o.get("enabled") and size.get("height") == 1440 and size.get("width") == 2560 and o.get("scale") == 1:
-        print(o.get("name"))
-'); do
+  if kscreen-doctor -j >/dev/null 2>&1; then
+    for o in $(floppaos-user-defaults --small); do
       kscreen-doctor "output.$o.scale.1.25" >/dev/null 2>&1
     done
     mkdir -p "$(dirname "$scale_done")" && : > "$scale_done"
@@ -136,50 +124,12 @@ if [ ! -e "$tab_done" ] && [ -d /usr/share/kwin/tabbox/floppaos ] && [ -x /usr/b
   mkdir -p "$(dirname "$tab_done")" && : > "$tab_done"
 fi
 
-# At every login: System Settings without pages for hardware this PC does not have. They come back with the hardware, at
-# the next login. (Udev marks each input device; reading that takes no time.)
-if [ -x /usr/bin/kwriteconfig6 ]; then
-  page() {   # page shown|hidden: written only when it changes
-    local have; have="$(kreadconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1")"
-    if [ "$2" = hidden ]; then
-      [ "$have" = false ] || kwriteconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1" false
-    elif [ "$have" = false ]; then
-      kwriteconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key "$1" --delete
-    fi
-  }
-  has() { grep -qsx "E:ID_INPUT_$1=1" "${FLOPPAOS_UDEV:-/run/udev/data}"/c13:* && echo shown || echo hidden; }
-  touch="$(has TOUCHSCREEN)"
-  page kcm_kwintouchscreen "$touch"
-  page kcm_touchscreen "$touch"
-  page kcm_tablet "$(has TABLET)"
-  page kcm_touchpad "$(has TOUCHPAD)"
-  # on-screen keyboards, and the programs for typing Chinese, Japanese and so on, are chosen on that page
-  grep -qs '^X-KDE-Wayland-VirtualKeyboard=true' /usr/share/applications/*.desktop && touch=shown
-  page kcm_virtualkeyboard "$touch"
-  # Once: Activities (a second kind of virtual desktops) and KWin Scripts (for programmers). To get them back, delete
-  # their lines from ~/.config/kdeglobals.
-  pages_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/pages-1"
-  if [ ! -e "$pages_done" ]; then
-    page kcm_activities hidden
-    page kcm_kwin_scripts hidden
-    mkdir -p "$(dirname "$pages_done")" && : > "$pages_done"
-  fi
-fi
-
-# At every login: System Settings opens 25 % bigger on screens with enough room (/usr/local/bin/systemsettings reads this).
-# "1" in ~/.config/floppaos/settings-scale switches it off.
-if [ -x /usr/bin/kscreen-doctor ] && outputs=$(kscreen-doctor -j 2>/dev/null); then
-  factor=$(printf '%s' "$outputs" | python3 -c '
-import json, sys
-room = []
-for o in json.load(sys.stdin).get("outputs", []):
-    size = {m.get("id"): m.get("size", {}) for m in o.get("modes", [])}.get(o.get("currentModeId"), {})
-    if o.get("enabled") and size:
-        room.append(min(size["width"], size["height"]) / (o.get("scale") or 1))
-print("1.25" if room and min(room) >= 1100 else "1")
-')
-  mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos"
-  printf '%s\n' "${factor:-1}" > "${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/settings-scale"
+# System Settings without Activities (a second kind of virtual desktops) and KWin Scripts (for programmers), once. To get them back,
+# delete their lines from ~/.config/kdeglobals.
+pages_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/pages-1"
+if [ ! -e "$pages_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  for page in kcm_activities kcm_kwin_scripts; do kwriteconfig6 --file kdeglobals --group 'KDE Control Module Restrictions' --key $page false; done
+  mkdir -p "$(dirname "$pages_done")" && : > "$pages_done"
 fi
 
 # Email links open the mail site in the browser, unless an email program was chosen before. Once.
