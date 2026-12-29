@@ -438,14 +438,9 @@ fn other_app(t: &str, game: &str) -> Option<(String, u64)> {
     }
     None
 }
-/// A message on the desktop. This service may not become another user, so a small unit of its own does it (floppaos-note.service)
-fn note(title: &str, text: &str) {
-    let go = || -> Res<()> {
-        fs::write(at(&format!("{RUN}/note")), format!("{title}\n{text}\n"))?;
-        Bus::open()?.call(2, "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartUnit", &["floppaos-note.service", "replace"])
-    };
-    if let Err(e) = go() { eprintln!("note: {e}") }
-}
+/// A message on the desktop. This service may not become another user, so systemd watches this file and starts a small unit that shows it
+/// (floppaos-note.path)
+fn note(title: &str, text: &str) { if let Err(e) = fs::write(at(&format!("{RUN}/note")), format!("{title}\n{text}\n")) { eprintln!("note: {e}") } }
 fn show_note() {
     use std::os::unix::fs::MetadataExt;
     let t = read(&format!("{RUN}/note")).unwrap_or_default();

@@ -1,0 +1,10 @@
+# Game Mode has written a message down (gamemode.rs, note)
+[Unit]
+Description=FloppaOS, waits for a message from Game Mode
+ConditionPathExists=!/run/archiso
+
+[Path]
+PathChanged=/run/floppaos-gamemode/note
+
+[Install]
+WantedBy=multi-user.target

@@ -15,7 +15,6 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.6.53 (2026-12-29)
 
 - Game Mode: when less than 300 MB of the graphics card's memory have been free for 20 seconds and another app holds at least 600 MB of it, a message names that app. Once for each game. AMD cards only so far: NVIDIA's driver does not write this down where Game Mode looks.
-- Floppa Shot 1.2.3: with less than 700 MB of graphics memory free, its windows are drawn by the processor.
 
 ## 0.6.52 (2026-12-29)
 

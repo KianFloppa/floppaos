@@ -62,7 +62,7 @@ package() {
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
   ln -s ../floppaos-gamenet.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-gamenet.service"
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/NetworkManager/conf.d/90-floppaos-gamenet.conf" <<<$'[keyfile]\nunmanaged-devices=interface-name:floppagame0'
-  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{gamemode,note}.service
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{gamemode,note}.service "${startdir}/floppaos-note.path"
   install -Dm644 "${startdir}/org.floppaos.gamemode.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.gamemode.policy"
   # "Living desktop": switches that wallpaper type on and opens its styles. "FloppaOS in numbers": who uses the disk
   local app
@@ -143,6 +143,7 @@ CFG
   install -Dm755 "${startdir}/install-chosen-apps" "${pkgdir}/usr/lib/floppaos/install-chosen-apps"
   install -Dm644 "${startdir}/floppaos-chosen-apps.service" "${pkgdir}/usr/lib/systemd/system/floppaos-chosen-apps.service"
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../floppaos-note.path "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-note.path"
   ln -s ../floppaos-gamemode.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-gamemode.service"
   install -Dm644 "${startdir}/floppaos-spare-memory.service" "${pkgdir}/usr/lib/systemd/system/floppaos-spare-memory.service"
   ln -s ../floppaos-spare-memory.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-spare-memory.service"

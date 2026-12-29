@@ -16,6 +16,6 @@ _gamemode() {
   local w; for w in /sys/class/net/*/phy80211; do [ ! -e "$w" ] || timeout 10 /usr/lib/floppaos/internet apply "$(basename "$(dirname "$w")")" >/dev/null || true; done
   # which app uses the most: new in 0.6.26, and only its socket has to be there. A running one is the old version: it comes back by itself
   systemctl stop floppaos-usage.service || true
-  systemctl restart floppaos-usage.socket || true
+  systemctl restart floppaos-usage.socket floppaos-note.path || true
 }
 post_upgrade() { _apps; _gamemode; }
