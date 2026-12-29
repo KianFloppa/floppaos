@@ -2,7 +2,7 @@
 Type=Application
 Name=Mouse settings
 Comment=Puts your DPI and polling rate back on the mouse
-Exec=/usr/lib/floppaos/mouse-restore
+Exec=floppaos-mouse stay
 Icon=preferences-desktop-mouse
 OnlyShowIn=KDE;
 NoDisplay=true
