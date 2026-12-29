@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.54 (2026-12-29)
+
+- Living desktop, graphics card list: each app's percent counts 3D and compute only, like the percent of the whole card. Before, an app that read or wrote a video could show more than 100 % (AMD and Intel). On NVIDIA cards an app that draws only now and then no longer shows too much.
+
 ## 0.6.53 (2026-12-29)
 
 - Game Mode: when less than 300 MB of the graphics card's memory have been free for 20 seconds and another app holds at least 600 MB of it, a message names that app. Once for each game. AMD cards only so far: NVIDIA's driver does not write this down where Game Mode looks.

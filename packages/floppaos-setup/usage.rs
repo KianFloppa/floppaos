@@ -151,13 +151,14 @@ impl Nvidia {
         let f: extern "C" fn(*mut c_void, *mut Sample, *mut u32, u64) -> c_int = unsafe { std::mem::transmute(f) };
         let (mut s, mut n) = ([Sample::default(); 256], 256u32);
         if f(self.card, s.as_mut_ptr(), &mut n, self.seen) != 0 { return HashMap::new() }
-        let mut sum: HashMap<u32, (f64, f64)> = HashMap::new();
+        let (mut sum, mut times): (HashMap<u32, f64>, HashSet<u64>) = Default::default();
         for x in &s[..(n as usize).min(256)] {
             self.seen = self.seen.max(x.time);
-            let e = sum.entry(x.pid).or_default();
-            *e = (e.0 + f64::from(x.card), e.1 + 1.0);
+            *sum.entry(x.pid).or_default() += f64::from(x.card);
+            times.insert(x.time);
         }
-        sum.into_iter().map(|(p, (a, n))| (p, a / n)).collect()
+        // a program is only in the list while it draws, so all looks count, not only those with it
+        sum.into_iter().map(|(p, a)| (p, a / times.len() as f64)).collect()
     }
     fn memory(&self) -> HashMap<u32, u64> {
         #[repr(C)]
@@ -416,6 +417,8 @@ impl State {
                 for (pid, x) in n.memory() { *memory.entry(app(self, pid)).or_default() += x as f64 }
                 self.nvidia = Some(n);
             }
+            // rounding and the moments of looking never make more than a whole card
+            busy.values_mut().for_each(|v| *v = v.min(100.0));
             if want('g') { out.push(format!("\"gpu\":{}", top(&busy, 1.0))) }
             if want('v') { out.push(format!("\"vram\":{}", top(&memory, 5e7))) }
         }
@@ -459,9 +462,11 @@ fn card_file(t: &str) -> Option<(String, u64, u64, u64, u64)> {
     let field = |k: &str| t.lines().find_map(|l| l.strip_prefix(k)).map(str::trim);
     let number = |l: &str| l.split_once(':').and_then(|(_, v)| v.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
     let id = format!("{} {}", field("drm-pdev:").unwrap_or(""), field("drm-client-id:")?);
-    // the busiest of its parts (3D, compute, video)
-    let ns = t.lines().filter(|l| l.starts_with("drm-engine-") && !l.starts_with("drm-engine-capacity")).map(number).max().unwrap_or(0);
-    let cycles = t.lines().filter_map(|l| Some((number(l), field(&format!("drm-total-cycles-{}:", l.strip_prefix("drm-cycles-")?.split(':').next()?))?.parse::<u64>().ok()?))).max();
+    // Only 3D and compute, like the percent of the whole card above the list. The parts that read and write videos run beside
+    // them: with those an export showed 104 % for one app and 25 % for the card
+    let draws = |l: &str| l.split(':').next().and_then(|n| n.rsplit('-').next()).is_some_and(|n| ["gfx", "compute", "render", "rcs", "ccs"].contains(&n));
+    let ns = t.lines().filter(|l| l.starts_with("drm-engine-") && !l.starts_with("drm-engine-capacity") && draws(l)).map(number).max().unwrap_or(0);
+    let cycles = t.lines().filter(|l| draws(l)).filter_map(|l| Some((number(l), field(&format!("drm-total-cycles-{}:", l.strip_prefix("drm-cycles-")?.split(':').next()?))?.parse::<u64>().ok()?))).max();
     let bytes = |keys: &[&str]| keys.iter().find_map(|k| {
         let l = t.lines().find(|l| l.starts_with(k))?;
         Some(number(l) * match l.rsplit(' ').next()? { "KiB" => 1024, "MiB" => 1 << 20, _ => 1 })
@@ -557,7 +562,10 @@ mod tests {
     fn cards() {
         let amd = "pos:\t0\ndrm-driver:\tamdgpu\ndrm-client-id:\t42\ndrm-pdev:\t0000:03:00.0\ndrm-total-vram:\t9 MiB\ndrm-memory-vram:\t2048 KiB\ndrm-shared-vram:\t1 MiB\ndrm-engine-gfx:\t5000 ns\ndrm-engine-compute:\t70 ns\n";
         assert_eq!(card_file(amd), Some(("0000:03:00.0 42".into(), 5000, 0, 2 << 20, 1 << 20)));
-        let xe = "drm-client-id:\t7\ndrm-cycles-rcs:\t300\ndrm-total-cycles-rcs:\t9000\ndrm-resident-vram0:\t3 MiB\n";
+        // reading a video is another part of the card
+        let video = amd.to_string() + "drm-engine-dec:\t99000 ns\ndrm-engine-enc_1:\t88000 ns\ndrm-engine-capacity-gfx:\t7\n";
+        assert_eq!(card_file(&video).map(|c| c.1), Some(5000));
+        let xe = "drm-client-id:\t7\ndrm-cycles-rcs:\t300\ndrm-total-cycles-rcs:\t9000\ndrm-cycles-vcs:\t8000\ndrm-total-cycles-vcs:\t9000\ndrm-resident-vram0:\t3 MiB\n";
         assert_eq!(card_file(xe), Some((" 7".into(), 300, 9000, 3 << 20, 0)));
         assert_eq!(card_file("pos:\t0\n"), None);
     }
