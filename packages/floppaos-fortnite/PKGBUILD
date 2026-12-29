@@ -1,4 +1,4 @@
-# FloppaOS: what Fortnite mode starts (packages/floppaos-setup/fortnite). Epic's Easy Anti-Cheat v2 only accepts a Linux
+# FloppaOS: what Fortnite mode starts (packages/floppaos-setup/fortnite.rs). Epic's Easy Anti-Cheat v2 only accepts a Linux
 # kernel and a boot loader signed by a known distribution. So this is Fedora's kernel with its modules, and Fedora's GRUB,
 # byte for byte as Fedora signed them. Nothing in here may be changed or stripped: the signatures would be gone.
 # A newer one: tools/fortnite-kernel.sh. Sources: src.fedoraproject.org/rpms/kernel and grub2; koji keeps the source packages.

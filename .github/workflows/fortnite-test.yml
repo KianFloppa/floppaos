@@ -3,7 +3,7 @@
 name: fortnite-test
 on:
   push:
-    paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-fortnite-nvidia/**', 'packages/floppaos-setup/fortnite', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', 'tools/fortnite-kernel-nvidia.py', '.github/workflows/fortnite-test.yml']
+    paths: ['packages/floppaos-fortnite/**', 'packages/floppaos-fortnite-nvidia/**', 'packages/floppaos-setup/fortnite.rs', 'tools/fortnite-test/**', 'tools/fortnite-kernel.sh', 'tools/fortnite-kernel-nvidia.py', '.github/workflows/fortnite-test.yml']
   schedule:
     - cron: "41 3 * * 1"   # weekly: security fixes
   workflow_dispatch:

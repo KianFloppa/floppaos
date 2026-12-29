@@ -23,10 +23,9 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/drive-health" "${startdir}/drive-health.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar-look" "${startdir}/taskbar_look.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/windows-folders" "${startdir}/windows-folders.rs"
-  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card space space-page; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card space space-page fortnite; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -75,7 +74,7 @@ package() {
   # Wi-Fi & Internet (internet.rs): the page's program, and its choices again after every connection
   install -Dm755 "${srcdir}/internet" "${pkgdir}/usr/lib/floppaos/internet"
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-internet.svg"
-  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps" "${srcdir}/taskbar-look" "${srcdir}/fortnite-status" "${srcdir}/mouse" "${srcdir}/app-limits" "${srcdir}/spare-memory" "${startdir}/scroll-like-windows"
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/living" "${srcdir}/fps" "${srcdir}/taskbar-look" "${srcdir}/mouse" "${srcdir}/app-limits" "${srcdir}/spare-memory" "${startdir}/scroll-like-windows"
   # Floppa Browser's own page "Memory limits" asks app-limits, so there is only one limiter
   install -Dm644 /dev/stdin "${pkgdir}/etc/chromium/native-messaging-hosts/app.floppa.limits.json" <<<'{"name": "app.floppa.limits", "description": "FloppaOS app limits", "path": "/usr/lib/floppaos/app-limits", "type": "stdio", "allowed_origins": ["chrome-extension://njbnnmbfeadaaocbkfepnlddknfjiloa/"]}'
   install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${startdir}/floppaos-discord-scroll.hook"
@@ -88,7 +87,8 @@ package() {
   install -Dm755 "${startdir}/90-floppaos-internet" "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet"
   install -Dm644 "${startdir}/org.floppaos.internet.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.internet.policy"
   # Fortnite mode: a second way to start, with a kernel the anti-cheat accepts (package floppaos-fortnite, only when wanted)
-  install -Dm755 "${startdir}/fortnite" "${pkgdir}/usr/lib/floppaos/fortnite"
+  install -Dm755 "${srcdir}/fortnite" "${pkgdir}/usr/lib/floppaos/fortnite"
+  ln -s fortnite "${pkgdir}/usr/lib/floppaos/fortnite-status"   # what the page asks
   install -Dm644 "${startdir}/org.floppaos.fortnite.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.fortnite.policy"
   # "Email": the mail site in the browser, for email links and KDE's Default Applications page
   install -Dm755 "${srcdir}/mail" "${pkgdir}/usr/bin/floppaos-mail"

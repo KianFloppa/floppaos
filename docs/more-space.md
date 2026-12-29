@@ -8,7 +8,7 @@ Makes FloppaOS bigger and Windows smaller **without reinstalling**, on a PC with
 1. Shut Windows down properly first: start it, choose **Restart**, pick FloppaOS. (With "Shut down", Windows only sleeps
    and its drive can't be changed.)
 2. Open **More space for FloppaOS**. **Clean up Windows** lists leftovers and Steam games on the Windows drive with their size;
-   what you tick is deleted (`windows_clean.py`, test: `test-windows-clean.py`). **Open Windows drive** shows C: in the file manager. Delete what you don't need, then
+   what you tick is deleted (`windows_clean.rs`, test: `test-windows-clean.py`). **Open Windows drive** shows C: in the file manager. Delete what you don't need, then
    press **Empty trash**: deleted files only free space after that.
    Leave `Windows`, `Program Files`, `Program Files (x86)` and `ProgramData` alone, or Windows and its programs stop working.
 3. Pick how much more FloppaOS should get, tick the backup box, press **Start**. You can keep using the PC.
@@ -47,7 +47,7 @@ no BitLocker on C:. 15 GB stay free for Windows. Making FloppaOS smaller again i
 
 ## Files
 
-`packages/floppaos-setup/`: `space` (does the work, as root), `floppaos-space` (what is behind the page More space, `packages/floppaos-settings/space`), `space-status` (reads the sizes, no
+`packages/floppaos-setup/`: `space.rs` (does the work, as root), `space-page.rs` (`floppaos-space`: what is behind the page More space, `packages/floppaos-settings/space`), `space-status` (reads the sizes, no
 password), `floppaos-space.service` (the move at the restart, systemd's offline update mode). Log: `/run/floppaos-space.log`,
 and `journalctl -b -1 -u floppaos-space` for the move. The old partition table: `/var/lib/floppaos/partitions-before.txt`.
 

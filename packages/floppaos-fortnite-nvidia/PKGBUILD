@@ -1,4 +1,4 @@
-# FloppaOS: what Fortnite mode starts on PCs with an NVIDIA card (packages/floppaos-setup/fortnite). Epic's Easy Anti-Cheat v2 wants
+# FloppaOS: what Fortnite mode starts on PCs with an NVIDIA card (packages/floppaos-setup/fortnite.rs). Epic's Easy Anti-Cheat v2 wants
 # every kernel module signed by a known distribution too, NVIDIA's driver included. Fedora does not sign that one, Canonical does.
 # So this is Ubuntu's kernel with its modules and NVIDIA's open ones, Ubuntu's boot loaders, all byte for byte as Canonical (and
 # Microsoft) signed them. Nothing in here may be changed or stripped: the signatures would be gone.

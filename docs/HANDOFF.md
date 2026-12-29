@@ -25,7 +25,7 @@ THE FINALS has no Linux version and Embark does not plan one, so its FSR can onl
 - **Tuning (0.6.26).** Five named levels (Ultra efficient, Efficient, Recommended, Overclocked, Maximum; `RX_9000`, `RTX`, `RTX_50` in `gamemode.rs`),
   kept in `/var/lib/floppaos-gamemode/stage*`. It never lowers itself after a crash (Kian: full power stays). NVIDIA goes through NVML. **Not yet seen on a real NVIDIA card.**
 - **Settings pages fit the window (0.6.28).** They only ever get smaller until the window changes its size (`refit`, `tighten`); `tool/fit.py` tests it.
-- **Fortnite mode (0.6.2).** `packages/floppaos-setup/fortnite` (tool), `floppaos-fortnite` (page), package `floppaos-fortnite` (Fedora's signed
+- **Fortnite mode (0.6.2).** `packages/floppaos-setup/fortnite.rs` (tool), `floppaos-fortnite` (page), package `floppaos-fortnite` (Fedora's signed
   kernel and GRUB, unchanged). Secure Boot on = Fortnite mode, off = the normal start menu. Tested in a virtual PC (`fortnite-test.yml`); **not yet
   seen: Fortnite itself accepting it on a real PC.** The workflow tries Fedora's newest kernel every Monday and puts it on the branch
   `fortnite-kernel` when it starts: merge that. NVIDIA (0.6.22): package `floppaos-fortnite-nvidia`, Ubuntu's kernel, shim, GRUB and NVIDIA's open
