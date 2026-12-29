@@ -47,7 +47,7 @@ game() {
   printf '/s/reaper\0SteamLaunch\0AppId=2073850\0--\0/s/steamapps/common/Proton 11/proton\0waitforexitandrun\0/s/steamapps/common/THE FINALS/Discovery.exe\0' > "$R/proc/$1/cmdline"; echo reaper > "$R/proc/$1/comm"; }
 game 77 5000; sleep 1.2
 is "game: split lock, x3d" "$(split) $(x3d)" "0 cache"
-is "game: its video memory is protected" "$(low)" "$card 8573157376"
+is "game: its video memory is protected" "$(low)" "$card 7501512704"
 is "game: the processor has 91 degrees, all fans that turn go up" "$(fans)" "255 1 255 1 93 "
 is "game: processor time" "$(cat "$C$S/cpu.weight")" 300
 is "game: browser and background step back, voice does not" "$(idle)" "1 0 1"

@@ -395,6 +395,13 @@ fn calm_memory() -> bool {
     ok
 }
 
+/// How much of the card's memory other programs may not push the game out of. Not all of it: up to 0.6.45 it was, and on a full card KWin
+/// then got no memory for a new picture of the desktop ("Failed to allocate a graphics buffer for a swapchain", a screenshot during
+/// THE FINALS, 2026-12-29). An eighth stays free for that, at least 512 MB and at most 1.5 GB. The game may still use it
+fn for_the_game(bytes: u64) -> u64 {
+    bytes.saturating_sub((bytes / 8).clamp(512 << 20, 1536 << 20))
+}
+
 fn protect_memory(g: &Game) -> bool {
     let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else {
         return false;
@@ -419,6 +426,7 @@ fn protect_memory(g: &Game) -> bool {
     }
     let mut ok = false;
     for (card, bytes) in cards() {
+        let bytes = for_the_game(bytes);
         let done = files.iter().all(|f| {
             let old = read(f).and_then(|t| t.lines().find_map(|l| l.strip_prefix(&format!("{card} ")).map(String::from))).unwrap_or("0".into());
             change(f, &format!("{card} {bytes}"), &format!("{card} {old}"))
@@ -1806,6 +1814,13 @@ mod tests {
         assert_eq!(quoted("A \"B\" \\ C\n"), "\"A \\\"B\\\" \\\\ C\"");
     }
 
+    #[test]
+    fn the_desktop_keeps_some_graphics_memory() {
+        assert_eq!(for_the_game(16 << 30), (16 << 30) - (1536 << 20));
+        assert_eq!(for_the_game(8 << 30), 7 << 30);
+        assert_eq!(for_the_game(2 << 30), (2 << 30) - (512 << 20));
+        assert_eq!(for_the_game(256 << 20), 0);
+    }
     #[test]
     fn crash_reports() {
         let p = |t: &str| prefix(t.replace(' ', "\0").as_bytes());

@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.46
+Game Mode leaves some graphics memory for the desktop. With a full card the screen could freeze during a game
 0.6.45
 Floppa Browser has its own page "Memory limits", on the new tab page. It is the same setting as in System Settings
 Sleeping browser tabs really give their memory back now

@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.46 (2026-12-29)
+
+- Game Mode: up to now all of the graphics card's memory was protected for the game. An eighth (512 MB to 1.5 GB) is not any more, so the desktop gets memory for its own picture when the card is full. The game can still use it. Reason: on a real PC KWin got no memory for a picture while a screenshot was taken during THE FINALS, and the screens were gone seconds later. That the full card was the cause is likely, not proven.
+
 ## 0.6.45 (2026-12-29)
 
 - Floppa Browser 1.0.6: "Memory limits" on the new tab page. On FloppaOS the page asks `app-limits` (native messaging, `app.floppa.limits`), so there is one limiter and one setting, the one in System Settings, App limits. On other systems the browser does it itself and puts unused tabs to sleep.
