@@ -1,16 +1,23 @@
 # DPI and polling rate of Logitech mice for the Mouse page of System Settings (packages/floppaos-settings/mouse).
 pkgname=floppaos-mouse
-# above KDE's 6.8.4: until then this was KDE's Mouse page with two more lines, made new for every Plasma
-pkgver=7.0
+# above KDE's 6.8.4: once this was KDE's Mouse page with two more lines, made new for every Plasma
+pkgver=8.0
 pkgrel=1
 pkgdesc="DPI and polling rate of Logitech mice, for System Settings"
-arch=(any)
+arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
-license=(GPL-2.0-or-later)
-depends=(solaar python)
+license=(GPL-3.0-or-later)
+depends=(glibc gcc-libs)
+makedepends=(rust)
+options=(!debug)
+
+build() {
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/floppaos-mouse" "${startdir}/logitech.rs"
+}
 
 package() {
-  install -Dm755 "${startdir}/floppaos-mouse" "${pkgdir}/usr/bin/floppaos-mouse"
-  install -Dm755 "${startdir}/mouse-restore" "${pkgdir}/usr/lib/floppaos/mouse-restore"
+  install -Dm755 "${srcdir}/floppaos-mouse" "${pkgdir}/usr/bin/floppaos-mouse"
   install -Dm644 "${startdir}/floppaos-mouse.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-mouse.desktop"
+  # its name sorts before 73-seat-late.rules, which gives the permission
+  install -Dm644 -t "${pkgdir}/usr/lib/udev/rules.d" "${startdir}/70-floppaos-logitech.rules"
 }
