@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.77
+pkgver=3.78
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -26,7 +26,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail update report taskbar-words login amd; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -148,6 +148,7 @@ CFG
   ln -s ../floppaos-spare-memory.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-spare-memory.service"
   ln -s ../floppaos-chosen-apps.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-chosen-apps.service"
   # NVIDIA cards: a picture from the first second, and NVIDIA's own driver at the first start with internet
+  install -Dm755 "${srcdir}/nvidia-card" "${pkgdir}/usr/lib/floppaos/nvidia-card"
   install -Dm755 "${startdir}/nvidia-driver" "${pkgdir}/usr/lib/floppaos/nvidia-driver"
   # /etc, not /usr/lib: files there make every update of this package build the boot image again (mkinitcpio's hook)
   install -Dm644 "${startdir}/floppaos-nvidia.conf" "${pkgdir}/etc/modprobe.d/floppaos-nvidia.conf"

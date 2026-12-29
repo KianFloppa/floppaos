@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests nvidia-driver with made-up cards and a made-up pacman. Installs nothing.
 set -u; cd "$(dirname "$0")" || exit; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; bad=0
+rustc --edition 2024 -D warnings -o "$T/card" nvidia-card.rs || exit 1; export FLOPPAOS_CARD="$T/card"
 is() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: got \"$2\", wanted \"$3\""; bad=1; fi; }
 new() { rm -rf "$T/r"; mkdir -p "$T/r/sys/bus/pci/devices" "$T/r/run" "$T/r/var/lib"; rm -f "$T/calls"; }
 dev() { d="$T/r/sys/bus/pci/devices/$1"; mkdir -p "$d"; echo "$2" >"$d/vendor"; echo "$3" >"$d/device"; echo "$4" >"$d/class"; }
@@ -47,4 +48,6 @@ new; dev 0 0x10de 0x28e0 0x030000; boots 0 0; dev 1 0x1002 0x15bf 0x030000; boot
 new; dev 0 0x10de 0x2882 0x030000; boots 0 1; dev 1 0x1002 0x164e 0x030000; boots 1 0; is "desktop PC, the monitor is on the NVIDIA card: nothing to do" "$(second)" no
 new; dev 0 0x1002 0x7590 0x030000; boots 0 1; dev 1 0x1002 0x164e 0x038000; is "AMD only: nothing to do" "$(second)" no
 new; dev 0 0x10de 0x2882 0x030000; boots 0 1; is "one card: nothing to do" "$(second)" no
+any() { FLOPPAOS_ROOT="$T/r" "$T/card" --any && echo yes || echo no; }; is "is there one at all" "$(any)" yes
+new; dev 0 0x1002 0x7590 0x030000; dev 1 0x10de 0x22be 0x040300; is "only its sound: no card" "$(any)" no
 exit $bad

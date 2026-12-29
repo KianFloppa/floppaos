@@ -109,40 +109,27 @@ WallpaperItem {
         return list
     }
 
-    // ---- which app uses the most. Nobody is asked while a window covers this, or when it is not wanted ----
-    property var users: null
-    Plasma5Support.DataSource {
-        engine: "executable"
-        readonly property string letters: Who.ask(root.cfg)
-        connectedSources: letters && root.running ? ["/usr/lib/floppaos/usage " + letters] : []
-        interval: 3000
-        onNewData: (source, data) => root.users = Who.read(data.stdout)
-    }
-
-    // ---- Game Mode: its two services write down which game runs, and how the connection is ----
-    property var playing: null          // Esports.read()
+    // ---- one small program tells everything KDE's sensors don't know (usage.rs), so one process starts every few seconds, not three.
+    // Nobody is asked while a window covers this, or when nothing of it is wanted ----
+    property var users: null            // which app uses the most
+    property var playing: null          // Esports.read(): Game Mode and its network part write down which game runs, and how the connection is
+    property var frames: null           // the game's pictures per second. null: not known, nothing is shown
     property string said: ""
+    readonly property bool inGame: !!playing && !!playing.game
+    readonly property string letters: Who.ask(cfg) + (cfg.ShowGame ? "s" + (cfg.ShowFps && inGame ? "f" : "") : "")
+    onLettersChanged: if (letters.indexOf("f") < 0) frames = null
     Plasma5Support.DataSource {
         engine: "executable"
-        readonly property string file: "cat /run/floppaos-gamemode/status /run/floppaos-gamenet/status 2>/dev/null"
-        connectedSources: root.cfg.ShowGame && root.running ? [file] : []
-        interval: root.playing && root.playing.game ? 3000 : 5000
+        connectedSources: root.letters && root.running ? ["/usr/lib/floppaos/usage " + root.letters] : []
+        interval: root.inGame ? 2500 : 3500
         onNewData: (source, data) => {
-            if (data.stdout === root.said) return   // nothing new: nothing to draw
-            root.said = data.stdout
-            root.playing = Esports.read(data.stdout)
+            const all = Who.parts(data.stdout)
+            if (all.users) root.users = all.users
+            if (root.letters.indexOf("f") >= 0) root.frames = all.frames
+            if (!root.cfg.ShowGame || all.rest === root.said) return   // nothing new: nothing to draw
+            root.said = all.rest
+            root.playing = Esports.read(all.rest)
         }
-    }
-
-    // ---- the game's pictures per second (fps.rs): it listens for one second, then a second of rest. null: not known, nothing is shown ----
-    property var frames: null
-    Plasma5Support.DataSource {
-        engine: "executable"
-        readonly property bool wanted: root.cfg.ShowFps && root.cfg.ShowGame && root.running && !!root.playing && root.playing.game !== ""
-        connectedSources: wanted ? ["/usr/lib/floppaos/fps"] : []
-        interval: 2000
-        onWantedChanged: if (!wanted) root.frames = null
-        onNewData: (source, data) => root.frames = Who.read(data.stdout)?.fps ?? null
     }
 
     // ---- time: on the minute ----

@@ -3,6 +3,8 @@
 //                   half a minute without a question, so it costs nothing while nobody wants to know
 //   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card. One line of JSON:
 //                   {"cpu":[["THE FINALS",31.2],...],"down":[["Steam",3100000],...]}, the three biggest of each
+//                   For the living desktop also, each on lines of its own: s what Game Mode and its network part have written down, f the
+//                   pictures per second of the game (fps.rs, listens for a second)
 //
 // An app is everything that was started with it: KDE puts each app into a control group of its own. A Steam game sits in Steam's group,
 // it is told apart by Steam's helper "reaper". Internet: a tiny program in the kernel (BPF, NET below) adds up the bytes of each group;
@@ -15,6 +17,9 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::time::{Duration, Instant};
+#[path = "fps.rs"]
+#[allow(dead_code)]     // it is a program too
+mod fps;
 
 const SOCKET: &str = "/run/floppaos-usage.sock";
 /// Two screens ask at almost the same time: the second one gets the same answer
@@ -512,14 +517,20 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("serve") => serve(),
         Some(what) => {
-            let mut t = String::new();
-            if let Ok(mut s) = UnixStream::connect(SOCKET) {
-                let _ = s.set_read_timeout(Some(Duration::from_secs(4)));
-                let _ = s.write_all(what.as_bytes()).and_then(|()| s.read_to_string(&mut t));
+            let frames = what.contains('f').then(|| std::thread::spawn(|| fps::count(Duration::from_millis(1000))));
+            let letters: String = what.chars().filter(|c| !"sf".contains(*c)).collect();
+            if !letters.is_empty() {
+                let mut t = String::new();
+                if let Ok(mut s) = UnixStream::connect(SOCKET) {
+                    let _ = s.set_read_timeout(Some(Duration::from_secs(4)));
+                    let _ = s.write_all(letters.as_bytes()).and_then(|()| s.read_to_string(&mut t));
+                }
+                print!("{}", if t.ends_with('\n') { &t } else { "{}\n" });
             }
-            print!("{}", if t.ends_with('\n') { &t } else { "{}\n" });
+            if what.contains('s') { for f in ["/run/floppaos-gamemode/status", "/run/floppaos-gamenet/status"] { if let Some(t) = read(f) { println!("{}", t.trim_end()) } } }
+            if let Some(n) = frames.and_then(|f| f.join().ok()) { println!("{{\"fps\":{}}}", n.map_or("null".into(), |n| format!("{n:.0}"))) }
         }
-        None => println!("usage serve | usage cgrvndw"),
+        None => println!("usage serve | usage cgrvndwsf"),
     }
 }
 

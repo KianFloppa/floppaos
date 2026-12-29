@@ -114,7 +114,7 @@ fn card() -> Option<&'static Card> {
 fn nvidia() -> &'static [Row] {
     static N: OnceLock<Vec<Row>> = OnceLock::new();
     N.get_or_init(|| {
-        let said = out(&[&env::var("FLOPPAOS_NVIDIA").unwrap_or("/usr/lib/floppaos/nvidia-driver".into()), "--card"]);
+        let said = out(&[&env::var("FLOPPAOS_NVIDIA").unwrap_or("/usr/lib/floppaos/nvidia-card".into()), "--card"]);
         let kind = said.trim().split(' ').next().unwrap_or("");
         if kind != "new" && kind != "old" { return vec![] }
         for p in parts(vulkan()) {

@@ -126,7 +126,7 @@ fn windows(x: &mut X) -> Vec<u32> {
     out
 }
 
-fn count(time: Duration) -> Option<f64> {
+pub fn count(time: Duration) -> Option<f64> {
     let mut x = X::open()?;
     let op = x.present()?;
     let all = windows(&mut x);

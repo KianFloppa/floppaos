@@ -5,7 +5,7 @@ Description=Games on the second graphics card
 
 [Service]
 Type=oneshot
-ExecCondition=/usr/lib/floppaos/nvidia-driver --second
+ExecCondition=/usr/lib/floppaos/nvidia-card --second
 ExecStart=/usr/bin/systemctl --no-block start switcheroo-control.service
 
 [Install]

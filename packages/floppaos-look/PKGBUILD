@@ -2,13 +2,13 @@
 # the FloppaOS start menu widget and the pure-black colour scheme. Each user switches to it with `floppaos-look` and back with
 # `floppaos-look-remove`. Making it the default for new users is the job of a later package (ISO only).
 pkgname=floppaos-look
-pkgver=0.43
+pkgver=0.44
 pkgrel=1
 pkgdesc="FloppaOS look for KDE Plasma 6: global theme with a Windows-style taskbar and pure-black colours"
 arch=('any')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later' 'GPL-2.0-or-later' 'LGPL-2.0-or-later')  # start menu: GPL-2.0+, colours: LGPL-2.0+ (Breeze Dark)
-depends=('bash' 'floppaos-setup>=3.75' 'kconfig' 'glib2' 'plasma-workspace' 'plasma-desktop' 'plasma5support' 'kwin' 'qt6-tools' 'floppaos-common' 'floppaos-theme-parts'
+depends=('bash' 'floppaos-setup>=3.78' 'kconfig' 'glib2' 'plasma-workspace' 'plasma-desktop' 'plasma5support' 'kwin' 'qt6-tools' 'floppaos-common' 'floppaos-theme-parts'
          'libksysguard' 'ksystemstats' 'adwaita-fonts' 'floppaos-sound')
 
 package() {

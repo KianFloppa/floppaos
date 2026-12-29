@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.52
+Living desktop: less work on the second monitor while you play
+Less work when the PC starts and when System Settings opens
 0.6.51
 System Settings: the page Graphics card opens faster
 0.6.50

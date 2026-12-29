@@ -9,6 +9,18 @@ const KINDS = { "CPU": ["cpu", percent], "GPU": ["gpu", percent], "RAM": ["ram",
 function read(text) {
     try { return JSON.parse(text) } catch (e) { return null }
 }
+// what usage.rs said, line by line: which app uses the most, the pictures per second, and what Game Mode wrote down (for Esports.read)
+function parts(text) {
+    const out = { users: null, frames: null, rest: "" }
+    for (const line of (text || "").split("\n")) {
+        const d = read(line)
+        if (!d) continue
+        if (d.fps !== undefined) out.frames = d.fps
+        else if (d.power !== undefined || d.shaped !== undefined) out.rest += line + "\n"
+        else out.users = d
+    }
+    return out
+}
 // the letters usage.rs is asked with; empty: nobody wants to know
 function ask(cfg) {
     const watts = cfg.ShowPower ? "w" : ""      // KDE's own number is missing on some cards

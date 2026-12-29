@@ -10,7 +10,10 @@ if [ -z "$QT_SCALE_FACTOR" ]; then
 fi
 # FloppaOS's own (package floppaos-settings); KDE's if it is not there, or misses a library in the middle of an update
 own=/usr/lib/floppaos/settings/systemsettings
-if [ -x "$own" ] && ! ldd "$own" 2>/dev/null | grep -q "not found"; then
+# (looked at again only when packages have changed since it was fine)
+fine="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/settings-fine"
+if [ -x "$own" ] && { [ "$fine" -nt /var/lib/pacman/local ] || ! ldd "$own" 2>/dev/null | grep -q "not found"; }; then
+  [ "$fine" -nt /var/lib/pacman/local ] || { mkdir -p "${fine%/*}" && : >"$fine"; } 2>/dev/null
   exec "$own" "$@"
 fi
 exec /usr/bin/systemsettings "$@"
