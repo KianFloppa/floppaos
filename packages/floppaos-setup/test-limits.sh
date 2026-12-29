@@ -22,6 +22,7 @@ is "without a limit it is free again" "$(high app-sleepy@1.service memory.high) 
 # Claude in a group with a name nobody expected, as on Kian's PC
 mkdir -p "$T/claude-desktop"; cp "$(command -v sleep)" "$T/claude-desktop/claude-desktop"
 systemd-run --user --quiet --slice=app.slice --unit=app-other-5.service "$T/claude-desktop/claude-desktop" 300
+sleep 1
 is "Claude is found by its program" "$(get claude runs)" True
 "$L" --set claude 1024 >/dev/null; is "and limited there" "$(high app-other-5.service memory.high)" 1073741824; "$L" --set claude 0 >/dev/null
 # what it says about the memory is what a program really takes
