@@ -34,9 +34,9 @@ $M --middle scroll; has "scrolls" middle scroll; [ "$(kreadconfig6 --file kwinrc
 # App limits: a page that wants 900 MB, with 300 MB for each tab
 sudo install -Dm755 /mnt/app-limits /usr/lib/floppaos/app-limits; start=/usr/bin/floppa-browser; . /mnt/browser-start; N=/usr/lib/floppaos/app-limits
 echo '<title>big</title><h1>big</h1><script>const a=[];let n=0;const t=setInterval(()=>{if(++n>90)return clearInterval(t);const b=new Uint32Array(2621440);for(let i=0;i<b.length;i+=64)b[i]=i;a.push(b);document.title="big "+n},60)</script>' > /tmp/big.html
-val() { $N --facts | python3 -c 'import json,sys; d=json.load(sys.stdin); d.update({"browser":d["apps"][0]["used"],"runs":d["apps"][0]["runs"]}); print(d[sys.argv[1]])' "$1"; }
+val() { $N --facts | python3 -c 'import json,sys; d=json.load(sys.stdin); d.update({"browser":d["apps"][0]["used"],"runs":d["apps"][0]["runs"],"left":d["biggest"]-d["apps"][0]["packed"]}); print(d[sys.argv[1]])' "$1"; }
 $N --set tab 0; (floppa-browser file:///tmp/big.html >/tmp/browser.log 2>&1 &); sleep 22; $N --facts; free=$(val biggest); [ "$free" -gt 850 ] && echo "ok limits: without one the tab takes $free MB" || { echo "FAIL limits: only $free MB"; tail -5 /tmp/browser.log; systemctl --user list-units --no-pager 'app-*' | cat; }
-$N --set tab 300; $N --set browser-cpu 25; sleep 9; $N --facts; less=$(val biggest); [ "$less" -lt 340 ] && echo "ok limits: with 300 MB it takes $less MB" || echo "FAIL limits: still $less MB"
+$N --set tab 300; $N --set browser-cpu 25; sleep 9; $N --facts; less=$(val left); [ "$less" -lt 340 ] && echo "ok limits: with 300 MB it takes $less MB, the rest is packed" || echo "FAIL limits: still $less MB"
 [ "$(val tabs)" -ge 1 ] && [ "$(val runs)" = True ] && echo "ok limits: the tab still runs" || echo "FAIL limits: the tab is gone"
 cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/app.slice/app-floppa*-*.scope/cpu.max
 free -m | tail -2
