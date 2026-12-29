@@ -444,7 +444,6 @@ version = "1.0.0"
 dependencies = [
  "egui",
  "floppa-window",
- "harfrust",
  "image",
  "memmap2",
  "wayland-client",
@@ -570,7 +569,9 @@ version = "1.0.0"
 dependencies = [
  "egui",
  "egui-winit",
+ "harfrust",
  "memmap2",
+ "png",
  "rustix 1.1.7",
  "wayland-client",
  "winit",

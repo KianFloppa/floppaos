@@ -7,13 +7,14 @@ edition = "2024"
 
 [dependencies]
 egui = "0.38"
-floppa-window = { path = "window" }
-harfrust = "0.15"
-image = { version = "0.25", default-features = false, features = ["png"] }
+floppa-window = { path = "window", features = ["emoji"] }
 memmap2 = "0.9"
 wayland-client = "0.31"
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wl-clipboard-rs = "0.9"
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [profile.release]
 opt-level = "s"

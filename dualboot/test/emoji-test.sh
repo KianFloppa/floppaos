@@ -36,5 +36,9 @@ sudo mv /tmp/floppaos-emoji.desktop /usr/share/applications/; sudo sh /tmp/left-
 key changed-now floppaos/emoji "$once"; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
 key changed-later floppaos/emoji ""
 rm -rf "$HOME/.config" "$HOME/.local"; mkdir -p "$HOME/.config"; kbuildsycoca6 >/dev/null 2>&1
-key new-user floppaos/emoji ""; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
+key new-user floppaos/emoji "$once"; grep -A3 -i emoj "$HOME/.config/kglobalshortcutsrc"
+# all of it: Win + ., an arrow, Enter, and it is in the terminal that had the keyboard before
+desktop whole 60 'konsole -e sh -c "read -r line; printf %s \"\$line\" > /tmp/out/whole.txt; sleep 30" >/dev/null 2>&1 & sleep 6
+/tmp/press; sleep 2; /tmp/press 106 28; sleep 2; /tmp/press 28; sleep 2'
+is whole.txt "😃" "Win + ., arrow, Enter: in the terminal"
 exit $bad

@@ -7,6 +7,9 @@ pub use soft::{App, picture, run};
 #[cfg(all(not(feature = "eframe"), target_os = "linux"))]
 pub use soft::start;
 
+#[cfg(all(feature = "emoji", target_os = "linux"))]
+pub mod emoji;
+
 #[cfg(feature = "eframe")]
 mod like_eframe {
     use eframe::{AppCreator, NativeOptions, Result};
@@ -55,6 +58,11 @@ mod like_eframe {
     /// loaded, which takes more memory than the whole app, and none of the graphics card's memory is used. Everywhere else, and
     /// if that fails, the graphics card (FLOPPA_GRAPHICS_CARD=1 chooses it, for comparing).
     pub fn open(name: &str, options: NativeOptions, make: AppCreator<'_>) -> Result {
+        #[cfg(all(feature = "emoji", target_os = "linux"))]
+        let make: AppCreator<'_> = Box::new(move |cc| {
+            crate::emoji::in_color(&cc.egui_ctx);
+            make(cc)
+        });
         #[cfg(target_os = "linux")]
         if std::env::var_os("WAYLAND_DISPLAY").is_some_and(|d| !d.is_empty()) && std::env::var_os("FLOPPA_GRAPHICS_CARD").is_none() {
             let make = std::cell::Cell::new(Some(make));

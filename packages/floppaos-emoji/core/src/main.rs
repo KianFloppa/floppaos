@@ -4,6 +4,7 @@ mod insert;
 mod list;
 
 use egui::{Color32, CornerRadius, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
+use floppa_window::emoji::Font;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -20,7 +21,7 @@ const SIZE: [f32; 2] = [ACROSS as f32 * CELL + 28.0, 430.0];
 
 struct App {
     all: Vec<list::Emoji>,
-    font: Option<font::Font>,
+    font: Option<Font>,
     pictures: HashMap<(String, usize), Option<TextureHandle>>,
     used: list::Used,
     search: String,
@@ -47,10 +48,11 @@ impl App {
             s.spacing.scroll = egui::style::ScrollStyle::thin();
             s.interaction.selectable_labels = false;
         });
-        let font = font::Font::load();
+        let font = Font::load();
         let mut all = list::all();
         if let Some(f) = &font {
-            f.keep(&mut all);
+            let mut has = f.has(all.iter().map(|e| e.plain)).into_iter();
+            all.retain(|_| has.next().unwrap_or(true));
         }
         let used = list::Used::load();
         App { all, font, pictures: HashMap::new(), tab: usize::from(used.last.is_empty()), used, search: String::new(), chosen: 0, out: String::new(), result, tones_of: None, had_focus: false, made: 0 }
@@ -287,6 +289,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn every_emoji_has_a_picture() {
+        let Some(f) = Font::load() else { return eprintln!("no emoji font here") };
+        let all = list::all();
+        let gone: Vec<&str> = f.has(all.iter().map(|e| e.plain)).iter().zip(&all).filter(|(h, _)| !**h).map(|(_, e)| e.plain).collect();
+        // the newest ones may be newer than the font
+        assert!(gone.len() < 40, "{} without: {gone:?}", gone.len());
+    }
+
     /// Draws it without a window. With PICTURES=<folder> the pictures are kept
     #[test]
     fn draws() {
