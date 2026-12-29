@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.56 (2026-12-29)
+
+- Floppa Browser 1.0.7: "Emoji" in the right-click menu of text fields opens the new emoji picker, which puts the emoji into the field. Chromium has this entry only on Windows and macOS; here the browser's own add-on brings it and asks the system (app-limits) to open the picker.
+
 ## 0.6.55 (2026-12-29)
 
 - Emoji picker (new package floppaos-emoji, Rust): Win + . opens our own window in place of KDE's. Search in English and German, skin tones, groups, the ones used last. A click or Enter puts the emoji into the program below; KDE's only copies it. In our test it starts in about 0.03 seconds and takes about 10 MB of memory; KDE's took 0.55 seconds and 229 MB. KDE's stays on the disk because it belongs to a larger package, but it is out of the menu.
