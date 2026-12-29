@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.53
+Game Mode tells you when the graphics card's memory is full and another app holds a lot of it (AMD cards), once for each game
+Floppa Shot takes less graphics memory while a game has nearly filled the card
 0.6.52
 Living desktop: less work on the second monitor while you play
 Less work when the PC starts and when System Settings opens

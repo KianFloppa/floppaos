@@ -70,6 +70,17 @@ is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60
 "$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6
 echo 88000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.6; is "hot: up" "$(fans)" "255 1 255 1 93 "; echo 70000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.8; is "cool for a moment: they stay" "$(fans)" "255 1 255 1 93 "; sleep 1.6; is "cool for longer: back" "$(fans)" "91 5 92 5 93 "; is "the page sees them" "$("$T/gm" page | grep -o '"fans":{[^}]*}')" '"fans":{"mode":"hot","all":[[900,35],[900,36]],"hot":86}'; rm -r "$R/proc/79"; sleep 0.8
 game 78 6000; sleep 1.2; is "second game" "$(split)" 0
+# the card is full: a word about the app that holds the most of it, once
+python3 - "$R/run/floppaos-usage.sock" <<'P' &
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
+while True:
+    c, _ = s.accept(); assert c.recv(9) == b"v"; c.sendall(b'{"vram":[["THE FINALS",7000000000],["Desktop",900000000],["Floppa Browser",1500000000]]}\n'); c.close()
+P
+echo 8000000000 > "$D/mem_info_vram_used"; sleep 1.6; is "enough graphics memory: not a word" "$(grep -c 'card is full' "$T/log" || true)" 0
+echo 8500000000 > "$D/mem_info_vram_used"; sleep 3; is "full: said once" "$(grep 'card is full' "$T/log")" "the card is full, Floppa Browser holds 1430 MB"
+is "what the message says" "$(cat "$R/run/floppaos-gamemode/note")" "The graphics card's memory is full
+Floppa Browser uses 1.4 GB of it. Close it if the game stutters."; echo 1000000000 > "$D/mem_info_vram_used"
 # tuning
 H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/power1_cap_max"; mkdir -p "$R/sys/module/amdgpu/parameters" "$R/var/lib/floppaos-gamemode" "$R/sys/class/devcoredump"
 printf 'OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET: -500Mhz 1000Mhz\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"

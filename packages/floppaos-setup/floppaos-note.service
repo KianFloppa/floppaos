@@ -1,0 +1,7 @@
+# A message on the desktop, from Game Mode (gamemode.rs, note)
+[Unit]
+Description=FloppaOS, a message from Game Mode
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/gamemode note

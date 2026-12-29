@@ -402,6 +402,61 @@ fn for_the_game(bytes: u64) -> u64 {
     bytes.saturating_sub((bytes / 8).clamp(512 << 20, 1536 << 20))
 }
 
+/// A full card is normal for a game: it keeps there whatever it may need. It is worth a word only when another app holds much of it, because
+/// that is something one can close. Said once for each game, after the card was full for a while
+#[derive(Default)]
+struct FullCard { looks: u32, said: bool }
+impl FullCard {
+    /// (all, used) of the biggest card in bytes. None: the driver doesn't say it in /sys (NVIDIA)
+    fn card() -> Option<(u64, u64)> {
+        let n = |d: &std::path::Path, f: &str| fs::read_to_string(d.join(f)).ok()?.trim().parse::<u64>().ok();
+        fs::read_dir(at("/sys/class/drm")).ok()?.flatten().map(|e| e.path().join("device")).filter_map(|d| Some((n(&d, "mem_info_vram_total")?, n(&d, "mem_info_vram_used")?))).max()
+    }
+    fn look(&mut self, game: &str) {
+        let full = !self.said && Self::card().is_some_and(|(all, used)| all >= 2 << 30 && all.saturating_sub(used) < 300 << 20);
+        self.looks = if full { self.looks + 1 } else { 0 };
+        if self.looks < 5 { return }
+        self.looks = 0;
+        // usage.rs knows which app holds how much
+        let ask = || { let mut s = UnixStream::connect(at("/run/floppaos-usage.sock")).ok()?; s.set_read_timeout(Some(Duration::from_secs(4))).ok()?; s.write_all(b"v").ok()?; let mut t = String::new(); s.read_to_string(&mut t).ok()?; Some(t) };
+        let Some((app, bytes)) = ask().and_then(|t| other_app(&t, game)) else { return };
+        self.said = true;
+        println!("the card is full, {app} holds {} MB", bytes >> 20);
+        note("The graphics card's memory is full", &format!("{app} uses {:.1} GB of it. Close it if the game stutters.", bytes as f64 / 1073741824.0));
+    }
+}
+/// The app, not the game and not the desktop itself, that holds the most: from {"vram":[["THE FINALS",9.1e9],["Discord",8e8]]}. Less than 600 MB is not worth a word
+fn other_app(t: &str, game: &str) -> Option<(String, u64)> {
+    let mut rest = t.split_once("\"vram\":[")?.1;
+    while let Some(r) = rest.strip_prefix('[').or_else(|| rest.strip_prefix(",[")) {
+        let (name, after) = r.strip_prefix('"')?.split_once("\",")?;
+        let (number, more) = after.split_once(']')?;
+        let bytes = number.trim().parse::<f64>().ok()? as u64;
+        let name = name.replace("\\\"", "\"").replace("\\\\", "\\");
+        if name != game && !["Desktop", "Steam"].contains(&name.as_str()) { return (bytes >= 600 << 20).then_some((name, bytes)) }
+        rest = more;
+    }
+    None
+}
+/// A message on the desktop. This service may not become another user, so a small unit of its own does it (floppaos-note.service)
+fn note(title: &str, text: &str) {
+    let go = || -> Res<()> {
+        fs::write(at(&format!("{RUN}/note")), format!("{title}\n{text}\n"))?;
+        Bus::open()?.call(2, "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "StartUnit", &["floppaos-note.service", "replace"])
+    };
+    if let Err(e) = go() { eprintln!("note: {e}") }
+}
+fn show_note() {
+    use std::os::unix::fs::MetadataExt;
+    let t = read(&format!("{RUN}/note")).unwrap_or_default();
+    let Some((title, text)) = t.trim().split_once('\n') else { return };
+    for bus in fs::read_dir("/run/user").into_iter().flatten().flatten().map(|e| e.path().join("bus")) {
+        let Some(id) = fs::metadata(&bus).ok().map(|m| m.uid()).filter(|id| *id >= 1000) else { continue };
+        let _ = std::process::Command::new("setpriv").args(["--reuid", &id.to_string(), "--regid", &id.to_string(), "--clear-groups", "--", "notify-send", "-a", "FloppaOS", "-i", "floppaos", title, text])
+            .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", bus.display())).status();
+    }
+}
+
 fn protect_memory(g: &Game) -> bool {
     let Some(group) = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from))) else {
         return false;
@@ -1549,6 +1604,7 @@ fn daemon() {
             let mut tuned = tune(&load);
             let mut hung = false;
             let mut fans = Fans::default();
+            let mut full = FullCard::default();
             let since = std::time::SystemTime::now();
             let began = started(&g).unwrap_or_else(|| since.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
             tell(Some((&g.name, began)), done, &ram, &last, tuned);
@@ -1559,6 +1615,7 @@ fn daemon() {
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let quiet = others_step_back(&g, &mut back);
                 room_for_the_game(&g, &mut first);
+                full.look(&g.name);
                 if load.n % 5 == 0 {
                     steam_steps_back(&g); // Steam opens new ones: the overlay, a chat
                 }
@@ -1598,6 +1655,8 @@ fn main() {
     let arg = std::env::args().nth(1).unwrap_or_default();
     match arg.as_str() {
         "daemon" => daemon(),
+        "note" => show_note(),
+        "note-test" => note("FloppaOS", "This is a test."),
         "restore" => {
             restore();
             // stopped in an orderly way (shutdown, update): nothing went wrong
@@ -1816,6 +1875,9 @@ mod tests {
 
     #[test]
     fn the_desktop_keeps_some_graphics_memory() {
+        let t = r#"{"vram":[["THE FINALS",9100000000],["Desktop",900000000],["A \"b\"",1932735283]]}"#;
+        assert_eq!((other_app(t, "THE FINALS"), other_app(t, "x")), (Some(("A \"b\"".into(), 1932735283)), Some(("THE FINALS".into(), 9100000000))));
+        assert_eq!((other_app(r#"{"vram":[["Discord",300000000]]}"#, "x"), other_app("{}", "x"), other_app(r#"{"vram":[]}"#, "x")), (None, None, None));
         assert_eq!(for_the_game(16 << 30), (16 << 30) - (1536 << 20));
         assert_eq!(for_the_game(8 << 30), 7 << 30);
         assert_eq!(for_the_game(2 << 30), (2 << 30) - (512 << 20));
