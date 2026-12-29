@@ -7,7 +7,7 @@ use std::os::fd::AsFd;
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 use std::time::Instant;
 use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, backend::{Backend, ObjectId}, delegate_noop, globals::{GlobalListContents, registry_queue_init}, protocol::{wl_buffer::{self, WlBuffer}, wl_registry, wl_shm::{self, WlShm}, wl_shm_pool::WlShmPool, wl_surface::WlSurface}};
-use winit::{application::ApplicationHandler, event::WindowEvent, event_loop::{ActiveEventLoop, ControlFlow, EventLoop}, raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle}, window::{Window, WindowId}};
+use winit::{application::ApplicationHandler, event::WindowEvent, event_loop::{ActiveEventLoop, ControlFlow, EventLoop}, platform::startup_notify::WindowExtStartupNotify, raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle}, window::{Window, WindowId}};
 
 // ------------------------------------------------------------------ colors: 0xAARRGGBB, already multiplied with their alpha
 
@@ -526,6 +526,24 @@ pub trait App {
     fn exit(&mut self) {}
 }
 
+thread_local!(static STARTS: std::cell::RefCell<Vec<std::process::Command>> = const { std::cell::RefCell::new(Vec::new()) });
+
+/// Starts another program, whose window gets the keyboard: the desktop wants to know that a click in this window opened it.
+/// Only for windows opened by `run`
+pub fn start(c: std::process::Command) {
+    STARTS.with_borrow_mut(|s| s.push(c));
+}
+
+fn go(mut c: std::process::Command, token: Option<String>) {
+    if let Some(t) = token {
+        c.env("XDG_ACTIVATION_TOKEN", t);
+    }
+    if let Ok(mut child) = c.spawn() {
+        // so nothing stays behind when it ends
+        std::thread::spawn(move || child.wait());
+    }
+}
+
 /// "Draw again at this time", asked for when picture number .1 was drawn
 struct Again(Instant, u64);
 
@@ -570,6 +588,12 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> Run<A, F> {
         let size = size.map(|n| n.max(1) as usize);
         let mut now = o.input.take_egui_input(&o.window);
         now.viewports.insert(ViewportId::ROOT, o.info.clone());
+        for e in &mut now.events {
+            // paste, as in every other program (the emoji picker presses it)
+            if let egui::Event::Key { key: egui::Key::Insert, pressed: true, modifiers, .. } = e && modifiers.shift_only() && let Some(t) = o.input.clipboard_text() {
+                *e = egui::Event::Paste(t.replace("\r\n", "\n"));
+            }
+        }
         app.input(&self.ctx, &mut now);
         let mut out = self.ctx.run_ui(now, |ui| {
             app.logic(ui.ctx());
@@ -611,6 +635,9 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> Run<A, F> {
         if o.info.close_requested() {
             self.ctx.request_repaint();
         }
+        if STARTS.with_borrow(|s| !s.is_empty()) && o.window.request_activation_token().is_err() {
+            STARTS.take().into_iter().for_each(|c| go(c, None));
+        }
         Ok(())
     }
 
@@ -648,6 +675,10 @@ impl<A: App, F: FnOnce(&Context, &Window) -> Result<A, Error>> ApplicationHandle
             WindowEvent::CloseRequested => {
                 o.info.events.push(egui::ViewportEvent::Close);
                 return o.window.request_redraw();
+            }
+            WindowEvent::ActivationTokenDone { token, .. } => {
+                let token = token.clone().into_raw();
+                return STARTS.take().into_iter().for_each(|c| go(c, Some(token.clone())));
             }
             WindowEvent::Destroyed => return el.exit(),
             WindowEvent::Resized(_) => o.window.request_redraw(),

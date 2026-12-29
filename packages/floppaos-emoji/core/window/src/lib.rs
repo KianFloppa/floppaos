@@ -4,6 +4,8 @@
 mod soft;
 #[cfg(target_os = "linux")]
 pub use soft::{App, picture, run};
+#[cfg(all(not(feature = "eframe"), target_os = "linux"))]
+pub use soft::start;
 
 #[cfg(feature = "eframe")]
 mod like_eframe {
@@ -32,6 +34,16 @@ mod like_eframe {
     type Handles = (winit::raw_window_handle::RawDisplayHandle, winit::raw_window_handle::RawWindowHandle);
     #[cfg(target_os = "linux")]
     thread_local!(static HANDLES: std::cell::Cell<Option<Handles>> = const { std::cell::Cell::new(None) });
+
+    /// Starts another program, whose window gets the keyboard
+    #[cfg(target_os = "linux")]
+    pub fn start(mut c: std::process::Command) {
+        if HANDLES.get().is_some() {
+            crate::soft::start(c);
+        } else {
+            let _ = c.spawn();
+        }
+    }
 
     /// While the app is made: its window. None when eframe opened it, then `cc` knows it
     #[cfg(target_os = "linux")]
@@ -69,4 +81,4 @@ mod like_eframe {
 #[cfg(feature = "eframe")]
 pub use like_eframe::open;
 #[cfg(all(feature = "eframe", target_os = "linux"))]
-pub use like_eframe::handles;
+pub use like_eframe::{handles, start};
