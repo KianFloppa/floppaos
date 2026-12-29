@@ -15,6 +15,11 @@ fn main() {
     let (globals, mut queue) = registry_queue_init::<Nothing>(&c).unwrap();
     let keys: OrgKdeKwinFakeInput = globals.bind(&queue.handle(), 4..=4, ()).unwrap();
     keys.authenticate("test".into(), "test".into());
+    // a PC has a keyboard all the time; without one, programs lose keys whenever this one comes and goes
+    if std::env::args().nth(1).as_deref() == Some("stay") {
+        queue.roundtrip(&mut Nothing).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(300));
+    }
     // without arguments Win and . together, otherwise these keys one after the other
     let each: Vec<Vec<u32>> = std::env::args().skip(1).filter_map(|k| Some(vec![k.parse().ok()?])).collect();
     for keys_now in if each.is_empty() { vec![vec![125, 52]] } else { each } {

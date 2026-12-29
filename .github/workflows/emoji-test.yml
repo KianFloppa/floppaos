@@ -2,21 +2,27 @@
 name: emoji-test
 on:
   workflow_dispatch: {inputs: {only: {description: 'only this step', default: ''}}}
-  push: {paths: ['packages/floppaos-emoji/**', 'dualboot/test/emoji-test.sh', '.github/workflows/emoji-test.yml']}
+  push: {paths: ['packages/floppaos-emoji/**', 'packages/floppaos-setup/app-limits.rs', 'dualboot/test/emoji-test.sh', '.github/workflows/emoji-test.yml']}
 permissions: {contents: read}
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     container: {image: 'archlinux:base-devel', options: --privileged}
     steps:
-      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin konsole kde-cli-tools sudo glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
+      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin konsole kde-cli-tools sudo glib2 dbus rust imagemagick git noto-fonts noto-fonts-emoji mesa weston wl-clipboard time gdb procps-ng >/dev/null 2>&1; pacman -Q kwin plasma-desktop; pacman -Ql plasma-desktop | grep -i emoj
       - uses: actions/checkout@v6
       - run: |
           useradd -m t; cp -r packages/floppaos-emoji /tmp/e; chown -R t /tmp/e; cd /tmp/e
           (cd core && runuser -u t -- cargo test --release --locked 2>&1 | grep -E "^test |without|panicked|test result|^error"; runuser -u t -- cargo build --release --locked --example press 2>&1 | tail -1; cp target/release/examples/press /tmp/press )
           runuser -u t -- makepkg --nodeps --noconfirm 2>&1 | tail -3; ls -la *.pkg.tar.zst; pacman -Udd --noconfirm floppaos-emoji-*.pkg.tar.zst | tail -1; ls -la /usr/lib/floppaos/emoji
-      - run: |
+      - shell: bash
+        run: |
           sed -n '/^emoji_done=/,/^fi/p' packages/floppaos-setup/first-login > /tmp/once.sh; cp packages/floppaos-look/left-out /tmp/left-out; chmod a+r /tmp/once.sh /tmp/left-out; chmod a+rx /tmp/press
           echo 't ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/t; echo "/tmp/core.%p.%e" > /proc/sys/kernel/core_pattern; ulimit -c unlimited
+          curl -sfLo /tmp/notepad https://raw.githubusercontent.com/KianFloppa/floppa-notepad/main/site/floppa-notepad-linux-x86_64; chmod a+rx /tmp/notepad
+          # Floppa Browser and what its Emoji entry asks (app-limits.rs), as in their packages
+          . <(grep -E "^(pkgver|source|sha256sums)=" packages/floppa-browser/PKGBUILD); curl -sfLo /tmp/browser.pkg.tar.zst "${source[0]}"; echo "${sha256sums[0]}  /tmp/browser.pkg.tar.zst" | sha256sum -c
+          pacman -U --noconfirm --needed /tmp/browser.pkg.tar.zst | tail -1
+          rustc --edition 2024 -O -o /usr/lib/floppaos/app-limits packages/floppaos-setup/app-limits.rs; install -Dm644 /dev/stdin /etc/chromium/native-messaging-hosts/app.floppa.limits.json <<<"$(grep -o '{"name": "app.floppa.limits".*}' packages/floppaos-setup/PKGBUILD)"
           runuser -u t -- bash dualboot/test/emoji-test.sh ${{ inputs.only }}

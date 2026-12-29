@@ -240,6 +240,7 @@ fn set(key: &str, n: u64) -> bool {
     groups(app).iter().all(|g| Command::new("systemctl").args(["--user", "set-property", "--runtime", "--"]).arg(g.file_name().unwrap()).args(properties(app, &l)).status().is_ok_and(|s| s.success()) || !g.exists())
 }
 
+const EMOJI: &str = "/usr/lib/floppaos/emoji";
 /// The number and the word in {"set":["tab",512]}. Everything else asks for the facts
 fn wish(json: &str) -> Option<(String, u64)> {
     let (key, n) = json.split_once("\"set\":[\"")?.1.split_once("\",")?;
@@ -254,8 +255,11 @@ fn browser() {
         if n > 4096 { return }
         let mut text = vec![0; n];
         if input.read_exact(&mut text).is_err() { return }
-        if let Some((key, n)) = wish(&String::from_utf8_lossy(&text)) { set(&key, n); }
-        let f = facts();
+        let text = String::from_utf8_lossy(&text);
+        if let Some((key, n)) = wish(&text) { set(&key, n); }
+        // the browser's own right-click entry in text fields; the picker goes on when the browser ends this program
+        if text == r#"{"open":"emoji"}"# { let _ = Command::new(EMOJI).process_group(0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn(); }
+        let f = facts().replacen('{', &format!("{{\"emoji\":{},", Path::new(EMOJI).exists()), 1);
         let mut out = std::io::stdout().lock();
         if out.write_all(&(f.len() as u32).to_ne_bytes()).and_then(|()| out.write_all(f.as_bytes())).and_then(|()| out.flush()).is_err() { return }
     }

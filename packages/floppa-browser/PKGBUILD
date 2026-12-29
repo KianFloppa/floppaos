@@ -2,7 +2,7 @@
 # github.com/KianFloppa/floppa-browser, repackaged for the [floppaos] repository (so it is in the image and gets
 # updates with Update FloppaOS). Raise pkgver and sha256sums for a new release.
 pkgname=floppa-browser
-pkgver=1.0.6
+pkgver=1.0.7
 pkgrel=1
 pkgdesc="A Chromium browser without Google inside (ungoogled-chromium with the Floppa layer)"
 arch=('x86_64')
@@ -15,7 +15,7 @@ optdepends=('kdialog: import from Chrome (KDE)' 'zenity: import from Chrome (GNO
 options=('!strip' '!debug')
 COMPRESSZST=(zstd -c -T0 --ultra -20 -)   # 147 MB instead of 188
 source=("https://github.com/KianFloppa/floppa-browser/releases/download/linux-v${pkgver}/floppa-browser-${pkgver}-1-x86_64.pkg.tar.zst")
-sha256sums=('7592027de8bea679bffcbd1d640e805d9ccb22473ae4cdc61d5672d3f752dcf0')
+sha256sums=('3054202a5c4b608488f5a75efeee122fef72b530a1dd6b9a513d0f9a5c755d5e')
 
 package() {
   cp -a --no-preserve=ownership "${srcdir}/opt" "${srcdir}/usr" "${pkgdir}/"
