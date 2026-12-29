@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: |
           useradd -m t; cp -r packages/floppaos-emoji /tmp/e; chown -R t /tmp/e; cd /tmp/e
-          (cd core && runuser -u t -- cargo test --release --locked 2>&1 | grep -E "^test |without|panicked|test result|^error"; runuser -u t -- cargo build --release --locked --example press 2>&1 | grep ^error; cp target/release/examples/press /tmp/press )
+          (cd core && runuser -u t -- cargo test --release --locked 2>&1 | grep -E "^test |without|panicked|test result|^error"; runuser -u t -- cargo build --release --locked --example press 2>&1 | tail -1; cp target/release/examples/press /tmp/press )
           runuser -u t -- makepkg --nodeps --noconfirm 2>&1 | tail -3; ls -la *.pkg.tar.zst; pacman -Udd --noconfirm floppaos-emoji-*.pkg.tar.zst | tail -1; ls -la /usr/lib/floppaos/emoji
       - run: |
           sed -n '/^emoji_done=/,/^fi/p' packages/floppaos-setup/first-login > /tmp/once.sh; cp packages/floppaos-look/left-out /tmp/left-out; chmod a+r /tmp/once.sh /tmp/left-out; chmod a+rx /tmp/press

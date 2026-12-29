@@ -688,8 +688,7 @@ pub fn run<A: App>(how: ViewportBuilder, make: impl FnOnce(&Context, &Window) ->
     r.failed.map_or(Ok(()), Err)
 }
 
-/// One picture of it without any window, for the tests
-#[cfg(test)]
+/// One picture of it without any window, for tests
 pub fn picture<A: App>(size: [usize; 2], scale: f32, make: impl FnOnce(&Context) -> A, frames: usize) -> Vec<u32> {
     let ctx = Context::default();
     let mut app = make(&ctx);
@@ -701,12 +700,92 @@ pub fn picture<A: App>(size: [usize; 2], scale: f32, make: impl FnOnce(&Context)
         let mut out = ctx.run_ui(now, |ui| app.ui(ui));
         out.textures_delta.set.drain().for_each(|(id, all)| all.iter().for_each(|d| painter.set(id, d)));
         out.textures_delta.free.drain().for_each(|id| painter.free(id));
-        let t = Instant::now();
         let all = ctx.tessellate(out.shapes, out.pixels_per_point);
-        let between = t.elapsed();
         painter.sort(size, out.pixels_per_point, &all);
         painter.paint(&mut px, &mut has);
-        eprintln!("triangles {between:?}, drawing {:?}", t.elapsed() - between);
     }
     px
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Pos2, Rect, Stroke, pos2, vec2};
+
+    fn mesh(m: egui::Mesh, clip: Rect) -> ClippedPrimitive {
+        ClippedPrimitive { clip_rect: clip, primitive: Primitive::Mesh(m) }
+    }
+
+    fn white() -> Painter {
+        let mut p = Painter::default();
+        p.set(TextureId::default(), &egui::epaint::ImageDelta::full(egui::ColorImage::filled([4, 4], Color32::WHITE), TextureOptions::LINEAR));
+        p
+    }
+
+    /// Many random triangles around one point: together they cover every pixel once, never twice, never not at all
+    #[test]
+    fn neighbours_share_no_pixel() {
+        let half = Color32::from_rgba_premultiplied(100, 50, 0, 100);
+        for n in 3..40u32 {
+            let size = [300, 200];
+            let middle = pos2(150.3 + n as f32 / 7.0, 99.9 - n as f32 / 3.0);
+            // around the edge of the screen and a bit further
+            let around = |i: u32| middle + 900.0 * egui::Vec2::angled((i % n) as f32 / n as f32 * std::f32::consts::TAU);
+            let mut m = egui::Mesh::default();
+            for i in 0..n {
+                let from = m.vertices.len() as u32;
+                [middle, around(i), around(i + 1)].into_iter().for_each(|p| m.colored_vertex(p, half));
+                m.add_triangle(from, from + 1 + i % 2, from + 2 - i % 2);
+            }
+            let mut p = white();
+            let (mut px, mut has) = (vec![7; size[0] * size[1]], vec![]);
+            p.sort(size, 1.0, &[mesh(m, Rect::EVERYTHING)]);
+            p.paint(&mut px, &mut has);
+            assert!(px.iter().all(|c| *c == argb(half)), "{n}");
+        }
+    }
+
+    /// Drawing only what changed gives the same picture as drawing everything
+    #[test]
+    fn only_what_changed() {
+        let ctx = Context::default();
+        let (mut p, size, scale) = (Painter::default(), [500, 390], 1.25);
+        let (mut px, mut has) = (vec![0; size[0] * size[1]], vec![]);
+        for n in 0..60 {
+            let now = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 312.0))), time: Some(n as f64 / 60.0), ..Default::default() };
+            let mut out = ctx.run_ui(now, |ui| {
+                let d = ui.painter();
+                d.rect_filled(Rect::from_min_size(pos2(20.0, 20.0), vec2(300.0, 200.0)), 12.0, Color32::from_gray(40));
+                d.circle(pos2(40.0 + n as f32 * 5.3, 120.0 + (n as f32).sin() * 60.0), 20.0 + (n % 7) as f32, Color32::from_rgba_unmultiplied(255, 120, 0, 120), Stroke::new(1.5, Color32::WHITE));
+                d.line_segment([pos2(0.0, n as f32 * 4.0), pos2(400.0, 300.0 - n as f32 * 3.0)], Stroke::new(2.0, Color32::LIGHT_BLUE));
+                if n % 10 > 4 {
+                    d.rect_filled(Rect::from_min_size(pos2(0.0, 0.0), vec2(n as f32 * 7.0, 90.0)), 0.0, Color32::DARK_GREEN);
+                }
+            });
+            out.textures_delta.set.drain().for_each(|(id, all)| all.iter().for_each(|d| p.set(id, d)));
+            out.textures_delta.free.clear();
+            let all = ctx.tessellate(out.shapes, scale);
+            p.sort(size, scale, &all);
+            p.paint(&mut px, &mut has);
+            let (mut fresh, mut none) = (vec![9; px.len()], vec![]);
+            p.paint(&mut fresh, &mut none);
+            assert!(px == fresh, "picture {n}");
+        }
+        assert!(px.iter().any(|c| c >> 24 == 255) && px.contains(&0));
+    }
+
+    #[test]
+    fn colors() {
+        for (old, new) in [(0xFF80_4020u32, 0x8040_2010u32), (0, 0xFF01_0203), (0xFFFF_FFFF, 0x0000_0000), (0xFFFF_FFFF, 0x7F7F_7F7F), (0xFFF0_F0F0, 0x0030_3030)] {
+            let mut is = old;
+            over(&mut is, new);
+            let should: [u8; 4] = std::array::from_fn(|n| ((old >> (n * 8) & 255) as f32 * (255 - (new >> 24)) as f32 / 255.0 + (new >> (n * 8) & 255) as f32).round().min(255.0) as u8);
+            assert_eq!(is.to_le_bytes(), should, "{old:x} {new:x}");
+        }
+        for a in (0..=255u32).step_by(5) {
+            for b in 0..=255u32 {
+                assert_eq!(scale(a * 0x0101_0101, b), ((a * b) as f32 / 255.0).round() as u32 * 0x0101_0101);
+            }
+        }
+    }
 }

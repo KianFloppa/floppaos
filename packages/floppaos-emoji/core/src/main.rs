@@ -2,7 +2,6 @@
 mod font;
 mod insert;
 mod list;
-mod soft;
 
 use egui::{Color32, CornerRadius, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, Ui, pos2, vec2};
 use std::cell::RefCell;
@@ -95,7 +94,7 @@ impl App {
     }
 }
 
-impl soft::App for App {
+impl floppa_window::App for App {
     fn ui(&mut self, root: &mut Ui) {
         let ctx = root.ctx().clone();
         self.made = 0;
@@ -276,7 +275,7 @@ fn main() {
     let result = Rc::new(RefCell::new(String::new()));
     let window = egui::ViewportBuilder::default().with_app_id("floppaos-emoji").with_title("Emoji").with_inner_size(SIZE).with_resizable(false).with_decorations(false).with_transparent(true).with_always_on_top();
     let r = result.clone();
-    if let Err(e) = soft::run(window, |ctx, _| Ok(App::new(ctx, r))) {
+    if let Err(e) = floppa_window::run(window, |ctx, _| Ok(App::new(ctx, r))) {
         eprintln!("the window could not be opened: {e}");
     }
     let text = result.take();
@@ -293,7 +292,7 @@ mod tests {
     fn draws() {
         for (name, scale, search) in [("groups", 1.0f32, ""), ("search", 1.0, "heart"), ("large", 2.0, "")] {
             let size = SIZE.map(|n| (n * scale) as usize);
-            let px = soft::picture(size, scale, |ctx| {
+            let px = floppa_window::picture(size, scale, |ctx| {
                 let mut a = App::new(ctx, Default::default());
                 (a.search, a.tab) = (search.into(), 1);
                 a

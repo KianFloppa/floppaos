@@ -7,19 +7,21 @@ edition = "2024"
 
 [dependencies]
 egui = "0.38"
-egui-winit = { version = "0.38", default-features = false, features = ["wayland", "clipboard"] }
+floppa-window = { path = "window" }
 harfrust = "0.15"
 image = { version = "0.25", default-features = false, features = ["png"] }
 memmap2 = "0.9"
-rustix = { version = "1", features = ["fs"] }
-wayland-client = { version = "0.31", features = ["system"] }
+wayland-client = "0.31"
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
-winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 wl-clipboard-rs = "0.9"
 
 [profile.release]
-opt-level = 3
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# drawing the window has to be quick
+[profile.release.package.floppa-window]
+opt-level = 3
