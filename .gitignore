@@ -11,3 +11,5 @@ repo/
 # Python byte code
 __pycache__/
 *.pyc
+# programs built for a test
+/bin/

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Test of windows_clean.py on a folder (or, given as the first argument, a mounted empty NTFS drive): leftovers go, and nothing
+"""Test of windows_clean.rs on a folder (or, given as the first argument, a mounted empty NTFS drive): leftovers go, and nothing
 else does: own files, saves, programs, whatever a link points to."""
-import os, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent)); sys.dont_write_bytecode = True
-import windows_clean as c
+SPACE = os.environ.get("SPACE")
+if not SPACE:
+    SPACE = tempfile.mkdtemp() + "/space"; subprocess.run(["rustc", "--edition", "2024", "-o", SPACE, Path(__file__).parent / "space.rs"], check=True)
+def ask(*a): return json.loads(subprocess.run([SPACE, "--clean-test", *a], capture_output=True, text=True, check=True).stdout)
+class c: listing = staticmethod(lambda at: ask(at)); clean = staticmethod(lambda at, what: ask(at, *what))
 R, MB = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()), 1 << 20
 out = Path(tempfile.mkdtemp()); (out / "mine").mkdir(); (out / "mine/a").write_bytes(b"x")
 old = time.time() - 30 * 86400

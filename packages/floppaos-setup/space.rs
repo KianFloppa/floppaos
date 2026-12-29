@@ -188,7 +188,7 @@ fn by_uuid(parts: &[Part], wanted: &str) -> Is<Part> {
 fn by_node(parts: &[Part], node: &str) -> Is<Part> { parts.iter().find(|p| p.node == node).cloned().ok_or_else(|| Stop { text: "FloppaOS's own partition is not in the list.".into(), said: String::new() }) }
 
 fn blkid(node: &str, tag: &str) -> String { out(&["blkid", "-p", "-o", "value", "-s", tag, node]) }
-fn mounted(node: &str) -> Vec<String> { out(&["findmnt", "-rn", "-o", "TARGET", "-S", node]).lines().filter(|l| !l.is_empty()).map(String::from).collect() }
+fn mounted(node: &str) -> Vec<String> { out(&["findmnt", "-rn", "-o", "TARGET", "-S", node]).lines().filter(|l| !l.is_empty()).map(sys::plain).collect() }
 
 /// (disk, the partition FloppaOS runs from)
 fn root_part() -> Is<(String, String)> {
@@ -907,10 +907,13 @@ fn clean(wanted: &[String]) -> Is<()> {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let end = |text: &str| -> ! { eprintln!("{text}"); std::process::exit(1) };
-    // for the tests: the Windows part on any folder
+    // for the tests: the Windows part on any folder, the rehearsal on any image
     if let [what, root, wanted @ ..] = &args[..] && what == "--clean-test" {
         if wanted.is_empty() { println!("{}", windows_clean::listing(Path::new(root))) } else { println!("{}", windows_clean::clean(Path::new(root), wanted, |_, _| ())) }
         return;
+    }
+    if let [what, image, size] = &args[..] && what == "--rehearse-test" {
+        return rehearse(image, size).unwrap_or_else(|e| end(&e.text));
     }
     if !sys::is_root() {
         end("run as root");
@@ -997,6 +1000,7 @@ mod tests {
         assert_eq!(new_fstab(t, "aa-1", "cc-2").unwrap(), t.replace("aa-1", "cc-2"));
         assert!(new_fstab(t, "BB", "x").is_none() && new_fstab(t, "", "x").is_none() && new_fstab(&format!("{t}UUID=aa-1 / ext4 x\n"), "aa-1", "x").is_none());
         assert_eq!((text_left(59.0).as_str(), text_left(61.0).as_str(), text_left(200.0).as_str()), ("less than a minute left", "about 1 minute left", "about 3 minutes left"));
+        assert_eq!((sys::plain(r"/run/media/kian/My\x20Drive\xc3\xa4"), sys::plain(r"a\b\x2")), ("/run/media/kian/My Driveä".into(), r"a\b\x2".into()));
         assert_eq!(numbers("Allocated size:\t 12 (x)\n Allocated size: 400 ", "Allocated size:"), [12, 400]);
     }
 }

@@ -3,7 +3,7 @@
 name: space-test
 on:
   push:
-    paths: ['packages/floppaos-setup/space', 'packages/floppaos-setup/rehearsal.c', 'packages/floppa-ntfsresize/**', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
+    paths: ['packages/floppaos-setup/space.rs', 'packages/floppaos-setup/windows_clean.rs', 'packages/floppaos-setup/rehearsal.c', 'packages/floppa-ntfsresize/**', 'packages/floppaos-setup/floppaos-space.service', 'tools/space-test/**', '.github/workflows/space-test.yml']
   workflow_dispatch:
 concurrency: {group: "space-test-${{ github.ref }}", cancel-in-progress: true}
 permissions:
@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - run: tools/space-test/build.sh
       - run: |
           docker run --rm --privileged -v "$PWD:/repo:ro" archlinux:base-devel bash -c 'pacman -Syu --noconfirm --needed ntfs-3g ntfsprogs python >/dev/null 2>&1; useradd -m b; cp -r /repo/packages/floppa-ntfsresize /home/b/p; chown -R b /home/b; (cd /home/b/p && pacman -S --noconfirm --needed libgcrypt util-linux >/dev/null && sudo -u b makepkg --nodeps --noconfirm >/dev/null 2>&1); pacman -U --noconfirm /home/b/p/*.pkg.tar.zst >/dev/null; ls -la /usr/lib/floppaos/ntfsresize; mkdir /w; bash /repo/tools/space-test/scattered.sh /w && mkdir /o && bash /repo/tools/space-test/orphans.sh /o' | grep -v '^PCT'
         shell: bash
@@ -54,6 +55,10 @@ jobs:
     strategy: {fail-fast: false, matrix: {secureboot: ['no', 'yes']}}
     steps:
       - uses: actions/checkout@v6
+      - run: |
+          tools/space-test/build.sh
+          # the last version in Python next to it: it has to say the same (until it is gone from main)
+          mkdir bin/old; for f in space windows_clean.py; do curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/71d5dc7/packages/floppaos-setup/$f" -o bin/old/$f; done; chmod +x bin/old/space
       - uses: actions/download-artifact@v8
         with: {name: windows-drive, path: in}
       - name: Change the sizes in a virtual PC

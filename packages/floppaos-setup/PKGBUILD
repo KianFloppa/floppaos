@@ -26,7 +26,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fortnite-status" "${startdir}/fortnite-status.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card space space-page; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -95,7 +95,6 @@ package() {
   install -Dm644 "${startdir}/floppaos-mail.desktop" "${pkgdir}/usr/share/applications/floppaos-mail.desktop"
   # System Settings, bigger on large screens: found before /usr/bin/systemsettings
   install -Dm755 "${startdir}/systemsettings" "${pkgdir}/usr/local/bin/systemsettings"
-  install -Dm644 "${startdir}/floppaos_about.py" "${pkgdir}/usr/lib/floppaos/floppaos_about.py"
   install -Dm755 "${srcdir}/drive-health" "${pkgdir}/usr/lib/floppaos/drive-health"
   # The service for mobile modems (SIM cards) only starts when there is one
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/system/ModemManager.service.d/floppaos.conf" <<'CFG'
@@ -167,9 +166,8 @@ CFG
   install -Dm644 "${startdir}/default-apps" "${pkgdir}/usr/share/floppaos/default-apps"
   # "More space for FloppaOS": FloppaOS bigger, Windows smaller, without reinstalling (docs/more-space.md)
   install -Dm755 "${srcdir}/rehearsal.so" "${pkgdir}/usr/lib/floppaos/rehearsal.so"
-  install -Dm755 "${startdir}/floppaos-space" "${pkgdir}/usr/bin/floppaos-space"
-  install -Dm755 "${startdir}/space" "${pkgdir}/usr/lib/floppaos/space"
-  install -Dm644 "${startdir}/windows_clean.py" "${pkgdir}/usr/lib/floppaos/windows_clean.py"
+  install -Dm755 "${srcdir}/space-page" "${pkgdir}/usr/bin/floppaos-space"
+  install -Dm755 "${srcdir}/space" "${pkgdir}/usr/lib/floppaos/space"
   install -Dm755 "${startdir}/space-status" "${pkgdir}/usr/lib/floppaos/space-status"
   install -Dm644 "${startdir}/org.floppaos.space.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.space.policy"
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-update.svg" "${startdir}/floppaos-apps.svg" "${startdir}/floppaos-amd.svg"

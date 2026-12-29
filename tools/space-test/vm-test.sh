@@ -37,7 +37,8 @@ printf '[Match]\nName=en*\n[Network]\nDHCP=yes\n' > /r/etc/systemd/network/a.net
 arch-chroot /r systemctl enable -q sshd systemd-networkd
 install -Dm600 /w/key.pub /r/root/.ssh/authorized_keys
 p=/repo/packages/floppaos-setup
-install -Dm755 $p/space /r/usr/lib/floppaos/space; install -Dm755 $p/windows-folders /r/usr/lib/floppaos/windows-folders
+install -Dm755 -t /r/usr/lib/floppaos /repo/bin/space /repo/bin/windows-folders
+[ ! -e /repo/bin/old ] || cp -r /repo/bin/old /r/old
 gcc -O2 -shared -fPIC -o /r/usr/lib/floppaos/rehearsal.so $p/rehearsal.c -ldl
 install -Dm644 $p/floppaos-space.service /r/usr/lib/systemd/system/floppaos-space.service
 mkdir -p /r/usr/lib/systemd/system/system-update.target.wants
@@ -83,7 +84,11 @@ reboot_vm() { vm 'sync; systemctl reboot' || true; sleep 8; ready; }
 same() { vm 'cd /home/kian && sha256sum -c -' < files.sum >/dev/null; }
 
 say "1. Sizes"
-up one; ready; vm /usr/lib/floppaos/space status; vm lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTUUID
+up one; ready; vm /usr/lib/floppaos/space status
+if [ -e "${repo}/bin/old" ]; then   # another version next to it: the same answers?
+  for what in status clean-list; do check "${what}: the same answer from both" vm "python3 -c 'import json,subprocess as s; a,b=[json.loads(s.run([p,\"${what}\"],capture_output=True,text=True).stdout) for p in (\"/old/space\",\"/usr/lib/floppaos/space\")]; print(a); a==b or print(b); assert a==b'"; done
+fi
+vm lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTUUID
 gb="$(vm /usr/lib/floppaos/space status | python3 -c 'import json,sys; d=json.load(sys.stdin); g=1<<30; print(-(-d["min"]//g)+1)')"
 check "too much is refused" bash -c "! ssh -q -i key -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1 /usr/lib/floppaos/space start 9999"
 check "Windows drive in use is refused" vm 'mkdir -p /w; mount -t ntfs3 /dev/nvme0n1p3 /w; cd /w; ! /usr/lib/floppaos/space start 5; cd /; umount /w 2>/dev/null; true'

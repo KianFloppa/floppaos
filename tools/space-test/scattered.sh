@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A Windows drive with a video in thousands of pieces and free space in thousands of pieces: ntfsresize's own dry run stops
 # there ("Could not map attribute 0x80 ... Numerical result out of range"), More space's rehearsal and the real move must not.
-# Usage (root, ntfs-3g, ntfsprogs, gcc): scattered.sh <empty folder>
+# Usage (root, ntfs-3g, ntfsprogs, gcc; build.sh first): scattered.sh <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$1"; mkdir -p m
@@ -51,12 +51,7 @@ grown=$(($(du -m meta.img | cut -f1) - small)); rm meta.img
 if [ "${grown}" -lt 20 ]; then echo "ok    the copy grew by ${grown} MB only"; else echo "FAIL  the copy grew by ${grown} MB"; bad=1; fi
 for size in 280000000 300000000; do
   if ntfsresize --no-action --force --no-progress-bar --size $size w.img > old.txt 2>&1; then echo "note  ntfsresize's own dry run passes at ${size}"; else grep ERROR old.txt; fi
-  FLOPPAOS_REHEARSAL="$PWD/rehearsal.so" python3 - "${repo}" "$size" <<'P' || bad=1
-import importlib.machinery, importlib.util, sys
-load = importlib.machinery.SourceFileLoader("space", sys.argv[1] + "/packages/floppaos-setup/space")
-m = importlib.util.module_from_spec(importlib.util.spec_from_loader("space", load)); load.exec_module(m)
-m.rehearse("w.img", sys.argv[2]); print("ok    rehearsal passes at", sys.argv[2])
-P
+  if FLOPPAOS_REHEARSAL="$PWD/rehearsal.so" "${repo}/bin/space" --rehearse-test w.img "$size"; then echo "ok    rehearsal passes at ${size}"; else bad=1; fi
   if [ "$(sha256sum < w.img)" = "${before}" ]; then echo "ok    the rehearsal changed nothing on the drive"; else echo "FAIL  the drive was changed"; bad=1; fi
   cp --sparse=always w.img c.img; ntfsresize --force --no-progress-bar --size $size c.img < /dev/null > real.txt 2>&1 || { tail -3 real.txt; bad=1; }
   truncate -s $size c.img; ntfs-3g -o ro c.img m
