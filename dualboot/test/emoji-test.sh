@@ -25,8 +25,8 @@ whole() {
 browser() {
   echo '<!doctype html><title>empty</title><textarea id=t autofocus rows=9 cols=60></textarea><script>t.oninput=()=>document.title="has "+encodeURIComponent(t.value)</script>' > /tmp/out/page.html
   export WAYLAND_DEBUG=client
-  desktop browser 80 'floppa-browser --no-sandbox --no-first-run file:///tmp/out/page.html & sleep 14
-/tmp/press 30 14 2>/dev/null; sleep 1; /tmp/press 127 2>/dev/null; sleep 2; /tmp/press 103 103 28 2>/dev/null; sleep 3; echo "PICKER $(pgrep -ax emoji)"; /tmp/press 28 2>/dev/null; sleep 3; echo "PICKER AFTER $(pgrep -ax emoji)"' > /tmp/browser.log 2>&1
+  desktop browser 80 'floppa-browser --no-sandbox --no-first-run --password-store=basic file:///tmp/out/page.html & sleep 14
+/tmp/press 30 14 2>/dev/null; sleep 1; /tmp/press 127 2>/dev/null; sleep 2; /tmp/press 103 103 28 2>/dev/null; sleep 3; echo "PICKER $(pgrep -ax emoji)"; pgrep -ax app-limits; /tmp/press 28 2>/dev/null; sleep 3; echo "PICKER AFTER $(pgrep -ax emoji)"' > /tmp/browser.log 2>&1
   unset WAYLAND_DEBUG
   grep -aE "^(ok|FAIL)" /tmp/browser.log; grep -aE "PICKER|set_title" /tmp/out/browser.txt | cut -c1-200; grep -aviE '^ *\[ *[0-9.]+\]|dbus-daemon|portal|\{.*queue' /tmp/out/browser.txt | tail -20 | cut -c1-200
   if grep -aqE 'set_title\("has %F0' /tmp/out/browser.txt; then echo "ok right-click, Emoji, Enter: in the browser"; else echo "FAIL right-click, Emoji, Enter: in the browser"; bad=1; fi
