@@ -163,7 +163,11 @@ fn open() -> BTreeMap<String, Open> {
     for (unit, processes) in units {
         // the program itself says it best, then the name of the group, then the entry that starts such a program
         let by_program = processes.iter().find_map(|p| ours(&p.0)).map(String::from);
-        let by_group = Some(desktop::app_of(&unit)).filter(|i| !i.is_empty() && desktop::entry(i, &entries).is_some()).map(|i| id_of(&i).to_string());
+        // another entry of System Settings, like "Report a problem", is System Settings too
+        let started = desktop::app_of(&unit);
+        let known = desktop::entry(&started, &entries);
+        if known.as_ref().is_some_and(|e| NEVER.contains(&e.command.as_str())) || known.is_none() && processes.iter().any(|p| NEVER.contains(&desktop::base(&p.0))) { continue }
+        let by_group = Some(started).filter(|i| !i.is_empty() && desktop::entry(i, &entries).is_some()).map(|i| id_of(&i).to_string());
         let by_start = || processes.iter().find_map(|p| commands.get_or_init(|| desktop::by_command(&entries)).get(desktop::base(&p.0))).map(|i| id_of(i).to_string());
         // somebody else's group (a terminal) stays theirs, also when one of the three was started in it
         let Some(id) = by_group.or(by_program).or_else(by_start).filter(|i| is_name(i)) else { continue };
@@ -295,6 +299,31 @@ mod tests {
         assert_eq!(unit_of("/user.slice/user@1000.service/session.slice/plasma.service"), None);
         assert_eq!((escaped("claude-desktop"), desktop::app_of("app-claude\\x2ddesktop@7.service")), ("claude\\x2ddesktop".into(), "claude-desktop".into()));
         assert_eq!((ours("/opt/floppa-browser/chrome"), ours("/home/a/.local/share/floppaos-claude/1.2/usr/lib/claude-desktop/claude-desktop"), ours("/opt/discord/Discord"), ours("/usr/bin/bash")), (Some("browser"), Some("claude"), Some("discord"), None));
+    }
+    #[test]
+    fn system_settings_is_no_app_here() {
+        let d = env::temp_dir().join(format!("limits-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        let entry = |id: &str, name: &str, exec: &str| { fs::create_dir_all(d.join("e")).unwrap(); fs::write(d.join(format!("e/{id}.desktop")), format!("[Desktop Entry]\nName={name}\nExec={exec}\n")).unwrap() };
+        entry("systemsettings", "System Settings", "systemsettings");
+        entry("floppaos-report", "Report a problem", "systemsettings kcm_floppaos_about");
+        entry("steam", "Steam", "/usr/bin/steam %U");
+        entry("a-game", "A game", "steam steam://rungameid/1");
+        let process = |pid: u32, unit: &str, exe: &str| {
+            let p = d.join(format!("p/{pid}"));
+            fs::create_dir_all(&p).unwrap();
+            fs::write(p.join("cgroup"), format!("0::/user.slice/user@1000.service/app.slice/{unit}\n")).unwrap();
+            fs::write(p.join("status"), "RssAnon: 1024 kB\n").unwrap();
+            std::os::unix::fs::symlink(exe, p.join("exe")).unwrap();
+        };
+        process(1, "app-floppaos\\x2dreport@1.service", "/usr/bin/systemsettings");
+        process(2, "run-u5.scope", "/usr/bin/systemsettings");
+        process(3, "run-u6.scope", "/usr/bin/steam");
+        for (k, v) in [("FLOPPAOS_ENTRIES", "e"), ("FLOPPAOS_PROC", "p"), ("FLOPPAOS_CGROUP", "c")] { unsafe { env::set_var(k, d.join(v)) } }
+        let all: Vec<(String, String)> = open().into_iter().map(|(id, o)| (id, o.name)).collect();
+        for k in ["FLOPPAOS_ENTRIES", "FLOPPAOS_PROC", "FLOPPAOS_CGROUP"] { unsafe { env::remove_var(k) } }
+        assert_eq!(all, [("steam".to_string(), "Steam".to_string())]);
+        fs::remove_dir_all(d).unwrap();
     }
     #[test]
     fn what_a_tab_is() {

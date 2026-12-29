@@ -15,6 +15,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.6.54 (2026-12-29)
 
 - Living desktop, graphics card list: each app's percent counts 3D and compute only, like the percent of the whole card. Before, an app that read or wrote a video could show more than 100 % (AMD and Intel). On NVIDIA cards an app that draws only now and then no longer shows too much.
+- App limits: the open System Settings were listed as "Report a problem", because that entry of the start menu opens them too. They are not listed now, and a program always gets the name of its own entry, also after an update.
 
 ## 0.6.53 (2026-12-29)
 

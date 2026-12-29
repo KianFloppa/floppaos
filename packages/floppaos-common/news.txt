@@ -2,6 +2,7 @@
 # Raise the file VERSION with every update that adds something here.
 0.6.54
 Living desktop: the graphics card list no longer shows more than 100 % for an app that reads or writes a video
+App limits: System Settings no longer shows up there as "Report a problem"
 0.6.53
 Game Mode tells you when the graphics card's memory is full and another app holds a lot of it (AMD cards), once for each game
 Floppa Shot takes less graphics memory while a game has nearly filled the card
