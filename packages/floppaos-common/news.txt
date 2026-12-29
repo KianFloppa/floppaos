@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.49
+Two more parts of the system are written in Rust: the problem report and the words on the taskbar's menu
 0.6.48
 App limits shows every open app now, and each of them can get a limit. Before, it knew only Floppa Browser, Discord and Claude, and often did not see that they were open
 App limits counts all memory of an app, also what is packed smaller

@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.49 (2026-12-29)
+
+- The problem report and the program for "Pin to taskbar" are written in Rust (before: Python). Old and new report hid names, addresses and passwords in exactly the same way in 20,000 made-up texts; the taskbar's file came out the same byte for byte.
+
 ## 0.6.48 (2026-12-29)
 
 - App limits finds apps by their running programs instead of three fixed group names, so it shows every open app from the start menu. Claude showed as "Not open" and Floppa Browser with far too little memory when they were in a group with another name.

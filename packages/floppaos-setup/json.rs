@@ -17,6 +17,7 @@ pub fn quoted(s: &str) -> String {
 }
 
 /// A list of things that are JSON already
+#[allow(dead_code)]     // not every program has lists
 pub fn list<I: IntoIterator<Item = String>>(all: I) -> String {
     format!("[{}]", all.into_iter().collect::<Vec<_>>().join(", "))
 }
