@@ -1,7 +1,7 @@
 # Tests on Windows and Linux and builds both programs. The files are under "Artifacts" of the run; release.sh takes them from there.
 name: Build
 on:
-  push: {branches: [main, floppa-calculator]}
+  push: {branches: [main, floppa-calculator], paths: ['src/**', 'window/**', Cargo.toml, Cargo.lock, build.rs]}
   workflow_dispatch:
 permissions: {contents: read}
 jobs:
