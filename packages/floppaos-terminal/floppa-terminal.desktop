@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Floppa Terminal
+Comment=A fast terminal with tabs and split screens
+Exec=floppa-terminal
+Icon=floppa-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+StartupWMClass=floppa-terminal
+StartupNotify=true
+Keywords=terminal;console;shell;command;konsole;floppa;
+X-KDE-Shortcuts=Ctrl+Alt+T
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New window
+Exec=floppa-terminal

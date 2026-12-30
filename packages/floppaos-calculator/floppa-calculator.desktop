@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Floppa Calculator
+Comment=Exact, scientific and programmer calculator
+Exec=floppa-calculator
+Icon=floppa-calculator
+Terminal=false
+Categories=Utility;Calculator;
+StartupWMClass=floppa-calculator
+StartupNotify=true
+Keywords=calculator;maths;kcalc;hex;floppa;
+X-KDE-Shortcuts=Calculator

@@ -16,7 +16,7 @@ const INSTALLER: &str = "/usr/lib/floppaos/install-app";
 /// Not offered any more, but still there for whoever has it: it has no menu entry of its own
 const MANGOHUD: (&str, &str, &str) = ("FPS overlay for games (MangoHud)", "mangohud", "speedometer");
 /// Apps that can be added with one button (name, package, icon); install-app accepts exactly these packages
-const CATALOGUE: [(&str, &str, &str); 17] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
+const CATALOGUE: [(&str, &str, &str); 19] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
     ("Claude", "floppaos-claude", "applications-internet"), ("Discord", "discord", "discord"),
     ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
     ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"), ("Floppa Cut (video editor)", "floppaos-cut", "floppa-cut"),
@@ -24,12 +24,13 @@ const CATALOGUE: [(&str, &str, &str); 17] = [("Steam", "steam", "steam"), ("Epic
     ("FINALS-DATA", "floppaos-finals-data", "floppaos-finals-data"), ("Floppa Shot", "floppaos-shot", "floppa-shot"),
     ("Floppad", "floppaos-notepad", "floppa-notepad"), ("Floppa Media", "floppaos-media", "floppa-media"),
     ("Floppa Files", "floppaos-files", "floppa-files"), ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),
+    ("Floppa Terminal", "floppaos-terminal", "floppa-terminal"), ("Floppa Calculator", "floppaos-calculator", "floppa-calculator"),
     // last on purpose: FloppaOS does not advertise its maker's own games and chat
     ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher")];
 /// Sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
 const SETS: [(&str, &[&str]); 4] = [("Gaming", &["steam", "discord", "floppaos-epic"]), ("Streaming", &["discord", "floppa-studio", "floppaos-streamchat"]),
     ("Making videos", &["floppaos-cut", "floppa-studio"]), ("Making music", &["floppaos-beats"])];
-const OURS: [&str; 13] = ["floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
+const OURS: [&str; 15] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
     "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats"];
 const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
 const KEEP: [&str; 7] = ["kwin", "systemsettings", "pacman", "base", "sudo", "systemd", "grub"];

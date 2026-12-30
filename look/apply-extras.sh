@@ -14,7 +14,7 @@ ks() { kwriteconfig6 --file kglobalshortcutsrc --group services --group "$1" --k
 ks org.kde.plasma-systemmonitor.desktop "Meta+Esc${TAB}Ctrl+Shift+Esc"   # Task Manager
 ks systemsettings.desktop               "Meta+I"                          # Settings
 ks org.kde.krunner.desktop              "Alt+Space${TAB}Alt+F2${TAB}Search${TAB}Meta+R"   # Run
-ks org.kde.konsole.desktop              "Ctrl+Alt+T"
+ks floppa-terminal.desktop              "Ctrl+Alt+T"
 # Win+Tab = Task View: KWin's Overview (Meta+W stays). Meta+Tab is free on Plasma 6.8 (activity switching has no
 # shortcut there any more). Set through the running shortcut service, which takes effect at once and keeps it: it
 # rewrites KWin's lines in kglobalshortcutsrc from memory, so a plain file edit was lost (seen in the VM, research

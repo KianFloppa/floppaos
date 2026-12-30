@@ -31,7 +31,7 @@ tasks.writeConfig("fill", false);
 var pinned = [
     "applications:floppa-files.desktop",
     "applications:floppa-browser.desktop",
-    "applications:org.kde.konsole.desktop",
+    "applications:floppa-terminal.desktop",
     "applications:systemsettings.desktop"
 ];
 try {

@@ -1,0 +1,22 @@
+# FloppaOS: Floppa Calculator. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
+# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-calculator is public.
+pkgname=floppaos-calculator
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Floppa Calculator: the FloppaOS calculator"
+arch=('x86_64')
+url="https://floppacalculator.pages.dev"
+license=('MIT' 'Apache-2.0')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts')
+options=('!strip' '!debug')
+_commit=FILL_IN
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-calculator/${_commit}"
+source=("floppa-calculator-${pkgver}::${_raw}/site/floppa-calculator-linux-x86_64" "floppa-calculator.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
+sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
+
+package() {
+  install -Dm755 "${srcdir}/floppa-calculator-${pkgver}" "${pkgdir}/usr/bin/floppa-calculator"
+  install -Dm644 "${srcdir}/floppa-calculator.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-calculator.png"
+  install -Dm644 "${startdir}/floppa-calculator.desktop" "${pkgdir}/usr/share/applications/floppa-calculator.desktop"
+  install -Dm644 "${srcdir}/THIRD_PARTY.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY.md"
+}

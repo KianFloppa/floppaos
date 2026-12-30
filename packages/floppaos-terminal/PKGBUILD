@@ -1,0 +1,22 @@
+# FloppaOS: Floppa Terminal. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
+# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-terminal is public.
+pkgname=floppaos-terminal
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Floppa Terminal: the FloppaOS terminal"
+arch=('x86_64')
+url="https://floppaterminal.pages.dev"
+license=('MIT' 'Apache-2.0')
+depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'noto-fonts-emoji' 'ncurses' 'xdg-utils')
+options=('!strip' '!debug')
+_commit=FILL_IN
+_raw="https://raw.githubusercontent.com/KianFloppa/floppa-terminal/${_commit}"
+source=("floppa-terminal-${pkgver}::${_raw}/site/floppa-terminal-linux-x86_64" "floppa-terminal.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
+sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
+
+package() {
+  install -Dm755 "${srcdir}/floppa-terminal-${pkgver}" "${pkgdir}/usr/bin/floppa-terminal"
+  install -Dm644 "${srcdir}/floppa-terminal.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-terminal.png"
+  install -Dm644 "${startdir}/floppa-terminal.desktop" "${pkgdir}/usr/share/applications/floppa-terminal.desktop"
+  install -Dm644 "${srcdir}/THIRD_PARTY.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY.md"
+}

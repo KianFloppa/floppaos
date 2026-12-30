@@ -9,7 +9,7 @@ kde=org.kde.breezedark.desktop; [ -d /usr/share/plasma/look-and-feel/$kde ] || k
 plasma-apply-lookandfeel -a $kde --resetLayout || true
 
 # Our shortcut additions (back to KDE's defaults).
-for svc in org.kde.plasma-systemmonitor.desktop systemsettings.desktop org.kde.krunner.desktop org.kde.konsole.desktop; do
+for svc in org.kde.plasma-systemmonitor.desktop systemsettings.desktop org.kde.krunner.desktop floppa-terminal.desktop; do
   kwriteconfig6 --file kglobalshortcutsrc --group services --group "${svc}" --key _launch --delete
 done
 # Four numbers per shortcut, unused ones 0 (see apply-extras.sh: with one number KWin crashed).

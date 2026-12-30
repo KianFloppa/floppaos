@@ -11,7 +11,8 @@ kscreen
 breeze
 breeze-gtk
 kde-gtk-config
-konsole
+# our own terminal (2026-12-30)
+floppaos-terminal
 kdialog
 xdg-user-dirs
 xdg-desktop-portal-kde
@@ -82,7 +83,8 @@ zram-generator
 # Everyday apps that Windows has out of the box (decision 20): pictures, PDFs, text, calculator, videos, file-manager thumbnails
 7zip
 unzip
-kcalc
+# our own calculator (2026-12-30)
+floppaos-calculator
 kdegraphics-thumbnailers
 ffmpegthumbs
 # Bluetooth (wireless controllers, headsets) and power profiles (Plasma's power menu); services on in iso/airootfs

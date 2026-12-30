@@ -46,7 +46,7 @@ fn version() -> String { text(&place("FLOPPAOS_VERSION_FILE", "/usr/share/floppa
 // ---------------------------------------------------------------- names
 
 const SYSTEM: &str = "FloppaOS system";
-const NAMES: [(&str, &str); 26] = [("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
+const NAMES: [(&str, &str); 28] = [("floppaos-terminal", "Floppa Terminal"), ("floppaos-calculator", "Floppa Calculator"), ("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
     ("floppaos-look", "Taskbar and look"), ("floppaos-theme-parts", "Taskbar and look"), ("floppaos-shot", "Floppa Shot"), ("floppaos-notepad", "Floppad"), ("floppaos-media", "Floppa Media"),
     ("floppaos-launcher", "Floppa Launcher"), ("floppaos-chat", "FloppaChat"), ("floppaos-streamchat", "Floppa StreamChat"), ("floppaos-finals-data", "FINALS-DATA"), ("floppaos-cut", "Floppa Cut"), ("floppaos-beats", "Floppa Beats"),
     ("floppa-studio", "Floppa Studio"), ("floppa-browser", "Floppa Browser"), ("floppaos-epic", "Epic Games"), ("floppaos-claude", "Claude"), ("lact", "GPU settings (LACT)"), ("steam", "Steam"),
@@ -379,7 +379,7 @@ fn main() {
         Some("--reopen") => reopen(&args[1..]),
         _ => {
             // the way to repair this must not be the thing that is broken
-            let e = if Path::new(PAGE).exists() { Command::new("systemsettings").arg("kcm_floppaos_update").exec() } else { Command::new("konsole").args(["--hold", "-e", "floppaos-update", "--install"]).exec() };
+            let e = if Path::new(PAGE).exists() { Command::new("systemsettings").arg("kcm_floppaos_update").exec() } else { Command::new("floppa-terminal").args(["--hold", "-e", "floppaos-update", "--install"]).exec() };
             eprintln!("{e}");
         }
     }

@@ -23,6 +23,8 @@ DefaultDarkLookAndFeel=org.floppaos.desktop
 [General]
 ColorScheme=FloppaOSBlack
 accentColorFromWallpaper=false
+TerminalApplication=floppa-terminal
+TerminalService=floppa-terminal.desktop
 
 [Icons]
 Theme=Fluent-dark
