@@ -23,16 +23,11 @@ pub fn places_file() -> PathBuf { files::data().join("user-places.xbel") }
 
 /// The words of a mark: <bookmark href="..." visited='...'>
 fn word<'a>(mark: &'a str, key: &str) -> Option<&'a str> {
-    let mut rest = mark;
-    loop {
-        let i = rest.find(key)?;
-        let after = &rest[i + key.len()..];
-        if rest[..i].ends_with(char::is_whitespace) && let Some(v) = after.strip_prefix('=') {
-            let q = v.chars().next().filter(|q| "\"'".contains(*q))?;
-            return v[1..].split(q).next();
-        }
-        rest = after;
-    }
+    mark.match_indices(key).filter(|(i, _)| *i == 0 || mark[..*i].ends_with(char::is_whitespace)).find_map(|(i, _)| {
+        let v = mark[i + key.len()..].strip_prefix('=')?;
+        let q = v.chars().next().filter(|q| "\"'".contains(*q))?;
+        v[1..].split(q).next()
+    })
 }
 
 fn text(t: &str) -> String {
@@ -145,7 +140,7 @@ fn places(t: &str) -> Vec<Place> {
     each(t).filter_map(|(mark, inside, _)| {
         if inside.contains("<IsHidden>true") { return None }
         let url = text(word(mark, "href")?);
-        let icon = inside.split_once("<bookmark:icon ").and_then(|i| word(&format!(" {}", i.1), "name")).unwrap_or("folder").into();
+        let icon = inside.split_once("<bookmark:icon").and_then(|i| word(i.1.split('>').next()?, "name")).unwrap_or("folder").into();
         // devices have no address of their own here
         (!url.is_empty()).then(|| Some(Place { name: title(inside)?, url, icon }))?
     }).take(20).collect()

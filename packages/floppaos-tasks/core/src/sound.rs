@@ -181,7 +181,6 @@ impl Sound {
     }
     pub fn fd(&self) -> i32 { self.socket.as_ref().map_or(-1, |s| s.as_raw_fd()) }
     pub fn waits(&self) -> bool { !self.out.is_empty() }
-    pub fn there(&self) -> bool { self.socket.is_some() }
     /// PipeWire starts again: look a little later. Not for ever, then its folder tells when it is back
     fn lost(&mut self) { *self = Sound { retry: Some(Instant::now() + Duration::from_secs(1)), ..Default::default() } }
     pub fn due(&self) -> Option<Duration> { self.retry.map(|r| r.saturating_duration_since(Instant::now())) }
