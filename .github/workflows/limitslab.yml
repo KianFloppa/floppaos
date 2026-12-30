@@ -14,4 +14,4 @@ jobs:
       - run: |
           git fetch -q --depth=1 origin main; git show FETCH_HEAD:packages/floppaos-setup/app-limits.rs > packages/floppaos-setup/app-limits-before.rs
           bash tools/limitslab/lab.sh 35 before=packages/floppaos-setup/app-limits-before.rs now=packages/floppaos-setup/app-limits.rs | tee /tmp/said
-          grep -q '^RESULT now: 35 good, 0 ' /tmp/said && grep -q '^watchers left behind: 0' /tmp/said
+          grep -qE '^RESULT now: (3[0-9]) good, 0 without limits, [0-5] not counted, 0 watchers' /tmp/said

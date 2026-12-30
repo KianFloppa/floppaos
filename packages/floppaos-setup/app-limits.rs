@@ -87,12 +87,21 @@ fn is_tab(cmdline: &[u8]) -> bool {
 }
 fn bytes(mb: u64) -> String { if mb == 0 { "max".into() } else { (mb << 20).to_string() } }
 
-/// Chromium and everything made with it leaves for a group of its own right after the start. Everything that is there comes back
-fn bring_back(g: &Path, pid: u32) {
-    let Some(is) = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok().and_then(|t| Some(Path::new("/sys/fs/cgroup").join(t.lines().find_map(|l| l.strip_prefix("0::"))?.trim_start_matches('/')))) else { return };
-    // only from a group for this one app
-    if is.starts_with(g) || !is.file_name().is_some_and(|n| n.to_string_lossy().ends_with(&format!("-{pid}.scope"))) { return }
-    for p in pids(&is) { put(g.join("main/cgroup.procs"), &p.to_string()); }
+/// The group that a process is in
+fn group_of(pid: u32) -> Option<PathBuf> {
+    let t = fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+    Some(Path::new("/sys/fs/cgroup").join(t.lines().find_map(|l| l.strip_prefix("0::"))?.trim_start_matches('/')))
+}
+/// A group for this one app that is not ours
+fn is_away(is: &Path, g: &Path, pid: u32) -> bool { !is.starts_with(g) && is.file_name().is_some_and(|n| n.to_string_lossy().ends_with(&format!("-{pid}.scope"))) }
+
+/// Chromium and everything made with it leaves for a group of its own right after the start: first itself, then, one call later, all that
+/// it has started, this watcher too. So that group is remembered: whoever comes there after the app itself is back is brought back as well.
+/// The watcher goes to its own place, or it would wait for its own end
+fn bring_back(g: &Path, pid: u32, away: &mut Option<PathBuf>) {
+    if let Some(is) = group_of(pid).filter(|is| is_away(is, g, pid)) { *away = Some(is); }
+    let Some(is) = away else { return };
+    for p in pids(is) { put(g.join(if p == std::process::id() { "watch/cgroup.procs" } else { "main/cgroup.procs" }), &p.to_string()); }
 }
 
 /// Nobody was in the group this many times in a row. The number of a process can belong to somebody else later, so it does not count for ever
@@ -103,18 +112,18 @@ fn watch(g: &Path, pid: u32, split: bool) {
     if fs::create_dir(&watcher).is_err() || !put(watcher.join("cgroup.procs"), &std::process::id().to_string()) { return }
     let main = g.join("main");
     let mut seen: Vec<u32> = vec![];
-    let (mut quiet, mut empty) = (0u32, 0u32);
+    let (mut quiet, mut empty, mut away) = (0u32, 0u32, None);
     for round in 0u32.. {
         // often at the start, when the app sorts itself; later only new tabs come. When none came for half a minute, less often:
         // during a game this would only wake a core
         thread::sleep(Duration::from_millis(if round < 80 { 100 } else if quiet < 40 { 700 } else { 2000 }));
-        if round < 300 || empty > 0 { bring_back(g, pid); }
+        bring_back(g, pid, &mut away);
         let now = pids(&main);
         // nobody there: the app was closed, or it is just on its way into its own group (bring_back). Whoever left here would never
         // come back, and no tab would have a limit until the next start
         empty = if now.is_empty() { empty + 1 } else { 0 };
         if empty > 0 { if closed(empty, Path::new(&format!("/proc/{pid}")).exists()) { return }; continue }
-        if !split { if round > 300 { thread::sleep(Duration::from_secs(4)) }; bring_back(g, pid); continue }
+        if !split { if round > 300 { thread::sleep(Duration::from_secs(4)) }; continue }
         for p in &now {
             // a process has its final name only a moment after it was made, so a new one is looked at twice
             if seen.iter().filter(|s| *s == p).count() > 1 || !fs::read(format!("/proc/{p}/cmdline")).is_ok_and(|c| is_tab(&c)) { continue }
@@ -296,6 +305,13 @@ mod tests {
     fn an_empty_group_is_not_always_a_closed_app() {
         assert!(!closed(1, true) && !closed(20, true));
         assert!(closed(1, false) && closed(21, true));
+    }
+    #[test]
+    fn where_an_app_goes_by_itself() {
+        let g = Path::new("/sys/fs/cgroup/u/app.slice/app-floppa\\x2dbrowser-77.scope");
+        assert!(is_away(Path::new("/sys/fs/cgroup/u/app.slice/app-org.chromium.Chromium.slice/app-org.chromium.Chromium-77.scope"), g, 77));
+        assert!(!is_away(&g.join("main"), g, 77) && !is_away(g, g, 77));
+        assert!(!is_away(Path::new("/sys/fs/cgroup/u/app.slice/app-org.kde.konsole-7.scope"), g, 77));
     }
     #[test]
     fn what_may_be_set() {
