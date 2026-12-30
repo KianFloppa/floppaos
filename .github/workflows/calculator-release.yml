@@ -66,6 +66,7 @@ jobs:
         with: { ref: floppa-calculator }
       - uses: actions/download-artifact@v8
         with: { path: /tmp/built }
+      - run: pip install --break-system-packages -q pillow fonttools brotli   # for the website's pictures and fonts
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)

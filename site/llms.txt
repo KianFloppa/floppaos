@@ -1,0 +1,11 @@
+# Floppa Calculator
+
+> Floppa Calculator: free, exact calculator for Linux and Windows in Rust. Standard, scientific and programmer mode with history. No account, no ads.
+
+Version 0.1.0, updated 30 December 2026. Free and open source (MIT). Windows 10 and 11, and Linux.
+
+- [Download](https://floppacalculator.pages.dev/download/)
+- [Features](https://floppacalculator.pages.dev/features/)
+- [Patch notes](https://floppacalculator.pages.dev/patch-notes/)
+- [Privacy policy](https://floppacalculator.pages.dev/privacy/)
+- [Source code](https://github.com/KianFloppa/floppaos/tree/floppa-calculator)
