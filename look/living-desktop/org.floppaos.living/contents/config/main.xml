@@ -23,6 +23,7 @@
     <entry name="ShowPower" type="Bool"><default>false</default></entry>
     <entry name="ShowWho" type="Bool"><default>false</default></entry>
     <entry name="WhoThree" type="Bool"><default>false</default></entry>
+    <entry name="ShowMusic" type="Bool"><default>true</default></entry>
     <entry name="ShowGame" type="Bool"><default>true</default></entry>
     <entry name="ShowFps" type="Bool"><default>true</default></entry>
     <entry name="ShowPing" type="Bool"><default>true</default></entry>

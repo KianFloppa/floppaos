@@ -164,7 +164,7 @@ def desktop_settings(made):
     # the living desktop's page shows the desktop's own settings, with a few parts of KDE: pretend ones here
     DESK = HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/ui"
     (made / "desktop").mkdir()
-    for n in ("View", "Digits", "Numbers", "Console", "Arrow"):
+    for n in ("View", "Digits", "Numbers", "Console", "Arrow", "Song"):
         (made / f"desktop/{n}.qml").write_text((DESK / f"{n}.qml").read_text())
     (made / "desktop/Settings.qml").write_text((DESK / "config.qml").read_text())
     for name, parts in {"kirigami": {"Units": "readonly property real gridUnit: 20", "Theme": 'readonly property color textColor: "#f2f2f2"; readonly property color highlightColor: "#ff9a2e"; readonly property color backgroundColor: "#0b0b0c"'},

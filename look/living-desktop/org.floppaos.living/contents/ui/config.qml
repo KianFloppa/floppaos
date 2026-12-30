@@ -28,6 +28,7 @@ ColumnLayout {
     property alias cfg_ShowPower: power.checked
     property alias cfg_ShowWho: who.checked
     property alias cfg_WhoThree: three.checked
+    property alias cfg_ShowMusic: music.checked
     property alias cfg_ShowGame: gameBox.checked
     property alias cfg_ShowPing: ping.checked
     property alias cfg_ShowFps: fps.checked
@@ -82,6 +83,8 @@ ColumnLayout {
             game: "THE FINALS"
             played: "1:24 h"
             overclock: "FULL POWER"
+            song: picture.all && music.checked ? ({ title: "A song", artist: "Who made it", length: 214000, playing: true, cover: null }) : null
+            songAt: 83000
             signs: picture.all && gameBox.checked ? [{ text: "NETWORK OPTIMIZED: GAME AND STREAM", tone: "good" }, { text: "CONNECTION STABLE", tone: "good" }] : []
         }
     }
@@ -272,6 +275,7 @@ ColumnLayout {
             uniformCellWidths: true
             Tile { id: timeBox; text: "Time"; say: "22:22" }
             Tile { id: dateBox; text: "Date"; say: "Saturday 26 December" }
+            Tile { id: music; text: "Music"; say: "What plays right now" }
             Tile { id: cpu; text: "CPU"; say: "37 %" }
             Tile { id: gpu; text: "GPU"; say: "91 %" }
             Tile { id: ram; text: "RAM"; say: "12.6 GB" }

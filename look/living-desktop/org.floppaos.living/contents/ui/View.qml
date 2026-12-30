@@ -27,6 +27,8 @@ Rectangle {
     property string game
     property string played              // "1:24 h"
     property string overclock           // "OVERCLOCK LEVEL 5"
+    property var song: null              // what plays, see Song.qml; null: nothing
+    property real songAt: 0             // milliseconds
     property var signs: []              // [{text, tone}]: what the network does, see Esports.js
     readonly property var tones: { "good": "#3ddc84", "wait": "#f5c542", "bad": "#ff5c5c" }
     function light(c) { const k = Qt.color(c), b = 0.25 + brightness * 0.75; return Qt.rgba(k.r * b, k.g * b, k.b * b, 1) }
@@ -73,6 +75,18 @@ Rectangle {
         dim: view.dim
         still: view.still || view.quiet
         family: view.family
+    }
+
+    component Music: Song {
+        now: view.song
+        at: view.songAt
+        unit: view.s
+        accent: view.line
+        ink: view.ink
+        dim: view.dim
+        family: view.family
+        light: 0.35 + view.brightness * 0.65
+        still: view.still
     }
 
     // "GAME MODE ON" and the game. On a second screen it stays in sight while you play; it fades in once and then stands still
@@ -141,7 +155,8 @@ Rectangle {
                 }
                 Day { anchors.horizontalCenter: parent.horizontalCenter }
                 Playing { wide: true; anchors.horizontalCenter: parent.horizontalCenter }
-                Item { width: 1; height: view.u * 3 }
+                Music { anchors.horizontalCenter: parent.horizontalCenter }
+                Item { width: 1; height: view.u * (view.song ? 0.8 : 3) }
                 List {
                     center: view.center
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -163,6 +178,7 @@ Rectangle {
             sourceComponent: Column {
                 spacing: Math.round(view.s * 1.3)
                 Playing {}
+                Music {}
                 Row {
                     visible: view.showTime || view.showDate
                     spacing: view.s * 0.8
@@ -200,6 +216,7 @@ Rectangle {
                 }
                 Day {}
                 Playing {}
+                Music {}
                 List {
                     width: view.columns * (columnWidth + gap + spacing) + 1
                     gap: view.columns > 1 ? unit * 1.4 : 0
@@ -225,7 +242,7 @@ Rectangle {
             active: view.look === "outline"
             anchors.centerIn: parent
             sourceComponent: Column {
-                spacing: view.u * 1.5
+                spacing: view.u * (view.song ? 0.9 : 1.5)
                 Time {
                     visible: view.showTime
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -241,6 +258,7 @@ Rectangle {
                     spacing: unit * 2
                     width: Math.min(area.width * 0.9, rowWidth)
                 }
+                Music { anchors.horizontalCenter: parent.horizontalCenter }
                 Playing { wide: true; anchors.horizontalCenter: parent.horizontalCenter }
             }
         }
@@ -261,6 +279,8 @@ Rectangle {
                 played: view.played
                 overclock: view.overclock
                 signs: view.signs
+                song: view.song
+                songAt: view.songAt
                 tone: name => view.light(view.tones[name])
                 unit: Math.round(view.s * (view.still ? 0.8 : 1.05))
                 accent: view.line
