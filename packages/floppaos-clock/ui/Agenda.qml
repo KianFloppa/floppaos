@@ -22,7 +22,7 @@ ListView {
         id: one
         required property var modelData
         required property int index
-        width: ListView.view.width - list.u * 0.6
+        width: ListView.view.width - (list.contentHeight > list.height + 1 ? list.u * 0.6 : 0)
         implicitHeight: inside.implicitHeight + list.u * 0.7
         radius: list.u * 0.4
         color: Qt.alpha(list.look.ink, 0.05)

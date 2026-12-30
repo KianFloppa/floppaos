@@ -16,7 +16,7 @@ ListView {
     delegate: RowLayout {
         id: one
         required property var modelData
-        width: ListView.view.width - list.u * 0.6
+        width: ListView.view.width - (list.contentHeight > list.height + 1 ? list.u * 0.6 : 0)
         height: Math.round(list.u * 1.75)
         spacing: list.u * 0.5
         Accessible.role: Accessible.ListItem

@@ -5,6 +5,7 @@ import QtQuick.Controls as QQC2
 
 QQC2.AbstractButton {
     id: push
+    focusPolicy: Qt.TabFocus            // a click leaves the keyboard with the calendar
     required property Look look
     property bool main: false           // the one that is meant
     property string icon_

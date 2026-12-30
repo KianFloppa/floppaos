@@ -19,12 +19,12 @@ Item {
     property string kind: "days"
     property int year: 1970
     property int month: 1
-    readonly property bool agenda: (conf.enabledCalendarPlugins ?? []).length > 0
+    readonly property bool dated: (conf.enabledCalendarPlugins ?? []).length > 0
     readonly property bool several: places.length > 1
-    readonly property bool two: agenda || several
+    readonly property bool two: dated || several
     property var places: []
     readonly property var about: { today; return chosen ? clock.ask(["day", chosen]) ?? ({}) : ({}) }
-    readonly property var list: { events.days; conf; return agenda && chosen ? clock.ask(["agenda", chosen, events.of(chosen)]) : [] }
+    readonly property var list: { events.days; conf; return dated && chosen ? clock.ask(["agenda", chosen, events.of(chosen)]) : [] }
     readonly property real wide: u * 21
     implicitWidth: two ? wide + u * 18 : wide
     implicitHeight: u * 22.5
@@ -32,7 +32,7 @@ Item {
     LayoutMirroring.enabled: Application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
-    Binding { target: panel.events; property: "on"; value: panel.open && panel.agenda }
+    Binding { target: panel.events; property: "on"; value: panel.open && panel.dated }
     Binding { target: panel.events; property: "plugins"; value: panel.conf.enabledCalendarPlugins ?? [] }
     onOpenChanged: if (open) { home(false); pages.forceActiveFocus() }
     Component.onCompleted: { count(); home(false) }
@@ -110,7 +110,7 @@ Item {
         id: left
         visible: panel.two
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: panel.u * 0.8; rightMargin: 0 }
-        width: parent.width - right.width - panel.u * 2.2
+        width: parent.width - right.width - panel.u * 2.8
         spacing: panel.u * 0.5
         ColumnLayout {
             Layout.fillWidth: true
@@ -118,10 +118,10 @@ Item {
             Words { Layout.fillWidth: true; text: panel.about.title ?? ""; font.pixelSize: panel.u * 1.05; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 2 }
             Words { Layout.fillWidth: true; text: ["Week " + (panel.about.week ?? ""), panel.events.days[panel.chosen]?.tip ?? ""].filter(t => t).join(", "); color: panel.look.dim; font.pixelSize: panel.u * 0.72 }
         }
-        Head { visible: panel.agenda; text: "Events"; does: panel.clock.calendar !== "" ? "Add" : ""; onPressed: panel.clock.openCalendar() }
-        Agenda { id: agenda; visible: panel.agenda; Layout.fillWidth: true; Layout.fillHeight: true; look: panel.look; events: panel.list; nothing: panel.chosen === panel.today ? "No events for today" : "No events for this day" }
+        Head { visible: panel.dated; text: "Events"; does: panel.clock.calendar !== "" ? "Add" : ""; onPressed: panel.clock.openCalendar() }
+        Agenda { visible: panel.dated; Layout.fillWidth: true; Layout.fillHeight: true; look: panel.look; events: panel.list; nothing: panel.chosen === panel.today ? "No events for today" : "No events for this day" }
         Head { visible: panel.several; text: "Time zones"; does: "Switch"; onPressed: panel.clock.open("kcm_clock") }
-        Places { visible: panel.several; Layout.fillWidth: true; Layout.fillHeight: !panel.agenda; Layout.preferredHeight: panel.agenda ? Math.min(contentHeight, panel.u * 7) : -1; look: panel.look; model: panel.places }
+        Places { visible: panel.several; Layout.fillWidth: true; Layout.fillHeight: !panel.dated; Layout.preferredHeight: panel.dated ? Math.min(contentHeight, panel.u * 7) : -1; look: panel.look; model: panel.places }
     }
     Rectangle { visible: panel.two; anchors { right: right.left; rightMargin: panel.u * 0.6; top: parent.top; bottom: parent.bottom; margins: panel.u * 0.8 } width: 1; color: Qt.alpha(panel.look.ink, 0.1) }
 
@@ -129,12 +129,12 @@ Item {
     ColumnLayout {
         id: right
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: panel.u * 0.8 }
-        width: panel.two ? Math.min(panel.wide - panel.u * 1.6, Math.round(parent.width * 0.55)) : parent.width - panel.u * 1.6
+        width: panel.two ? Math.round(Math.max(Math.min(panel.wide - panel.u * 1.6, parent.width * 0.55), parent.width * 0.5)) : parent.width - panel.u * 1.6
         spacing: panel.u * 0.55
         RowLayout {
             Layout.fillWidth: true
             spacing: panel.u * 0.35
-            Words { id: title; objectName: "title"; Layout.fillWidth: true; text: pages.what.title ?? ""; font.pixelSize: panel.u * 1.2; font.weight: Font.DemiBold }
+            Words { id: title; objectName: "title"; Layout.fillWidth: true; text: pages.what.title ?? ""; fontSizeMode: Text.HorizontalFit; minimumPixelSize: panel.u * 0.8; font.pixelSize: panel.u * 1.2; font.weight: Font.DemiBold }
             Arrow { way: -1; text: "Previous " + panel.unit; onClicked: panel.turn(-1) }
             Push { look: panel.look; implicitHeight: panel.u * 1.7; text: "Today"; Accessible.description: "Back to today"; onClicked: panel.home(true) }
             Arrow { way: 1; text: "Next " + panel.unit; onClicked: panel.turn(1) }
@@ -155,6 +155,7 @@ Item {
                         model: [["days", "Days"], ["months", "Months"], ["years", "Years"]]
                         QQC2.AbstractButton {
                             id: tab
+                            focusPolicy: Qt.TabFocus
                             required property var modelData
                             readonly property bool on: panel.kind === modelData[0]
                             Layout.fillWidth: true; Layout.fillHeight: true
@@ -208,7 +209,7 @@ Item {
                 chosen: panel.chosen
                 numbers: panel.conf.showWeekNumbers === true
                 keys: pages.keys && pages.activeFocus
-                marks: panel.agenda ? panel.events.days : ({})
+                marks: panel.dated ? panel.events.days : ({})
                 onPicked: id => { pages.keys = false; pages.forceActiveFocus(); panel.pick(id) }
             }
             Side { id: one }

@@ -19,9 +19,9 @@ Item {
     readonly property int columns: days ? 7 : 3
     readonly property int rows: days ? 6 : 4
     readonly property real side: days && numbers ? Math.round(u * 1.9) : 0
-    readonly property real top: days ? Math.round(u * 1.6) : 0
+    readonly property real above: days ? Math.round(u * 1.6) : 0
     readonly property real wide: (width - side) / columns
-    readonly property real high: (height - top) / rows
+    readonly property real high: (height - above) / rows
     function same(id, day) { return id === day.slice(0, id.length) }
     // white or black, whatever can be read on the accent color
     readonly property color onAccent: { const a = look.accent; return 0.299 * a.r + 0.587 * a.g + 0.114 * a.b > 0.6 ? "#101010" : "#ffffff" }
@@ -30,13 +30,13 @@ Item {
 
     Repeater {
         model: page.days ? 7 : 0
-        Words { required property int index; x: page.side + index * page.wide; width: page.wide; height: page.top; text: page.what.heads?.[index] ?? ""; color: page.look.dim; font.pixelSize: page.u * 0.74; font.weight: Font.DemiBold }
+        Words { required property int index; x: page.side + index * page.wide; width: page.wide; height: page.above; text: page.what.heads?.[index] ?? ""; color: page.look.dim; font.pixelSize: page.u * 0.74; font.weight: Font.DemiBold }
     }
     Repeater {
         model: page.side > 0 ? 6 : 0
-        Words { required property int index; y: page.top + index * page.high; width: page.side; height: page.high; text: page.what.weeks?.[index] ?? ""; color: page.look.dim; opacity: 0.75; font.pixelSize: page.u * 0.68; Accessible.name: "Week " + text }
+        Words { required property int index; y: page.above + index * page.high; width: page.side; height: page.high; text: page.what.weeks?.[index] ?? ""; color: page.look.dim; opacity: 0.75; font.pixelSize: page.u * 0.68; Accessible.name: "Week " + text }
     }
-    Rectangle { visible: page.side > 0; x: page.side - 1; y: page.top + page.u * 0.3; width: 1; height: page.height - y - page.u * 0.3; color: Qt.alpha(page.look.ink, 0.1) }
+    Rectangle { visible: page.side > 0; x: page.side - 1; y: page.above + page.u * 0.3; width: 1; height: page.height - y - page.u * 0.3; color: Qt.alpha(page.look.ink, 0.1) }
 
     Repeater {
         model: page.cells.length
@@ -49,7 +49,7 @@ Item {
             readonly property var mark: page.days ? page.marks[one.id] : undefined
             readonly property string small: mark?.small ?? ""
             x: page.side + index % page.columns * page.wide
-            y: page.top + Math.floor(index / page.columns) * page.high
+            y: page.above + Math.floor(index / page.columns) * page.high
             width: page.wide; height: page.high
             hoverEnabled: true
             onClicked: page.picked(one.id)
@@ -90,7 +90,7 @@ Item {
                 Words {
                     visible: cell.small !== ""
                     width: parent.width
-                    height: visible ? implicitHeight * 0.92 : 0
+                    height: visible ? page.u * 0.72 : 0
                     text: cell.small
                     color: cell.today ? page.onAccent : page.look.dim
                     opacity: cell.one.here ? 0.9 : 0.45
@@ -99,7 +99,7 @@ Item {
             }
             Row {
                 visible: (cell.mark?.count ?? 0) > 0
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: box.bottom; bottomMargin: cell.small ? page.u * 0.02 : box.height * 0.1 }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: box.bottom; bottomMargin: cell.small ? -page.u * 0.1 : box.height * 0.1 }
                 spacing: page.u * 0.13
                 opacity: cell.one.here ? 1 : 0.45
                 Repeater {

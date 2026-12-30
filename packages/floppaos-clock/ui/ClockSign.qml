@@ -45,9 +45,9 @@ Item {
     readonly property bool beside: kind === 0 && (line || dated)
     readonly property real gap: beside && placed ? Math.round(size * 0.25) : 0
     readonly property real space: Math.ceil(scale.advanceWidth(" ") / 100 * size)
-    implicitWidth: line ? timeWide + gap + (placed ? place.implicitWidth : 0) + (dated ? date.implicitWidth + space : 0)
+    implicitWidth: kind !== 0 ? 0 : line ? timeWide + gap + (placed ? place.implicitWidth : 0) + (dated ? date.implicitWidth + space : 0)
         : Math.max(timeWide + (beside && placed ? gap + place.implicitWidth : 0), !beside && placed ? place.implicitWidth : 0, dated ? date.implicitWidth : 0) + 8
-    implicitHeight: kind === 1 ? time.height + (placed ? place.height : 0) + (dated ? date.height : 0) : size * 1.8
+    implicitHeight: kind === 1 ? time.height + (placed ? place.height : 0) + (dated ? date.height : 0) : 0
 
     component Words: QQC2.Label {
         color: sign.ink
@@ -59,7 +59,7 @@ Item {
     }
     // the lines of a taskbar stand close together
     readonly property real tight: kind === 0 && !line ? 1 : tall
-    readonly property real top: line ? 0 : (height - time.height - (dated ? date.height : 0) - (placed && !beside ? place.height : 0)) / 2
+    readonly property real above: line ? 0 : (height - time.height - (dated ? date.height : 0) - (placed && !beside ? place.height : 0)) / 2
     Words {
         id: time
         text: sign.now.time ?? ""
@@ -68,7 +68,7 @@ Item {
         width: sign.timeWide
         height: Math.round(sign.size * sign.tight)
         x: sign.line ? sign.width - width - (sign.placed ? sign.gap + place.implicitWidth : 0) : Math.round((sign.width - width - (sign.beside && sign.placed ? sign.gap + place.implicitWidth : 0)) / 2)
-        y: sign.line ? Math.round((sign.height - height) / 2) : Math.round(sign.top)
+        y: sign.line ? Math.round((sign.height - height) / 2) : Math.round(sign.above)
     }
     Words {
         id: place

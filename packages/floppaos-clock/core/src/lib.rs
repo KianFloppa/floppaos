@@ -96,11 +96,8 @@ impl Core {
         self.region.format(t, f)
     }
     fn time(&self, t: &Moment, seconds: bool) -> String { let (a, b) = self.region.clock(self.conf.hours); self.region.format(t, if seconds { &b } else { &a }) }
-    fn long(&self, day: Day) -> String {
-        let s = self.region.format(&Moment { day, ..Moment::default() }, &self.region.date_long);
-        let mut c = s.chars();
-        c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-    }
+    /// In the order of the region, with the words of the language: the calendar and what stands over the clock speak one language
+    fn long(&self, day: Day) -> String { capital(&self.language.format(&Moment { day, ..Moment::default() }, &self.region.date_long)) }
 
     fn now(&mut self) -> Value {
         let t = self.here();
@@ -116,11 +113,13 @@ impl Core {
     /// The places somebody chose, from west to east. This PC's own city is there once, not twice
     fn clocks(&mut self, seconds: bool) -> Vec<Value> {
         let (ms, now, local) = (self.ms(), self.here(), self.local());
-        let mut l: Vec<Moment> = self.conf.zones.clone().iter().filter(|z| *z == "Local" || **z != local).filter_map(|z| self.moment(z, ms)).collect();
+        let zones = self.conf.zones.clone();
+        let twice = zones.iter().any(|z| z == "Local");
+        let mut l: Vec<Moment> = zones.iter().filter(|z| !twice || *z == "Local" || **z != local).filter_map(|z| self.moment(z, ms)).collect();
         l.sort_by_key(|t| t.offset);
         l.into_iter().map(|t| {
             let mut time = self.time(&t, seconds);
-            if t.day != now.day { time += &format!(" {}", self.region.days[t.day.weekday()]); }
+            if t.day != now.day { time += &format!(" {}", self.language.days_short[t.day.weekday()]); }
             let m = (t.offset - now.offset) / 60;
             let (h, rest, word) = (m.abs() / 60, m.abs() % 60, if m > 0 { "later" } else { "earlier" });
             let later = if m == 0 { String::new() } else if rest == 0 { format!("{h} hour{} {word}", if h == 1 { "" } else { "s" }) } else { format!("{h}:{rest:02} hours {word}") };
@@ -180,16 +179,16 @@ impl Core {
         let f = self.region.date_short.clone();
         let short = match (f.find(year), f.rfind(year)) { (Some(a), Some(b)) => format!("{}{}", f[..a].trim_end_matches(['.', '/', ' ', '-']), if a == 0 { f[b + 1..].trim_start_matches(['.', '/', ' ', '-']) } else { &f[b + 1..] }), _ => f };
         let mut l: Vec<(i64, i64, Value)> = events.iter().map(|e| {
-            let (a, b) = (e["start"].as_i64().unwrap_or(0), e["end"].as_i64().unwrap_or(0));
+            let (a, b) = (whole(&e["start"]).unwrap_or(0), whole(&e["end"]).unwrap_or(0));
             // on the clock of this PC
             let mut wall = |ms: i64| self.moment("Local", ms).map(|t| (ms + i64::from(t.offset) * 1000, t)).unwrap_or_default();
             let ((wa, ta), (wb, tb)) = (wall(a), wall(b));
-            let whole = e["whole"] == true || wa < from && wb > from + DAY || wa == wb && wa % DAY == 0;
+            let all_day = e["whole"] == true || wa < from && wb > from + DAY || wa == wb && wa % DAY == 0;
             let word = |time: bool, t: &Moment| if time { self.time(t, false) } else { self.region.format(t, &short) };
             let mut e = e.clone();
-            e["from"] = json!(if whole { String::new() } else { word(wa >= from - DAY / 2, &ta) });
-            e["to"] = json!(if whole || wb == wa { String::new() } else { word(wb <= from + DAY * 3 / 2, &tb) });
-            (e["kind"].as_i64().unwrap_or(0), a, e)
+            e["from"] = json!(if all_day { String::new() } else { word(wa >= from - DAY / 2, &ta) });
+            e["to"] = json!(if all_day || wb == wa { String::new() } else { word(wb <= from + DAY * 3 / 2, &tb) });
+            (whole(&e["kind"]).unwrap_or(0), a, e)
         }).collect();
         l.sort_by_key(|e| (e.0, e.1));
         l.into_iter().map(|e| e.2).collect()
@@ -202,7 +201,7 @@ impl Core {
         match text(0) {
             "now" => self.now(),
             "need" => {
-                self.need = what[1].as_u64().unwrap_or(0);
+                self.need = whole(&what[1]).map(i64::unsigned_abs).unwrap_or(0);
                 self.arm();
                 Value::Null
             }
@@ -219,8 +218,8 @@ impl Core {
                 let list = c["selectedTimeZones"].as_array().map(|l| l.iter().filter_map(|z| z.as_str().map(String::from)).collect::<Vec<_>>()).filter(|l| !l.is_empty());
                 let words = |k: &str, or: &str| c[k].as_str().filter(|s| !s.is_empty()).unwrap_or(or).to_string();
                 self.conf = Conf {
-                    seconds: c["showSeconds"].as_u64().unwrap_or(1), hours: c["use24hFormat"].as_u64().unwrap_or(1), date: words("dateFormat", "shortDate"), custom: words("customDateFormat", ""), zone: words("lastSelectedTimezone", "Local"),
-                    zones: list.unwrap_or(vec!["Local".into()]), always: c["showLocalTimezone"] == true, zone_as: c["displayTimezoneFormat"].as_u64().unwrap_or(0), first_day: c["firstDayOfWeek"].as_i64().unwrap_or(-1),
+                    seconds: whole(&c["showSeconds"]).map(i64::unsigned_abs).unwrap_or(1), hours: whole(&c["use24hFormat"]).map(i64::unsigned_abs).unwrap_or(1), date: words("dateFormat", "shortDate"), custom: words("customDateFormat", ""), zone: words("lastSelectedTimezone", "Local"),
+                    zones: list.unwrap_or(vec!["Local".into()]), always: c["showLocalTimezone"] == true, zone_as: whole(&c["displayTimezoneFormat"]).map(i64::unsigned_abs).unwrap_or(0), first_day: whole(&c["firstDayOfWeek"]).unwrap_or(-1),
                 };
                 Value::Null
             }
@@ -233,14 +232,14 @@ impl Core {
                 l.into_iter().map(|z| z.1).collect()
             }
             "copy" => self.copy(),
-            "page" => self.page(text(1), what[2].as_i64().unwrap_or(1970), what[3].as_i64().unwrap_or(1)),
+            "page" => self.page(text(1), whole(&what[2]).unwrap_or(1970), whole(&what[3]).unwrap_or(1)),
             "day" => Day::read(text(1)).map_or(Value::Null, |d| json!({"title": self.long(d), "week": self.region.digits(&d.week().to_string())})),
             "move" => Day::read(text(1)).map_or(Value::Null, |d| {
-                let to = Day::from(d.months(what[3].as_i64().unwrap_or(0)).number() + what[2].as_i64().unwrap_or(0));
+                let to = Day::from(d.months(whole(&what[3]).unwrap_or(0)).number() + whole(&what[2]).unwrap_or(0));
                 json!(if (1..=9999).contains(&to.y) { to } else { d }.iso())
             }),
             "agenda" => Day::read(text(1)).map_or(json!([]), |d| self.agenda(d, what[2].as_array().map_or(&[], |l| l))),
-            "pretend" => { self.pretend = what[1].as_i64(); Value::Null }
+            "pretend" => { self.pretend = whole(&what[1]); Value::Null }
             _ => Value::Null,
         }
     }
@@ -248,6 +247,8 @@ impl Core {
 
 impl Drop for Core { fn drop(&mut self) { unsafe { libc::close(self.timer) }; } }
 
+/// A script has only one kind of numbers: 5 may come as 5.0
+fn whole(v: &Value) -> Option<i64> { v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)) }
 fn capital(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) }
 
 // ---- for ui/clock.cpp. A mistake in here must never take the taskbar with it: it answers "null"
@@ -295,7 +296,7 @@ mod tests {
         let n = c.ask(&json!(["now"]));
         assert_eq!((n["time"].as_str(), n["date"].as_str(), n["day"].as_str(), n["wide"][0].as_str()), (Some("00:44:28"), Some("1 Jan 2027"), Some("2027-01-01"), Some("00:00:00")));
         let z = c.ask(&json!(["zones"]));
-        assert_eq!((z[0]["name"].as_str(), z[0]["time"].as_str(), z[0]["later"].as_str(), &z[0]["now"]), (Some("EST"), Some("18:44:28 Thursday"), Some("6 hours earlier"), &json!(false)));
+        assert_eq!((z[0]["name"].as_str(), z[0]["time"].as_str(), z[0]["later"].as_str(), &z[0]["now"]), (Some("EST"), Some("18:44:28 Thu"), Some("6 hours earlier"), &json!(false)));
         assert_eq!((z[1]["now"].clone(), z[2]["later"].as_str()), (json!(true), Some("4:30 hours later")));
         assert_eq!(c.ask(&json!(["sorted"])), json!(["America/New_York", "Europe/Berlin", "Asia/Kolkata"]));
         c.ask(&json!(["conf", {"lastSelectedTimezone": "Europe/Nowhere"}]));

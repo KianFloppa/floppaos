@@ -143,7 +143,7 @@ PlasmoidItem {
 
     fullRepresentation: Item {
         Layout.preferredWidth: panel.implicitWidth
-        Layout.minimumWidth: panel.two ? Kirigami.Units.gridUnit * 32 : Kirigami.Units.gridUnit * 16
+        Layout.minimumWidth: panel.two ? Kirigami.Units.gridUnit * 35 : Kirigami.Units.gridUnit * 18
         Layout.maximumWidth: Kirigami.Units.gridUnit * 80
         Layout.preferredHeight: panel.implicitHeight
         Layout.minimumHeight: Kirigami.Units.gridUnit * 18
