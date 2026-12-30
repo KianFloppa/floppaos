@@ -1,0 +1,164 @@
+
+    // ---- Fans (packages/floppaos-setup/fans.rs)
+    readonly property real rows: 36
+    readonly property bool known: f.cpu !== undefined
+    readonly property var kinds: [["bios", "Automatic"], ["quiet", "Quiet"], ["balanced", "Balanced"], ["cool", "Cool"], ["full", "Full speed"], ["own", "Own curve"]]
+    readonly property var list: known ? f.fans.concat(f.card && f.can ? [f.card] : []) : []
+    property string chosen: ""
+    readonly property var now: list.find(x => x.id === chosen) || list[0] || null
+    Component.onCompleted: service.look("--facts")
+    Timer { interval: 2000; running: page.open; repeat: true; onTriggered: page.service.look("--facts") }
+    Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts") } }
+    function set(kind) {
+        if (!now || f.busy) return
+        service.tell(kind === "own" ? ["--set", now.id, "own", now.by, now.points.map(p => p[0] + ":" + p[1]).join(",")] : ["--set", now.id, kind], "")
+    }
+    function heat() { return !now ? 0 : now.by === "gpu" ? f.heat : now.by === "both" ? Math.max(f.cpu, f.heat) : f.cpu }
+
+    Box {
+        visible: page.known
+        title: "Your fans"
+        say: page.known ? "Processor " + (page.f.cpu || "?") + " °C" + (page.f.card ? ", graphics card " + page.f.heat + " °C" : "") : ""
+        Layout.fillHeight: false
+        GridLayout {
+            Layout.fillWidth: true
+            visible: page.list.length > 0
+            columns: Math.max(1, Math.floor(page.width / (page.u * 13)))
+            columnSpacing: page.u * 0.6
+            rowSpacing: columnSpacing
+            uniformCellWidths: true
+            Repeater {
+                model: page.list.length
+                QQC2.AbstractButton {
+                    id: fan
+                    required property int index
+                    readonly property var it: page.list[index] || ({})
+                    readonly property bool lit: page.now === page.list[index]
+                    Layout.fillWidth: true
+                    implicitHeight: page.u * 5
+                    onClicked: page.chosen = it.id
+                    background: Rectangle { radius: 8; color: fan.lit ? Qt.alpha(page.accent, 0.2) : Qt.alpha(page.ink, fan.hovered ? 0.1 : 0.045); border.color: fan.lit || fan.visualFocus ? page.accent : Qt.alpha(page.ink, 0.12) }
+                    contentItem: ColumnLayout {
+                        spacing: page.u * 0.15
+                        RowLayout {
+                            Layout.margins: page.u * 0.3
+                            Layout.bottomMargin: 0
+                            Words { Layout.fillWidth: true; elide: Text.ElideRight; text: fan.it.name || ""; color: page.ink; font.weight: Font.DemiBold }
+                            Words { text: (page.kinds.find(k => k[0] === fan.it.kind) || ["", ""])[1]; color: fan.it.kind === "bios" ? page.dim : page.good }
+                        }
+                        Words { Layout.leftMargin: page.u * 0.3; text: fan.it.rpm ? fan.it.rpm + " rpm" : "Stands still"; color: page.ink; font.pixelSize: page.u * 1.15; font.weight: Font.Bold }
+                        Rectangle {
+                            Layout.fillWidth: true; Layout.margins: page.u * 0.3; implicitHeight: page.u * 0.35; radius: height / 2; color: Qt.alpha(page.ink, 0.12)
+                            Rectangle { height: parent.height; radius: height / 2; color: page.accent; width: parent.width * Math.min(100, fan.it.percent || 0) / 100; Behavior on width { NumberAnimation { duration: 400 } } }
+                        }
+                    }
+                }
+            }
+        }
+        Fine { visible: page.known && page.f.fans.length === 0; text: page.f.laptop ? "This laptop controls its fans itself. Linux has no way to set them." : "This mainboard doesn't let Linux set the fans of the processor and the case. Its own fan settings are in the BIOS, for example as Q-Fan or Smart Fan." }
+        Fine { visible: !!page.f.card && !page.f.can; text: "The fan of the graphics card can be set on Radeon RX 7000 and newer, after a tuning level was switched on in Game Mode and the PC was restarted." }
+        Fine { visible: page.f.lact === true; text: "LACT is installed and sets the fan of the graphics card. Remove LACT to set it here."; color: page.wait }
+    }
+    Box {
+        visible: page.now !== null
+        title: page.now ? page.now.name : ""
+        say: page.now && page.now.kind !== "bios" ? Math.round(page.heat()) + " °C, " + page.now.percent + " %" : ""
+        Layout.fillHeight: false
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater { model: page.kinds; Pick { required property var modelData; text: modelData[1]; main: page.now !== null && page.now.kind === modelData[0]; enabled: !page.f.busy; onClicked: page.set(modelData[0]) } }
+        }
+        Fine { text: !page.now ? "" : ({ bios: page.now.id === "gpu" ? "The graphics card decides by itself." : "The BIOS decides, as if FloppaOS was not there. In games Game Mode turns the fans up when the processor gets hot.", quiet: "As slow as possible. Gets loud only when it has to.", balanced: "A little cooler than most BIOS settings, still calm on the desktop.", cool: "Turns up early. You will hear it in games.", full: "Always the top, also on the desktop.", own: "Drag the points: to the right is hotter, up is faster." })[page.now.kind] }
+        Curve { visible: page.now !== null && page.now.kind !== "bios"; Layout.fillWidth: true }
+        RowLayout {
+            visible: page.now !== null && page.now.kind === "own" && page.now.id !== "gpu"
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Fine { text: "Follows the heat of"; color: page.ink }
+            Repeater { model: [["cpu", "The processor"], ["gpu", "The graphics card"], ["both", "The hotter one"]]; Pick { required property var modelData; visible: modelData[0] === "cpu" || !!page.f.card; text: modelData[1]; main: page.now !== null && page.now.by === modelData[0]; enabled: !page.f.busy; onClicked: page.service.tell(["--set", page.now.id, "own", modelData[0], page.now.points.map(p => p[0] + ":" + p[1]).join(",")], "") } }
+        }
+        RowLayout {
+            visible: page.now !== null && page.now.id !== "gpu"
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Words { text: "Name"; color: page.ink }
+            QQC2.TextField { Layout.fillWidth: true; font.pixelSize: page.u * 0.78; maximumLength: 24; property string of: page.now ? page.now.id : ""; onOfChanged: text = page.now ? page.now.name : ""; Component.onCompleted: text = page.now ? page.now.name : ""; onAccepted: page.service.tell(["--name", page.now.id, text], "") }
+            Pick { text: page.f.busy && page.f.busy.startsWith("--find") ? "Listen now" : "Which one is it?"; enabled: !page.f.busy; onClicked: page.service.tell(["--find", page.now.id], "") }
+        }
+        Fine { visible: page.now !== null && page.now.id !== "gpu"; text: "\"Which one is it?\" lets this fan turn at the top for 5 seconds. If it is the pump of a water cooler, leave it on Automatic or Full speed." }
+        RowLayout {
+            visible: page.now !== null && page.now.id === "gpu" && page.f.zero !== null && page.f.zero !== undefined
+            Layout.fillWidth: true
+            Fine { text: "Stands still while the card is cool"; color: page.ink }
+            Repeater { model: [["on", "Yes"], ["off", "No"]]; Pick { required property var modelData; text: modelData[1]; main: page.f.zero === (modelData[0] === "on"); enabled: !page.f.busy; onClicked: page.service.tell(["--zero", modelData[0]], "") } }
+        }
+        Fine { visible: text !== ""; text: page.f.wrong || ""; color: page.bad }
+    }
+    Fine { visible: page.f.fans !== undefined && page.f.fans.length > 0; text: "From 92 °C of the processor on, every fan with a setting of its own goes to the top. When FloppaOS stops, the BIOS takes over again." }
+    Item { Layout.fillHeight: true }
+
+    // heat from left to right, speed from bottom to top; the five points can be dragged
+    component Curve: Item {
+        id: plot
+        property var points: []
+        property int held: -1
+        readonly property real side: page.u * 2.6
+        readonly property real low: page.u * 1.6
+        readonly property real wide: width - side - page.u
+        readonly property real high: height - low - page.u * 0.6
+        readonly property var from: page.now ? page.now.points : []
+        implicitHeight: page.u * 13
+        onFromChanged: if (held < 0) points = from.map(p => [p[0], p[1]])
+        onPointsChanged: lines.requestPaint()
+        function px(t) { return side + (t - 20) / 80 * wide }
+        function py(p) { return page.u * 0.6 + (1 - p / 100) * high }
+        function move(i, x, y) {
+            const l = points.map(p => [p[0], p[1]])
+            const t = Math.round(20 + (x - side) / wide * 80), s = Math.round((1 - (y - page.u * 0.6) / high) * 100)
+            l[i] = [Math.max(i ? l[i - 1][0] + 1 : 20, Math.min(i < 4 ? l[i + 1][0] - 1 : 100, t)), Math.max(i ? l[i - 1][1] : 20, Math.min(i < 4 ? l[i + 1][1] : 100, s))]
+            points = l
+        }
+        Repeater { model: [0, 25, 50, 75, 100]; Item { required property int modelData; y: plot.py(modelData); width: plot.width; Rectangle { x: plot.side; width: plot.wide; height: 1; color: Qt.alpha(page.ink, 0.1) } Words { width: plot.side - page.u * 0.4; anchors.verticalCenter: parent.top; horizontalAlignment: Text.AlignRight; text: parent.modelData + " %"; color: page.dim; font.pixelSize: page.u * 0.62 } } }
+        Repeater { model: [20, 40, 60, 80, 100]; Words { required property int modelData; x: plot.px(modelData) - width / 2; y: plot.height - height; text: modelData + " °C"; color: page.dim; font.pixelSize: page.u * 0.62 } }
+        Canvas {
+            id: lines
+            anchors.fill: parent
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const c = getContext("2d"), l = plot.points
+                c.reset()
+                if (l.length < 5) return
+                c.beginPath(); c.moveTo(plot.px(20), plot.py(l[0][1]))
+                for (const p of l) c.lineTo(plot.px(p[0]), plot.py(p[1]))
+                c.lineTo(plot.px(100), plot.py(l[4][1]))
+                c.lineWidth = Math.max(2, page.u * 0.14); c.strokeStyle = page.accent; c.stroke()
+                c.lineTo(plot.px(100), plot.py(0)); c.lineTo(plot.px(20), plot.py(0)); c.closePath()
+                c.fillStyle = Qt.alpha(page.accent, 0.12); c.fill()
+            }
+        }
+        // where it is right now
+        Rectangle { visible: page.heat() > 20; x: plot.px(Math.min(100, page.heat())); y: page.u * 0.6; width: 2; height: plot.high; color: Qt.alpha(page.good, 0.7) }
+        Repeater {
+            model: plot.points.length
+            Rectangle {
+                id: dot
+                required property int index
+                readonly property var p: plot.points[index] || [20, 20]
+                visible: page.now !== null && page.now.kind === "own"
+                width: page.u * (plot.held === index ? 1.1 : 0.9); height: width; radius: width / 2
+                x: plot.px(p[0]) - width / 2; y: plot.py(p[1]) - height / 2
+                color: page.accent; border.width: 2; border.color: page.ink
+                Words { visible: plot.held === dot.index; anchors { bottom: parent.top; horizontalCenter: parent.horizontalCenter; bottomMargin: 2 } text: dot.p[0] + " °C, " + dot.p[1] + " %"; color: page.ink; font.weight: Font.DemiBold }
+                MouseArea {
+                    anchors { fill: parent; margins: -page.u * 0.5 }
+                    preventStealing: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPressed: plot.held = dot.index
+                    onPositionChanged: m => { const q = mapToItem(plot, m.x, m.y); plot.move(dot.index, q.x, q.y) }
+                    onReleased: { plot.held = -1; page.service.tell(["--set", page.now.id, "own", page.now.by, plot.points.map(p => p[0] + ":" + p[1]).join(",")], "") }
+                }
+            }
+        }
+    }

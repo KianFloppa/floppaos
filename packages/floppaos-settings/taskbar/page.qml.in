@@ -1,6 +1,6 @@
 
     // ---- Taskbar (packages/floppaos-setup/taskbar_look.rs)
-    readonly property real rows: 34
+    readonly property real rows: 40
     readonly property bool known: f.center !== undefined
     readonly property bool free: known && !f.busy
     Component.onCompleted: service.look("--facts")
@@ -9,33 +9,67 @@
         ignoreUnknownSignals: true
         function onTold(what) { page.service.look("--facts") }
     }
-    // a question with two answers, the chosen one is lit
-    component Two: Box {
-        id: two
+    readonly property string size: !known ? "" : f.size <= 46 ? "small" : f.size <= 60 ? "normal" : f.size <= 75 ? "large" : "huge"
+    // a question with some answers, the chosen one is lit. list: [[value, text]]
+    component Ask: RowLayout {
+        id: ask
         property string text
-        property string off
-        property string on
-        property bool now
+        property string key
+        property var list
+        property string now
         property bool can: true
-        property string what
-        Layout.fillHeight: false
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: page.u * 0.6
-            Fine { text: two.text }
-            Pick { text: two.off; main: page.known && !two.now; enabled: page.free && (two.can || two.now); onClicked: if (two.now) page.service.tell([two.what, "off"], "") }
-            Pick { text: two.on; main: page.known && two.now; enabled: page.free && (two.can || two.now); onClicked: if (!two.now) page.service.tell([two.what, "on"], "") }
+        property var words: v => ["--set", key, v]
+        Layout.fillWidth: true
+        spacing: page.u * 0.4
+        Fine { text: ask.text; color: page.ink }
+        Repeater { model: ask.list; Pick { required property var modelData; leftPadding: page.u * 0.7; rightPadding: leftPadding; text: modelData[1]; main: page.known && ask.now === modelData[0]; enabled: page.free && ask.can; onClicked: if (ask.now !== modelData[0]) page.service.tell(ask.words(modelData[0]), "") } }
+    }
+    component Switch2: Ask { property bool on; property string yes: "On"; property string no: "Off"; now: on ? "on" : "off"; list: [["off", no], ["on", yes]] }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width > page.unit * 58 ? 2 : 1
+        columnSpacing: page.u * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Box {
+            title: "Look"
+            Ask { text: "Size"; key: "size"; now: page.size; list: [["small", "Small"], ["normal", "Normal"], ["large", "Large"], ["huge", "Huge"]] }
+            Switch2 { text: "Start button and apps"; words: v => ["--center", v]; on: page.f.center === true; no: "Left"; yes: "Center" }
+            Ask { text: "Edge of the screen"; key: "edge"; now: page.f.edge || ""; list: [["bottom", "Bottom"], ["top", "Top"]] }
+            Ask { text: "Background"; key: "glass"; now: ({ opaque: "solid", translucent: "clear", adaptive: "auto" })[page.f.glass] || ""; list: [["solid", "Solid"], ["clear", "See-through"], ["auto", "By window"]] }
+            Switch2 { text: "Floating, with a gap around it"; key: "floating"; on: page.f.floating === true }
+            Ask { text: "Hide it"; key: "hide"; now: ({ none: "never", dodgewindows: "windows", autohide: "always" })[page.f.hide] || ""; list: [["never", "Never"], ["windows", "Behind windows"], ["always", "Always"]] }
+        }
+        Box {
+            title: "Apps"
+            Switch2 { text: "Names next to the icons"; key: "names"; on: page.f.names === true }
+            Switch2 { text: "Windows of one app"; key: "group"; on: page.f.group === true; no: "Each one"; yes: "Together" }
+            Ask { text: "Room between the icons"; key: "room"; can: page.f.names === false; now: ["small", "normal", "normal", "large"][page.f.room] || ""; list: [["small", "Small"], ["normal", "Normal"], ["large", "Large"]] }
+            Switch2 { text: "Small pictures of the windows"; key: "previews"; on: page.f.previews === true }
+            Switch2 { text: "Speaker sign on apps with sound"; key: "sound"; on: page.f.sound === true }
+            Switch2 { text: "\"Kill\" in the menu, for apps that hang"; words: v => ["--kill", v]; on: page.f.kill === true }
+        }
+        Box {
+            title: "Mouse"
+            Switch2 { text: "Click on the app in front"; key: "minimize"; on: page.f.minimize === true; no: "Nothing"; yes: "Minimize" }
+            Ask { text: "Middle button"; key: "middle"; now: ["nothing", "close", "new"][page.f.middle] || ""; list: [["new", "New window"], ["close", "Close"], ["nothing", "Nothing"]] }
+            Ask { text: "Wheel"; key: "wheel"; now: ["nothing", "switch", "switch", "volume"][page.f.wheel] || ""; list: [["nothing", "Nothing"], ["switch", "Next window"], ["volume", "App volume"]] }
+        }
+        Box {
+            title: "Clock"
+            Switch2 { text: "Seconds"; key: "seconds"; can: page.f.clock === true; on: page.f.seconds === true }
+            Switch2 { text: "Date"; key: "date"; can: page.f.clock === true; on: page.f.date === true }
+            Ask { text: "Hours"; key: "hours"; can: page.f.clock === true; now: ["12", "", "24"][page.f.day24] || ""; list: [["12", "12"], ["24", "24"]] }
+        }
+        Box {
+            title: "Monitors and desktops"
+            Layout.columnSpan: parent.columns
+            say: page.known ? (page.f.screens > 1 ? page.f.screens + " monitors" : "One monitor") : ""
+            Switch2 { text: "The taskbar is on"; words: v => ["--every", v]; can: (page.f.screens || 1) > 1 || on; on: page.f.every === true; no: "Main one only"; yes: "Every monitor" }
+            Switch2 { text: "It shows the windows of"; key: "here"; can: (page.f.screens || 1) > 1; on: page.f.here === true; no: "All monitors"; yes: "The same monitor" }
+            Switch2 { text: "And of"; key: "desk"; on: page.f.desk === true; no: "All desktops"; yes: "This desktop" }
         }
     }
-
-    Two { title: "Icons"; text: "Where the start button and your apps are. Center puts them in the middle of the screen, like Windows 11."; off: "Left"; on: "Center"; now: page.f.center === true; what: "--center" }
-    Two {
-        title: "Monitors"
-        can: (page.f.screens || 1) > 1
-        text: can || !page.known ? "The other monitors get the start button, your apps and the clock. There, only the windows of that monitor are shown. The small icons next to the clock stay on the main one."
-            : "Only one monitor is connected. Connect another one and open this page again."
-        off: "Main one only"; on: "Every monitor"; now: page.f.every === true; what: "--every"
-    }
-    Two { title: "Kill"; text: "An extra entry under Close when you right-click an app. It ends an app that hangs, at once. What is not saved is lost."; off: "Hide"; on: "Show"; now: page.f.kill === true; what: "--kill" }
     Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "No taskbar was found."; color: page.bad } }
     Item { Layout.fillHeight: true }

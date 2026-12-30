@@ -855,7 +855,8 @@ fn mind_the_heat(load: &Load, t: &mut Tuned) -> bool {
     let (Some(temp), true) = (&load.gpu_temp, t.watts > 0) else { return false };
     let hw = temp.trim_end_matches("/temp1_input");
     let now = heat(hw);
-    if let (Some(h), true) = (now, t.fan_most > 0) {
+    // a lowest speed would switch the card's own curve off
+    if let (Some(h), true) = (now, t.fan_most > 0 && !own_curve("gpu")) {
         let want = steer_fan(t.fan, t.fan_normal, t.fan_most, h);
         if want != t.fan {
             let file = format!("{}/{FAN}", hw.split("/hwmon/").next().unwrap_or(hw));
@@ -981,7 +982,8 @@ fn tune(load: &Load) -> Tuned {
         (t.normal_w, t.most_w) = (now / 1_000_000, t.watts);
     }
     let fan = format!("{dir}/{FAN}");
-    if let Some((now, most)) = read(&fan).as_deref().and_then(fan_file)
+    if !own_curve("gpu")
+        && let Some((now, most)) = read(&fan).as_deref().and_then(fan_file)
         && keep(&fan, "c")
         && keep(&fan, "r")
     {
@@ -1155,6 +1157,14 @@ const CPU_COOL: u64 = 78;
 /// How many looks (4 seconds each) it has to stay cool, so the fans don't go up and down all the time
 const COOL_LOOKS: u32 = 8;
 
+/// Fans with a curve of their own (fans.rs) are its business alone. id: "nct6799-pwm2", or "gpu"
+fn own_curve(id: &str) -> bool {
+    read("/etc/floppaos/fan-curves").is_some_and(|t| t.lines().any(|l| {
+        let mut f = l.split('\t');
+        f.next() == Some(id) && f.next().is_some_and(|kind| kind != "bios")
+    }))
+}
+
 /// "hot": when the processor gets hot, "full": all the time in games, "bios": never
 fn fans_mode() -> &'static str {
     match read(FANS).unwrap_or_default().trim() {
@@ -1169,12 +1179,12 @@ fn board_fans() -> Vec<(String, u64, u64)> {
     let mut out = vec![];
     for e in fs::read_dir(at("/sys/class/hwmon")).into_iter().flatten().flatten() {
         let dir = format!("/sys/class/hwmon/{}", e.file_name().to_string_lossy());
-        if !read(&format!("{dir}/name")).is_some_and(|n| n.starts_with("nct6") || n.starts_with("it8")) {
-            continue;
-        }
+        let Some(chip) = read(&format!("{dir}/name")).map(|n| n.trim().to_string()).filter(|n| n.starts_with("nct6") || n.starts_with("it8")) else { continue };
         for n in 1..=8 {
             if let (Some(rpm @ 1..), Some(pwm), Some(_)) = (num(&format!("{dir}/fan{n}_input")), num(&format!("{dir}/pwm{n}")), num(&format!("{dir}/pwm{n}_enable"))) {
-                out.push((format!("{dir}/pwm{n}"), rpm, pwm));
+                if !own_curve(&format!("{chip}-pwm{n}")) {
+                    out.push((format!("{dir}/pwm{n}"), rpm, pwm));
+                }
             }
         }
     }
@@ -1213,7 +1223,8 @@ impl Fans {
             return false;
         }
         if !want {
-            for (file, pwm, mode) in self.ours.drain(..) {
+            let free: Vec<String> = board_fans().into_iter().map(|f| f.0).collect();
+            for (file, pwm, mode) in self.ours.drain(..).filter(|f| free.contains(&f.0)) {
                 let _ = fs::write(at(&file), pwm);
                 let _ = fs::write(at(&format!("{file}_enable")), mode);
             }
@@ -1241,7 +1252,7 @@ impl Fans {
 
 fn fans_text() -> String {
     let all: Vec<String> = board_fans().iter().map(|(_, rpm, pwm)| format!("[{rpm},{}]", pwm * 100 / 255)).collect();
-    format!("{{\"mode\":\"{}\",\"all\":[{}],\"hot\":{CPU_HOT}}}", fans_mode(), all.join(","))
+    format!("{{\"mode\":\"{}\",\"all\":[{}],\"own\":{},\"hot\":{CPU_HOT}}}", fans_mode(), all.join(","), read("/etc/floppaos/fan-curves").is_some_and(|t| t.lines().any(|l| !l.starts_with("gpu\t") && !l.contains("\tbios\t"))))
 }
 
 // ---------------------------------------------------------------- how busy and how hot, while a game runs

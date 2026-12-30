@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Colors of keyboard, mouse, RAM, mainboard and fans",
+        "Icon": "floppaos-lights",
+        "Name": "Lights"
+    },
+    "X-KDE-Keywords": "led,leds,rgb,argb,light,lights,lighting,color,rainbow,openrgb,aura,mystic light,keyboard light,beleuchtung,farbe,licht",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 42
+}

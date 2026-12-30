@@ -3,7 +3,7 @@ name: panel-test
 on:
   workflow_dispatch:
   push:
-    paths: ['packages/floppaos-setup/spare-memory.rs', 'look/spacer/**', 'dualboot/test/panel-test.sh', '.github/workflows/panel-test.yml']
+    paths: ['packages/floppaos-setup/spare-memory.rs', 'packages/floppaos-setup/taskbar_look.rs', 'packages/floppaos-setup/desktop-icons.rs', 'dualboot/test/taskbar-sets.py', 'look/spacer/**', 'dualboot/test/panel-test.sh', '.github/workflows/panel-test.yml']
 permissions: {contents: read}
 jobs:
   test:
@@ -11,13 +11,15 @@ jobs:
     timeout-minutes: 15
     container: {image: 'archlinux:latest', options: --privileged}
     steps:
-      - run: pacman -Syu --noconfirm --needed plasma-desktop plasma-workspace kwin spectacle glib2 dbus rust imagemagick git noto-fonts mesa >/dev/null 2>&1; pacman -Q plasma-workspace kwin
+      - run: pacman -Syu --noconfirm --needed python plasma-desktop plasma-workspace kwin spectacle glib2 dbus rust imagemagick git noto-fonts mesa >/dev/null 2>&1; pacman -Q plasma-workspace kwin
       - uses: actions/checkout@v6
       - run: |
-          rustc --edition 2024 -o /tmp/taskbar-look packages/floppaos-setup/taskbar_look.rs
+          rustc --edition 2024 -o /tmp/taskbar-look packages/floppaos-setup/taskbar_look.rs; rustc --edition 2024 -o /tmp/desktop-icons packages/floppaos-setup/desktop-icons.rs
+          mkdir -p /repo-test; cp dualboot/test/taskbar-sets.py /repo-test/
           d=/usr/share/plasma/plasmoids/org.floppaos.spacer; mkdir -p $d; cp -r look/spacer/* $d/
           sed -i 's/^    fullRepresentation: Item {/    Timer { interval: 1500; running: true; repeat: true; onTriggered: console.warn("SPACER room " + root.room + " own " + root.width + " of " + root.row?.width + " row " + root.row + ": " + Array.from(root.row ? root.row.children : []).map(c => (c.applet ? c.applet.plasmoid.pluginName.split(".").pop() : "-") + " x" + Math.round(c.x) + " w" + Math.round(c.width) + " min" + c.Layout.minimumWidth + " pref" + c.Layout.preferredWidth + " max" + c.Layout.maximumWidth).join(" | ")) }\n&/' $d/contents/ui/main.qml; grep -c SPACER $d/contents/ui/main.qml
-          useradd -m t; runuser -u t -- bash dualboot/test/panel-test.sh
+          useradd -m t; runuser -u t -- bash dualboot/test/panel-test.sh | tee /tmp/said
+          grep -q "ALL SETTINGS OK" /tmp/said
           [ ! -f /tmp/out/center.png ] || { convert /tmp/out/center.png -gravity south -crop x60+0+0 /tmp/p.jpg; echo "PIC center $(base64 -w0 /tmp/p.jpg)"; }
   spare-memory:
     runs-on: ubuntu-latest

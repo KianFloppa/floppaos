@@ -1,10 +1,10 @@
 {
     "KPlugin": {
-        "Description": "Icons on the left or in the middle, one taskbar or one on every monitor",
+        "Description": "Size, place, names, clock, hiding, mouse and monitors",
         "Icon": "floppaos-taskbar",
         "Name": "Taskbar"
     },
-    "X-KDE-Keywords": "taskbar,panel,center,centered,middle,windows 11,monitor,second screen,dual monitor,kill,start button,taskleiste,mitte,bildschirm",
+    "X-KDE-Keywords": "taskbar,panel,size,bigger,smaller,height,hide,autohide,labels,names,clock,seconds,date,transparent,floating,top,größe,ausblenden,uhr,center,centered,middle,windows 11,monitor,second screen,dual monitor,kill,start button,taskleiste,mitte,bildschirm",
     "X-KDE-System-Settings-Parent-Category": "appearance",
     "X-KDE-Weight": 1
 }

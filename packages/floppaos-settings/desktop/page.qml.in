@@ -1,0 +1,76 @@
+
+    // ---- Desktop icons (packages/floppaos-setup/desktop-icons.rs)
+    readonly property real rows: 34
+    readonly property bool known: f.size !== undefined
+    readonly property var pixels: [22, 32, 48, 64, 96, 128, 256]
+    Component.onCompleted: service.look("--facts")
+    Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts") } }
+    function set(key, value) { if (known && Number(f[key]) !== value) service.tell(["--set", key, String(value)], "") }
+    component Choice: RowLayout {
+        id: choice
+        property string text
+        property string key
+        property var names
+        Layout.fillWidth: true
+        spacing: page.u * 0.5
+        Fine { text: choice.text; color: page.ink }
+        Repeater { model: choice.names; Pick { required property string modelData; required property int index; text: modelData; main: page.known && Number(page.f[choice.key]) === index; enabled: page.known && !page.f.busy; onClicked: page.set(choice.key, index) } }
+    }
+    Box {
+        title: "Size"
+        Layout.fillHeight: false
+        say: page.known ? page.pixels[page.f.size] + " pixels" : ""
+        // the real sizes next to each other
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.4
+            Repeater {
+                model: ["Tiny", "Small", "Medium", "Normal", "Large", "Huge", "Giant"]
+                QQC2.AbstractButton {
+                    id: one
+                    required property string modelData
+                    required property int index
+                    readonly property bool now: page.known && page.f.size === index
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: page.u * 5
+                    implicitHeight: page.u * 8.4
+                    text: modelData
+                    enabled: page.known && !page.f.busy
+                    onClicked: page.set("size", index)
+                    background: Rectangle { radius: 8; color: one.now ? Qt.alpha(page.accent, 0.24) : Qt.alpha(page.ink, one.hovered ? 0.11 : 0.045); border.color: one.now || one.visualFocus ? page.accent : Qt.alpha(page.ink, 0.12) }
+                    contentItem: Item {
+                        Loader { sourceComponent: page.picture; anchors.horizontalCenter: parent.horizontalCenter; y: (page.u * 6 - height) / 2; width: Math.min(page.u * 5.6, page.u * [1.2, 1.7, 2.4, 3.1, 4, 4.8, 5.6][one.index]); height: width; onLoaded: item.source = "folder" }
+                        Words { anchors { bottom: parent.bottom; bottomMargin: page.u * 0.4; left: parent.left; right: parent.right } text: one.modelData; color: page.ink; horizontalAlignment: Text.AlignHCenter; font.weight: one.now ? Font.Bold : Font.Normal; elide: Text.ElideRight }
+                    }
+                }
+            }
+        }
+        Fine { text: "Changes at once, on every monitor." }
+    }
+    Box {
+        title: "Names"
+        Layout.fillHeight: false
+        Choice { text: "Room between the icons"; key: "room"; names: ["Narrow", "Standard", "Wide"] }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Fine { text: "Lines for long names"; color: page.ink }
+            Repeater { model: 4; Pick { required property int index; text: String(index + 1); main: page.known && page.f.lines === index + 1; enabled: page.known && !page.f.busy; onClicked: page.set("lines", index + 1) } }
+        }
+    }
+    Box {
+        title: "Order"
+        Layout.fillHeight: false
+        Choice { text: "Sort by"; key: "sort"; names: ["My own order", "Name", "Size", "Type", "Date"] }
+        Choice { text: "Fill the screen"; key: "columns"; names: ["In rows", "In columns, like Windows"] }
+        Choice { text: "Start on the"; key: "right"; names: ["Left", "Right"] }
+        Choice { text: "Icons can be moved"; key: "locked"; names: ["Yes", "Locked"] }
+    }
+    Box {
+        title: "Pictures and files"
+        Layout.fillHeight: false
+        Choice { text: "Show pictures and videos as a small preview"; key: "previews"; names: ["Off", "On"] }
+        Choice { text: "Show details when the mouse is on an icon"; key: "tips"; names: ["Off", "On"] }
+    }
+    Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "This desktop shows no icons. Right-click it, Desktop and Wallpaper, Layout: Folder View."; color: page.bad } }
+    Item { Layout.fillHeight: true }

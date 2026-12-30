@@ -11,6 +11,8 @@ _gamemode() {
   systemctl daemon-reload || true
   modprobe -q ntsync 2>/dev/null || true   # now, not only at the next start
   systemctl restart floppaos-gamemode.service floppaos-gamenet.service || true
+  # fans with a curve of their own: the new version takes over (does nothing without one)
+  systemctl restart --no-block floppaos-fans.service || true
   systemctl start --no-block floppaos-spare-memory.service || true
   # Wi-Fi & Internet: its choices for the connection that is there already
   local w; for w in /sys/class/net/*/phy80211; do [ ! -e "$w" ] || timeout 10 /usr/lib/floppaos/internet apply "$(basename "$(dirname "$w")")" >/dev/null || true; done

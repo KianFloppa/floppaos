@@ -12,7 +12,8 @@ sleep 6
 again() { kquitapp6 plasmashell; sleep 3; plasmashell >> /tmp/out/shell.log 2>&1 & sleep 13; }
 again; echo "== LEFT" >> /tmp/out/shell.log; sleep 4; /tmp/taskbar-look --facts; echo "== CENTER" >> /tmp/out/shell.log; /tmp/taskbar-look --center on; sleep 6; echo "== AFTER A START" >> /tmp/out/shell.log; again; sleep 3; /tmp/taskbar-look --facts
 ask 'print(knownWidgetTypes.filter(t => t.includes("spacer")).join(" ") + " | " + panels()[0].widgets().map(w => w.type + " " + JSON.stringify(w.geometry)).join(" | "))'
+python3 /repo-test/taskbar-sets.py || echo "FAIL settings"
 grep -c . /tmp/out/shell.log; timeout 15 spectacle -b -n -f -o /tmp/out/center.png; sleep 2
 I
-dbus-run-session -- timeout 130 kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --exit-with-session "bash /tmp/in.sh" 2>&1 | grep -v "^$" | tail -25
+dbus-run-session -- timeout 400 kwin_wayland --virtual --width 1920 --height 1080 --no-lockscreen --exit-with-session "bash /tmp/in.sh" 2>&1 | grep -v "^$" | tail -90
 echo "== shell"; grep -aE 'SPACER|^== |TypeError' /tmp/out/shell.log | uniq -c | cut -c1-560 | tail -30; grep -av SPACER /tmp/out/shell.log | sort | uniq -c | tail -40; ls -la /tmp/out

@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "How fast the fans of the processor, the case and the graphics card turn",
+        "Icon": "floppaos-fans",
+        "Name": "Fans"
+    },
+    "X-KDE-Keywords": "fan,fans,fan curve,speed,loud,quiet,noise,cooling,temperature,heat,rpm,zero rpm,lüfter,lüfterkurve,leise,temperatur",
+    "X-KDE-System-Settings-Parent-Category": "hardware",
+    "X-KDE-Weight": 41
+}

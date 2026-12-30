@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.84
+pkgver=3.85
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -25,7 +25,7 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/windows-folders" "${startdir}/windows-folders.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/mouse" "${startdir}/mouse.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/app-limits" "${startdir}/app-limits.rs"
-  local f; for f in numbers apps mail update report taskbar-words login amd nvidia-card space space-page fortnite; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
+  local f; for f in fans lights desktop-icons numbers apps mail update report taskbar-words login amd nvidia-card space space-page fortnite; do rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/${f}" "${startdir}/${f}.rs"; done
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/spare-memory" "${startdir}/spare-memory.rs"
   gcc -O2 -shared -fPIC -Wall ${LDFLAGS} -o "${srcdir}/rehearsal.so" "${startdir}/rehearsal.c" -ldl
 }
@@ -95,6 +95,14 @@ package() {
   install -Dm644 "${startdir}/floppaos-mail.desktop" "${pkgdir}/usr/share/applications/floppaos-mail.desktop"
   # System Settings, bigger on large screens: found before /usr/bin/systemsettings
   install -Dm755 "${startdir}/systemsettings" "${pkgdir}/usr/local/bin/systemsettings"
+  # Fans, Lights and Desktop icons: what their pages in System Settings ask and tell
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/fans" "${srcdir}/lights" "${srcdir}/desktop-icons"
+  install -Dm644 -t "${pkgdir}/usr/share/polkit-1/actions" "${startdir}"/org.floppaos.{fans,lights}.policy
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{fans,lights}.service
+  install -d "${pkgdir}/usr/lib/systemd/system/"{multi-user,suspend,hibernate,suspend-then-hibernate}.target.wants
+  ln -s ../floppaos-fans.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-fans.service"
+  local when; for when in multi-user suspend hibernate suspend-then-hibernate; do ln -s ../floppaos-lights.service "${pkgdir}/usr/lib/systemd/system/${when}.target.wants/floppaos-lights.service"; done
+  install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}"/floppaos-{fans,lights,desktop}.svg
   install -Dm755 "${srcdir}/drive-health" "${pkgdir}/usr/lib/floppaos/drive-health"
   # The service for mobile modems (SIM cards) only starts when there is one
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/systemd/system/ModemManager.service.d/floppaos.conf" <<'CFG'

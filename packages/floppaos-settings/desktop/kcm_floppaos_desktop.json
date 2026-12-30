@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Size and order of the icons on the desktop",
+        "Icon": "floppaos-desktop",
+        "Name": "Desktop icons"
+    },
+    "X-KDE-Keywords": "desktop,icon,icons,icon size,bigger,smaller,sort,arrange,symbole,symbolgröße,größe,sortieren,desktopsymbole",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 2
+}

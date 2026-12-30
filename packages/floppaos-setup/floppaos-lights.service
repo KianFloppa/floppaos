@@ -1,0 +1,16 @@
+# The lights as chosen in System Settings, Lights (lights.rs): most devices forget them without power. Runs for a moment, then it is gone.
+[Unit]
+Description=FloppaOS lights
+ConditionPathExists=/etc/floppaos/lights
+ConditionPathExists=/usr/bin/openrgb
+ConditionPathExists=!/run/archiso
+After=suspend.target hibernate.target suspend-then-hibernate.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/lights apply
+TimeoutStartSec=130
+Nice=10
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target suspend-then-hibernate.target

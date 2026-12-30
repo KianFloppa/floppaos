@@ -533,6 +533,7 @@ ColumnLayout {
                 visible: page.on
                 Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.dim
                     text: !page.fans.all.length ? "This mainboard doesn't let Linux set its fans. Its own fan settings are in the BIOS, for example as Q-Fan or Smart Fan."
+                        : page.fans.own ? "Fans with a setting of their own, chosen on the page Fans, keep it in games too. This is for the others."
                         : page.fanMode === "bios" ? "The BIOS decides alone."
                         : page.fanMode === "full" ? "At the top for as long as a game runs. Loud, but as cool as it gets."
                         : `The BIOS decides, but from ${page.fans.hot} °C on they go to the top at once, before the processor slows itself down.` }

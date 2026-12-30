@@ -1,0 +1,113 @@
+
+    // ---- Lights (packages/floppaos-setup/lights.rs)
+    readonly property real rows: 34
+    readonly property bool known: f.there !== undefined
+    readonly property var devices: f.devices || []
+    readonly property var all: f.all || ({ how: "", color: "FF7A1A", bright: 100 })
+    readonly property bool free: known && f.there && !f.busy && !service.working
+    readonly property var names: ({ off: "Off", color: "One color", breathe: "Breathing", rainbow: "Rainbow", leave: "Leave as it is" })
+    property string color: "FF7A1A"
+    property int bright: 100
+    property bool asked: false
+    Component.onCompleted: service.look("--facts")
+    onAllChanged: if (f.all) { color = f.all.color; bright = f.all.bright }
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { page.service.look("--facts") }
+        function onDone(task, well) { if (well) page.service.tell(["--scan"], "") }
+        // the first look by itself
+        function onChanged() { if (page.free && !page.f.looked && !page.asked) { page.asked = true; page.service.tell(["--scan"], "") } }
+    }
+    function set(name, how) { service.tell(["--set", name, how, color, String(bright)], "") }
+
+    Box {
+        visible: page.known && !page.f.there
+        title: "Set up the lights"
+        Layout.fillHeight: false
+        Fine { text: "FloppaOS uses OpenRGB (free, open source, about 15 MB) to talk to the devices. It only runs for the moment the lights are set, so it takes no memory while you play." }
+        Pick { visible: !page.service.working; main: true; text: "Install"; onClicked: page.service.work(["--install"]) }
+        Going {}
+        Fine { visible: text !== ""; text: page.service.problem; color: page.bad }
+    }
+    Box {
+        visible: page.known && page.f.there
+        title: "All lights"
+        say: page.f.busy ? (page.f.busy === "--scan" ? "Looking for devices" : "Setting the lights") : page.names[page.all.how] || ""
+        Layout.fillHeight: false
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 12
+            columnSpacing: page.u * 0.4
+            rowSpacing: columnSpacing
+            uniformCellWidths: true
+            Repeater {
+                model: ["FF0000", "FF3C00", "FF7A1A", "FFC800", "7CFF00", "00FF3C", "00FFC8", "00A2FF", "0030FF", "7A00FF", "FF00C8", "FFFFFF"]
+                QQC2.AbstractButton {
+                    id: dot
+                    required property string modelData
+                    Layout.fillWidth: true
+                    implicitHeight: page.u * 2.2
+                    enabled: page.free
+                    opacity: enabled ? 1 : 0.4
+                    onClicked: { page.color = modelData; page.set("all", "color") }
+                    background: Rectangle { radius: 8; color: "#" + dot.modelData; border.width: page.color === dot.modelData ? 3 : 1; border.color: page.color === dot.modelData ? page.ink : Qt.alpha(page.ink, 0.25) }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Words { text: "Own color  #"; color: page.ink }
+            QQC2.TextField {
+                id: own
+                implicitWidth: page.u * 6
+                font.pixelSize: page.u * 0.78
+                text: page.color
+                enabled: page.free
+                maximumLength: 6
+                validator: RegularExpressionValidator { regularExpression: /[0-9A-Fa-f]{6}/ }
+                onAccepted: { page.color = text.toUpperCase(); page.set("all", "color") }
+            }
+            Words { text: "Brightness"; color: page.ink; Layout.leftMargin: page.u }
+            QQC2.Slider { id: light; Layout.fillWidth: true; from: 5; to: 100; stepSize: 5; value: page.bright; enabled: page.free; onPressedChanged: if (!pressed && value !== page.bright) { page.bright = value; if (["color", "breathe", "rainbow"].includes(page.all.how)) page.set("all", page.all.how) } }
+            Words { text: Math.round(light.value) + " %"; color: page.ink; Layout.preferredWidth: page.u * 2.6 }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Repeater { model: ["color", "breathe", "rainbow", "off"]; Pick { required property string modelData; text: page.names[modelData]; main: page.all.how === modelData; enabled: page.free; onClicked: page.set("all", modelData) } }
+            Item { Layout.fillWidth: true }
+            Pick { text: "Look again"; enabled: page.free; onClicked: page.service.tell(["--scan"], "") }
+        }
+        QQC2.ProgressBar { Layout.fillWidth: true; indeterminate: true; opacity: page.f.busy ? 1 : 0 }
+        Fine { visible: text !== ""; text: page.f.wrong || ""; color: page.bad }
+    }
+    Box {
+        visible: page.known && page.f.there && page.f.looked === true
+        title: "Your devices"
+        say: page.devices.length ? String(page.devices.length) : ""
+        Layout.fillHeight: false
+        Fine { visible: !page.devices.length && !page.f.busy; text: "No device with lights was found that OpenRGB knows. Some only have a button of their own." }
+        Repeater {
+            model: page.devices
+            RowLayout {
+                id: device
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: page.u * 0.5
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Words { Layout.fillWidth: true; elide: Text.ElideRight; text: device.modelData.name; color: page.ink; font.weight: Font.DemiBold }
+                    Fine { text: device.modelData.kind + (device.modelData.now ? "" : ", like all lights") }
+                }
+                Repeater {
+                    model: device.modelData.can.concat(["leave"])
+                    Pick { required property string modelData; text: page.names[modelData]; main: !!device.modelData.now && device.modelData.now.how === modelData; enabled: page.free; onClicked: page.set(device.modelData.name, modelData) }
+                }
+            }
+        }
+        Fine { visible: page.devices.length > 0; text: "A device takes the color and brightness chosen above. The lights are set again after every start and after sleep." }
+    }
+    Item { Layout.fillHeight: true }

@@ -1,0 +1,26 @@
+# Fan curves somebody chose in System Settings, Fans (fans.rs). Without one it does not even start, and the BIOS stays in charge.
+[Unit]
+Description=FloppaOS fan curves
+ConditionPathExists=|/etc/floppaos/fan-curves
+ConditionPathExists=|/etc/floppaos/fan-zero
+ConditionPathExists=!/run/archiso
+
+[Service]
+ExecStartPre=-+/usr/bin/modprobe -a -q nct6775 it87
+ExecStart=/usr/lib/floppaos/fans daemon
+ExecStopPost=/usr/lib/floppaos/fans restore
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=floppaos-fans
+RuntimeDirectoryPreserve=restart
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+DevicePolicy=closed
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

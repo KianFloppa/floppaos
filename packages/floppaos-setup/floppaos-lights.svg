@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Lights: a lamp that shines in colors. GPL-3.0-or-later -->
+  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
+  <path d="M32 13a14.500 14.500 0 0 0-8 26.500V44h16v-4.500A14.500 14.500 0 0 0 32 13z" fill="url(#o)"/><path d="M25.500 48.500h13M28 53h8" stroke="#6d6d75" stroke-width="3" stroke-linecap="round"/><g stroke-width="3.500" stroke-linecap="round"><path d="M9 27h4" stroke="#ff4d5e"/><path d="M13 13l3 3" stroke="#ffd23f"/><path d="M51 13l-3 3" stroke="#3fd98b"/><path d="M55 27h-4" stroke="#4aa8ff"/></g>
+</svg>
