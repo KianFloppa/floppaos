@@ -105,7 +105,7 @@ class Ctl(Obj):
 class Service:
     def __init__(s, bus):
         s.bus, s.o, s.told, s.agents, s.default, s.used, s.back, s.blocked, s.scan, s.noise, s.nets = bus, {}, [], {}, None, [], [], False, 0, 0, "some"
-        s.top = Top(bus, "/", {}); Ctl(bus, "/test", {}); s.mgr = Agents(bus, "/org/bluez", {}); s.agents[":kde"] = "/kde"; s.default = ":kde"
+        s.top = Top(bus, "/", {}); Ctl(bus, "/test", {}); s.add(Agents, "/org/bluez", {"org.bluez.AgentManager1": {}, "org.bluez.ProfileManager1": {}}); s.agents[":kde"] = "/kde"; s.default = ":kde"
         s.n1, s.n2, s.n3 = NetTop(bus, "/org/freedesktop", {}), NetMain(bus, NMP, {}), NetDev(bus, NMP + "/Devices/3", {})
         s.chip(0)
         s.new(1, "Headset", 0x240404, ["Paired", "Trusted"], [0x110b, 0x111e]); s.new(2, "Phone", 0x5a020c, ["Paired"], [0x1105, 0x1106, 0x1116, 0x1103]); s.new(3, "Xbox Controller", 0x2508, ["Paired", "Trusted"], [0x1124])

@@ -31,7 +31,7 @@ PlasmoidItem {
     switchHeight: Kirigami.Units.gridUnit * 10
     // looking at the phone or typing on the new keyboard must not close it
     hideOnWindowDeactivate: !s.pair
-    onExpandedChanged: if (!expanded) pairs = false
+    onExpandedChanged: () => { if (!root.expanded) root.pairs = false }
 
     // Plasma gives every part of the taskbar a "Configure" entry. The settings of this one are KDE's page for Bluetooth
     function noSettings() {
@@ -45,10 +45,12 @@ PlasmoidItem {
     }
     Plasmoid.contextualActions: [
         PlasmaCore.Action { text: root.on ? "Turn Bluetooth off" : "Turn Bluetooth on"; icon.name: "preferences-system-bluetooth"; visible: root.can; onTriggered: core.tell(["power", !root.on]) },
-        PlasmaCore.Action { text: "Pair a device"; icon.name: "list-add"; visible: root.on; onTriggered: { root.pairs = true; root.expanded = true } },
+        PlasmaCore.Action { text: "Pair a device"; icon.name: "list-add"; visible: root.on; onTriggered: later.start() },
         PlasmaCore.Action { text: "Show how many are connected"; icon.name: "draw-number"; checkable: true; checked: Plasmoid.configuration.showNumberOfConnectedDevices; onTriggered: c => Plasmoid.configuration.showNumberOfConnectedDevices = c },
         PlasmaCore.Action { text: "Bluetooth settings"; icon.name: "configure"; onTriggered: core.settings() }
     ]
+    // when the menu is gone: a window that closes takes the panel with it
+    Timer { id: later; interval: 250; onTriggered: { root.pairs = true; root.expanded = true } }
     // the middle click, also from KDE's shortcuts
     Plasmoid.onSecondaryActivated: if (can) core.tell(["power", !on])
 
