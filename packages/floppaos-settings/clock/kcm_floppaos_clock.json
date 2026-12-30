@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "Time, date, time zones and the calendar in the taskbar",
+        "Icon": "preferences-system-time",
+        "Name": "Clock"
+    },
+    "X-KDE-Keywords": "clock,time,date,seconds,calendar,holidays,events,week,weeks,time zone,timezone,12,24,hours,format,font,taskbar,uhr,uhrzeit,datum,sekunden,kalender,feiertage,woche,zeitzone,schrift",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 2
+}

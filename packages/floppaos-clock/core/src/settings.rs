@@ -70,6 +70,7 @@ pub fn set(which: &str, pairs: &[&str]) -> Option<String> {
 /// What Plasma has written down, as the page wants it: words become numbers, lists become lists, what is missing is KDE's default
 pub fn facts(said: Option<&str>) -> Value {
     let Some(Value::Array(mut l)) = said.and_then(|s| serde_json::from_str(s.trim()).ok()) else { return json!({"missing": true}) };
+    let cities = city::Cities::new(&city::language());
     for c in &mut l {
         let raw = c["raw"].take();
         let mut cfg = serde_json::Map::new();
@@ -86,11 +87,17 @@ pub fn facts(said: Option<&str>) -> Value {
         // an empty format is something somebody chose
         if raw["customDateFormat"] == "" { cfg.insert("customDateFormat".into(), json!("")); }
         c.as_object_mut().unwrap().remove("raw");
+        // the place it shows, for the example on the page, and the names of all its places
+        let now = zone::now_ms() / 1000;
+        let at = |id: &str| zone::Zone::open(id).map_or((0, "UTC".into(), id.to_string()), |z| { let (o, code) = z.at(now); (o, code, z.id) });
+        let (o, code, id) = at(cfg["lastSelectedTimezone"].as_str().unwrap_or("Local"));
+        c["here"] = json!({"minutes": (o - at("Local").0) / 60, "code": code, "city": cities.name(&id), "utc": zone::from_utc(o)});
+        c["names"] = cfg["selectedTimeZones"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|z| *z != "Local").map(|z| (z.to_string(), json!(cities.name(z)))).collect::<serde_json::Map<_, _>>().into();
         c["cfg"] = Value::Object(cfg);
     }
     let missing = l.is_empty();
     let id = zone::local_id().unwrap_or("UTC".into());
-    json!({"clocks": l, "missing": missing, "local": {"id": id, "city": city::Cities::new(&city::language()).name(&id)}})
+    json!({"clocks": l, "missing": missing, "local": {"id": id, "city": cities.name(&id)}})
 }
 
 pub fn plasma(script: &str) -> Option<String> {

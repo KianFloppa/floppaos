@@ -1,0 +1,283 @@
+
+    // ---- Clock (packages/floppaos-clock)
+    readonly property real rows: 42
+    // from main.qml: KDE's add-ons for the calendar, [{id, name, text, page, module, component}], what shows the settings of one, and a field for a key
+    property var plugins: []
+    property Component pluginPage: null
+    property Component keyField: null
+    readonly property bool known: f.clocks !== undefined || !!f.missing
+    readonly property bool free: known && !f.busy && clocks.length > 0
+    readonly property var clocks: f.clocks || []
+    property string which: "all"        // the number of a clock
+    readonly property var one: clocks.find(c => String(c.id) === which) || clocks[0] || ({ cfg: {}, here: {}, names: {} })
+    readonly property var c: one.cfg
+    readonly property var zones: c.selectedTimeZones || ["Local"]
+    readonly property var on: c.enabledCalendarPlugins || []
+    property string open_: ""           // the add-on whose settings are shown
+    Component.onCompleted: { service.look("--facts"); service.look("--places") }
+    Connections {
+        target: page.service
+        ignoreUnknownSignals: true
+        function onTold(what) { page.service.look("--facts") }
+    }
+    function set() { service.tell(["--set", clocks.length > 1 ? which : "all"].concat(Array.from(arguments).map(String)), "") }
+    function city(id) { return id === "Local" ? (f.local ? f.local.city : "This PC") : (one.names || {})[id] || id.split("/").pop().replace(/_/g, " ") }
+
+    // ---- the example: the same sign as in the taskbar, with the time of right now
+    property date time: new Date()
+    Timer { interval: 1000 - page.time % 1000; running: page.open; repeat: true; onTriggered: page.time = new Date(); onIntervalChanged: if (running) restart() }
+    readonly property var sample: {
+        const l = Qt.locale(), t = new Date(time.getTime() + (one.here.minutes || 0) * 60000), f = l.timeFormat(Locale.ShortFormat)
+        const half = /a/i.test(f.replace(/'[^']*'/g, "")), m = /(h+)(.+)(mm)/i.exec(f) || [0, "hh", ":", "mm"], how = c.use24hFormat ?? 1
+        const front = /^a/i.test(f) ? f.slice(0, f.search(/h/i)) : ""
+        const ap = how === 0 || how === 1 && half, hours = how === 2 && half ? "hh" : m[1].toLowerCase()
+        const form = (ap ? front : "") + hours + m[2] + "mm" + (c.showSeconds === 2 ? m[2] + "ss" : "") + (ap && !front ? " AP" : "")
+        const say = d => l.toString(d, form), far = c.lastSelectedTimezone !== "Local" && page.f.local && c.lastSelectedTimezone !== page.f.local.id
+        return { time: say(t), date: day(t, c.dateFormat), zone: c.showLocalTimezone || far ? [one.here.code, one.here.city, one.here.utc][c.displayTimezoneFormat || 0] || "" : "",
+            wide: [1, 13].map(h => say(new Date(2026, 0, 1, h, 0, 0)).replace(/\d/g, "0")) }
+    }
+    function day(t, how) {
+        const l = Qt.locale()
+        return how === "custom" ? l.toString(t, c.customDateFormat) : how === "isoDate" ? Qt.formatDate(t, "yyyy-MM-dd") : t.toLocaleDateString(l, how === "longDate" ? Locale.LongFormat : Locale.ShortFormat)
+    }
+
+    // a question with some answers, the chosen one is lit. list: [[value, words]]; key: what KDE calls it
+    component Ask: RowLayout {
+        id: ask
+        property string text
+        property string key
+        property var list
+        property string now: String(page.c[key])
+        property bool can: true
+        property var does: v => page.set(key, v)
+        Layout.fillWidth: true
+        spacing: page.u * 0.4
+        Fine { text: ask.text; color: page.ink }
+        Repeater { model: ask.list; Pick { required property var modelData; leftPadding: page.u * 0.7; rightPadding: leftPadding; text: modelData[1]; main: page.known && ask.now === String(modelData[2] ?? modelData[0]); enabled: page.free && ask.can; onClicked: if (!main) ask.does(modelData[0]) } }
+    }
+    component Switch2: Ask { property string yes: "On"; property string no: "Off"; list: [["false", no], ["true", yes]] }
+    component Input: QQC2.TextField {
+        id: input
+        implicitHeight: page.u * 2
+        leftPadding: page.u * 0.6; rightPadding: leftPadding
+        font.pixelSize: page.u * 0.78
+        color: page.ink; placeholderTextColor: page.dim; selectionColor: page.accent; selectedTextColor: "white"
+        background: Rectangle { radius: 8; color: Qt.alpha(page.ink, input.hovered ? 0.1 : 0.06); border.color: input.activeFocus ? page.accent : Qt.alpha(page.ink, 0.15) }
+    }
+
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: Math.max(shown.high, page.u * 1.6) + page.u * 1.8
+        radius: 10
+        color: "black"
+        border.color: Qt.alpha(page.ink, 0.12)
+        clip: true
+        RowLayout {
+            anchors { fill: parent; leftMargin: page.u * 0.9; rightMargin: page.u * 0.9 }
+            spacing: page.u * 0.6
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Words { text: "Your clock"; color: page.ink; font.pixelSize: page.u * 1.05; font.weight: Font.DemiBold }
+                Fine { text: !page.known ? "Looking" : page.one.upright ? "The taskbar is at the side: the date goes below the time there." : "As it looks in the taskbar. Everything counts at once." }
+            }
+            Item {
+                id: shown
+                readonly property real high: page.one.where === "desktop" ? 90 : Math.min(page.one.height || 54, 120)
+                implicitWidth: sign.implicitWidth; implicitHeight: high
+                ClockSign { id: sign; objectName: "sign"; anchors.fill: parent; conf: page.c; now: page.sample; ink: page.ink; plain: Application.font; dot: Screen.pixelDensity * 25.4 / 72 }
+            }
+        }
+    }
+    Box {
+        visible: page.clocks.length > 1
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.4
+            Fine { text: "There is more than one clock. Change"; color: page.ink }
+            Repeater {
+                model: [{ id: "all" }].concat(page.clocks)
+                Pick {
+                    required property var modelData
+                    required property int index
+                    readonly property var same: page.clocks.filter(c => c.where === modelData.where)
+                    text: index === 0 ? "All" : (modelData.where === "desktop" ? "Desktop" : "Taskbar") + (same.length > 1 ? " " + (same.findIndex(c => c.id === modelData.id) + 1) : "")
+                    main: page.which === String(modelData.id)
+                    onClicked: page.which = String(modelData.id)
+                }
+            }
+        }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width > page.unit * 58 ? 2 : 1
+        columnSpacing: page.u * 0.7
+        rowSpacing: columnSpacing
+        uniformCellWidths: true
+        Box {
+            title: "Time and date"
+            Ask { text: "Seconds"; key: "showSeconds"; list: [["Never", "Never", 0], ["ToolTip", "Under the mouse", 1], ["Always", "Always", 2]] }
+            Ask { text: "Hours"; key: "use24hFormat"; list: [[0, "12"], [1, "As in my region"], [2, "24"]] }
+            Switch2 { text: "Date"; key: "showDate" }
+            Ask { text: "Its place"; key: "dateDisplayFormat"; can: page.c.showDate === true && !page.one.upright; list: [["Adaptive", "By room", 0], ["BesideTime", "Beside", 1], ["BelowTime", "Below", 2]] }
+            Ask { text: "How it is written"; key: "dateFormat"; can: page.c.showDate === true; list: [["shortDate", "Short"], ["longDate", "Long"], ["isoDate", "2026-12-30"], ["custom", "My own"]] }
+            Drawer {
+                shows: page.c.dateFormat === "custom" && page.c.showDate === true
+                Input {
+                    id: own
+                    width: parent.width
+                    Accessible.name: "My own date"
+                    readonly property string saved: page.c.customDateFormat || ""
+                    onSavedChanged: if (!activeFocus) text = saved
+                    Component.onCompleted: text = saved
+                    onTextEdited: later.restart()
+                    onEditingFinished: if (later.running) { later.stop(); later.triggered() }
+                    Timer { id: later; interval: 700; onTriggered: if (!page.free) restart(); else if (own.text !== own.saved) page.set("customDateFormat", own.text) }
+                }
+                Say { text: "d 5, dd 05, ddd " + Qt.locale().dayName(3, Locale.ShortFormat) + ", dddd " + Qt.locale().dayName(3, Locale.LongFormat) + ". M 3, MM 03, MMM " + Qt.locale().monthName(2, Locale.ShortFormat) + ", MMMM " + Qt.locale().monthName(2, Locale.LongFormat) + ". yy 26, yyyy 2026. Other words stand in 'quotes'." }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Fine { text: "Names of days and months come from your region" }
+                Pick { text: "Region and language"; onClicked: page.service.start("systemsettings", ["kcm_regionandlang"]) }
+            }
+        }
+        Box {
+            title: "Letters"
+            Ask { text: "Size and font"; key: "autoFontAndSize"; list: [["true", "Automatic"], ["false", "My own"]]; does: v => v === "false" && !page.c.fontFamily ? page.set(key, v, "fontFamily", Application.font.family, "fontWeight", 400) : page.set(key, v) }
+            Fine { visible: page.c.autoFontAndSize === true; text: "The font of the system, as large as the taskbar has room for." }
+            Drawer {
+                shows: page.c.autoFontAndSize === false
+                RowLayout {
+                    width: parent.width
+                    spacing: page.u * 0.4
+                    Fine { text: "Size"; color: page.ink }
+                    Pick { text: "Smaller"; enabled: page.free && page.c.fontSize > 5; onClicked: page.set("fontSize", page.c.fontSize - 1) }
+                    Words { text: (page.c.fontSize || 10) + " pt"; color: page.ink; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; Layout.preferredWidth: page.u * 2.6 }
+                    Pick { text: "Larger"; enabled: page.free && page.c.fontSize < 72; onClicked: page.set("fontSize", page.c.fontSize + 1) }
+                }
+                RowLayout {
+                    width: parent.width
+                    spacing: page.u * 0.4
+                    Fine { text: "Weight"; color: page.ink }
+                    Repeater {
+                        model: [[300, "Light"], [400, "Normal"], [500, "Medium"], [700, "Bold"]]
+                        Pick { required property var modelData; leftPadding: page.u * 0.7; rightPadding: leftPadding; text: modelData[1]; font.weight: modelData[0]; main: page.near(page.c.fontWeight) === modelData[0]; enabled: page.free; onClicked: page.style(modelData[0], page.c.italicText) }
+                    }
+                }
+                RowLayout {
+                    width: parent.width
+                    spacing: page.u * 0.4
+                    Fine { text: "Italic"; color: page.ink }
+                    Repeater { model: [[false, "Off"], [true, "On"]]; Pick { required property var modelData; leftPadding: page.u * 0.7; rightPadding: leftPadding; text: modelData[1]; main: page.c.italicText === modelData[0]; enabled: page.free; onClicked: page.style(page.near(page.c.fontWeight), modelData[0]) } }
+                }
+                RowLayout {
+                    width: parent.width
+                    spacing: page.u * 0.4
+                    Fine { text: "Font"; color: page.ink }
+                    Pick { text: page.c.fontFamily || Application.font.family; main: page.fonts; onClicked: page.fonts = !page.fonts }
+                }
+                Input { id: wanted; visible: page.fonts; width: parent.width; placeholderText: "Search a font"; Accessible.name: placeholderText; onVisibleChanged: if (visible) { clear(); forceActiveFocus() } }
+                ListView {
+                    visible: page.fonts
+                    width: parent.width; height: page.u * 9
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: page.fonts ? Qt.fontFamilies().filter(n => n.toLowerCase().includes(wanted.text.trim().toLowerCase())) : []
+                    QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
+                    delegate: Pick { required property string modelData; width: ListView.view.width - page.u * 0.8; text: modelData; main: page.c.fontFamily === modelData; font.family: modelData; onClicked: { page.fonts = false; page.set("fontFamily", modelData) } }
+                }
+                Say { text: "In a thin taskbar the letters get smaller by themselves." }
+            }
+        }
+        Box {
+            title: "Time zones"
+            say: page.f.local ? "This PC: " + page.f.local.city : ""
+            Repeater {
+                model: page.zones
+                RowLayout {
+                    id: place
+                    required property string modelData
+                    readonly property bool main: page.c.lastSelectedTimezone === modelData
+                    readonly property bool twice: modelData !== "Local" && !!page.f.local && modelData === page.f.local.id && page.zones.includes("Local")
+                    Layout.fillWidth: true
+                    spacing: page.u * 0.4
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Words { Layout.fillWidth: true; text: page.city(place.modelData); color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Fine { text: place.modelData === "Local" ? "This PC, wherever it is" : place.twice ? "The same as this PC right now, so it is shown once" : place.modelData.replace(/_/g, " ") }
+                    }
+                    Pick { visible: page.zones.length > 1; text: place.main ? "In the taskbar" : "Show in the taskbar"; main: place.main; enabled: page.free; onClicked: if (!place.main) page.set("lastSelectedTimezone", place.modelData) }
+                    Pick { visible: place.modelData !== "Local"; text: "Remove"; Accessible.name: "Remove " + page.city(place.modelData); enabled: page.free; onClicked: { const l = page.zones.filter(z => z !== place.modelData); if (place.main) page.set("lastSelectedTimezone", l.includes("Local") ? "Local" : l[0] || "Local", "selectedTimeZones", l.join(",") || "Local"); else page.set("selectedTimeZones", l.join(",") || "Local") } }
+                }
+            }
+            Input { id: search; Layout.fillWidth: true; placeholderText: "Add a city or a country"; Accessible.name: placeholderText }
+            Drawer {
+                shows: search.text.trim() !== ""
+                Repeater {
+                    model: {
+                        const t = search.text.trim().toLowerCase()
+                        if (!t) return []
+                        const l = (page.f.places || []).filter(p => !page.zones.includes(p[0]) && (p.join(" ").toLowerCase().replace(/_/g, " ").includes(t)))
+                        // what starts with it comes first
+                        return l.sort((a, b) => b[1].toLowerCase().startsWith(t) - a[1].toLowerCase().startsWith(t)).slice(0, 5)
+                    }
+                    Pick { required property var modelData; width: parent.width; text: modelData[1] + (modelData[2] && modelData[2] !== modelData[1] ? ", " + modelData[2] : ""); enabled: page.free; onClicked: { search.clear(); page.set("selectedTimeZones", page.zones.concat([modelData[0]]).join(",")) } }
+                }
+                Say { visible: search.text.trim() !== "" && parent.children.length < 3; text: "No such place. Try the next large city." }
+            }
+            Ask { text: "Called"; key: "displayTimezoneFormat"; list: [["Code", page.one.here.code || "CET", 0], ["FullText", "By city", 1], ["UTCOffset", page.one.here.utc || "UTC+1", 2]] }
+            Ask { text: "In the taskbar"; key: "showLocalTimezone"; list: [["false", "Only when it is not this PC's"], ["true", "Always"]] }
+            Switch2 { visible: page.zones.length > 1; text: "Wheel over the clock goes through them"; key: "wheelChangesTimezone" }
+            RowLayout {
+                Layout.fillWidth: true
+                Fine { text: "On a trip, change the one of this PC" }
+                Pick { text: "Date and time"; onClicked: page.service.start("systemsettings", ["kcm_clock"]) }
+            }
+        }
+        Box {
+            title: "Calendar"
+            Ask { text: "Weeks start on"; key: "firstDayOfWeek"; list: [[-1, "My region"]].concat([1, 0, 6, 5].map(d => [d, Qt.locale(Qt.locale().uiLanguages[0]).dayName(d, Locale.ShortFormat)])) }
+            Switch2 { text: "Numbers of the weeks"; key: "showWeekNumbers" }
+            Repeater {
+                model: page.plugins
+                ColumnLayout {
+                    id: plugin
+                    required property var modelData
+                    readonly property bool on: page.on.includes(modelData.id)
+                    readonly property bool more: page.open_ === modelData.id
+                    Layout.fillWidth: true
+                    spacing: page.u * 0.4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: page.u * 0.4
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Words { Layout.fillWidth: true; text: plugin.modelData.name; color: page.ink; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                            Fine { visible: text !== ""; text: plugin.modelData.text }
+                        }
+                        Pick { visible: plugin.on && (!!plugin.modelData.page || !!plugin.modelData.module); text: plugin.more ? "Close" : "Choose"; Accessible.name: text + ": " + plugin.modelData.name; onClicked: page.open_ = plugin.more ? "" : plugin.modelData.id }
+                        Repeater { model: [[false, "Off"], [true, "On"]]; Pick { required property var modelData; leftPadding: page.u * 0.7; rightPadding: leftPadding; text: modelData[1]; Accessible.name: plugin.modelData.name + ": " + text; main: plugin.on === modelData[0]; enabled: page.free; onClicked: if (!main) { const l = page.on.filter(p => p !== plugin.modelData.id); if (modelData[0]) l.push(plugin.modelData.id); else if (plugin.more) page.open_ = ""; page.set("enabledCalendarPlugins", l.join(",")) } } }
+                    }
+                    Loader { Layout.fillWidth: true; Layout.preferredHeight: active ? page.u * 17 : 0; visible: active; active: plugin.more && page.pluginPage !== null; sourceComponent: page.pluginPage; onLoaded: item.plugin = plugin.modelData }
+                }
+            }
+            RowLayout {
+                visible: page.keyField !== null
+                Layout.fillWidth: true
+                Fine { text: "Key that opens it"; color: page.ink }
+                Loader { enabled: page.free; sourceComponent: page.keyField; onLoaded: { item.keys = Qt.binding(() => page.one.shortcut || ""); item.chosen.connect(k => page.set("shortcut", k)) } }
+            }
+        }
+    }
+    Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "There is no clock in the taskbar. A right click on the taskbar, Add or Manage Widgets, brings it back."; color: page.bad } }
+    Item { Layout.fillHeight: true }
+
+    property bool fonts: false          // the list of fonts is open
+    function near(w) { return [300, 400, 500, 700].reduce((a, b) => Math.abs(b - w) < Math.abs(a - w) ? b : a) }
+    // KDE's window for fonts writes all of these
+    function style(w, italic) { set("fontWeight", w, "boldText", w >= 700, "italicText", italic === true, "fontStyleName", ({ 300: "Light", 400: italic ? "" : "Regular", 500: "Medium", 700: "Bold" })[w] + (italic ? (w === 400 ? "Italic" : " Italic") : "")) }

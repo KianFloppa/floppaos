@@ -39,7 +39,7 @@ def check(name, qml, service, facts, extra, width, high):
     icon = QQmlComponent(v.engine())
     icon.setData(b"import QtQuick\nRectangle { property string source }", QUrl())
     more = {} if "GameMode" in qml.name else {"picture": icon}
-    v.setInitialProperties({"service": service, "ink": QColor("#f2f2f2"), "unit": 20, "room": high, **more, **extra})
+    v.setInitialProperties({"service": service, "ink": QColor("#f2f2f2"), "unit": 20, "room": high, **more, **extra, **(one["clock_parts"](v.engine()) if qml.name == "ClockPage.qml" else {})})
     v.setSource(QUrl.fromLocalFile(str(qml)))
     root = v.rootObject()
     v.resize(width, high)
