@@ -11,6 +11,7 @@ in_it() { docker exec -i wifi bash -c "$1"; }
 in_it 'pacman -Syu --noconfirm --needed rust networkmanager wpa_supplicant hostapd dnsmasq iw iproute2 iputils ethtool hwdata pacman-contrib python >/dev/null 2>&1
   rustc --edition 2024 -C opt-level=s -o /tmp/internet /repo/packages/floppaos-setup/internet.rs && install -Dm755 /tmp/internet /usr/lib/floppaos/internet
   install -Dm755 /repo/packages/floppaos-setup/90-floppaos-internet /usr/lib/NetworkManager/dispatcher.d/90-floppaos-internet
+  (cd /repo/packages/floppaos-network/core && CARGO_TARGET_DIR=/tmp/panel cargo build --release --locked 2>&1 | tail -2; install -Dm755 /tmp/panel/release/network /usr/lib/floppaos/network)
   useradd -m kian; ip netns add ap; ip netns exec ap ip link set lo up' || exit 1
 pid=$(docker inspect -f '{{.State.Pid}}' wifi)
 for p in $(ls /sys/class/ieee80211); do sudo iw phy "$p" set netns "$pid"; done
@@ -26,7 +27,7 @@ I=/usr/lib/floppaos/internet
 f() { in_it "$I --facts" | python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))" "$1"; }
 scans() { in_it "timeout $1 iw event 2>/dev/null | grep -c 'scan started'"; }
 # the network panel in the taskbar, first of all while both access points are there; it forgets the network again
-in_it 'cd /repo/packages/floppaos-network/core && CARGO_TARGET_DIR=/tmp/panel cargo build --release --locked 2>&1 | tail -2 && install -Dm755 /tmp/panel/release/network /usr/lib/floppaos/network && python3 /repo/tools/wifilab/panel.py'; ok $? "the network panel" "$(in_it 'journalctl -u NetworkManager -o cat | tail -25')"
+in_it 'python3 /repo/tools/wifilab/panel.py'; ok $? "the network panel" "$(in_it 'journalctl -u NetworkManager -o cat | tail -25')"
 in_it "$I --near" | tee /tmp/near.json | cut -c1-400; python3 -c "
 import json; n=json.load(open('/tmp/near.json'))['near']; assert n[0]['name']=='Floppa Home' and len(n[0]['points'])==2 and n[0]['safe'] and not n[0]['known'], n"; ok $? "sees the network once, with both access points"
 in_it "echo 'wrong password' | $I --join 'Floppa Home'" | grep -q '"done":false'; ok $? "a wrong password says so"
