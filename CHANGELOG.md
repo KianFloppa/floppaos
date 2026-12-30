@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.60 (2026-12-30)
+
+- Floppa Beats (new optional package floppaos-beats): our own music maker with step patterns, piano roll, playlist, mixer and export. It is not installed by itself: System Settings, Apps, or the installer's page "Extra apps". Both have a new set "Making music". Website: https://floppabeats.pages.dev
+
 ## 0.6.59 (2026-12-30)
 
 - System Settings, Fans (new, `fans.rs`): a curve of five points or a ready one (quiet, balanced, cool, full) for each fan of the mainboard (Nuvoton and ITE chips) and of an AMD graphics card, by the temperature of the processor, the graphics card or the hotter of both. "Find" makes one fan loud for a moment. From 92 degrees on every fan runs at full speed, and when the service ends the BIOS gets its fans back. Nothing is changed until a curve is chosen. Game Mode leaves fans with an own curve alone. Tested with pretend fans only, not yet on a real mainboard or card.

@@ -20,7 +20,7 @@ const CATALOGUE: [(&str, &str, &str); 17] = [("Steam", "steam", "steam"), ("Epic
     ("Claude", "floppaos-claude", "applications-internet"), ("Discord", "discord", "discord"),
     ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
     ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"), ("Floppa Cut (video editor)", "floppaos-cut", "floppa-cut"),
-    ("Floppa Beats (music maker)", "floppaos-beats", "floppa-beats"),
+    ("Floppa Beats (music)", "floppaos-beats", "floppa-beats"),
     ("FINALS-DATA", "floppaos-finals-data", "floppaos-finals-data"), ("Floppa Shot", "floppaos-shot", "floppa-shot"),
     ("Floppad", "floppaos-notepad", "floppa-notepad"), ("Floppa Media", "floppaos-media", "floppa-media"),
     ("Floppa Files", "floppaos-files", "floppa-files"), ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),

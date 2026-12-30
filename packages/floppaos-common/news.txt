@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.60
+New app if you want it: Floppa Beats, for making music. System Settings, Apps
 0.6.59
 System Settings, Fans: your own fan curves for case, processor and AMD graphics card fans. Everything stays as it is until you choose something
 System Settings, Lights: one color or effect for all RGB lights. The small program for it is only installed when you want it
