@@ -14,6 +14,7 @@ FocusScope {
     readonly property real u: look.u
     readonly property var s: core.state ?? ({})
     readonly property var dnd: s.dnd ?? ({})
+    property bool gear: true            // the tray has one of its own above the list
     property bool asks: false           // for how long
     property double now: Date.now()
     property var wide: ({})             // group: how many are shown
@@ -118,7 +119,7 @@ FocusScope {
                 }
             }
             Push { look: panel.look; implicitHeight: panel.u * 2; text: "Clear all"; enabled: !!panel.s.clear; onClicked: panel.core.tell(["clear"]) }
-            Push { look: panel.look; implicitHeight: panel.u * 2; icon_: "configure-symbolic"; text: "Notification settings"; onClicked: { panel.core.settings(panel, {}); panel.used() } }
+            Push { visible: panel.gear; look: panel.look; implicitHeight: panel.u * 2; icon_: "configure-symbolic"; text: "Notification settings"; onClicked: { panel.core.settings(panel, {}); panel.used() } }
         }
         Words { Layout.fillWidth: true; Layout.leftMargin: panel.u * 0.2; visible: text !== ""; text: panel.why(); wrapMode: Text.Wrap }
         GridLayout {

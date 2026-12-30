@@ -39,20 +39,12 @@ PlasmoidItem {
     switchHeight: Kirigami.Units.gridUnit * 10
     hideOnWindowDeactivate: true
 
-    // Plasma gives every part of the taskbar a "Configure" entry. The settings of this one are in System Settings
-    function noSettings() {
-        const a = Plasmoid.internalAction("configure")
-        if (a) { a.visible = false; a.enabled = false }
-    }
-    Component.onCompleted: { noSettings(); core.adopt(root) }
-    Connections {
-        target: Plasmoid
-        function onContextualActionsAboutToShow() { root.noSettings() }
-    }
+    // Plasma's own "Configure" entry, and the gear above the list in the tray: the page in System Settings
+    PlasmaCore.Action { id: configure; text: "Notification settings"; icon.name: "configure"; onTriggered: { root.core.settings(root, {}); root.expanded = false } }
+    Component.onCompleted: { Plasmoid.setInternalAction("configure", configure); core.adopt(root) }
     Plasmoid.contextualActions: [
         PlasmaCore.Action { text: root.dnd.on ? "Turn Do not disturb off" : "Turn Do not disturb on"; icon.name: "notifications-disabled"; onTriggered: root.core.tell(["dnd-toggle"]) },
-        PlasmaCore.Action { text: "Clear all notifications"; icon.name: "edit-clear-history"; visible: !!root.s.clear; onTriggered: root.core.tell(["clear"]) },
-        PlasmaCore.Action { text: "Notification settings"; icon.name: "configure"; onTriggered: root.core.settings(root, {}) }
+        PlasmaCore.Action { text: "Clear all notifications"; icon.name: "edit-clear-history"; visible: !!root.s.clear; onTriggered: root.core.tell(["clear"]) }
     ]
     Connections {
         target: root.core
@@ -88,11 +80,20 @@ PlasmoidItem {
     // 0: next to the bell; else as chosen in System Settings, Notifications
     readonly property int place: s.place ?? 0
     readonly property bool above: place ? place < 4 : Plasmoid.location === PlasmaCore.Types.TopEdge
-    readonly property int side: place ? (place - 1) % 3 : Plasmoid.location === PlasmaCore.Types.LeftEdge ? 0 : Plasmoid.location === PlasmaCore.Types.RightEdge ? 2 : root.half()
-    // which half of the taskbar the bell is in. Behind the arrow of the tray it is in no taskbar: then on the right, as usual
-    function half() {
-        const w = popups.some ? root.Window.window : null
-        return !w || !String(w).startsWith("PanelView") || root.mapToItem(null, root.width / 2, 0).x > w.width / 2 ? 2 : 0
+    readonly property int side: place ? (place - 1) % 3 : Plasmoid.location === PlasmaCore.Types.LeftEdge ? 0 : Plasmoid.location === PlasmaCore.Types.RightEdge ? 2 : half
+    // which half of the taskbar the bell is in: looked up a moment after it moved, the taskbar needs a while to put everything in its place.
+    // Behind the arrow of the tray it is in no taskbar: then as before
+    property int half: 2
+    readonly property var bellWindow: compactRepresentationItem?.Window.window ?? null
+    onBellWindowChanged: settled.restart()
+    Plasmoid.onStatusChanged: settled.restart()
+    Timer {
+        id: settled
+        interval: 1500
+        onTriggered: {
+            const i = root.compactRepresentationItem, w = root.bellWindow
+            if (w && i.visible && String(w).startsWith("PanelView")) root.half = i.mapToItem(null, i.width / 2, 0).x > w.width / 2 ? 2 : 0
+        }
     }
     PlasmaCore.Dialog {
         id: dialog
@@ -101,7 +102,7 @@ PlasmoidItem {
         // some other window of the taskbar in this corner: past it
         readonly property int past: {
             const o = root.core.other
-            if (o.width <= 0 || o.height > root.screen.height * 0.8 || x >= o.x + o.width || o.x >= x + width || root.expanded) return 0
+            if (o.width <= 0 || o.height > root.screen.height * 0.8 || x >= o.x + o.width || o.x >= x + width) return 0
             return root.above ? Math.max(0, o.y + o.height - root.screen.y) : Math.max(0, root.screen.y + root.screen.height - o.y)
         }
         type: popups.over ? PlasmaCore.Dialog.CriticalNotification : PlasmaCore.Dialog.Notification
@@ -149,6 +150,7 @@ PlasmoidItem {
             focus: true
             core: root.core; menus: Menus; look: root.colors
             open: root.expanded
+            gear: !(Plasmoid.containmentDisplayHints & PlasmaCore.Types.ContainmentDrawsPlasmoidHeading)
             onUsed: root.expanded = false
         }
     }

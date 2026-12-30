@@ -73,6 +73,7 @@ FocusScope {
     property var past: []
     property var before: null
     onOneChanged: {
+        if (!one.reply && answers) answers = false      // the app has ended, nobody would get the answer
         if (runs && job.bytes[0] > 0 && job.bytes[0] !== before) { before = job.bytes[0]; past = [...past.slice(-79), job.speed] }
         if (!listed && ring.running) ring.restart()
     }
@@ -251,7 +252,7 @@ FocusScope {
             Drag.supportedActions: Qt.CopyAction
             Drag.mimeData: ({ "text/uri-list": card.file })
             DragHandler { target: null; onActiveChanged: view.Drag.active = active }
-            Mini { id: menu; anchors { right: parent.right; top: parent.top; margins: card.u * 0.3 } icon_: "application-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu, card.file, true) } }
+            Mini { id: menu; anchors { right: parent.right; top: parent.top; margins: card.u * 0.3 } icon_: "overflow-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu, card.file, true) } }
         }
 
         // a job
@@ -311,7 +312,7 @@ FocusScope {
             Layout.fillWidth: true
             spacing: card.u * 0.35
             Mini { id: opens; Layout.fillWidth: true; text: card.job?.one ? card.menus.openWords(result.url) : "Open the folder"; onClicked: card.open(result.url); Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction; Drag.mimeData: ({ "text/uri-list": result.url }); DragHandler { target: null; onActiveChanged: opens.Drag.active = active } }
-            Mini { id: menu2; icon_: "application-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu2, result.url, true) } }
+            Mini { id: menu2; icon_: "overflow-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu2, result.url, true) } }
         }
 
         // buttons of the app

@@ -262,8 +262,7 @@ void Notifications::fullscreen()
 {
     bool is = false;
     if (m_windows) {
-        QModelIndex active;
-        QMetaObject::invokeMethod(m_windows, "activeTask", Qt::DirectConnection, Q_RETURN_ARG(QModelIndex, active));
+        const auto active = m_windows->property("activeTask").toModelIndex();
         is = active.isValid() && active.data(m_fullRole).toBool();
     }
     if (std::exchange(m_full, is) != is) {

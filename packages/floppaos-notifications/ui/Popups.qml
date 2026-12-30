@@ -46,19 +46,20 @@ Item {
     Item {
         id: stack
         width: popups.width
-        implicitHeight: { let h = 0; for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c && c.fits) h = Math.max(h, c.end) } return h }
+        implicitHeight: { cards.turn; let h = 0; for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c && c.fits) h = Math.max(h, c.end) } return h }
         height: implicitHeight
         Repeater {
             id: cards
             model: here.list
-            onItemAdded: fit.restart()
-            onItemRemoved: fit.restart()
+            property int turn: 0        // the others are only counted once they are there
+            onItemAdded: { turn++; fit.restart() }
+            onItemRemoved: { turn++; fit.restart() }
             Card {
                 id: card
                 required property int index
                 required property string key
                 // how far from the edge
-                readonly property real start: { let y = 0; for (let i = 0; i < index; i++) { const c = cards.itemAt(i); if (c) y += c.implicitHeight + popups.gap } return y }
+                readonly property real start: { cards.turn; let y = 0; for (let i = 0; i < index; i++) { const c = cards.itemAt(i); if (c) y += c.implicitHeight + popups.gap } return y }
                 readonly property real end: start + implicitHeight
                 readonly property bool fits: index === 0 || end <= popups.room
                 onFitsChanged: fit.restart()
