@@ -5,6 +5,7 @@ mod app;
 mod input;
 mod prefs;
 mod session;
+mod update;
 mod view;
 
 pub const NAME: &str = "Floppa Terminal";

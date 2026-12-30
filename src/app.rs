@@ -81,6 +81,7 @@ pub struct App {
     title: String,
     full: bool,
     fonts: Vec<&'static str>,
+    updates: crate::update::Updates,
 }
 
 impl App {
@@ -102,7 +103,7 @@ impl App {
         });
         let mut names: Vec<&str> = FONTS.iter().filter(|f| prefs::font_file(f.1).is_some()).map(|f| f.0).collect();
         names.push("Hack");
-        let mut a = App { all: HashMap::new(), tabs: vec![], now: 0, next: 1, size_now: prefs.size, saved: prefs.clone(), prefs, settings: false, ask: None, sure: false, error: None, title: String::new(), full: false, fonts: names };
+        let mut a = App { all: HashMap::new(), tabs: vec![], now: 0, next: 1, size_now: prefs.size, saved: prefs.clone(), prefs, settings: false, ask: None, sure: false, error: None, title: String::new(), full: false, fonts: names, updates: crate::update::Updates::new(&prefs::dir()) };
         let id = a.start(start, ctx)?;
         a.tabs.push(Tab { root: Some(Node::One(id)), active: id });
         Ok(a)
@@ -349,7 +350,8 @@ impl App {
                 ui.checkbox(&mut p.copy_marked, "Copy text as soon as it is marked");
                 ui.checkbox(&mut p.ask_close, "Ask before closing while a program is running");
                 ui.add_space(8.0);
-                ui.label(RichText::new(format!("{} {}", crate::NAME, crate::VERSION)).color(DIM).size(12.0));
+                ui.separator();
+                self.updates.page(ui);
             });
         });
         if p.font != self.prefs.font { fonts(ctx, &p.font); }
@@ -448,7 +450,7 @@ impl eframe::App for App {
         let r = Rect::from_min_max(pos2(all.left(), all.top() + top), all.max);
         let t = &mut self.tabs[self.now];
         if let Some(n) = &mut t.root { n.places(ui, r, 1, &mut places); }
-        let busy = self.settings || self.ask.is_some();
+        let busy = self.settings || self.ask.is_some() || self.updates.asking();
         if !busy { self.shortcuts(&ctx, &places); }
         if places.len() > 1 { ui.painter().rect_filled(r, 0.0, LINE); }
         let mut p = self.prefs.clone();
@@ -469,6 +471,7 @@ impl eframe::App for App {
         for (id, a) in acts { self.act(id, a, &ctx); }
         if self.settings { self.settings_page(&ctx); }
         self.question(&ctx);
+        self.updates.tick(&ctx);
         if let Some(e) = self.error.clone() { egui::Modal::new(egui::Id::unique("error")).show(&ctx, |ui| { ui.label(e); if ui.button("OK").clicked() { self.error = None; } }); }
         let title = self.all.get(&active).map(|s| s.name()).unwrap_or_else(|| crate::NAME.into());
         if title != self.title { ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone())); self.title = title; }

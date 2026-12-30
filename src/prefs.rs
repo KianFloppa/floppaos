@@ -53,7 +53,7 @@ impl Prefs {
     }
 }
 
-fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) { var("APPDATA").unwrap_or_else(std::env::temp_dir).join("FloppaTerminal") }
     else { var("XDG_CONFIG_HOME").or_else(|| var("HOME").map(|h| h.join(".config"))).unwrap_or_else(std::env::temp_dir).join("floppa-terminal") }

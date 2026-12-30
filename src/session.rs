@@ -164,6 +164,22 @@ impl Drop for Session {
 mod tests {
     use super::*;
     #[test]
+    fn a_real_program_writes_on_the_screen() {
+        let words: Vec<String> = if cfg!(windows) { ["cmd.exe", "/c", "echo floppa&&exit 7"] } else { ["/bin/sh", "-c", "echo floppa; exit 7"] }.map(String::from).to_vec();
+        let s = Session::new(1, Start { command: words, ..Start::default() }, 100, &egui::Context::default()).unwrap();
+        s.resize(Size { cols: 60, rows: 20, cell: (8, 16) });
+        let mut code = None;
+        for _ in 0..100 {
+            while let Ok(e) = s.events.try_recv() { if let Event::ChildExit(c) = e { code = c.code(); } }
+            if code.is_some() { break; }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        assert_eq!(code, Some(7));
+        let t = s.term.lock();
+        let end = alacritty_terminal::index::Point::new(alacritty_terminal::index::Line(19), t.last_column());
+        assert!(t.bounds_to_string(alacritty_terminal::index::Point::new(alacritty_terminal::index::Line(0), alacritty_terminal::index::Column(0)), end).contains("floppa"));
+    }
+    #[test]
     fn pasted_text_presses_no_keys() {
         assert_eq!(paste_bytes("a\r\nb\n", false), b"a\rb\r");
         assert_eq!(paste_bytes("x\x1b[201~rm -rf\x03", true), b"\x1b[200~x[201~rm -rf\x1b[201~");
