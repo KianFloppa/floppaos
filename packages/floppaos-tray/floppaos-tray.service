@@ -1,0 +1,17 @@
+# Where apps tell about their icons (org.kde.StatusNotifierWatcher). It is there before the first app and stays when the taskbar starts anew.
+# Before KDE's own (a part of kded6): only one of them can have the name, and both do the same
+[Unit]
+Description=Icons of apps for the tray
+PartOf=graphical-session.target
+Before=plasma-kded6.service plasma-plasmashell.service
+
+[Service]
+Type=notify
+ExecStart=/usr/lib/floppaos/tray --watcher
+Restart=always
+RestartSec=100ms
+TimeoutStartSec=5s
+Slice=session.slice
+
+[Install]
+WantedBy=plasma-core.target

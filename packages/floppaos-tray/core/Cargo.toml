@@ -1,0 +1,21 @@
+[package]
+name = "floppaos-tray"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "tray"
+path = "src/main.rs"
+
+[dependencies]
+dbus = "0.9"
+libc = "0.2"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

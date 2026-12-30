@@ -1,0 +1,26 @@
+# FloppaOS: what was copied, in the taskbar. core/: a small program in Rust that hears of every copy from the window manager and keeps it; ui/:
+# what is seen (QML); applet/: the part of the taskbar.
+pkgname=floppaos-clipboard
+pkgver=1.0
+pkgrel=1
+pkgdesc="FloppaOS clipboard: texts, pictures and files that were copied, search, Meta+V"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami' 'kglobalaccel' 'kcmutils' 'kconfig')
+makedepends=('rust' 'cmake' 'extra-cmake-modules')
+options=(!debug)
+
+build() {
+  cp -r "${startdir}"/{core,ui} "${srcdir}/"
+  (cd core && cargo build --release --locked)
+  cmake -S ui -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  install -Dm755 core/target/release/clipboard "${pkgdir}/usr/lib/floppaos/clipboard"
+  DESTDIR="${pkgdir}" cmake --install build
+  install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clipboard"
+  cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clipboard/"
+}
