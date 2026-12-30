@@ -847,7 +847,8 @@ mod tests {
             assert!(s.ports(&me).contains(&tcp));
         }
         drop(u);
-        s.look(&me);
+        // another test that starts a program at this very moment keeps it open a little longer
+        for _ in 0..50 { s.look(&me); if !s.ports(&me).contains(&udp) { break } sleep(Duration::from_millis(20)) }
         assert!(!s.ports(&me).contains(&udp));
         assert!(s.ports(&HashSet::from([1])).is_empty());
     }

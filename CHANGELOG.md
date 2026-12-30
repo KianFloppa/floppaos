@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.63 (2026-12-30)
+
+- Game Mode: during a game the services of the system get a tenth of the processor share, afterwards the usual one. In our test with a pretend game next to a very busy service: 130 to 187 FPS, 1 % low 68 to 96. When no service is busy it changes nothing.
+- FloppaOS's own background programs need less than half of the processor time during a game (together about 1 % of one core before). Too little to see in the FPS. Numbers and what was tried without a gain: docs/game-mode-speed.md.
+
 ## 0.6.62 (2026-12-30)
 
 - Microphone in the taskbar: while a program uses the microphone the sign shows how loud you are. Small fills the microphone, Wide has a bar next to it, Off is the plain sign (System Settings, Taskbar, or a right click on the sign). Red when it is too loud, crossed out when it is muted. The level is only measured while another program records, and no sound is kept.

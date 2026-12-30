@@ -22,6 +22,8 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
   package takes the newest build from floppabeats.pages.dev, so **that site must be online before the packages are built**: without its `version.json` the
   whole package run stops. `floppa-beats.xml` makes `.fbeat` files open with it. Not yet seen in an installed FloppaOS.
 
+- **Game Mode 0.6.63**: on the real PC with a game and a stream: are voice and stream still sorted right on the page, is `/sys/fs/cgroup/system.slice/cpu.weight` 10 during the game and 100 after it? Ideas that wait for Kian's yes: end of docs/game-mode-speed.md.
+
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
 - **Public since 29 December: image 0.6.44 and Dual Boot 0.1.19 (new installer).** Before: 0.6.28 and 0.1.18. 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). v0.6.0 and v0.6.11 stayed drafts on GitHub.

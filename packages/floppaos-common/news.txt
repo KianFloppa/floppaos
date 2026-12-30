@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.63
+Game Mode: when a service of the system is busy during a game, it no longer takes the processor away from the game
+Game Mode: our own background programs need less than half of the processor time they needed before
 0.6.62
 Taskbar: the microphone fills up while you talk and turns red when you are too loud. With more room you can choose a level bar: System Settings, Taskbar
 Taskbar: a calm grey box behind an open sign instead of the blue one
