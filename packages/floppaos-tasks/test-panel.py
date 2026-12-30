@@ -38,7 +38,7 @@ def ok(what, yes, more=""):
 HOST = """import QtQuick
 import org.floppaos.tasks
 import org.kde.kirigami as Kirigami
-Rectangle { id: root; color: "#000000"
+Rectangle { id: root; color: "#000000"; Kirigami.Theme.inherit: false; Kirigami.Theme.textColor: "#f2f2f2"; Kirigami.Theme.backgroundColor: "#000000"
     property alias tasks: list; property alias bar: view; property alias look: colors; property var pins: %s; property var said: []; property var edited: []; property var guest: null; property Tile shown: null
     Look { id: colors; u: 19; picture: Component { Kirigami.Icon { roundToIconSize: false; fallback: "application-x-executable" } } film: Component { Rectangle { property string window; property bool there: true; color: "#26425a"; Text { anchors.centerIn: parent; color: "white"; text: parent.window } } } }
     Tasks { id: list; launchers: root.pins; onLaunchersEdited: l => root.edited = l }
@@ -161,7 +161,7 @@ class View(Show):
 p = Show(usual()); q = View(p, "Firefox"); ok("a card for every window", len(q.cards()) == 3); q.shot("preview"); p.told()
 q.click(q.cards()[1]); t = p.told(); ok("a click on a card: that window, and the preview goes", t == [["activate", "{w2}"]] and q.root.property("dones") == 1, t)
 q.click(next(i for i in items(q.cards()[2]) if has(i, "sign"))); t = p.told(); ok("its X closes it", t == [["close", "{w3}"]] and q.wait(lambda: len(q.cards()) == 2), t); q.end(); p.end(); p = Show(usual())
-q = View(p, "Music"); q.shot("preview-music"); s = next(i for i in items(q.view) if i.metaObject().indexOfSignal("moved()") >= 0); q.click(s, fx=0.25); t = p.told(); ok("the slider", t and all(x[0] == "volume" for x in t) and -45 < sum(x[2] for x in t) < -25, t); q.end()
+q = View(p, "Music"); q.shot("preview-music"); p.told(); s = next(i for i in items(q.view) if i.metaObject().indexOfSignal("moved()") >= 0); q.click(s, fx=0.25); t = p.told(); ok("the slider", t and all(x[0] == "volume" for x in t) and -45 < sum(x[2] for x in t) < -25, t); q.end()
 q = View(p, "Gone"); ok("no window: only the name", not [c for c in q.cards() if c.isVisible()]); q.shot("preview-name"); q.end()
 q = View(p, "Firefox", upright=True); q.shot("preview-side"); q.end(); q = View(p, "Firefox", films=False); q.shot("preview-list"); q.end()
 q = View(p, "Firefox", widest=500); ok("too many for the screen: only names", not q.view.property("pictures")); q.end(); p.end()

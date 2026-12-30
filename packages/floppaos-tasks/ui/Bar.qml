@@ -30,7 +30,7 @@ Item {
     property bool byKey: false          // the keyboard is used: show where it is
     signal menuWanted(Tile tile, string window)
     signal previewWanted(Tile tile, bool now)
-    signal previewUnwanted()
+    signal previewUnwanted(Tile tile)
     signal previewOver()                // at once
     signal splitWanted(Tile tile)
 
@@ -39,7 +39,7 @@ Item {
     readonly property int strips: alwaysRows ? Math.max(1, rows) : wanted
     property int wanted: 1
     readonly property real strip: Math.floor(deep / Math.max(1, strips))
-    readonly property real inset: strip > 34 ? Math.max(2, Math.round(strip * 0.075)) : 1
+    readonly property real inset: upright && names ? 3 : strip > 34 ? Math.max(2, Math.round(strip * 0.075)) : 1
     readonly property int iconSize: { const n = Math.min(Math.round(strip * 0.56), upright && names ? look.u * 2 : 256); return Math.max(14, n - n % 2) }
     readonly property bool wide: names && (!upright || width > look.u * 7)
     readonly property real cell: iconSize + 2 * Math.round(strip * (0.1 + 0.07 * room))       // one icon, as it should be
@@ -123,7 +123,7 @@ Item {
     // ---- what happens
 
     function entered(t) { byKey = false; previewWanted(t, false) }
-    function exited(t) { previewUnwanted() }
+    function exited(t) { previewUnwanted(t) }
     function touched(t) { byKey = false; previewOver() }
 
     function press(t, button, keys) {

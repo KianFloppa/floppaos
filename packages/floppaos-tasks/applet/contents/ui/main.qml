@@ -22,7 +22,7 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
     Plasmoid.constraintHints: Plasmoid.CanFillArea
     Plasmoid.icon: "preferences-system-windows"
-    Plasmoid.status: tasks.attention && c.unhideOnAttention ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.PassiveStatus
+    Plasmoid.status: list.attention && c.unhideOnAttention ? PlasmaCore.Types.NeedsAttentionStatus : PlasmaCore.Types.PassiveStatus
     toolTipMainText: ""
     toolTipSubText: ""
 
@@ -35,12 +35,12 @@ PlasmoidItem {
 
     // the start menu pins apps with these
     readonly property bool supportsLaunchers: true
-    function hasLauncher(url: url): bool { return tasks.pinned(url) }
-    function addLauncher(url: url): void { if (!locked) tasks.pinUrls([url], -1) }
-    function removeLauncher(url: url): void { if (!locked) tasks.unpinUrl(url) }
+    function hasLauncher(url: url): bool { return list.pinned(url) }
+    function addLauncher(url: url): void { if (!locked) list.pinUrls([url], -1) }
+    function removeLauncher(url: url): void { if (!locked) list.unpinUrl(url) }
 
     Tasks {
-        id: tasks
+        id: list
         launchers: root.c.launchers
         onLaunchersEdited: list => root.c.launchers = list
         onlyScreen: root.c.showOnlyCurrentScreen
@@ -68,7 +68,7 @@ PlasmoidItem {
     Bar {
         id: bar
         anchors.fill: parent
-        tasks: tasks
+        tasks: list
         look: colors
         edge: root.edge
         names: root.names
@@ -86,15 +86,15 @@ PlasmoidItem {
         middleDoes: root.c.middleClickAction
         groupDoes: root.c.groupedTaskVisualization
         againMinimizes: root.c.minimizeActiveTaskOnClick
-        previewed: popup.item?.visible ? popup.tile : null
+        previewed: popup.tile
         onPreviewWanted: (tile, now) => popup.want(tile, now)
-        onPreviewUnwanted: popup.leave()
+        onPreviewUnwanted: tile => popup.leave(tile)
         onPreviewOver: popup.end()
         onMenuWanted: (tile, window) => menu.show(tile, window)
         onSplitWanted: tile => root.apart(tile.app, !root.isApart(tile.app))
     }
     onEdgeChanged: bar.placeAgain()
-    Component.onCompleted: tasks.showIn(bar)
+    Component.onCompleted: list.showIn(bar)
 
     function isApart(app) { return Array.from(c.groupingAppIdBlacklist).some(a => a === app || a + ".desktop" === app) }
     function apart(app, on) {
@@ -105,22 +105,23 @@ PlasmoidItem {
 
     // the core does not start: say so, and offer KDE's taskbar
     Kirigami.Icon {
-        visible: tasks.broken && !tasks.ready
+        visible: list.broken && !list.ready
         anchors.centerIn: parent
         width: Math.min(parent.width, parent.height, Kirigami.Units.iconSizes.medium); height: width
         source: "dialog-warning"
         PlasmaCore.ToolTipArea { anchors.fill: parent; mainText: "The apps cannot be shown"; subText: "Click here to go back to KDE's taskbar" }
-        TapHandler { onTapped: tasks.useOld() }
+        TapHandler { onTapped: list.useOld() }
     }
 
-    // ---- the preview: made when it is needed the first time, and gone from memory a while after
-    Loader {
+    // ---- the preview. It stands in Plasma's window for tips: that one never takes the keyboard away from the window in front (a game)
+    Item {
         id: popup
         property Tile tile: null
         property Tile next: null
         property bool stay: false       // the mouse is in it
-        readonly property bool shown: item?.visible ?? false
-        active: false
+        property bool shown: false
+        property bool second: false
+        readonly property bool ours: shown && inside.Window.window !== null     // another tip can take the window over
 
         function want(t, now) {
             away.stop()
@@ -131,56 +132,63 @@ PlasmoidItem {
         }
         function open() {
             soon.stop()
-            if (!next) return
+            if (!next || next === tile && ours) return
             tile = next
-            active = true
-            item.show_()
-            forget.stop()
+            shown = true
+            // two places by turns: the window moves along only when it gets another one
+            second = !second
+            const at = second ? here : there
+            at.parent = tile
+            at.showToolTip()
         }
-        function leave() { soon.stop(); next = null; if (shown) away.restart() }
-        function end() { soon.stop(); away.stop(); next = null; stay = false; if (item) item.visible = false; forget.restart() }
-        onTileChanged: if (!tile) end()     // the app is gone
+        function leave(t) { if (next !== t) return; soon.stop(); next = null; if (shown) away.restart() }
+        function end() {
+            soon.stop(); away.stop()
+            next = null; stay = false
+            if (ours) here.hideImmediately()
+            shown = false
+            tile = null
+        }
+        onTileChanged: if (!tile && shown) end()        // the app is gone
+
+        component Place: PlasmaCore.ToolTipArea {
+            anchors.fill: parent
+            z: -5
+            interactive: true
+            timeout: -1
+            location: Plasmoid.location
+            mainItem: inside
+            onToolTipVisibleChanged: v => { if (!v && popup.shown && !popup.away.running) popup.end() }
+        }
+        Place { id: here }
+        Place { id: there }
 
         property Timer soon: Timer { interval: Math.max(Kirigami.Units.toolTipDelay / 2, 200); onTriggered: popup.open() }
         property Timer away: Timer { interval: 220; onTriggered: if (!popup.stay) popup.end() }
-        property Timer forget: Timer { interval: 20000; onTriggered: popup.active = false }
 
-        sourceComponent: PlasmaCore.PopupPlasmaWindow {
-            id: win
+        // its content is only there while somebody looks: no picture of a window is made for nothing
+        Item {
+            id: inside
             visible: false
-            flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
-            visualParent: popup.tile
-            popupDirection: ({ bottom: Qt.TopEdge, top: Qt.BottomEdge, left: Qt.RightEdge, right: Qt.LeftEdge })[root.edge]
-            margin: Kirigami.Units.smallSpacing
-            animated: false
-            width: mainItem.implicitWidth + leftPadding + rightPadding
-            height: mainItem.implicitHeight + topPadding + bottomPadding
-            function show_() { inside.live = true; visible = true }
-            onVisibleChanged: if (!visible) inside.live = false
-            mainItem: Item {
-                id: inside
-                property bool live: false
-                implicitWidth: content.item?.implicitWidth ?? 10
-                implicitHeight: content.item?.implicitHeight ?? 10
-                HoverHandler { onHoveredChanged: { popup.stay = hovered; if (hovered) popup.away.stop(); else popup.away.restart() } }
-                // no picture of a window is made while nobody looks
-                Loader {
-                    id: content
-                    active: inside.live
-                    anchors.fill: parent
-                    sourceComponent: Preview {
-                        tasks: tasks
-                        look: colors
-                        tile: popup.tile
-                        upright: root.upright
-                        films: root.c.showToolTips && root.c.groupedTaskVisualization !== 3
-                        controls: root.c.tooltipControls
-                        lights: root.c.highlightWindows
-                        widest: (win.screen?.width ?? 1600) - root.gap
-                        tallest: (win.screen?.height ?? 900) - (root.upright ? 0 : bar.height) - root.gap * 2
-                        onDone: popup.end()
-                        onMenuWanted: window => menu.show(popup.tile, window)
-                    }
+            implicitWidth: content.item?.implicitWidth ?? 10
+            implicitHeight: content.item?.implicitHeight ?? 10
+            HoverHandler { onHoveredChanged: { popup.stay = hovered; if (hovered) popup.away.stop(); else popup.away.restart() } }
+            Loader {
+                id: content
+                active: popup.shown
+                anchors.fill: parent
+                sourceComponent: Preview {
+                    tasks: list
+                    look: colors
+                    tile: popup.tile
+                    upright: root.upright
+                    films: root.c.showToolTips && root.c.groupedTaskVisualization !== 3
+                    controls: root.c.tooltipControls
+                    lights: root.c.highlightWindows
+                    widest: root.Screen.width - root.gap * 2
+                    tallest: root.Screen.height - (root.upright ? 0 : bar.height) - root.gap * 3
+                    onDone: popup.end()
+                    onMenuWanted: window => menu.show(popup.tile, window)
                 }
             }
         }
@@ -208,10 +216,10 @@ PlasmoidItem {
         function open() {
             if (!tile) return
             Plasmoid.contextualActionsAboutToShow()
-            const about = tasks.at(tile.index), t = tile
-            const list = Entries.entries(tasks, t.index, about, window, { kill: root.c.showKill, pins: !root.locked, group: root.c.groupingStrategy > 0, apart: root.isApart(t.app), player }, { apart: on => root.apart(t.app, on) })
+            const about = list.at(tile.index), t = tile
+            const all = Entries.entries(list, t.index, about, window, { kill: root.c.showKill, pins: !root.locked, group: root.c.groupingStrategy > 0, apart: root.isApart(t.app), player }, { apart: on => root.apart(t.app, on) })
             item?.destroy()
-            item = Menus.build(root, t, list, root.edge)
+            item = Menus.build(root, t, all, root.edge)
             item.statusChanged.connect(() => { if (menu.item && Menus.closed(menu.item)) { menu.item.destroy(); menu.item = null } })
             item.openRelative()
         }
