@@ -45,6 +45,8 @@ pub struct App {
     bits: u32,
     signed: bool,
     saved: String,
+    updates: crate::update::Updates,
+    about: bool,
 }
 
 fn config() -> PathBuf {
@@ -72,7 +74,7 @@ impl App {
             v.override_text_color = Some(TEXT);
             s.spacing.button_padding = vec2(10.0, 6.0);
         });
-        let mut a = App { mode: Mode::Standard, line: vec![], caret: 0, env: Env::default(), memory: None, history: vec![], show_history: false, fresh: false, error: String::new(), second: false, radix: 10, bits: 64, signed: true, saved: String::new() };
+        let mut a = App { mode: Mode::Standard, line: vec![], caret: 0, env: Env::default(), memory: None, history: vec![], show_history: false, fresh: false, error: String::new(), second: false, radix: 10, bits: 64, signed: true, saved: String::new(), updates: crate::update::Updates::new(&config()), about: false };
         a.read(&std::fs::read_to_string(config().join("settings.txt")).unwrap_or_default());
         a.saved = a.write();
         a
@@ -243,6 +245,11 @@ impl App {
             if resp.clicked() { self.switch(m); }
             x += w;
         }
+        // about and updates
+        let b = Rect::from_min_size(pos2(r.right() - if wide { 26.0 } else { 58.0 }, r.top()), vec2(24.0, r.height()));
+        let resp = ui.interact(b, ui.scope_id().with("about"), Sense::click()).on_hover_text("About and updates");
+        for y in [-5.0, 0.0, 5.0] { ui.painter().circle_filled(b.center() + vec2(0.0, y), 1.6, if resp.hovered() { ACCENT } else { DIM }); }
+        if resp.clicked() { self.about = true; }
         if !wide {
             let b = Rect::from_min_size(pos2(r.right() - 34.0, r.top()), vec2(34.0, r.height()));
             let resp = ui.interact(b, ui.scope_id().with("history"), Sense::click()).on_hover_text("History (Ctrl+H)");
@@ -253,6 +260,17 @@ impl App {
             ui.painter().line_segment([b.center(), b.center() + vec2(3.5, 2.0)], s);
             if resp.clicked() { self.show_history = !self.show_history; }
         }
+    }
+
+    fn about_page(&mut self, ctx: &egui::Context) {
+        if !self.about { return; }
+        let r = egui::Modal::new(egui::Id::unique("about")).show(ctx, |ui| {
+            ui.set_max_width((ctx.content_rect().width() - 40.0).min(340.0));
+            self.updates.page(ui);
+            ui.add_space(6.0);
+            ui.hyperlink_to("Website and source code", crate::update::SITE);
+        });
+        if r.should_close() { self.about = false; }
     }
 
     fn display(&mut self, ui: &mut Ui, r: Rect) {
@@ -514,7 +532,9 @@ const BITS: [&[&str]; 6] = [
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.keys(&ctx);
+        if !self.updates.asking() && !self.about { self.keys(&ctx); }
+        self.updates.tick(&ctx);
+        self.about_page(&ctx);
         let all = ctx.content_rect();
         ui.painter().rect_filled(all, 0.0, BG);
         let wide = all.width() >= WIDE;

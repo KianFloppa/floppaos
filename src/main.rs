@@ -3,6 +3,7 @@
 
 mod app;
 mod engine;
+mod update;
 
 pub const NAME: &str = "Floppa Calculator";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
