@@ -163,21 +163,22 @@ impl Drop for Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// opens a shell, types a command, reads the answer and leaves it with a number
     #[test]
-    fn a_real_program_writes_on_the_screen() {
-        let words: Vec<String> = if cfg!(windows) { ["cmd.exe", "/c", "echo floppa&&exit 7"] } else { ["/bin/sh", "-c", "echo floppa; exit 7"] }.map(String::from).to_vec();
-        let s = Session::new(1, Start { command: words, ..Start::default() }, 100, &egui::Context::default()).unwrap();
+    fn a_real_shell() {
+        use alacritty_terminal::index::{Column, Line, Point};
+        let (shell, say) = if cfg!(windows) { ("cmd.exe", "echo flo^ppa\r") } else { ("/bin/sh", "echo flo''ppa\r") };
+        let s = Session::new(1, Start { command: vec![shell.into()], ..Start::default() }, 100, &egui::Context::default()).unwrap();
         s.resize(Size { cols: 60, rows: 20, cell: (8, 16) });
+        let wait = |ok: &mut dyn FnMut() -> bool| (0..200).any(|_| ok() || { std::thread::sleep(std::time::Duration::from_millis(50)); false });
+        let screen = || { let t = s.term.lock(); let end = Point::new(Line(19), t.last_column()); t.bounds_to_string(Point::new(Line(0), Column(0)), end) };
+        assert!(wait(&mut || !screen().trim().is_empty()), "no prompt");
+        s.type_in(say.as_bytes().to_vec());
+        assert!(wait(&mut || screen().contains("floppa")), "{}", screen());
+        s.type_in(&b"exit 7\r"[..]);
         let mut code = None;
-        for _ in 0..100 {
-            while let Ok(e) = s.events.try_recv() { if let Event::ChildExit(c) = e { code = c.code(); } }
-            if code.is_some() { break; }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
+        assert!(wait(&mut || { while let Ok(e) = s.events.try_recv() { if let Event::ChildExit(c) = e { code = c.code(); } } code.is_some() }));
         assert_eq!(code, Some(7));
-        let t = s.term.lock();
-        let end = alacritty_terminal::index::Point::new(alacritty_terminal::index::Line(19), t.last_column());
-        assert!(t.bounds_to_string(alacritty_terminal::index::Point::new(alacritty_terminal::index::Line(0), alacritty_terminal::index::Column(0)), end).contains("floppa"));
     }
     #[test]
     fn pasted_text_presses_no_keys() {
