@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
+Target = usr/share/plasma/plasmoids/org.floppaos.notifications/metadata.json
+
+[Action]
+Description = One bell in the taskbar...
+When = PostTransaction
+Exec = /usr/lib/floppaos/one-bell

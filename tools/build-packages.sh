@@ -90,7 +90,7 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "::warning::${name} did not build"
     fi
-  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-fortnite* ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-fortnite* ]]; then
     sources
     (cd "${dir}" && sudo -u builder SRCDEST="${SRCDEST}" makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
@@ -105,7 +105,8 @@ for dir in "${ROOT}"/packages/*/; do
       [ "${name}" != floppaos-sound ] || pacman -S --needed --noconfirm rust cmake qt6-declarative libpulse >/dev/null
       [[ "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player ]] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus >/dev/null
       [ "${name}" != floppaos-clock ] || pacman -S --needed --noconfirm rust cmake extra-cmake-modules qt6-declarative kdeclarative kio kservice kcoreaddons >/dev/null
-      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
+      [ "${name}" != floppaos-notifications ] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus extra-cmake-modules kwindowsystem kglobalaccel kio >/dev/null
+      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
       (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
       kept="${cached}"

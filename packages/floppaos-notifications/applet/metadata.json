@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Tasks",
+        "Description": "Messages of apps, copying and downloading, Do not disturb",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-notification-bell",
+        "Id": "org.floppaos.notifications",
+        "License": "GPL-3.0+",
+        "Name": "Notifications",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}

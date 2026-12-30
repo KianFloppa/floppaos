@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.66 (2026-12-30)
+
+- Notifications (new package floppaos-notifications) in place of KDE's: a small service in Rust takes the messages of all apps, list and pop-ups are ours. Groups by app, buttons and replies, progress of copying and downloads with pause and cancel, previews of files, Do not disturb (by hand, for a time, in fullscreen, by apps). The settings of every app stay as they are. Messages are no longer lost when the taskbar restarts, and should the service ever fail it is there again at once.
+
 ## 0.6.65 (2026-12-30)
 
 - Bluetooth menu in the taskbar (new package floppaos-bluetooth) in place of KDE's, with everything it had: on and off, connect, battery, send and browse files, media buttons, details. New: adding a device right in the menu (with codes and number comparison), search, a phone's internet, music or call mode for headsets. While the menu is closed the taskbar is no longer woken up when devices nearby change (in our test 298 instead of 790 to 870 times in 10 seconds). KDE's part for requests from outside and received files stays. Tested with the real Bluetooth service and pretend devices, not yet with real ones.

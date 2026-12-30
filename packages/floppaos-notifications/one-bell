@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's notifications are in the taskbar, so KDE's go. Everything else of KDE's (package plasma-workspace) stays: the page Notifications in
+# System Settings and the library for it. Back to KDE's: sudo pacman -R floppaos-notifications (and what needs it), sudo pacman -S plasma-workspace
+[ -f /usr/share/plasma/plasmoids/org.floppaos.notifications/metadata.json ] && [ -x /usr/lib/floppaos/notifications ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
+
+# Somebody is signed in while this is installed: the service starts now and stands in line behind KDE's, which is still loaded. When the taskbar
+# starts anew, or at the next sign-in, it takes over in that moment
+for d in /run/user/[1-9]*; do
+  [ -S "$d/bus" ] && who=$(id -nu "${d##*/}" 2>/dev/null) || continue
+  runuser -u "$who" -- env XDG_RUNTIME_DIR="$d" DBUS_SESSION_BUS_ADDRESS="unix:path=$d/bus" timeout 15 sh -c '
+    systemctl --user -q is-active plasma-plasmashell.service && systemctl --user daemon-reload && systemctl --user --no-block start floppaos-notifications.service' >/dev/null 2>&1
+done
+exit 0

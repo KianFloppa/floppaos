@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.66
+Notifications of our own: a calm list by app, replies, progress of copying and downloads, Do not disturb. Your settings stay as they are. The new bell appears after the next login
 0.6.65
 Taskbar: a Bluetooth menu of our own. Add headsets, controllers and phones right in it, see their battery, switch a headset between music and calls. It appears after the next login
 Taskbar: a media player of our own, calm and with a cover of normal size
