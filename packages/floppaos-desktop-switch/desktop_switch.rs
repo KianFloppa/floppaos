@@ -153,7 +153,9 @@ impl Here {
     /// The parts of ours that are in the layout
     fn used(&self) -> Vec<&'static Part> {
         let t = fs::read_to_string(&self.layout).unwrap_or_default();
-        PARTS.iter().filter(|p| t.lines().any(|l| l.strip_prefix("plugin=") == Some(p.ours))).collect()
+        // the tray also names its parts in lists
+        let named = |l: &str, n: &str| l.split_once('=').is_some_and(|(k, v)| k == "plugin" && v == n || LISTS[..1].contains(&k) && v.split(',').any(|v| v == n));
+        PARTS.iter().filter(|p| t.lines().any(|l| named(l, p.ours))).collect()
     }
     fn blame(&self, parts: &[&Part], why: &str) {
         let mut b = self.map("broken");

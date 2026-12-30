@@ -9,18 +9,18 @@ name="${NAME:-desktoplab}"; parts=(); pretend=(); mkdir -p "$out/packages"; rm -
 for a in "$@"; do
   case $a in
     '~'*) pretend+=("${a#\~}"); parts+=("${a#\~}") ;;
-    *) build+=("${a%%=*}"); mounts+=(-v "$(realpath "${a#*=}"):/from/${a%%=*}:ro"); parts+=("${a#floppaos-}"); parts[-1]="${parts[-1]%%=*}" ;;
+    *) build+=("${a%%=*}"); mounts+=(-v "$(realpath "${a#*=}"):/from/${a%%=*}:ro"); parts+=("${a#floppaos-}"); parts[-1]="${parts[-1]%%=*}"; [ "${parts[-1]}" != power ] || parts+=(keyboard) ;;
   esac
 done
 mounts+=(-v "$repo:/from/floppaos-desktop-switch:ro")
 docker rm -f "$name" >/dev/null 2>&1 || true
-docker run -d --name "$name" --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$repo:/repo:ro" -v "$out:/out" "${mounts[@]}" "${IMAGE:-fdlab}" /repo/tools/desktoplab/boot.sh "$name" >/dev/null
+# shellcheck disable=SC2086
+docker run -d --name "$name" ${DOCKER_MORE:-} --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$repo:/repo:ro" -v "$out:/out" "${mounts[@]}" "${IMAGE:-fdlab}" /repo/tools/desktoplab/boot.sh "$name" >/dev/null
 [ -n "${KEEP:-}" ] || trap 'docker rm -f "$name" >/dev/null 2>&1' EXIT
 sleep 5; docker exec "$name" loginctl enable-linger b
-[ -z "${https_proxy:-}" ] || [ ! -f /etc/ssl/certs/ca-certificates.crt ] || true
 for p in "${build[@]}"; do
   echo "building $p"
-  docker exec "$name" bash -c "cp -r /from/$p/packages/$p /home/b/$p && rm -rf /home/b/$p/{pkg,src,core/target} && chown -R b /home/b/$p && cd /home/b/$p && runuser -u b -- env https_proxy=${https_proxy:-} makepkg -f --nodeps --noconfirm >/tmp/$p.log 2>&1 && cp *.pkg.tar.zst /out/packages/ || { tail -30 /tmp/$p.log; exit 1; }"
+  docker exec "$name" bash -c "cp -r /from/$p/packages/$p /home/b/$p && rm -rf /home/b/$p/{pkg,src,core/target} && chown -R b /home/b/$p && cd /home/b/$p && runuser -u b -- env https_proxy=${https_proxy:-} CARGO_HTTP_CAINFO=/etc/ssl/certs/ca-certificates.crt makepkg -f --nodeps --noconfirm >/tmp/$p.log 2>&1 && cp *.pkg.tar.zst /out/packages/ || { tail -30 /tmp/$p.log; exit 1; }"
 done
 docker exec -e PRETEND="${pretend[*]:-}" -e QUICK="${QUICK:-}" "$name" /repo/tools/desktoplab/test.sh "${parts[@]}" 2>&1 | tee "$out/result.txt"
 exit "${PIPESTATUS[0]}"
