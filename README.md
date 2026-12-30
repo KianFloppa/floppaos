@@ -1,9 +1,10 @@
 # Floppa Beats
 
 Make music: patterns with steps, a piano roll, a playlist, a mixer with effects, own drums and an own synthesizer.
-One program, written in Rust, for Linux and Windows. No account, no internet. **Status: first version (0.1.0), not public.**
+One program, written in Rust, for Linux and Windows. No account, no internet. **Status: first public version.**
 
-"Floppa Beats" is a working title. "FL Studio" is a trademark of Image-Line, so neither the name nor its look, sounds or files are used.
+Website and downloads: [floppabeats.pages.dev](https://floppabeats.pages.dev/). Licence: MIT.
+This branch of the FloppaOS repo holds only Floppa Beats.
 
 ## What works
 
@@ -20,7 +21,7 @@ One program, written in Rust, for Linux and Windows. No account, no internet. **
 ## Not there yet
 
 VST and CLAP plugins, recording (microphone and MIDI keyboards), automation (a knob that moves over time), cutting and stretching of
-sound files, sound files placed straight on the playlist by mouse, automatic saving, updates, website.
+sound files, sound files placed straight on the playlist by mouse, automatic saving into the file (after a crash the unsaved song does come back).
 
 ## Without a window
 
@@ -32,7 +33,7 @@ Songs (`.fbeat`) are plain JSON, see `src/song.rs`. 96 ticks are one beat.
 
 ## Building
 
-GitHub builds it: change the file `BUILD` and push; the programs are under "Artifacts" of the run. By hand: `cargo build --release`
+GitHub builds and releases it: raise `version` in Cargo.toml, write one line into `RELEASE` and push. By hand: `cargo build --release`
 (Linux needs `libasound2-dev`). Tests: `cargo test --release`.
 
 | File | Part |
@@ -44,4 +45,7 @@ GitHub builds it: change the file `BUILD` and push; the programs are under "Arti
 | `src/audio.rs` | the sound card |
 | `src/files.rs` | reading and writing sound files |
 | `src/app.rs` | the window |
+| `src/keep.rs` | the copy for after a crash |
+| `src/update.rs` | new versions, only after a yes |
+| `site/`, `tools/build_site.py` | the website |
 | `window/` | draws the window with the processor (shared with Floppa Cut) |

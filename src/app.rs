@@ -3,6 +3,8 @@
 use crate::audio::{Audio, Say};
 use crate::engine::{self, Mode, Samples};
 use crate::files;
+use crate::keep::Keep;
+use crate::update;
 use crate::look::{self, ACCENT, BACK, BAD, DIM, GOOD, HOVER, INK, Icon, LINE, PANEL, RAISED, WARN};
 use crate::song::*;
 use egui::{Align2, Color32, CornerRadius, FontId, Key, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
@@ -21,7 +23,7 @@ enum Drag { None, Note { list: Vec<usize>, from: (f64, i32), was: Vec<Note>, rig
 #[derive(Clone, PartialEq)]
 enum Want { Close, New, Open(PathBuf) }
 /// Answers of the file windows and of the export
-enum Heard { Open(PathBuf), SaveAs(PathBuf), Export(PathBuf), Folder(PathBuf), Add(Vec<PathBuf>), Loaded(String, Result<crate::voice::Sample, String>), Progress(f32), Done(Result<PathBuf, String>) }
+enum Heard { Open(PathBuf), SaveAs(PathBuf), Export(PathBuf), Folder(PathBuf), Add(Vec<PathBuf>), Loaded(String, Result<crate::voice::Sample, String>), Progress(f32), Done(Result<PathBuf, String>), Update(update::News) }
 
 pub struct App {
     pub song: Song,
@@ -64,6 +66,12 @@ pub struct App {
     to: mpsc::Sender<Heard>,
     from: mpsc::Receiver<Heard>,
     leaving: bool,
+    keep: Option<Keep>,
+    /// what the copy holds, and since when
+    kept_copy: (Arc<Song>, f64),
+    may_update: Option<bool>,
+    about: bool,
+    newer: Option<update::Info>,
 }
 
 /// The computer's keys as a piano: two rows, like in other music programs
@@ -115,13 +123,24 @@ impl App {
         let mut app = App {
             audio: if sound { Audio::new(a.clone()) } else { Audio::silent() }, sent: a.clone(), kept: a.clone(), saved: a, song, back: vec![], forth: vec![], file: None, samples: Samples::new(), asked: HashSet::new(), playing: false, song_mode: false, click: false,
             pattern: 0, channel: 0, strip: 1, tab: Tab::Rack, drag: Drag::None, chosen: vec![], note_len: STEP * 2, clip_chosen: None, zoom: 0.16, left: 0.0, p_zoom: 0.9, p_left: 0.0, p_top: 84.0, folder: None, held: HashMap::new(), piano_key: None, octave: 0,
-            meters: vec![[0.0; 2]; 64], says: String::new(), export: None, waits: None, after: None, to, from, leaving: false,
+            meters: vec![[0.0; 2]; 64], says: String::new(), export: None, waits: None, after: None, to, from, leaving: false, keep: None, kept_copy: (Arc::new(Song::default()), 0.0), may_update: if sound { update::allowed() } else { Some(false) }, about: false, newer: None,
         };
         app.says = app.audio.problem.clone();
         if let Some(p) = open { app.open(p) }
+        if sound && let Some((k, left)) = Keep::new(&update::data_dir()) {
+            app.keep = Some(k);
+            if app.file.is_none() && let Some(s) = left.and_then(|t| Song::load(&t).ok()) {
+                app.song_mode = s.end() > 0;
+                app.fresh(s);
+                app.saved = Arc::new(Song::default());
+                app.says = "This song was not saved the last time. Here it is again".into();
+            }
+        }
+        if app.may_update == Some(true) { app.look_for_updates(ctx, false) }
         app.mode();
         app
     }
+    fn look_for_updates(&self, ctx: &egui::Context, by_hand: bool) { let (to, ctx) = (self.to.clone(), ctx.clone()); update::look(by_hand, move |n| { let _ = to.send(Heard::Update(n)); ctx.request_repaint() }) }
     fn mode(&self) { self.audio.say(Say::Mode(if self.song_mode { Mode::Song } else { Mode::Pattern(self.pattern) })) }
     fn play(&mut self, on: bool) { self.playing = on; self.audio.say(Say::Play(on)); if !on { self.audio.say(Say::Seek(0.0)) } }
     fn fresh(&mut self, s: Song) {
@@ -176,6 +195,10 @@ impl App {
                 Heard::Add(l) => for p in l { self.add_file(&p) },
                 Heard::Loaded(p, Ok(s)) => { self.samples.insert(p, Arc::new(s)); self.audio.say(Say::Samples(Arc::new(self.samples.clone()))) }
                 Heard::Loaded(_, Err(e)) => self.says = e,
+                Heard::Update(update::News::New(i)) => { self.says = format!("Version {} is there", i.version); self.newer = Some(i) }
+                Heard::Update(update::News::Placed(v)) => { self.newer = None; self.says = format!("Updated to {v}. It counts from the next start") }
+                Heard::Update(update::News::Newest) => self.says = "This is the newest version".into(),
+                Heard::Update(update::News::Failed(e)) => self.says = e,
                 Heard::Progress(p) => if self.export.is_some() { self.export = Some(p) },
                 Heard::Done(r) => { self.export = None; self.says = match r { Ok(p) => format!("Finished: {}", p.display()), Err(e) => format!("The export did not work: {e}") } }
             }
@@ -279,6 +302,8 @@ impl App {
                 if ui.button("Save as").clicked() { self.ask_save(&ctx) }
                 ui.separator();
                 if ui.button("Add sound files").clicked() { self.ask(&ctx, |d| d.add_filter("Sounds", &files::KINDS).pick_files().map(Heard::Add)) }
+                ui.separator();
+                if ui.button("About and updates").clicked() { self.about = true }
             });
             ui.separator();
             if look::button(ui, if self.playing { Icon::Pause } else { Icon::Play }, 34.0, None, true, "Play or stop (Space)").clicked() { self.play(!self.playing) }
@@ -295,7 +320,8 @@ impl App {
             if look::button(ui, Icon::Redo, 30.0, None, !self.forth.is_empty(), "Redo (Ctrl+Y)").clicked() { self.undo(false) }
             let (r, _) = ui.allocate_exact_size(vec2(130.0, 18.0), Sense::hover());
             for s in 0..2 { meter(ui.painter(), Rect::from_min_size(r.min + vec2(0.0, s as f32 * 9.0), vec2(130.0, 7.0)), self.meters[0][s], false) }
-            ui.label(egui::RichText::new(&self.says).color(DIM).small());
+            let room = (ui.available_width() - 330.0).max(0.0);
+            ui.scope(|ui| { ui.set_max_width(room); ui.add(egui::Label::new(egui::RichText::new(&self.says).color(DIM).small()).truncate()) });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if let Some(p) = self.export { ui.add(egui::ProgressBar::new(p).desired_width(150.0).text("Exporting").animate(true)); }
                 else if look::main_button(ui, "Export", self.song.end() > 0 || !self.song.patterns[self.pattern].notes.is_empty()).clicked() {
@@ -518,8 +544,8 @@ impl App {
                         // left puts steps in, right takes them out, also while dragging; the wheel makes one louder
                         let at = |q: egui::Pos2| (0..steps).find(|s| q.x >= x(*s) - 1.5 && q.x < x(*s) + 22.5);
                         let id = resp.id.with("on");
-                        let (down, right) = ui.input(|i| (i.pointer.any_pressed(), i.pointer.secondary_down()));
-                        if let Some(q) = resp.interact_pointer_pos() && r.contains(q) && let Some(s) = at(q) && (resp.is_pointer_button_down_on() || right) {
+                        let (down, right) = ui.input(|i| (i.pointer.any_pressed(), i.pointer.secondary_down() || i.pointer.secondary_released()));
+                        if let Some(q) = resp.interact_pointer_pos() && r.contains(q) && let Some(s) = at(q) && (resp.is_pointer_button_down_on() || right || down && resp.clicked()) {
                             let there = p.step(i, s).is_some();
                             if down { ui.data_mut(|d| d.insert_temp(id, !there && !right)); }
                             let want: bool = ui.data(|d| d.get_temp(id)).unwrap_or(false);
@@ -641,7 +667,7 @@ impl App {
         }
         if ui.input(|i| i.pointer.any_released()) { if let Some(k) = self.piano_key.take() { self.audio.say(Say::LetGo(self.channel, k)) } self.drag = Drag::None }
         // right takes notes out, also while dragging
-        if ui.input(|i| i.pointer.secondary_down()) && let Some(q) = hover && body.contains(q) && let Some(i) = find(self, q) { self.song.patterns[self.pattern].notes.remove(i); self.chosen.clear() }
+        if ui.input(|i| i.pointer.secondary_down() || i.pointer.secondary_released()) && let Some(q) = hover && body.contains(q) && let Some(i) = find(self, q) { self.song.patterns[self.pattern].notes.remove(i); self.chosen.clear() }
         // the loudness below
         if ui.input(|i| i.pointer.primary_down()) && press.is_some_and(|q| area.contains(q)) && let Some(q) = now {
             let l = (1.0 - (q.y - area.top() - 4.0) / (area.height() - 8.0)).clamp(0.05, 1.0);
@@ -776,10 +802,49 @@ impl App {
             match self.tab { Tab::Rack => self.rack(ui), Tab::Piano => self.piano(ui), Tab::Mixer => self.mixer(ui) }
         });
         egui::CentralPanel::default().frame(frame(BACK, 0)).show(ui, |ui| self.playlist(ui));
+        self.about(&ctx);
         self.close(&ctx);
+        self.copy(&ctx);
         self.pass_on(&ctx);
         // the picture only moves while something sounds
         if self.playing || self.meters.iter().flatten().any(|m| *m > 0.001) { ctx.request_repaint_after(std::time::Duration::from_millis(16)) }
+    }
+    /// A copy every 10 seconds while there is something that is not saved
+    fn copy(&mut self, ctx: &egui::Context) {
+        let Some(k) = &mut self.keep else { return };
+        let now = ctx.input(|i| i.time);
+        let want = if *self.saved == self.song { None } else { Some(&self.kept) };
+        match want {
+            None if *self.kept_copy.0 != Song::default() => { k.write(""); self.kept_copy = (Arc::new(Song::default()), now) }
+            Some(s) if !Arc::ptr_eq(s, &self.kept_copy.0) => { if now - self.kept_copy.1 >= 10.0 || now < 1.0 { k.write(&s.save()); self.kept_copy = (s.clone(), now) } else { ctx.request_repaint_after(std::time::Duration::from_secs(3)) } }
+            _ => {}
+        }
+    }
+    fn about(&mut self, ctx: &egui::Context) {
+        if self.may_update.is_none() && update::own().is_some() {
+            egui::Window::new("Allow automatic updates?").collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+                ui.label("Floppa Beats then looks for a new version at every start and installs it.");
+                ui.label("You can change it later under File, About and updates.");
+                ui.horizontal(|ui| for (yes, n) in [(true, "Yes"), (false, "No")] { if ui.button(n).clicked() { self.may_update = Some(yes); update::allow(yes); if yes { self.look_for_updates(ctx, false) } } });
+            });
+        }
+        let mut open = self.about;
+        egui::Window::new("Floppa Beats").open(&mut open).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).show(ctx, |ui| {
+            ui.label(format!("Version {}", update::VERSION));
+            ui.label("Free and open source (MIT). Your songs stay on this PC.");
+            ui.hyperlink_to("floppabeats.pages.dev", "https://floppabeats.pages.dev/");
+            ui.separator();
+            if update::own().is_none() { ui.label("Your system keeps it up to date."); return }
+            let mut on = self.may_update == Some(true);
+            if ui.checkbox(&mut on, "Update automatically").changed() { self.may_update = Some(on); update::allow(on) }
+            ui.horizontal(|ui| {
+                if ui.button("Check for updates").clicked() { self.says = "Looking for a new version".into(); self.look_for_updates(ctx, true) }
+                if let Some(i) = self.newer.clone() && look::main_button(ui, &format!("Install {}", i.version), true).clicked() { self.says = "Downloading the new version".into(); let (to, c) = (self.to.clone(), ctx.clone()); update::install(i, move |n| { let _ = to.send(Heard::Update(n)); c.request_repaint() }) }
+            });
+            if let Some(i) = &self.newer { ui.label(&i.notes); }
+            ui.label(egui::RichText::new(&self.says).color(DIM));
+        });
+        self.about = open;
     }
     /// Does it, or asks first when the song has changes that are not saved
     fn want(&mut self, ctx: &egui::Context, w: Want) { if *self.saved == self.song { self.act(ctx, w) } else { self.waits = Some(w) } }
@@ -804,6 +869,9 @@ impl App {
         });
     }
 }
+
+/// A normal end needs no copy; after a crash it stays for the next start
+impl Drop for App { fn drop(&mut self) { if !std::thread::panicking() && let Some(k) = self.keep.take() { k.done() } } }
 
 fn meter(p: &egui::Painter, r: Rect, v: f32, up: bool) {
     p.rect_filled(r, 2.0, BACK);
@@ -857,8 +925,15 @@ mod tests {
         assert_eq!(d.notes().len(), 1, "a click sets a step");
         d.drag((437.0, 503.0), (557.0, 503.0));
         assert_eq!(d.notes().iter().filter(|n| n.channel == 1).count(), 6, "dragging sets a row of steps");
-        d.click(437.0, 471.0, R);
-        assert_eq!(d.notes().iter().filter(|n| n.channel == 0).count(), 0, "right takes it out");
+        // a tap: down and up in the same picture
+        for (b, n) in [(R, 0), (L, 1), (R, 0)] {
+            let p = pos2(437.0, 471.0);
+            d.send(vec![Event::PointerMoved(p)]);
+            d.send([true, false].map(|pressed| Event::PointerButton { pos: p, button: b, pressed, modifiers: Modifiers::NONE }).to_vec());
+            d.send(vec![]);
+            d.t += 1.0;
+            assert_eq!(d.notes().iter().filter(|n| n.channel == 0).count(), n, "a tap with {b:?}");
+        }
         d.key(Key::Z, Modifiers::COMMAND);
         assert_eq!(d.notes().iter().filter(|n| n.channel == 0).count(), 1, "undo brings it back");
         d.key(Key::Y, Modifiers::COMMAND);

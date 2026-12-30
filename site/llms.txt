@@ -1,0 +1,11 @@
+# Floppa Beats
+
+> Free, open source (MIT) music maker for Linux and Windows by KianFloppa. Newest version:  (2026-12-30).
+
+Step patterns, piano roll, playlist, mixer with effects, own drums and synthesizer. Exports WAV, MP3 and FLAC. No plugins (VST, CLAP) and no recording yet.
+
+- [Home and downloads](https://floppabeats.pages.dev/)
+- [Patch notes](https://floppabeats.pages.dev/patch-notes/)
+- [Privacy](https://floppabeats.pages.dev/privacy/)
+- [Source code](https://github.com/KianFloppa/floppaos/tree/floppa-beats)
+- [All sites](https://kianfloppa.pages.dev/domains/)

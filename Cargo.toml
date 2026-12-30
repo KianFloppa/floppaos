@@ -1,6 +1,6 @@
 [package]
 name = "floppa-beats"
-version = "0.1.0"
+version = "0.1.1"
 description = "Floppa Beats: make music with patterns, a piano roll, a playlist and a mixer"
 license = "MIT"
 authors = ["KianFloppa"]
@@ -14,11 +14,18 @@ path = "src/main.rs"
 cpal = "0.16"
 egui = "0.38"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
 symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "adpcm", "mp3", "flac", "ogg", "vorbis", "aiff"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip"] }
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "x11", "wayland"] }
 floppa-window = { path = "window", features = ["eframe", "x11"] }
+
+# Windows draws with Direct3D, which is there on every PC, also without a graphics driver
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
 [build-dependencies]
 embed-resource = "3"

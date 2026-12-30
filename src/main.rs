@@ -6,8 +6,10 @@ mod audio;
 mod engine;
 mod files;
 mod fx;
+mod keep;
 mod look;
 mod song;
+mod update;
 mod voice;
 
 use std::path::{Path, PathBuf};
@@ -103,6 +105,8 @@ fn main() {
         _ => {
             let open = a.iter().find(|a| !a.starts_with('-')).map(PathBuf::from);
             let o = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_title("Floppa Beats").with_app_id(ID).with_inner_size([1400.0, 860.0]).with_min_inner_size([900.0, 560.0]).with_drag_and_drop(true).with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap_or_default()), ..Default::default() };
+            #[cfg(windows)]
+            let o = eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, ..o };
             floppa_window::open("Floppa Beats", o, Box::new(move |cc| Ok(Box::new(app::App::new(&cc.egui_ctx, open, true))))).map_err(|e| format!("The window could not be opened: {e}"))
         }
     };
