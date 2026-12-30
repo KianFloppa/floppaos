@@ -31,7 +31,8 @@ const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; retur
 
 const FACTS: &str = r#"
 const m = main();
-print(JSON.stringify(m ? { center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m), ...more(m) } : { missing: true }));
+// Plasma's scripts know no {...a}
+print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m) }, more(m)) : { missing: true }));
 "#;
 
 // KDE keeps some choices as a number and, once they were changed, as a word

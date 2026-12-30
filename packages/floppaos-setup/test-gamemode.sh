@@ -68,7 +68,7 @@ is "a weekly job starts after the game" "$(timeout 1 "$T/gm" wait; echo $?)" 0
 is "game over: nobody steps back any more" "$(idle)" "0 0 0"; is "game over: memory as before" "$(mem)" "20 15000 1 madvise"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"
 is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 "$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6
-echo 88000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.6; is "hot: up" "$(fans)" "255 1 255 1 93 "; echo 70000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.8; is "cool for a moment: they stay" "$(fans)" "255 1 255 1 93 "; sleep 1.6; is "cool for longer: back" "$(fans)" "91 5 92 5 93 "; is "the page sees them" "$("$T/gm" page | grep -o '"fans":{[^}]*}')" '"fans":{"mode":"hot","all":[[900,35],[900,36]],"hot":86}'; rm -r "$R/proc/79"; sleep 0.8
+echo 88000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.6; is "hot: up" "$(fans)" "255 1 255 1 93 "; echo 70000 > "$R/sys/class/hwmon/hwmon1/temp1_input"; sleep 0.8; is "cool for a moment: they stay" "$(fans)" "255 1 255 1 93 "; sleep 1.6; is "cool for longer: back" "$(fans)" "91 5 92 5 93 "; is "the page sees them" "$("$T/gm" page | grep -o '"fans":{[^}]*}')" '"fans":{"mode":"hot","all":[[900,35],[900,36]],"own":false,"hot":86}'; rm -r "$R/proc/79"; sleep 0.8
 game 78 6000; sleep 1.2; is "second game" "$(split)" 0
 # the card is full: a word about the app that holds the most of it, once
 python3 - "$R/run/floppaos-usage.sock" <<'P' &

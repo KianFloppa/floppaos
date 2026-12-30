@@ -1223,8 +1223,9 @@ impl Fans {
             return false;
         }
         if !want {
-            let free: Vec<String> = board_fans().into_iter().map(|f| f.0).collect();
-            for (file, pwm, mode) in self.ours.drain(..).filter(|f| free.contains(&f.0)) {
+            // one that got a curve of its own meanwhile belongs to fans.rs now
+            let taken = |file: &str| file.rsplit_once('/').is_some_and(|(dir, n)| own_curve(&format!("{}-{n}", read(&format!("{dir}/name")).unwrap_or_default().trim())));
+            for (file, pwm, mode) in self.ours.drain(..).filter(|f| !taken(&f.0)) {
                 let _ = fs::write(at(&file), pwm);
                 let _ = fs::write(at(&format!("{file}_enable")), mode);
             }
