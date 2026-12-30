@@ -7,6 +7,6 @@ KQC.KeySequenceItem {
     property string keys
     signal chosen(string k)
     keySequence: keys
-    onCaptureFinished: chosen(String(keySequence))
-    onKeySequenceModified: if (String(keySequence) === "") chosen("")
+    multiKeyShortcutsAllowed: false
+    onKeySequenceModified: chosen(String(keySequence))
 }
