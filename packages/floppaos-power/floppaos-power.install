@@ -1,0 +1,1 @@
+pre_remove() { /usr/lib/floppaos/one-power back; }

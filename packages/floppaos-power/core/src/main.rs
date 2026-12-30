@@ -210,13 +210,14 @@ impl Core {
 
     // ---- the rest of PowerDevil
 
-    fn load_power(&mut self) {
+    fn load_power(&mut self, there: bool) {
         (self.w.profiles, self.w.keys, self.cookie) = (vec![], (0, 0), None);
         self.w.requests.clear();
         self.profile();
         self.requests();
         self.keys();
-        if self.awake { self.stay(true) }
+        // it starts again: the wish to stay awake is still there
+        if self.awake && there { self.stay(true) }
     }
     fn profile(&mut self) {
         self.ask("choices", POWER, PROFILE_PATH, PROFILE, "profileChoices", |w, v| w.profiles = v.words());
@@ -290,7 +291,7 @@ impl Core {
         match (iface.as_str(), what.as_str()) {
             (BUS, "NameOwnerChanged") => match a(0).text() {
                 UP => if a(2).text().is_empty() { self.w.batteries.clear() } else { self.load_batteries() },
-                POWER => self.load_power(),
+                POWER => self.load_power(!a(2).text().is_empty()),
                 SCREENS => self.load_monitors(),
                 LAYOUTS => self.load_layouts(),
                 KWIN => { self.night = None; self.load_night() }
@@ -384,7 +385,7 @@ fn main() {
     }
     c.load_batteries();
     c.load_monitors();
-    c.load_power();
+    c.load_power(true);
     c.load_layouts();
     c.load_night();
     let mut rest: Vec<u8> = vec![];

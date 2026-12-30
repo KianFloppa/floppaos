@@ -1,0 +1,31 @@
+# FloppaOS: batteries, brightness, power profile and the keyboard layout in the taskbar. core/: a small program in Rust that talks to UPower,
+# PowerDevil and KWin; ui/: what is seen (QML); applet/ and keys/: the two parts of the taskbar.
+pkgname=floppaos-power
+pkgver=1.0
+pkgrel=1
+pkgdesc="FloppaOS power panel: batteries of all devices, brightness, power profile and keyboard layout in the taskbar"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('upower' 'powerdevil' 'dbus' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
+optdepends=('power-profiles-daemon: power profiles' 'plasma-desktop: flags of keyboard layouts')
+makedepends=('rust' 'cmake')
+install=floppaos-power.install
+options=(!debug)
+
+build() {
+  cp -r "${startdir}"/{core,ui} "${srcdir}/"
+  (cd core && cargo build --release --locked)
+  cmake -S ui -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  install -Dm755 core/target/release/power "${pkgdir}/usr/lib/floppaos/power"
+  DESTDIR="${pkgdir}" cmake --install build
+  install -d "${pkgdir}"/usr/share/plasma/plasmoids/org.floppaos.{power,keys}
+  cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.power/"
+  cp -r "${startdir}/keys/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.keys/"
+  install -Dm755 "${startdir}/one-power" "${pkgdir}/usr/lib/floppaos/one-power"
+  install -Dm644 "${startdir}/floppaos-power.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-power.hook"
+}

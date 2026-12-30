@@ -53,7 +53,7 @@ class Agent(Obj):
     def ReleaseInhibition(s, n): S.did.append(f"release {n}"); S.inh.pop(n); s.news()
     @dbus.service.method(AG, "ssb")
     def SetInhibitionAllowed(s, a, w, yes): S.inh = {n: (x[0], x[1], x[2], bool(yes) if x[:2] == (a, w) else x[3]) for n, x in S.inh.items()}; s.news()
-    def news(s): s.put(RequestedInhibitions=dbus.Array([dbus.Struct(("sleep:idle", a, w, "block", u(3 if y else 0)), "ssssu") for a, w, _, y in S.inh.values()], "(ssssu)"))
+    def news(s): s.put(RequestedInhibitions=dbus.Array([dbus.Struct(("sleep:idle", a, w, "block", u(3 if y else 0)), signature="ssssu") for a, w, _, y in S.inh.values()], "(ssssu)"))
 class Profile(Obj):
     now = "balanced"
     @dbus.service.method(PR, "", "as")
@@ -82,7 +82,7 @@ class Keys(Obj):
 class Layouts(Obj):
     now, all = 0, [("us", "", "English (US)"), ("de", "", "German")]
     @dbus.service.method(KL, "", "a(sss)")
-    def getLayoutsList(s): return dbus.Array([dbus.Struct(l, "sss") for l in s.all], "(sss)")
+    def getLayoutsList(s): return dbus.Array([dbus.Struct(l, signature="sss") for l in s.all], "(sss)")
     @dbus.service.method(KL, "", "u")
     def getLayout(s): return s.now
     @dbus.service.method(KL, "u", "b")
@@ -112,15 +112,18 @@ def did(): l, S.did[:] = list(S.did), []; return l
 def mouse(n, percent, state=2, serial="4a-11"): battery(n, Type=u(5), Model="G PRO X", Vendor="Logitech", Serial=serial, Percentage=float(percent), State=u(state), PowerSupply=False, IsPresent=True, Voltage=3.9)
 def serve():
     dbus.mainloop.glib.DBusGMainLoop(set_as_default=True); b = S.bus = dbus.SessionBus()
-    S.up = Upower(b, "/org/freedesktop/UPower", UP, OnBattery=False)
+    if "both" in sys.argv: sysbus = S.bus = dbus.SystemBus()     # in a lab with a real Plasma: UPower where it belongs, KWin's own parts stay KWin's
+    S.up = Upower(S.bus, "/org/freedesktop/UPower", UP, OnBattery=False)
+    if "both" in sys.argv: mouse("m1", 9); battery("p1", Type=u(12), Model="Xbox Wireless Controller", Serial="1", Percentage=80.0, State=u(2)); battery("h1", Type=u(17), Model="Arctis Nova 7", Serial="2", Percentage=64.0, State=u(1), TimeToFull=dbus.Int64(3900)); S.bus = b
     if "empty" not in sys.argv:
         S.main = Screens(b, "/org/kde/ScreenBrightness", SC, DisplaysDBusNames=dbus.Array(["display0", "display1"], "s")); screen("display0", "DELL G2723", 50); screen("display1", "LG <b>27</b>", 80)
         S.agent = Agent(b, "/org/kde/Solid/PowerManagement/PolicyAgent", AG, RequestedInhibitions=dbus.Array([], "(ssssu)")); Profile(b, "/org/kde/Solid/PowerManagement/Actions/PowerProfile", PR); Keys(b, "/org/kde/Solid/PowerManagement/Actions/KeyboardBrightnessControl", KB)
-        S.lay = Layouts(b, "/Layouts", KL); NightLight(b, "/org/kde/KWin/NightLight", NL, available=True, enabled=True, running=True, inhibited=False)
+        if "both" not in sys.argv: S.lay = Layouts(b, "/Layouts", KL); NightLight(b, "/org/kde/KWin/NightLight", NL, available=True, enabled=True, running=True, inhibited=False)
         def left(name, old, new):       # as the real one: who is gone asks for nothing any more
             if old and not new and any(x[2] == name for x in S.inh.values()): S.inh = {n: x for n, x in S.inh.items() if x[2] != name}; S.agent.news()
         b.add_signal_receiver(left, "NameOwnerChanged", "org.freedesktop.DBus")
-    keep = [S(b, "/test")] + [dbus.service.BusName(n, b) for n in ([UP, TEST] if "empty" in sys.argv else [UP, PM, SC, "org.kde.keyboard", "org.kde.KWin", TEST])]
+    names = [UP, TEST] if "empty" in sys.argv else [PM, SC, TEST] if "both" in sys.argv else [UP, PM, SC, "org.kde.keyboard", "org.kde.KWin", TEST]
+    keep = [S(b, "/test")] + [dbus.service.BusName(n, b) for n in names] + ([dbus.service.BusName(UP, sysbus)] if "both" in sys.argv else [])
     print("up", flush=True); GLib.MainLoop().run()
 
 # ---- the test
