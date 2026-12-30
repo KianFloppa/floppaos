@@ -3,6 +3,7 @@
 // that are different. And what a click does: windows go to the core, apps are started here (KIO).
 #pragma once
 #include "core.h"
+#include <KService>
 #include <QAbstractListModel>
 #include <QPointer>
 #include <QQuickItem>
@@ -34,7 +35,7 @@ class Tasks : public QAbstractListModel
     Q_PROPERTY(bool attention READ attention NOTIFY stateChanged)
     Q_PROPERTY(QVariantList desktops READ desktops NOTIFY stateChanged)
     Q_PROPERTY(QString desktop READ desktop NOTIFY stateChanged)
-    Q_PROPERTY(QStringList can READ can NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList screens READ screens NOTIFY stateChanged)
 public:
     enum Role { Key = Qt::UserRole, App, Name, Icon, Pinned, Windows, Open, Active, Minimized, Attention, Badge, Progress, Sound, Title, Starting };
     explicit Tasks(QObject *parent = nullptr);
@@ -52,8 +53,8 @@ public:
     bool still() const { return m_still; }
     bool attention() const { return m_attention; }
     QVariantList desktops() const { return m_core->state["desktops"_L1].toArray().toVariantList(); }
-    QString desktop() const { return m_core->state["desktop"_L1].toString(); }
-    QStringList can() const { return m_core->state["can"_L1].toVariant().toStringList(); }
+    QString desktop() const { return desktopOf(m_screen); }
+    QVariantList screens() const { return m_core->state["screens"_L1].toArray().toVariantList(); }
     void key(int number);
 
     // the item that shows this taskbar: its window tells the monitor and is what the minimize animation goes to
@@ -101,8 +102,13 @@ private:
     void build();
     void look();
     QStringList keysOf(const QList<Row> &rows) const;
+    // each monitor can show another desktop
+    QString desktopOf(const QString &screen) const;
+    // the app of this row is meant by this pin
+    static bool same(const QString &launcher, const Row &row);
     static QString idOf(const QString &launcher);
     static QString launcherOf(const QString &id);
+    static KService::Ptr serviceOf(const Row &row);
     void edit(const QStringList &list);
     std::shared_ptr<Core> m_core;
     QList<Row> m_rows;

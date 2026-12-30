@@ -158,8 +158,9 @@ Item {
         else tasks.step(wheelDoes === 2 ? t.index : -1, -steps, wheelSkips)
         return true
     }
-    function louder(t, by) { for (const w of t.windows) if (w.volume !== undefined) tasks.tell(["volume", w.id, Math.max(0, Math.min(100, w.volume + by))]) }
-    function mute(t) { const on = t.sound !== 2; for (const w of t.windows) if (w.volume !== undefined || w.sound || w.muted) tasks.tell(["mute", w.id, on]) }
+    function louder(t, by) { for (const w of t.windows) if (heard(w)) tasks.tell(["volume", w.id, by]) }
+    function heard(w) { return !!w.sound || !!w.muted || w.volume !== undefined }
+    function mute(t) { const on = t.sound !== 2; for (const w of t.windows) if (heard(w)) tasks.tell(["mute", w.id, on]) }
 
     function drag(t, x, y) {
         if (!t.dragged) { previewOver(); t.dragged = true; t.forceActiveFocus(); byKey = false }

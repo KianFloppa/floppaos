@@ -5,7 +5,6 @@
 import QtQuick
 import QtQuick.Layouts
 import org.floppaos.tasks
-import org.floppaos.tasks as Own
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
@@ -210,7 +209,7 @@ PlasmoidItem {
             if (!tile) return
             Plasmoid.contextualActionsAboutToShow()
             const about = tasks.at(tile.index), t = tile
-            const list = Menus.entries(tasks, t.index, about, window, { kill: root.c.showKill, pins: !root.locked, group: root.c.groupingStrategy > 0, apart: root.isApart(t.app), player }, { apart: on => root.apart(t.app, on) })
+            const list = Entries.entries(tasks, t.index, about, window, { kill: root.c.showKill, pins: !root.locked, group: root.c.groupingStrategy > 0, apart: root.isApart(t.app), player }, { apart: on => root.apart(t.app, on) })
             item?.destroy()
             item = Menus.build(root, t, list, root.edge)
             item.statusChanged.connect(() => { if (menu.item && Menus.closed(menu.item)) { menu.item.destroy(); menu.item = null } })

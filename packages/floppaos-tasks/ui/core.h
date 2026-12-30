@@ -20,7 +20,7 @@ public:
     static std::shared_ptr<Core> get();
     ~Core() override;
     void tell(const QJsonArray &what);
-    // names of .desktop files. "first": a taskbar that just appeared, it changes nothing when another one is there already
+    // as KDE writes them: "applications:firefox.desktop". "first": a taskbar that just appeared, it changes nothing when another one is there already
     void setPins(const QStringList &pins, bool first);
     const QStringList &pins() const { return m_pins; }
     void setOrder(const QStringList &apps);
@@ -42,6 +42,7 @@ private:
     Core();
     void start();
     void read();
+    void sendPins();
     void ended();
     void key(int number); // 0-9: that app, -1 and 1000: the window before and after, -2 and 1001: move the app
     void keys();

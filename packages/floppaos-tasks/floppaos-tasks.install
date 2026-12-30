@@ -1,0 +1,2 @@
+pre_remove() { /usr/lib/floppaos/one-tasks --back; }
+post_remove() { rm -rf /usr/lib/floppaos/kde-tasks; }

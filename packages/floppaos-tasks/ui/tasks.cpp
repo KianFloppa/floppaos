@@ -5,6 +5,7 @@
 #include <KConfigGroup>
 #include <KDesktopFile>
 #include <KIO/ApplicationLauncherJob>
+#include <KIO/OpenUrlJob>
 #include <KNotificationJobUiDelegate>
 #include <KService>
 #include <KSharedConfig>
@@ -40,8 +41,7 @@ Tasks::~Tasks()
 
 QString Tasks::idOf(const QString &launcher)
 {
-    // KDE can bind an app to an activity: "[ids]\napplications:x.desktop"
-    QString l = launcher.section(u'\n', -1);
+    const QString l = launcher.section(u'\n', -1);
     if (l.startsWith("applications:"_L1)) {
         return l.mid(13);
     }
@@ -69,10 +69,29 @@ QString Tasks::launcherOf(const QString &id)
     return id.startsWith(u'/') ? QUrl::fromLocalFile(id).toString() : u"applications:"_s + id;
 }
 
-static KService::Ptr serviceOf(const QString &id)
+bool Tasks::same(const QString &launcher, const Row &row)
 {
+    const QString own = row.about["launcher"_L1].toString();
+    return (!own.isEmpty() && launcher.section(u'\n', -1) == own) || idOf(launcher) == row.app;
+}
+
+QString Tasks::desktopOf(const QString &screen) const
+{
+    for (const auto &s : m_core->state["screens"_L1].toArray()) {
+        if (s["name"_L1].toString() == screen && !s["desktop"_L1].toString().isEmpty()) {
+            return s["desktop"_L1].toString();
+        }
+    }
+    return m_core->state["desktop"_L1].toString();
+}
+
+KService::Ptr Tasks::serviceOf(const Row &row)
+{
+    const QString file = row.about["file"_L1].toString();
+    const QString id = !file.isEmpty() ? file : row.app;
     if (id.startsWith(u'/')) {
-        return KDesktopFile::isDesktopFile(id) ? KService::Ptr(new KService(id)) : KService::Ptr(new KService(id.section(u'/', -1), id, QString()));
+        const auto known = KService::serviceByDesktopPath(id);
+        return known ? known : KDesktopFile::isDesktopFile(id) ? KService::Ptr(new KService(id)) : KService::Ptr(new KService(id.section(u'/', -1), id, QString()));
     }
     return KService::serviceByStorageId(id);
 }
@@ -85,9 +104,10 @@ void Tasks::setLaunchers(const QStringList &list)
     m_launchers = list;
     QStringList pins;
     for (const auto &l : list) {
-        const QString id = idOf(l);
-        if (!id.isEmpty() && !pins.contains(id)) {
-            pins << id;
+        // KDE can bind an app to an activity: "[ids]\napplications:x.desktop"
+        const QString pin = l.section(u'\n', -1);
+        if (!pin.isEmpty() && !pins.contains(pin)) {
+            pins << pin;
         }
     }
     m_core->setPins(pins, m_first);
@@ -109,7 +129,6 @@ void Tasks::build()
         }
         return;
     }
-    const QString desktop = m_core->state["desktop"_L1].toString();
     bool still = false, attention = false;
     QList<Row> apps;
     for (const auto &v : m_core->state["apps"_L1].toArray()) {
@@ -123,7 +142,7 @@ void Tasks::build()
             still |= w["active"_L1].toBool() && w["fullscreen"_L1].toBool();
             const QJsonArray on = w["desktops"_L1].toArray();
             const bool shown = (!m_onlyScreen || m_screen.isEmpty() || here || w["screen"_L1].toString().isEmpty())
-                && (!m_onlyDesktop || asks || w["allDesktops"_L1].toBool() || on.isEmpty() || on.contains(desktop)) && (!m_onlyMinimized || w["minimized"_L1].toBool());
+                && (!m_onlyDesktop || asks || w["allDesktops"_L1].toBool() || on.isEmpty() || on.contains(desktopOf(w["screen"_L1].toString()))) && (!m_onlyMinimized || w["minimized"_L1].toBool());
             if (!shown) {
                 r.windows.removeAt(i);
             } else {
@@ -314,14 +333,18 @@ void Tasks::launch(int row, const QList<QUrl> &files)
     if (row < 0 || row >= m_rows.size()) {
         return;
     }
-    const QString app = m_rows[row].app;
-    const auto s = serviceOf(app);
-    if (!s) {
+    const QString app = m_rows[row].app, launcher = m_rows[row].about["launcher"_L1].toString();
+    if (const auto s = serviceOf(m_rows[row])) {
+        auto *job = new KIO::ApplicationLauncherJob(s);
+        job->setUrls(files);
+        run(job);
+    } else if (const QUrl url(launcher); !url.scheme().isEmpty() && url.scheme() != "applications"_L1) {
+        auto *job = new KIO::OpenUrlJob(url); // steam://rungameid/620
+        job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+        job->start();
+    } else {
         return;
     }
-    auto *job = new KIO::ApplicationLauncherJob(s);
-    job->setUrls(files);
-    run(job);
     if (m_rows[row].windows.isEmpty()) {
         m_core->starting(app);
     }
@@ -332,7 +355,7 @@ void Tasks::action(int row, const QString &id)
     if (row < 0 || row >= m_rows.size()) {
         return;
     }
-    if (const auto s = serviceOf(m_rows[row].app)) {
+    if (const auto s = serviceOf(m_rows[row])) {
         for (const auto &a : s->actions()) {
             if (a.name() == id) {
                 run(new KIO::ApplicationLauncherJob(a));
@@ -417,20 +440,21 @@ void Tasks::pin(int row, bool on)
     if (row < 0 || row >= m_rows.size()) {
         return;
     }
-    const QString app = m_rows[row].app;
     QStringList list = m_launchers;
-    list.removeIf([&](const QString &l) { return idOf(l) == app; });
+    const Row &r = m_rows[row];
+    list.removeIf([&](const QString &l) { return same(l, r); });
     if (on) {
         // where it stands now: behind the pinned app left of it
         qsizetype to = 0;
         for (int i = 0; i < row; ++i) {
             for (qsizetype k = 0; k < list.size(); ++k) {
-                if (idOf(list[k]) == m_rows[i].app) {
+                if (same(list[k], m_rows[i])) {
                     to = qMax(to, k + 1);
                 }
             }
         }
-        list.insert(to, launcherOf(app));
+        const QString own = r.about["launcher"_L1].toString();
+        list.insert(to, own.isEmpty() ? launcherOf(r.app) : own);
     }
     edit(list);
 }
@@ -451,7 +475,7 @@ bool Tasks::pinUrls(const QList<QUrl> &urls, int before)
     qsizetype to = list.size();
     if (before >= 0 && before < m_rows.size()) {
         for (qsizetype k = 0; k < list.size(); ++k) {
-            if (idOf(list[k]) == m_rows[before].app) {
+            if (same(list[k], m_rows[before])) {
                 to = k;
             }
         }
@@ -501,21 +525,20 @@ void Tasks::moved()
         return;
     }
     m_dragging = false;
-    QStringList apps;
+    QStringList apps, seen;
     for (const auto &r : std::as_const(m_rows)) {
-        if (!apps.contains(r.app)) {
-            apps << r.app;
+        if (apps.contains(r.app)) {
+            continue;
         }
-    }
-    // the pinned ones that are seen take their new places, those that are not (the app was removed) stay where they are
-    QStringList list = m_launchers, seen;
-    for (const auto &a : std::as_const(apps)) {
+        apps << r.app;
         for (const auto &l : std::as_const(m_launchers)) {
-            if (idOf(l) == a) {
+            if (!seen.contains(l) && same(l, r)) {
                 seen << l;
             }
         }
     }
+    // the pinned ones that are seen take their new places, those that are not (the app was removed) stay where they are
+    QStringList list = m_launchers;
     for (auto &l : list) {
         if (seen.contains(l)) {
             l = QString();
@@ -597,7 +620,7 @@ QUrl Tasks::file(int row) const
     if (row < 0 || row >= m_rows.size()) {
         return {};
     }
-    const auto s = serviceOf(m_rows[row].app);
+    const auto s = serviceOf(m_rows[row]);
     if (!s || s->entryPath().isEmpty()) {
         return {};
     }

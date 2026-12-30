@@ -54,7 +54,7 @@ void Core::start()
 {
     m_core.start();
     if (m_hasPins) {
-        tell({u"set"_s, QJsonObject{{u"pins"_s, QJsonArray::fromStringList(m_pins)}}});
+        sendPins();
     }
     m_calm.start();
 }
@@ -114,7 +114,13 @@ void Core::setPins(const QStringList &pins, bool first)
     }
     m_pins = pins;
     m_hasPins = true;
-    tell({u"set"_s, QJsonObject{{u"pins"_s, QJsonArray::fromStringList(pins)}}});
+    sendPins();
+}
+
+void Core::sendPins()
+{
+    // which monitor, which desktop and how they are grouped is this side's work: every taskbar can be different
+    tell({u"set"_s, QJsonObject{{u"pins"_s, QJsonArray::fromStringList(m_pins)}, {u"group"_s, true}, {u"desk"_s, false}, {u"here"_s, QString()}, {u"minimize"_s, true}}});
 }
 
 void Core::setOrder(const QStringList &apps)

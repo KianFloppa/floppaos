@@ -24,7 +24,8 @@ FocusScope {
     readonly property real side: u * 12
     readonly property bool pictures: films && (upright ? count * side * 0.75 <= tallest : count * (side + u * 0.3) + u <= widest)
     readonly property bool below: upright || !pictures
-    readonly property var loud: windows.filter(w => w.volume !== undefined)
+    readonly property var loud: windows.filter(w => w.sound || w.muted || w.volume !== undefined)
+    readonly property bool knows: loud.some(w => w.volume !== undefined)    // how loud it is
 
     implicitWidth: Math.ceil(box.width + u * 0.6)
     implicitHeight: Math.ceil(box.height + u * 0.6)
@@ -109,18 +110,21 @@ FocusScope {
                     onClicked: { const on = !parent.off; for (const w of all.loud) all.tasks.tell(["mute", w.id, on]) }
                 }
                 Slide {
+                    visible: all.knows
                     look: all.look
                     anchors { left: quiet.right; right: percent.left; verticalCenter: parent.verticalCenter }
                     opacity: parent.off ? 0.5 : 1
                     // while it is held it does not follow the answers of the core
-                    readonly property real now: Math.max(0, ...all.loud.map(w => w.volume))
+                    readonly property real now: Math.max(0, ...all.loud.map(w => w.volume ?? 0))
                     onNowChanged: if (!pressed) value = now
-                    onPressedChanged: if (!pressed) value = now
                     Component.onCompleted: value = now
-                    onMoved: for (const w of all.loud) all.tasks.tell(["volume", w.id, Math.round(value)])
+                    onMoved: { const by = Math.round(value) - last; last += by; if (by) for (const w of all.loud) all.tasks.tell(["volume", w.id, by]) }
+                    property int last: 0        // the core is told by how much
+                    onPressedChanged: { last = Math.round(now); if (!pressed) value = now }
                     id: slide
                 }
-                QQC2.Label { id: percent; width: all.u * 2; anchors { right: parent.right; rightMargin: all.u * 0.4; verticalCenter: parent.verticalCenter } horizontalAlignment: Text.AlignRight; text: Math.round(slide.value) + "%"; color: all.look.dim; font.pixelSize: all.u * 0.68 }
+                QQC2.Label { visible: !all.knows; anchors { left: quiet.right; leftMargin: all.u * 0.3; verticalCenter: parent.verticalCenter } text: parent.off ? "The sound is off" : "It can be heard"; color: all.look.dim; font.pixelSize: all.u * 0.7 }
+                QQC2.Label { id: percent; visible: all.knows; width: all.u * 2; anchors { right: parent.right; rightMargin: all.u * 0.4; verticalCenter: parent.verticalCenter } horizontalAlignment: Text.AlignRight; text: Math.round(slide.value) + "%"; color: all.look.dim; font.pixelSize: all.u * 0.68 }
             }
         }
     }
