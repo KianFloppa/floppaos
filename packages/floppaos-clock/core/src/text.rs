@@ -239,6 +239,6 @@ mod tests {
         is(of("Ah:mm", 1), ("Ah:mm", "Ah:mm:ss"));
         is(of("AP h:mm", 1), ("AP h:mm", "AP h:mm:ss"));
         is(of("AP h:mm", 2), ("hh:mm", "hh:mm:ss"));
-        is(of("strange", 1), ("hh:mm", "hh:mm:ss"));
+        is(of("?", 1), ("hh:mm", "hh:mm:ss"));
     }
 }
