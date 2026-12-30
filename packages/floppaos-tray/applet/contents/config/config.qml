@@ -2,5 +2,5 @@
 import org.kde.plasma.configuration
 
 ConfigModel {
-    ConfigCategory { name: "Icons"; icon: "preferences-desktop-notification"; source: "Settings.qml" }
+    ConfigCategory { name: "Icons"; icon: "configure"; source: "Settings.qml" }
 }
