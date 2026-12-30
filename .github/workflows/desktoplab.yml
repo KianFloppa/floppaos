@@ -3,9 +3,9 @@
 name: desktoplab
 on:
   workflow_dispatch:
-  push: {branches: [fd-all], paths: ['.github/workflows/desktoplab.yml', 'tools/desktoplab/**', 'packages/floppaos-tasks/**', 'packages/floppaos-tray/**', 'packages/floppaos-clipboard/**', 'packages/floppaos-drives/**', 'packages/floppaos-power/**', 'packages/floppaos-desktop/**', 'packages/floppaos-desktop-switch/**', 'packages/floppaos-wm/**']}
+  push: {branches: [fd-all], paths: ["dualboot/test/fd-test-run.sh", '.github/workflows/desktoplab.yml', 'tools/desktoplab/*', 'packages/floppaos-tasks/**', 'packages/floppaos-tray/**', 'packages/floppaos-clipboard/**', 'packages/floppaos-drives/**', 'packages/floppaos-power/**', 'packages/floppaos-desktop/**', 'packages/floppaos-desktop-switch/**', 'packages/floppaos-wm/**']}
 permissions: {contents: read}
-concurrency: {group: "desktoplab-${{ github.ref }}", cancel-in-progress: true}
+concurrency: {group: "fd-lab-${{ github.ref }}", cancel-in-progress: true}
 jobs:
   part:
     runs-on: ubuntu-latest
@@ -32,13 +32,45 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v6
         with: {name: together, path: /tmp/out, if-no-files-found: ignore}
-  wm:
+  real:   # the packages as an update in the real live desktop of the newest private image
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
-      - run: bash tools/desktoplab/wm/all.sh /tmp/out
-      - if: always()
-        uses: actions/upload-artifact@v6
-        with: {name: wm, path: /tmp/out, if-no-files-found: ignore}
+      - name: Build the packages
+        run: |
+          mkdir -p /tmp/files && cp -r . /tmp/src
+          docker run --rm -v /tmp/src:/src -v /tmp/files:/out fdlab bash -c '
+            set -e; chown -R b /src; git config --system --add safe.directory "*"; pacman -S --noconfirm --needed zstd >/dev/null 2>&1
+            for p in desktop-switch tasks tray clipboard drives power desktop setup look; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
+          sudo cp dualboot/test/fd-test-run.sh /tmp/files/run.sh; ls -la /tmp/files
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso; echo "${IMAGE}"
+      - name: Run it
+        env:
+          SECONDS_TO_WATCH: '330'
+          RCLICK: '215=640,300 255=300,780'
+          CLICKS: '235=640,200 245=1080,780 275=640,200'
+          KEYS: '228=esc 252=esc 268=esc 285=meta_l-v 297=esc'
+        run: |
+          sudo chmod 666 /dev/kvm || true
+          sudo --preserve-env=CLICKS,RCLICK,KEYS,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test | tee /tmp/said
+          mkdir -p /tmp/out; sudo cp /mnt/test/both-*.png /tmp/out/ || true; for n in 220 240 249 261 291 310; do sudo cp /mnt/test/shots/$n.png /tmp/out/shot-$n.png || true; done; sudo chmod -R a+rX /tmp/out
+          bash tools/desktoplab/pictures.sh /tmp/out
+          ! grep FAIL /tmp/said && grep -q '^== done' /tmp/said

@@ -11,6 +11,7 @@
         "Name": "Power and brightness",
         "Version": "1.0"
     },
+    "X-FloppaOS-Replaces": ["org.kde.plasma.battery", "org.kde.plasma.brightness"],
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-NotificationArea": "true",
     "X-Plasma-NotificationAreaCategory": "Hardware",

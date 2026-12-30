@@ -31,6 +31,7 @@ command -v bc >/dev/null || pacman -S --noconfirm bc >/dev/null 2>&1 || bc() { p
 : > /out/numbers.txt; rm -f /dev/udmabuf   # the stand-in, on every PC the same
 say "a user with KDE's desktop"
 runuser -u b -- "$here/session.sh" || exit 1; sleep 12
+runuser -u b -- bash -c 'mkdir -p ~/Desktop/Clips && cd ~/Desktop && echo a > a.txt && echo b > "Shopping list.txt" && convert -size 640x360 gradient:orange-black Thumbnail.png && printf "[Desktop Entry]\nType=Application\nName=Terminal\nIcon=utilities-terminal\nExec=konsole\n" > t.desktop && chmod +x t.desktop'
 ask "$(cat "$here/old-layout.js")" >/dev/null; sleep 5; again; again
 picture before; shell stop; sleep 2; cp "$cfg" /out/old; kept > /tmp/kept-old; names > /tmp/names-old
 if [ -z "${QUICK:-}" ]; then for i in 1 2 3; do cost "KDE's parts, $i"; done; fi
@@ -45,6 +46,8 @@ for p in "${parts[@]}"; do check "$p is ours" "named $p"; done
 kept > /tmp/kept-new; check "every setting is still there" 'missing=$(grep -vxFf /tmp/kept-new /tmp/kept-old); [ -z "$missing" ] || { echo "$missing"; false; }'
 check "what was there is kept in a file" 'cmp -s /out/old /home/b/.local/state/floppaos/desktop-switch/before'
 "$in" journalctl --user -u plasma-plasmashell --since -20s -o cat --no-pager | grep -aE 'floppaos|TypeError|ReferenceError|error when' | sort | uniq -c | cut -c1-300 | head -30
+check "nothing of ours complains" '! "$in" journalctl --user -u plasma-plasmashell --since -40s -o cat --no-pager | grep -aE "org.floppaos.*(TypeError|ReferenceError|Error:)"'
+check "one program of each part" '[ "$(tree "$(pid)" | wc -l)" = 7 ]'
 picture after
 if [ -z "${QUICK:-}" ]; then for i in 1 2 3; do cost "ours, $i"; done; fi
 
@@ -73,4 +76,4 @@ say "back"
 "$in" "$sw" back; sleep 3; shell stop; sleep 1
 check "exactly the layout from before (Plasma's own notes left out)" 'kept | diff /tmp/kept-old - && names | diff /tmp/names-old -'
 again; picture back; check "it stays KDE's at the next login" "! grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop)' $cfg"
-echo "$bad failed"; exit "$bad"
+chmod -R a+rX /out; echo "$bad failed"; exit "$bad"

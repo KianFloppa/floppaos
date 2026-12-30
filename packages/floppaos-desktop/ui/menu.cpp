@@ -116,7 +116,7 @@ void Desk::menu(QQuickItem *from, bool shift)
 
 void Desk::beforeMenu(int col, int row) { m_menuCell = {col, row}; }
 
-QList<QAction *> Desk::actions()
+QList<QObject *> Desk::actions()
 {
     if (!m_actions.isEmpty()) {
         return m_actions;

@@ -90,7 +90,8 @@ public:
     // the right click on icons
     Q_INVOKABLE void menu(QQuickItem *from, bool shift);
     // what the right click on the empty desktop has besides Plasma's own
-    Q_INVOKABLE QList<QAction *> actions();
+    // as QObject: QML knows a list of those, one of QAction it cannot read
+    Q_INVOKABLE QList<QObject *> actions();
     Q_INVOKABLE void beforeMenu(int col, int row);
     Q_INVOKABLE void drag(QQuickItem *from, int col, int row, int cellWidth, int cellHeight, int iconSize);
     Q_INVOKABLE void moveBy(const QStringList &keys, int cols, int rows);
@@ -127,7 +128,7 @@ private:
     QString m_path, m_wrong, m_rename;
     QPoint m_menuCell;
     QPointer<KIO::PreviewJob> m_preview;
-    QList<QAction *> m_actions;
+    QList<QObject *> m_actions;
     QMetaObject::Connection m_clipboard;
     QTimer m_send;
 };

@@ -112,7 +112,9 @@ private:
     void edit(const QStringList &list);
     std::shared_ptr<Core> m_core;
     QList<Row> m_rows;
-    QStringList m_launchers, m_apart;
+    // other pins than the other taskbars
+    bool ownPins() const { return m_pins != m_core->pins(); }
+    QStringList m_launchers, m_pins, m_order, m_apart;
     QString m_screen;
     QPointer<QQuickItem> m_item;
     QTimer m_later;

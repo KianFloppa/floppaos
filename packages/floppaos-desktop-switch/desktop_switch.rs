@@ -64,6 +64,11 @@ fn turn(text: &str, ours: &BTreeSet<&str>, was: &mut BTreeMap<String, String>) -
         if let Some((k, v)) = t.split_once('=') && LISTS.contains(&k) {
             let mut list: Vec<String> = Vec::new();
             for n in v.split(',') {
+                // what a tray already knows: KDE's and ours, or the tray switches the other one on as something new
+                if k == "knownItems" && let Some(p) = PARTS.iter().find(|p| p.ours == n || p.kdes.contains(&n)) {
+                    for n in p.kdes.iter().chain([&p.ours]) { if !list.iter().any(|l| l == n) { list.push(n.to_string()) } }
+                    continue;
+                }
                 let new: Vec<String> = match name(n) { Some((p, true)) => vec![p.ours.into()], Some((p, false)) => p.kdes.iter().map(|k| k.to_string()).collect(), None => vec![n.into()] };
                 for n in new { if n.is_empty() || !list.contains(&n) { list.push(n) } }
             }
@@ -168,7 +173,7 @@ impl Here {
         let before = self.state.join("before");
         if self.state.join("exact").exists() {
             // "back": the layout from before. The one with ours is kept too
-            if let Ok(t) = fs::read_to_string(&before) { write(&self.state.join("ours"), &old)?; write(&self.layout, &t)?; let _ = fs::remove_file(self.state.join("was")); }
+            if let Ok(t) = fs::read_to_string(&before) { write(&self.state.join("ours"), &old)?; write(&self.layout, &turn(&t, &BTreeSet::new(), &mut BTreeMap::new()).unwrap_or(t))?; let _ = fs::remove_file(self.state.join("was")); }
             let _ = fs::remove_file(&before);
             return fs::remove_file(self.state.join("exact"));
         }
@@ -291,13 +296,19 @@ mod tests {
 
     #[test]
     fn there_and_back() {
-        let (mut was, all) = (BTreeMap::new(), PARTS.iter().map(|p| p.id).collect());
+        let (mut was, all): (_, BTreeSet<&str>) = (BTreeMap::new(), PARTS.iter().map(|p| p.id).collect());
         let new = turn(OLD, &all, &mut was).unwrap();
         assert!(new.contains("[Containments][17][Applets][19]\nplugin=org.floppaos.tasks\n") && new.contains("[Containments][30][Applets][31]\nplugin=org.floppaos.tasks\n\n[Containments][30][Applets][31][Configuration][General]\nnames=true\nmaxStripes=1\n") && !new.contains("[19][Configuration][General]\nnames") && new.contains("[Containments][1]\nplugin=org.floppaos.desktop\n"));
         // a setting that is called like that is none of ours
         assert!(new.contains("\"13\"]}\nplugin=org.kde.plasma.icontasks\n") && new.contains("extraItems=org.floppaos.power,org.kde.plasma.volume\nhiddenItems=\n"));
         assert!(turn(&new, &all, &mut was).is_none());
         let back = turn(&new, &BTreeSet::new(), &mut was).unwrap();
+        // a tray that knows KDE's also knows ours, whichever of them is there
+        for ours in [&all, &BTreeSet::new()] {
+            let t = turn("[Containments][8][General]\nknownItems=org.kde.plasma.volume,org.kde.plasma.battery\n", ours, &mut BTreeMap::new()).unwrap();
+            assert_eq!(t, "[Containments][8][General]\nknownItems=org.kde.plasma.volume,org.kde.plasma.battery,org.kde.plasma.brightness,org.floppaos.power\n");
+            assert!(turn(&t, ours, &mut BTreeMap::new()).is_none());
+        }
         assert_eq!(back.replace("org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.volume", "org.kde.plasma.battery,org.kde.plasma.volume,org.kde.plasma.brightness"), OLD);
         assert!(was.is_empty() && turn(OLD, &BTreeSet::new(), &mut was).is_none());
         assert_eq!([place("[Containments][2][Applets][7]"), place("[Containments][2]"), place("[Containments][2][General]"), place("[Containments][2][Applets][7][Configuration][General]"), place("x")], [Some("2/7".into()), Some("2".into()), None, None, None]);

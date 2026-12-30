@@ -110,8 +110,9 @@ void Tasks::setLaunchers(const QStringList &list)
             pins << pin;
         }
     }
-    m_core->setPins(pins, m_first);
     m_first = false;
+    m_pins = pins;
+    m_core->setPins(this, pins);
     Q_EMIT launchersChanged();
 }
 
@@ -130,6 +131,8 @@ void Tasks::build()
         return;
     }
     bool still = false, attention = false;
+    const bool own = ownPins();
+    QHash<QString, int> stands; // app: which pin of this taskbar it is
     QList<Row> apps;
     for (const auto &v : m_core->state["apps"_L1].toArray()) {
         Row r;
@@ -150,6 +153,12 @@ void Tasks::build()
             }
         }
         attention |= r.about["urgent"_L1].toBool();
+        if (own) {
+            // the core says what is pinned on any taskbar
+            const auto pin = std::find_if(m_pins.cbegin(), m_pins.cend(), [&](const QString &l) { return same(l, r); });
+            r.about["pinned"_L1] = pin != m_pins.cend();
+            stands[r.app] = int(pin - m_pins.cbegin());
+        }
         if (r.windows.isEmpty() && !r.about["pinned"_L1].toBool()) {
             if (!r.about["starting"_L1].toBool() && !m_core->isStarting(r.app)) {
                 continue;
@@ -167,8 +176,10 @@ void Tasks::build()
         }
         const auto place = [&](const Row &r) { return r.windows.isEmpty() ? -1 : int(ids.indexOf(r.windows[0]["desktops"_L1][0].toString())); };
         std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return place(a) < place(b); });
-    } else if (!m_core->order.isEmpty()) {
-        const auto place = [&](const Row &r) { const auto i = m_core->order.indexOf(r.app); return i < 0 ? m_core->order.size() : i; };
+    } else if (own && m_order.isEmpty()) {
+        std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return stands[a.app] < stands[b.app]; });
+    } else if (const QStringList &order = own ? m_order : m_core->order; !order.isEmpty()) {
+        const auto place = [&](const Row &r) { const auto i = order.indexOf(r.app); return i < 0 ? order.size() : i; };
         std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return place(a) < place(b); });
     }
     if (m_toFront) {
@@ -549,7 +560,12 @@ void Tasks::moved()
             l = seen.takeFirst();
         }
     }
-    m_core->setOrder(apps);
+    if (ownPins()) {
+        m_order = apps;
+        m_later.start();
+    } else {
+        m_core->setOrder(apps);
+    }
     if (list != m_launchers) {
         edit(list);
     }

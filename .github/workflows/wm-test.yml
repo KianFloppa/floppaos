@@ -1,0 +1,17 @@
+# Floppa Desktop's window manager: built from KDE's source, measured by turns against KDE's own, and every way back to KDE's (tools/desktoplab/wm)
+name: wm-test
+on:
+  workflow_dispatch:
+  push: {branches: [fd-all], paths: ['tools/desktoplab/wm/**', 'packages/floppaos-wm/**']}
+permissions: {contents: read}
+jobs:
+  wm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
+      - run: bash tools/desktoplab/wm/all.sh /tmp/out
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: wm, path: /tmp/out, if-no-files-found: ignore}

@@ -108,14 +108,30 @@ void Core::tell(const QJsonArray &what)
     }
 }
 
-void Core::setPins(const QStringList &pins, bool first)
+void Core::setPins(Tasks *bar, const QStringList &pins)
 {
-    if ((first && m_hasPins) || (m_hasPins && pins == m_pins)) {
+    m_own[bar] = pins;
+    joinPins();
+}
+
+void Core::joinPins()
+{
+    // the first taskbar's as they are, then what only others have
+    QStringList all;
+    for (auto *b : std::as_const(bars)) {
+        for (const auto &p : m_own.value(b)) {
+            if (!all.contains(p)) {
+                all << p;
+            }
+        }
+    }
+    if (m_hasPins && all == m_pins) {
         return;
     }
-    m_pins = pins;
+    m_pins = all;
     m_hasPins = true;
     sendPins();
+    Q_EMIT changed(); // a taskbar may have the same pins as all together now, or not any more
 }
 
 void Core::sendPins()
@@ -158,6 +174,10 @@ void Core::add(Tasks *bar)
 void Core::remove(Tasks *bar)
 {
     bars.removeAll(bar);
+    m_own.remove(bar);
+    if (!bars.isEmpty()) {
+        joinPins();
+    }
 }
 
 void Core::keys()
