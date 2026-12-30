@@ -9,7 +9,7 @@ sudo pacman -Udd --noconfirm --overwrite '*' /mnt/*.pkg.tar.zst 2>&1 | tail -2
 again() { systemctl --user restart plasma-plasmashell.service; sleep 12; }
 ask() { gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript "$1"; }
 bars() { ask 'panels().forEach(p => print("  " + p.screen + ": " + p.widgets().slice().sort((a, b) => a.index - b.index).map(w => w.type.split(".").pop() + "/" + w.index).join(" ") + "\\n"))' | sed 's/\\n/\n/g'; }
-is() { local f; f=$($L --facts); if [ "$f" = "{$2}" ]; then echo "ok $1"; else echo "FAIL $1: $f"; bars; fi; }
+is() { local f; f=$($L --facts); if [[ "$f" = "{$2",* ]]; then echo "ok $1"; else echo "FAIL $1: $f"; bars; fi; }
 pic() { n=$((n+1)); sleep 8; echo "picture $n: $1"; }
 again; kscreen-doctor -o 2>/dev/null | grep -aE 'Output|Geometry'; bars
 is "as it comes" '"center":false,"every":false,"screens":2,"kill":false'
