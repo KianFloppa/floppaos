@@ -45,6 +45,8 @@ fn main() {
     let viewport = eframe::egui::ViewportBuilder::default().with_title(NAME).with_app_id("floppa-terminal").with_inner_size([920.0, 560.0]).with_min_inner_size([320.0, 180.0]);
     let viewport = viewport.with_icon(eframe::egui::IconData { rgba: include_bytes!("../assets/icon256.rgba").to_vec(), width: 256, height: 256 });
     let options = eframe::NativeOptions { viewport, multisampling: 0, depth_buffer: 0, stencil_buffer: 0, ..Default::default() };
+    #[cfg(windows)]
+    let options = eframe::NativeOptions { renderer: eframe::Renderer::Wgpu, ..options };
     if let Err(e) = floppa_window::open(NAME, options, Box::new(|cc| Ok(Box::new(app::App::new(cc, start)?)))) {
         eprintln!("{NAME} couldn't start: {e}");
         std::process::exit(1);

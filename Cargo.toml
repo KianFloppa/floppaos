@@ -17,6 +17,10 @@ sha2 = "0.10"
 alacritty_terminal = { version = "0.26", default-features = false }
 unicode-width = "0.2"
 
+# Windows draws with Direct3D, which is there on every PC, also without a graphics driver
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
+
 [target."cfg(unix)".dependencies]
 libc = "0.2"
 
