@@ -43,6 +43,16 @@ say volume out "$o" 0; say volume out "$o" 60; is "from silent back" 'd["outs"][
 say default out "$h"; is "another output for everything" '[o["chosen"] for o in d["outs"]]' "[False, True]"
 say volume event x 30; is "the system's own sounds" 'd["event"]["volume"]' 30
 parec -d mic --client-name=Zoom >/dev/null 7>&- & ear=$!; sleep 1; is "who listens" '[r["name"] for r in d["recs"]]' "['Zoom']"; kill $ear
+# the sign of the microphone: only while somebody else listens, and gone with them
+ears() { pactl list short source-outputs | wc -l; }; mic() { grep '^mic' "$T/out" | tail -1; }; ticks() { awk '{print $14+$15}' "/proc/$pid/stat"; }
+ok() { if [ "$2" "$3" "$4" ]; then echo "ok $1"; else echo "FAIL $1: $2 $3 $4"; bad=1; fi; }
+say hear 1; sleep 1; ok "never opens the microphone by itself" "$(ears)$(mic)" = 0
+parec -d speakers.monitor --client-name=OBS >/dev/null 7>&- & ear=$!; sleep 1; ok "what the speakers play is no microphone" "$(ears)$(mic)" = 1; kill $ear; sleep 0.5
+parec -d mic --client-name=Zoom >/dev/null 7>&- & ear=$!; sleep 1.5; ok "hears how loud it is" "$(mic | cut -d' ' -f3)" = 2; ok "with one ear" "$(ears)" = 2
+is "which is no program" '[r["name"] for r in d["recs"]]' "['Zoom']"
+n=$(ticks); w=$(awk '/^voluntary/{print $2}' "/proc/$pid/status"); sleep 5; echo "asleep while it measures: $(( $(ticks) - n )) of 500 ticks, $(( ($(awk '/^voluntary/{print $2}' "/proc/$pid/status") - w) / 5 )) times awake in a second"
+i=$(get 'd["ins"][0]["id"]'); say mute in "$i" 1; sleep 0.5; ok "a muted one is left alone" "$(ears) $(mic)" = "1 mic 0 0"; say mute in "$i" 0; sleep 1; ok "and heard again" "$(ears)" = 2
+kill $ear; sleep 0.4; ok "stops with the program" "$(ears) $(mic)" = "0 mic 0 0"; say hear 0
 n=$(wc -l <"$T/out"); sleep 2; [ "$(wc -l <"$T/out")" = "$n" ] && echo "ok quiet when nothing changes" || { echo "FAIL it talks without a reason"; bad=1; }
 say watch 1; sleep 1; if grep '^levels' "$T/out" | grep -q "\"a$(get 'd["apps"][0]["id"]')\":0.0*[1-9]"; then echo "ok shows how loud each program is"; else echo "FAIL levels"; grep '^levels' "$T/out" | tail -2; bad=1; fi
 is "its own ears are no program" '([a["name"] for a in d["apps"]], d["recs"])' "(['Discord'], [])"

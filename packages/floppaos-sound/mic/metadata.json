@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Multimedia",
+        "Description": "Shows which program listens to the microphone, and how loud you are",
+        "EnabledByDefault": true,
+        "Icon": "audio-input-microphone",
+        "Id": "org.floppaos.microphone",
+        "License": "GPL-3.0+",
+        "Name": "Microphone",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

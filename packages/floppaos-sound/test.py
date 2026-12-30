@@ -82,4 +82,12 @@ if (here / "SoundPage.qml").exists():
         p, core, click, shot, find = show(n, "SoundPage.qml", FULL, w, h); QTest.qWait(200); shot(n)
         if n == "sound-page":
             click("10 %"); assert core.told[-1] == "set VolumeStep 10", core.told
+# the microphone in the taskbar: every state, small and wide, in all sizes, with one window for all
+S = [("quiet", 0, 1, False), ("talking", 62, 2, False), ("louder", 85, 3, False), ("too loud", 100, 4, False), ("muted", 0, 0, True)]
+rows = "".join(f'Row {{ spacing: 24; Repeater {{ model: {[list(x[1:3]) + [int(x[3])] for x in S]}; MicSign {{ required property var modelData; look: Look {{}} mode: "{m}"; size: {z}; width: {f"{z} * 1.2" if m != "wide" else "implicitWidth"}; height: {z} * 1.6; voice: modelData[0]; word: modelData[1]; muted: modelData[2] === 1 }} }} }}' for z in (16, 22, 32, 44) for m in ("off", "small", "wide"))
+v = QQuickView(); v.setColor(QColor("#000000")); c = QQmlComponent(v.engine()); c.setData(f"import QtQuick\nColumn {{ padding: 16; spacing: 10; {rows} }}".encode(), QUrl.fromLocalFile(str(here / "y.qml"))); i = c.create(); assert i, c.errorString()
+v.engine().warnings.connect(lambda l: bad.extend(e.toString() for e in l)); i.setParentItem(v.contentItem()); v.resize(int(i.width()), int(i.height())); v.show(); QTest.qWait(200); v.grabWindow().save(f"{sys.argv[1]}/mic-sign.png")
+signs = [x for x in items(i) if x.metaObject().indexOfProperty("wideWidth") >= 0]; assert len(signs) == 60
+for x in signs: assert x.property("wide") == (x.property("mode") == "wide") and x.property("hot") == (x.property("word") == 4 and x.property("mode") != "off")
+w = next(x for x in signs if x.property("wide")); w.setWidth(w.property("size") * 1.5); assert not w.property("wide")     # no room: the small one
 print("\n".join(sorted(set(bad))) or "ok"); sys.exit(bool(bad))

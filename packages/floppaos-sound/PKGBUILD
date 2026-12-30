@@ -1,8 +1,8 @@
 # FloppaOS: the sound panel in the taskbar. core/: a small program in Rust that knows every device and program; ui/: what is seen (QML),
-# also used by the page Sound in System Settings (floppaos-settings); applet/: the part of the taskbar.
+# also used by the page Sound in System Settings (floppaos-settings); applet/ and mic/: the parts of the taskbar.
 pkgname=floppaos-sound
-pkgver=1.0
-pkgrel=2
+pkgver=1.1
+pkgrel=1
 pkgdesc="FloppaOS sound panel: every device and every program, up to 200 %"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
@@ -23,6 +23,8 @@ package() {
   DESTDIR="${pkgdir}" cmake --install build
   install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.sound"
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.sound/"
+  install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.microphone"
+  cp -r "${startdir}/mic/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.microphone/"
   install -Dm755 "${startdir}/one-loudspeaker" "${pkgdir}/usr/lib/floppaos/one-loudspeaker"
   install -Dm644 "${startdir}/floppaos-sound.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-sound.hook"
 }

@@ -16,7 +16,8 @@ SETS = [("size", "large", "size", 68), ("size", "small", "size", 40), ("size", "
         ("floating", "on", "floating", True), ("floating", "off", "floating", False), ("names", "on", "names", True), ("group", "off", "group", False), ("group", "on", "group", True), ("names", "off", "names", False), ("room", "large", "room", 3), ("room", "small", "room", 0), ("room", "normal", "room", 1),
         ("previews", "off", "previews", False), ("previews", "on", "previews", True), ("here", "on", "here", True), ("here", "off", "here", False), ("desk", "off", "desk", False), ("desk", "on", "desk", True), ("sound", "off", "sound", False), ("sound", "on", "sound", True),
         ("minimize", "off", "minimize", False), ("minimize", "on", "minimize", True), ("wheel", "switch", "wheel", 1), ("wheel", "volume", "wheel", 3), ("wheel", "nothing", "wheel", 0), ("middle", "close", "middle", 1), ("middle", "nothing", "middle", 0), ("middle", "new", "middle", 2),
-        ("seconds", "on", "seconds", True), ("seconds", "off", "seconds", False), ("date", "off", "date", False), ("date", "on", "date", True), ("hours", "12", "day24", 0), ("hours", "24", "day24", 2)]
+        ("seconds", "on", "seconds", True), ("seconds", "off", "seconds", False), ("date", "off", "date", False), ("date", "on", "date", True), ("hours", "12", "day24", 0), ("hours", "24", "day24", 2),
+        ("mic", "wide", "mic", "wide"), ("mic", "off", "mic", "off"), ("mic", "small", "mic", "small")]
 bad = 0
 
 

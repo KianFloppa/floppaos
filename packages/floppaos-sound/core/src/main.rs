@@ -11,10 +11,13 @@
 //!   profile CARD NAME
 //!   test ID CHANNEL            a short sound from one speaker
 //!   watch 0|1                  how loud everything is right now, only while somebody looks ("levels" lines)
+//!   hear 0|1                   how loud the microphone is, for the sign in the taskbar ("mic" lines). Only while another program
+//!                              already listens to it: we never switch a microphone on
 //!   set KEY VALUE              KDE's settings for the volume keys
 //!   rename NAME TEXT           another name for a device, in every program (empty: its own again)
 
 mod names;
+mod voice;
 
 use pulse::channelmap::{Map, Position};
 use pulse::context::introspect::{Introspector, SinkPortInfo, SourcePortInfo};
@@ -100,6 +103,8 @@ struct Core {
     seen: [bool; KINDS],
     said: String,
     watch: bool,
+    hear: bool,
+    voice: voice::Voice,
     meters: HashMap<(char, u32), Meter>,
     levels: String,
     /// volume of the system's own sounds
@@ -317,6 +322,10 @@ impl Line {
                 want.extend(k.ins.iter().filter(|d| d.name == k.chosen[1] && d.looks != "bluetooth").map(|d| (('i', d.id), d.id, None)));
                 want.extend(k.apps.iter().filter(|a| !a.paused).filter_map(|a| Some((('a', a.id), k.outs.iter().find(|d| d.id == a.device)?.ear, Some(a.id)))));
             }
+            if c.hear {
+                // the microphones that programs really listen to. A muted one has nothing to say
+                want.extend(k.ins.iter().filter(|d| !d.muted && k.recs.iter().any(|r| !r.paused && r.device == d.id)).map(|d| (('m', d.id), d.id, None)));
+            }
         }
         let gone: Vec<Meter> = {
             let mut c = self.core.borrow_mut();
@@ -325,6 +334,9 @@ impl Line {
         };
         for m in gone {
             stop(m.stream);
+        }
+        if !want.iter().any(|w| w.0.0 == 'm') && self.core.borrow_mut().voice.end() {
+            tell("mic", "0 0");
         }
         for (name, ear, only) in want {
             if self.core.borrow().meters.contains_key(&name) {
@@ -376,8 +388,20 @@ impl Line {
         let mut c = self.core.borrow_mut();
         let one = |m: &Meter| (std::mem::take(&mut *m.peak.borrow_mut()).min(1.0) * 1000.0).round() / 1000.0;
         let mut out = serde_json::Map::new();
+        let mut mic = None;
         for ((k, id), m) in &c.meters {
-            out.insert(format!("{k}{id}"), json!(one(m)));
+            if *k == 'm' {
+                // as it comes: over 1 is too loud
+                mic = Some(mic.unwrap_or(0f32).max(std::mem::take(&mut *m.peak.borrow_mut())));
+            } else {
+                out.insert(format!("{k}{id}"), json!(one(m)));
+            }
+        }
+        if let Some(line) = mic.and_then(|top| c.voice.hear(top, std::time::Instant::now())) {
+            tell("mic", &line);
+        }
+        if !c.watch {
+            return;
         }
         let now = Value::Object(out).to_string();
         if now != c.levels {
@@ -481,6 +505,12 @@ impl Line {
                 let on = next() == "1";
                 drop(c);
                 self.core.borrow_mut().watch = on;
+                self.listen();
+            }
+            "hear" => {
+                let on = next() == "1";
+                drop(c);
+                self.core.borrow_mut().hear = on;
                 self.listen();
             }
             "set" => {
@@ -613,7 +643,7 @@ fn main() {
     let mut p = Proplist::new().expect("no list");
     let _ = p.set_str(key::APPLICATION_NAME, "FloppaOS sound");
     let context = Rc::new(RefCell::new(Context::new_with_proplist(&main_loop, "FloppaOS sound", &p).expect("no context")));
-    let core = Rc::new(RefCell::new(Core { known: Known::default(), asking: [false; KINDS], again: [false; KINDS], seen: [false; KINDS], said: String::new(), watch: false, meters: HashMap::new(), levels: String::new(), event: None, tests: vec![] }));
+    let core = Rc::new(RefCell::new(Core { known: Known::default(), asking: [false; KINDS], again: [false; KINDS], seen: [false; KINDS], said: String::new(), watch: false, hear: false, voice: voice::Voice::default(), meters: HashMap::new(), levels: String::new(), event: None, tests: vec![] }));
     if context.borrow_mut().connect(None, FlagSet::NOFAIL, None).is_err() {
         std::process::exit(3);
     }
@@ -684,7 +714,7 @@ fn main() {
             if same(&all[n], &all[n + 1]) { all.remove(n); } else { n += 1 }
         }
         all.iter().for_each(|l| line.order(l));
-        if line.core.borrow().watch && last.elapsed().as_millis() >= 45 {
+        if (line.core.borrow().watch || !line.core.borrow().meters.is_empty()) && last.elapsed().as_millis() >= 45 {
             last = std::time::Instant::now();
             line.levels();
         }

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # FloppaOS's sound panel is in the taskbar, so KDE's goes. Everything else of KDE's (package plasma-pa) stays: the volume keys, the bar on the
-# screen, the sign for a listening microphone. Back to KDE's: sudo pacman -R floppaos-sound (and what needs it), sudo pacman -S plasma-pa
+# screen. The sign for a listening microphone is ours too (org.floppaos.microphone). Back to KDE's: sudo pacman -R floppaos-sound (and what needs it), sudo pacman -S plasma-pa
 [ -f /usr/share/plasma/plasmoids/org.floppaos.sound/metadata.json ] && [ -x /usr/lib/floppaos/sound ] || exit 0
 rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.volume.so

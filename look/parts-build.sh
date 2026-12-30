@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # FloppaOS: put the window decoration, cursors and Plasma style into a share folder, straight from their own
 # projects (each checked out at one pinned, reviewed commit; see CREDITS.md). Their install scripts are not run:
-# this script only copies files and renames two of them.
+# this script copies files, renames two of them and redraws one box (calm-box.py).
 #
 # Usage: parts-build.sh <willow-theme> <WinSur-dark-cursors> <Utterly-Round-Plasma-Style> <share folder>
 #   <share folder> is /usr/share (or $pkgdir/usr/share) for the package, ~/.local/share for the Setup Pack.
@@ -46,6 +46,8 @@ cp -a "${WINSUR}" "${ICONS}/WinSur-dark-cursors"
 rm -rf "${PLASMA}/Utterly-Round"
 cp -a "${UTTERLY}" "${PLASMA}/Utterly-Round"
 install -m644 "${DIR}/color-schemes/FloppaOSBlack.colors" "${PLASMA}/Utterly-Round/colors"
+# What is open on the taskbar gets a calm grey box instead of one in the accent color.
+python3 "${DIR}/calm-box.py" "${PLASMA}/Utterly-Round/widgets/tabbar.svgz"
 
 # Nothing may point outside the copied folders.
 if find "${AURORAE}/WillowDarkBlur" "${AURORAE}/WillowDarkBlurAlt" "${ICONS}/WinSur-dark-cursors" \

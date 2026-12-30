@@ -63,6 +63,12 @@
             Ask { text: "Hours"; key: "hours"; can: page.f.clock === true; now: ["12", "", "24"][page.f.day24] || ""; list: [["12", "12"], ["24", "24"]] }
         }
         Box {
+            title: "Microphone"
+            Layout.columnSpan: parent.columns
+            say: "The sign is there while a program listens to your microphone"
+            Ask { text: "Show how loud you are"; key: "mic"; now: page.f.mic || ""; list: [["small", "Small, in the sign"], ["wide", "Wide, with a bar"], ["off", "Off"]] }
+        }
+        Box {
             title: "Monitors and desktops"
             Layout.columnSpan: parent.columns
             say: page.known ? (page.f.screens > 1 ? page.f.screens + " monitors" : "One monitor") : ""

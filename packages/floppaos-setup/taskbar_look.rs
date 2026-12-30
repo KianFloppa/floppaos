@@ -3,7 +3,7 @@
 //   taskbar-look --center on|off    start button and apps in the middle, or on the left
 //   taskbar-look --every on|off     a taskbar on every monitor, or only the main one
 //   taskbar-look --kill on|off      "Kill" in the menu of an app (floppaos-taskbar)
-//   taskbar-look --set KEY VALUE    everything else, see SETS: size, edge, hide, names, group ...
+//   taskbar-look --set KEY VALUE    everything else, see SETS: size, edge, hide, names, group, mic ...
 //   taskbar-look --login            a monitor that is new since the last time gets its taskbar too (floppaos-user-defaults)
 //   taskbar-look --script ...       only shows what would be sent (tests)
 #[path = "plasma.rs"]
@@ -13,6 +13,8 @@ use std::path::PathBuf;
 // bars: the panels with a list of apps. main: the one with the tray. Panels that were added here carry a mark, so that a panel somebody
 // made is never taken away.
 const TOOLS: &str = r#"
+const MIC = "org.floppaos.microphone";
+const TRAY = "org.kde.plasma.systemtray";
 const GAP = ["org.floppaos.spacer", "org.kde.plasma.panelspacer"];
 const apps = p => p.widgets("org.kde.plasma.icontasks")[0] || p.widgets("org.kde.plasma.taskmanager")[0];
 const bars = () => panels().filter(p => apps(p));
@@ -32,7 +34,7 @@ const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; retur
 const FACTS: &str = r#"
 const m = main();
 // Plasma's scripts know no {...a}
-print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m) }, more(m)) : { missing: true }));
+print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m), mic: m.widgets(MIC).length > 0 }, more(m)) : { missing: true }));
 "#;
 
 // KDE keeps some choices as a number and, once they were changed, as a word
@@ -68,6 +70,17 @@ bars().forEach(p => {
     place(old);
 });
 "#;
+
+// every sign in the tray gets the same room, so the wide microphone stands right before the tray (floppaos-sound/mic)
+const WIDE: &str = r#"
+const m = main();
+if (m && !m.widgets(MIC).length) {
+    const old = sorted(m), at = old.findIndex(w => w.type === TRAY), n = m.addWidget(MIC);
+    if (n) { old.splice(at < 0 ? old.length : at, 0, n); place(old); }
+}
+"#;
+
+const NO_WIDE: &str = "panels().forEach(p => p.widgets(MIC).forEach(w => w.remove()));";
 
 /// Key, value, what Plasma is told. Nothing else ever gets into a script
 const SETS: &[(&str, &str, &str)] = &[
@@ -114,6 +127,9 @@ const SETS: &[(&str, &str, &str)] = &[
     ("date", "off", "clocks(\"showDate\", false);"),
     ("hours", "24", "clocks(\"use24hFormat\", 2);"),
     ("hours", "12", "clocks(\"use24hFormat\", 0);"),
+    ("mic", "small", NO_WIDE),
+    ("mic", "off", NO_WIDE),
+    ("mic", "wide", WIDE),
 ];
 
 const CENTER: &str = r#"
@@ -140,7 +156,7 @@ for (let s = 0; m && s < screenCount; s++) {
     q.currentConfigGroup = ["FloppaOS"];
     q.writeConfig("second", true);
     for (const w of sorted(m)) {
-        if (w.type === "org.kde.plasma.systemtray") continue;
+        if (w.type === TRAY || w.type === MIC) continue;
         const n = q.addWidget(w.type);
         if (!n) continue;
         w.currentConfigGroup = [];
@@ -176,10 +192,23 @@ fn script(what: &str, how: &str, value: &str) -> Option<String> {
     Some(format!("(() => {{{TOOLS}{body}}})();"))
 }
 
-/// There while every monitor should have a taskbar
-fn wish() -> Option<PathBuf> {
+/// What is remembered outside of Plasma. taskbar-every: there while every monitor should have a taskbar; mic-sign: small, wide or off
+fn kept(name: &str) -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("floppaos/taskbar-every"))
+    Some(state.join("floppaos").join(name))
+}
+
+/// What the microphone shows. Somebody can take the wide one off the taskbar by hand: then it is the small one again
+fn mic(said: &str, wide_there: bool) -> &'static str {
+    match said.trim() { "off" => "off", "wide" if wide_there => "wide", _ => "small" }
+}
+
+/// Always whole: the taskbar looks at the file as soon as it is there
+fn keep(file: &PathBuf, text: &str) -> std::io::Result<()> {
+    let part = file.with_extension("part");
+    std::fs::create_dir_all(file.parent().unwrap())?;
+    std::fs::write(&part, text)?;
+    std::fs::rename(&part, file)
 }
 
 fn main() {
@@ -191,7 +220,7 @@ fn main() {
     let Some(s) = script(what, how, args.get(2).map_or("", String::as_str)) else { eprintln!("taskbar-look --facts | --set KEY VALUE | --login | --center on|off | --every on|off | --kill on|off"); std::process::exit(2) };
     if show { println!("{s}"); return }
     if what == "login" {
-        if !wish().is_some_and(|w| w.exists()) { return }
+        if !kept("taskbar-every").is_some_and(|w| w.exists()) { return }
         // the desktop may still be starting
         for _ in 0..6 {
             if plasma::run(&s).is_some() { return }
@@ -201,14 +230,18 @@ fn main() {
     }
     let said = plasma::run(&s);
     if what == "facts" {
-        println!("{}", said.filter(|t| t.trim_start().starts_with('{')).map_or("{\"missing\":true}".into(), |t| t.trim().to_string()));
+        println!("{}", said.filter(|t| t.trim_start().starts_with('{')).map_or("{\"missing\":true}".into(), |t| {
+            let sign = kept("mic-sign").and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
+            [true, false].iter().fold(t.trim().to_string(), |t, w| t.replace(&format!("\"mic\":{w}"), &format!("\"mic\":\"{}\"", mic(&sign, *w))))
+        }));
         return;
     }
     // Plasma writes what went wrong instead of nothing
     let well = said.as_deref().is_some_and(|t| t.trim().is_empty());
-    if well && what == "every" && let Some(w) = wish() {
+    if well && what == "every" && let Some(w) = kept("taskbar-every") {
         let _ = if how == "on" { std::fs::create_dir_all(w.parent().unwrap()).and_then(|()| std::fs::write(&w, "")) } else { std::fs::remove_file(&w) };
     }
+    if well && what == "set" && how == "mic" && let Some(f) = kept("mic-sign") { let _ = keep(&f, &args[2]); }
     if !well { eprintln!("{}", said.unwrap_or_default()) }
     println!("{{\"wrong\":\"{}\"}}", if well { "" } else { "The taskbar did not answer. Try again in a moment." });
 }
@@ -223,5 +256,7 @@ mod tests {
         for (k, v, _) in SETS { assert!(script("set", k, v).is_some(), "{k} {v}") }
         for (k, v) in [("size", ""), ("size", "9"), ("", ""), ("size", "large;"), ("nothing", "on")] { assert!(script("set", k, v).is_none(), "{k} {v}") }
         assert!(script("kill", "on", "x").is_none());
+        assert!(script("set", "mic", "loud").is_none());
+        assert_eq!([mic("", true), mic("wide\n", true), mic("wide", false), mic("off", true), mic("x", false)], ["small", "wide", "small", "off", "small"]);
     }
 }

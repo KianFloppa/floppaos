@@ -10,7 +10,7 @@ import org.kde.plasma.plasmoid
 PlasmoidItem {
     id: root
 
-    Sound { id: core }
+    readonly property var core: TaskbarSound
     readonly property var out: (core.state.outs ?? []).find(d => d.chosen) ?? null
     readonly property int loud: out ? Math.round(out.volume) : 0
     readonly property bool off: !out || out.muted || loud === 0
@@ -23,7 +23,8 @@ PlasmoidItem {
     switchHeight: Kirigami.Units.gridUnit * 6
     hideOnWindowDeactivate: true
 
-    Loader { source: "Listening.qml" }
+    // the light box behind the sign under the mouse, for the whole tray
+    TrayHover { sign: root }
 
     // Plasma gives every part of the taskbar a "Configure" entry. The settings of this one are the page Sound
     function noSettings() {
