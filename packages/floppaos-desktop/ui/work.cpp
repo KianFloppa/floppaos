@@ -43,10 +43,10 @@ QList<QUrl> Desk::urls() const
     return l;
 }
 
-void Desk::look(KJob *job, bool say_)
+void Desk::look(KJob *job)
 {
-    connect(job, &KJob::result, this, [this, say_](KJob *j) {
-        if (j->error() && j->error() != KIO::ERR_USER_CANCELED && j->error() != KJob::KilledJobError && say_) {
+    connect(job, &KJob::result, this, [this](KJob *j) {
+        if (j->error() && j->error() != KIO::ERR_USER_CANCELED && j->error() != KJob::KilledJobError) {
             say(j->errorString());
         }
     });
@@ -70,6 +70,9 @@ void Desk::open()
 
 void Desk::openFolder()
 {
+    if (m_path.isEmpty()) {
+        return;
+    }
     auto *job = new KIO::OpenUrlJob(folder(), u"inode/directory"_s);
     job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingEnabled, nullptr));
     job->start();
@@ -115,6 +118,9 @@ void Desk::made(const QUrl &url, QPoint cell, bool rename)
 
 void Desk::newFolder(int col, int row)
 {
+    if (m_path.isEmpty()) {
+        return; // nobody has said yet which folder it is
+    }
     const QUrl u = freeName(u"New folder"_s);
     made(u, {col, row}, true);
     auto *job = KIO::mkdir(u);
@@ -124,6 +130,9 @@ void Desk::newFolder(int col, int row)
 
 void Desk::newFile(int col, int row, const QString &pattern)
 {
+    if (m_path.isEmpty()) {
+        return;
+    }
     if (pattern.isEmpty()) {
         const QUrl u = freeName(u"New text file.txt"_s);
         made(u, {col, row}, true);
@@ -204,7 +213,7 @@ void Desk::watchClipboard()
 void Desk::paste(int col, int row)
 {
     const QMimeData *m = QGuiApplication::clipboard()->mimeData();
-    if (!m || !m_there) {
+    if (!m || !m_there || m_path.isEmpty()) {
         return;
     }
     KIO::Job *job = KIO::paste(m, folder());
@@ -219,7 +228,7 @@ void Desk::paste(int col, int row)
             }
         });
     }
-    look(job, false); // KIO says itself what went wrong
+    look(job);
 }
 
 void Desk::undo()

@@ -51,6 +51,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     int count() const { return m_all.size(); }
     int chosen() const;
+    bool ready() const { return !m_path.isEmpty() && m_there; }
     int view() const { return m_view; }
     const Thing *at(int n) const { return n >= 0 && n < m_all.size() ? &m_all[n] : nullptr; }
     const QVariantMap &want() const { return m_want; }
@@ -62,6 +63,8 @@ public:
     QStringList selectedKeys() const;
     void take(const QStringList &keys, QPoint cell);
     void say(const QString &wrong);
+    // says what went wrong when it is done
+    void look(KJob *job);
 
     Q_INVOKABLE int indexAt(int col, int row) const;
     Q_INVOKABLE int find(const QString &begin, int from) const;
@@ -109,7 +112,6 @@ private:
     void previews();
     void changed(int n, const QList<int> &roles = {});
     void watchClipboard();
-    void look(KJob *job, bool say = true);
     QUrl freeName(const QString &wish) const;
     void made(const QUrl &url, QPoint cell, bool rename);
     QList<QUrl> urls() const;

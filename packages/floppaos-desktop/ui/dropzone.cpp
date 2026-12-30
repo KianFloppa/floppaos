@@ -47,7 +47,7 @@ bool DropZone::look(QDropEvent *e)
 void DropZone::dragEnterEvent(QDragEnterEvent *e)
 {
     // a widget may have an address too
-    if (!m_desk || !e->mimeData()->hasUrls() || e->mimeData()->hasFormat(u"text/x-plasmoidservicename"_s) || e->mimeData()->hasFormat(u"text/x-plasmoidinstanceid"_s) || e->mimeData()->hasFormat(u"application/x-moz-tabbrowser-tab"_s)) {
+    if (!m_desk || !m_desk->ready() || !e->mimeData()->hasUrls() || e->mimeData()->hasFormat(u"text/x-plasmoidservicename"_s) || e->mimeData()->hasFormat(u"text/x-plasmoidinstanceid"_s) || e->mimeData()->hasFormat(u"application/x-moz-tabbrowser-tab"_s)) {
         return e->ignore();
     }
     const QJsonObject o = QJsonDocument::fromJson(e->mimeData()->data(ours)).object();
@@ -68,7 +68,7 @@ void DropZone::dragLeaveEvent(QDragLeaveEvent *) { leave(); }
 
 void DropZone::dropEvent(QDropEvent *e)
 {
-    if (!m_desk || !look(e)) {
+    if (!m_desk || !m_desk->ready() || !look(e)) {
         leave();
         return e->ignore();
     }
@@ -92,6 +92,7 @@ void DropZone::dropEvent(QDropEvent *e)
     // KIO asks what to do (move, copy, link), and what to do about names that are taken
     KIO::DropJob *job = KIO::drop(e, t ? m_desk->targetOf(*t) : m_desk->folder());
     job->setUiDelegate(KIO::createDefaultJobUiDelegate());
+    m_desk->look(job);
     if (!t) {
         connect(job, &KIO::DropJob::itemCreated, m_desk, [d = m_desk, cell](const QUrl &u) {
             if (u.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash) == d->folder()) {

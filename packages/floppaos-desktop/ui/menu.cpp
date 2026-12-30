@@ -7,8 +7,10 @@
 #include <KFileItemListProperties>
 #include <KIO/DeleteOrTrashJob>
 #include <KIO/FileUndoManager>
+#include <KIO/JobUiDelegateFactory>
 #include <KIO/Paste>
-#include <KProtocolManager>
+#include <KIO/PasteJob>
+#include <Plasma/Applet>
 #include <QActionGroup>
 #include <QClipboard>
 #include <QDir>
@@ -65,7 +67,11 @@ void Desk::menu(QQuickItem *from, bool shift)
             if (c && c->hasUrls()) {
                 m->addAction(sign("edit-paste"), u"Paste into this folder"_s, this, [this, to = urlOf(*first)] {
                     if (const QMimeData *c = QGuiApplication::clipboard()->mimeData()) {
-                        KIO::paste(c, to);
+                        KIO::Job *job = KIO::paste(c, to);
+                        if (job) {
+                            job->setUiDelegate(KIO::createDefaultJobUiDelegate());
+                            look(job);
+                        }
                     }
                 });
             }
