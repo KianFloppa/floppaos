@@ -25,9 +25,9 @@ One Rust program, `/usr/lib/floppaos/tasks`, crates: `dbus`, `libc`, `serde_json
 |---|---|
 | Memory, 3 to 4 windows | 1.2 to 1.35 MB PSS, 2.2 to 4.1 MB RSS |
 | 20 s without a change | 0 ms of CPU (steps of 10 ms), woken up 0 times |
-| 2000 new titles of a real window in 4.0 to 4.5 s | 16 to 18 lines, 40 ms of CPU |
+| 2000 new titles of a real window in 2.8 to 4.5 s | 11 to 18 lines, 40 to 70 ms of CPU |
 | From KWin's word to our line (pretend KWin, 50 times) | middle 4 ms, longest 21 ms; 3 ms of that is waiting for what belongs together |
-| From the click to the line that says so, KWin's part in it (40 times) | middle 9 to 22 ms, longest 36 to 84 ms |
+| From the click to the line that says so, KWin's part in it (40 times) | middle 8 to 22 ms, longest 17 to 84 ms |
 | Start until the first line | 128 to 220 ms, less than 10 ms of CPU |
 | Program file | about 0.9 MB |
 
