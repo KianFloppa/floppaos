@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.61
+Taskbar: a new network menu of our own, with Wi-Fi, hotspot, airplane mode, speed and a QR code to share your Wi-Fi. It appears after the next login
 0.6.60
 New app if you want it: Floppa Beats, for making music. System Settings, Apps
 0.6.59

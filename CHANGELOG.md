@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.61 (2026-12-30)
+
+- Network menu in the taskbar (new package floppaos-network) in place of KDE's: a small Rust program talks to NetworkManager and the panel only shows what it says. Wi-Fi, cable, VPN, hotspot, airplane mode, search, speed graph, details, sharing by QR code, password typed right in the list. Networks stay in place while the mouse is over them. While the panel is closed the program only waits. KDE's part that asks for the passwords of VPNs and company networks stays.
+
 ## 0.6.60 (2026-12-30)
 
 - Floppa Beats (new optional package floppaos-beats): our own music maker with step patterns, piano roll, playlist, mixer and export. It is not installed by itself: System Settings, Apps, or the installer's page "Extra apps". Both have a new set "Making music". Website: https://floppabeats.pages.dev

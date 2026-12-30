@@ -25,6 +25,8 @@ in_it 'set -e; cd /tmp; w=($(ls /sys/class/net | grep wlan)); phy() { cat /sys/c
 I=/usr/lib/floppaos/internet
 f() { in_it "$I --facts" | python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))" "$1"; }
 scans() { in_it "timeout $1 iw event 2>/dev/null | grep -c 'scan started'"; }
+# the network panel in the taskbar, first of all while both access points are there; it forgets the network again
+in_it 'cd /repo/packages/floppaos-network/core && CARGO_TARGET_DIR=/tmp/panel cargo build --release --locked 2>&1 | tail -2 && install -Dm755 /tmp/panel/release/network /usr/lib/floppaos/network && python3 /repo/tools/wifilab/panel.py'; ok $? "the network panel" "$(in_it 'journalctl -u NetworkManager -o cat | tail -25')"
 in_it "$I --near" | tee /tmp/near.json | cut -c1-400; python3 -c "
 import json; n=json.load(open('/tmp/near.json'))['near']; assert n[0]['name']=='Floppa Home' and len(n[0]['points'])==2 and n[0]['safe'] and not n[0]['known'], n"; ok $? "sees the network once, with both access points"
 in_it "echo 'wrong password' | $I --join 'Floppa Home'" | grep -q '"done":false'; ok $? "a wrong password says so"
