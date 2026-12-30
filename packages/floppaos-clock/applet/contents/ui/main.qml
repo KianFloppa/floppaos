@@ -77,13 +77,21 @@ PlasmoidItem {
         Layout.minimumWidth: implicitWidth; Layout.maximumWidth: implicitWidth
         Layout.minimumHeight: implicitHeight; Layout.maximumHeight: implicitHeight
         readonly property bool there: Window.window?.visible ?? false
-        onThereChanged: root.tipShown = there
+        property var said: ({ zones: [] })
+        function look() { said = core.ask(["tip"]) ?? said }
+        onThereChanged: { root.tipShown = there; if (there) look() }
+        Component.onCompleted: look()
+        Connections {
+            target: core
+            enabled: over.there
+            function onNowChanged() { over.look() }
+        }
         Component.onDestruction: root.tipShown = false
         ClockTip {
             id: tip
             anchors.centerIn: parent
             look: Colors { }
-            all: { core.now; return over.there || !all.title ? core.ask(["tip"]) ?? ({}) : all }
+            all: over.said
             more: [days.days[core.now.day]?.tip ?? "", core.calendar !== "" ? "Middle click: " + core.calendar : ""]
         }
     }
