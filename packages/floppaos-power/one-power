@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's signs for power, brightness and the keyboard layout are in the taskbar, so KDE's three go. PowerDevil itself stays: it sets the
+# brightness, puts the PC to sleep and warns of a laptop's battery. Only its message about devices goes, ours says it once instead of again and again.
+# Back to KDE's: sudo pacman -R floppaos-power (and what needs it), sudo pacman -S powerdevil plasma-desktop
+[ "$1" = back ] && { [ -f /etc/xdg/powerdevil.notifyrc ] && grep -qx '# FloppaOS' /etc/xdg/powerdevil.notifyrc && rm -f /etc/xdg/powerdevil.notifyrc; exit 0; }
+# the change-over of Floppa Desktop puts ours in place of KDE's and KDE's back when ours fails: for that KDE's files must stay
+[ -e /usr/lib/floppaos/desktop-switch ] && exit 0
+P=/usr/share/plasma/plasmoids
+[ -f $P/org.floppaos.power/contents/ui/main.qml ] && [ -f $P/org.floppaos.keyboard/contents/ui/main.qml ] && [ -f /usr/lib/qt6/qml/org/floppaos/power/libfloppaospower.so ] && [ -x /usr/lib/floppaos/power ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.battery.so /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.brightness.so /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.keyboardlayout.so
+[ -e /etc/xdg/powerdevil.notifyrc ] || printf '# FloppaOS\n[Event/lowperipheralbattery]\nAction=\n' > /etc/xdg/powerdevil.notifyrc

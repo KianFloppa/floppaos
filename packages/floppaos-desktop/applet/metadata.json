@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Containments",
+        "Description": "The desktop with your files on it",
+        "EnabledByDefault": true,
+        "Icon": "user-desktop",
+        "Id": "org.floppaos.desktop",
+        "License": "GPL-3.0+",
+        "Name": "Floppa Desktop",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Desktop"
+}

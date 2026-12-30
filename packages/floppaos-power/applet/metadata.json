@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "System Information",
+        "Description": "Batteries, brightness, power profile and what keeps the PC awake",
+        "EnabledByDefault": true,
+        "Icon": "battery-080",
+        "Id": "org.floppaos.power",
+        "License": "GPL-3.0+",
+        "Name": "Power and brightness",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-Provides": ["org.kde.plasma.powermanagement"]
+}
