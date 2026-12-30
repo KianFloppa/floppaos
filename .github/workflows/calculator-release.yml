@@ -1,0 +1,78 @@
+# Tests and builds Floppa Calculator for Linux and Windows, puts the programs into a GitHub release (tag floppa-calculator-<version>)
+# and writes the website, which Cloudflare Pages takes from this branch. Starts when RELEASE (one line: what is new) is pushed.
+name: Floppa Calculator release
+on:
+  push:
+    branches: [floppa-calculator]
+    paths: [RELEASE]
+permissions:
+  contents: read
+concurrency:
+  group: floppa-calculator-release
+env:
+  CARGO_TERM_COLOR: never
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -q && sudo apt-get install -yq libxkbcommon-dev libwayland-dev
+      - run: cargo test --quiet
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-zigbuild }
+      - run: pip install ziglang && rustup target add x86_64-unknown-linux-gnu
+      - run: |
+          cargo zigbuild --release --target x86_64-unknown-linux-gnu.2.31
+          mkdir out && cp target/x86_64-unknown-linux-gnu/release/floppa-calculator out/floppa-calculator-linux-x86_64
+          test "$(out/floppa-calculator-linux-x86_64 "0.1+0.2")" = 0.3
+      - uses: actions/upload-artifact@v7
+        with: { name: linux, path: out }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --quiet
+      - run: cargo build --release
+      - name: The window opens, and a picture of it
+        shell: pwsh
+        run: |
+          Copy-Item target/release/floppa-calculator.exe FloppaCalculator.exe
+          $p = Start-Process (Resolve-Path FloppaCalculator.exe).Path -PassThru -RedirectStandardError err.txt
+          Start-Sleep 10
+          Get-Content err.txt
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $s.Width, $s.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
+          $i.Save("$pwd/window.png")
+          if ($p.HasExited) { throw "the program ended: $($p.ExitCode)" }
+          $p.Kill()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: windows-picture, path: window.png }
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: FloppaCalculator.exe }
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: floppa-calculator }
+      - uses: actions/download-artifact@v8
+        with: { path: /tmp/built }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          mkdir /tmp/both && cp /tmp/built/linux/floppa-calculator-linux-x86_64 /tmp/built/windows/FloppaCalculator.exe /tmp/both/
+          gh release create "floppa-calculator-$V" /tmp/both/* --target "$GITHUB_SHA" --latest=false --title "Floppa Calculator $V" --notes "$(cat RELEASE)"$'\n\n'"Website: https://floppacalculator.pages.dev"
+          FROM=/tmp/both ./release.sh "$(cat RELEASE)"
+          git config user.name "Floppa Calculator release"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A site && git commit -m "Website for Floppa Calculator $V"
+          git pull --rebase origin floppa-calculator && git push origin HEAD:floppa-calculator
