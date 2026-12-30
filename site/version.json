@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0",
+  "notes": "First version: tabs, screens side by side, search, links, and Ctrl+C and Ctrl+V like on Windows.",
+  "date": "2026-12-30",
+  "windows": {
+    "file": "FloppaTerminal.exe",
+    "sha256": "a0c3fa9c90a694f57f5997246533f9057ff3caf5a3030997ade03c98213e6b6e",
+    "size": 8517632
+  },
+  "linux": {
+    "file": "floppa-terminal-linux-x86_64",
+    "sha256": "a088f0d314a2235ef15b6e231774246418043b7d42792a9b20c4164d6fd23e30",
+    "size": 8139672
+  }
+}

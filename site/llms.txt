@@ -1,0 +1,11 @@
+# Floppa Terminal
+
+> Floppa Terminal: free, fast terminal for Linux and Windows in Rust. Tabs, split screens, search and copy and paste like on Windows. No account, no AI.
+
+Version 0.1.0, updated 30 December 2026. Free and open source (MIT). Windows 10 and 11, and Linux.
+
+- [Download](https://floppaterminal.pages.dev/download/)
+- [Features](https://floppaterminal.pages.dev/features/)
+- [Patch notes](https://floppaterminal.pages.dev/patch-notes/)
+- [Privacy policy](https://floppaterminal.pages.dev/privacy/)
+- [Source code](https://github.com/KianFloppa/floppaos/tree/floppa-terminal)
