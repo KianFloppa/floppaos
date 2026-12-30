@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.59
+System Settings, Fans: your own fan curves for case, processor and AMD graphics card fans. Everything stays as it is until you choose something
+System Settings, Lights: one color or effect for all RGB lights. The small program for it is only installed when you want it
+System Settings, Desktop icons: seven sizes, more or less space, sorting and columns
+System Settings, Taskbar: many new settings, like size, position, hiding, window names, previews and the clock
 0.6.58
 Floppa Browser: "Check for updates" looks first and tells you if you are up to date
 0.6.57

@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.59 (2026-12-30)
+
+- System Settings, Fans (new, `fans.rs`): a curve of five points or a ready one (quiet, balanced, cool, full) for each fan of the mainboard (Nuvoton and ITE chips) and of an AMD graphics card, by the temperature of the processor, the graphics card or the hotter of both. "Find" makes one fan loud for a moment. From 92 degrees on every fan runs at full speed, and when the service ends the BIOS gets its fans back. Nothing is changed until a curve is chosen. Game Mode leaves fans with an own curve alone. Tested with pretend fans only, not yet on a real mainboard or card.
+- System Settings, Lights (new, `lights.rs`): color, breathing, rainbow or off for all RGB lights or for each device. It uses OpenRGB, which is installed from the page and runs only for the moment of the change. Tested with a pretend OpenRGB only.
+- System Settings, Desktop icons (new, `desktop-icons.rs`): seven sizes, space, lines of the name, sorting, rows or columns, side, locked, previews.
+- System Settings, Taskbar: size, side, hiding, see-through, floating, window names, grouping, space, previews, windows of this screen or desktop only, sound sign, minimize on click, wheel, middle click; clock with seconds, date and 24 hours. Every setting is tried in the real taskbar and after a new start by `panel-test.yml`.
+
 ## 0.6.58 (2026-12-29)
 
 - Floppa Browser 1.0.8: Settings, About, "Check for updates" looks first and says what it found. Only when there is a new version it offers to open Update FloppaOS.

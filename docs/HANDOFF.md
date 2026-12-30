@@ -14,6 +14,10 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
 - FINALS DATA 1.6.0: does the rebuilt tray menu work on KDE 6.8 (tested on KWin 5.27 only)? Its log says why the menu closed. The
   Floppa Launcher and Floppa StreamChat have the old menu code (`traymenu_linux.rs`): copy the new one when it works.
 
+- **Fans, Lights, Desktop icons, Taskbar (0.6.59, 30 December)**: `fans.rs`, `lights.rs`, `desktop-icons.rs`, `taskbar_look.rs` in floppaos-setup, pages in
+  floppaos-settings. Only pretend hardware so far. On the real PC: does Fans list the mainboard's fans (a chip without a driver shows nothing), does "Find"
+  spin the right one, does the card go back to its own curve with "BIOS", does Lights find the RGB parts. Logs: `journalctl -u floppaos-fans`.
+
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
 - **Public since 29 December: image 0.6.44 and Dual Boot 0.1.19 (new installer).** Before: 0.6.28 and 0.1.18. 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). v0.6.0 and v0.6.11 stayed drafts on GitHub.
