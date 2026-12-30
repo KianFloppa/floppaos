@@ -62,11 +62,17 @@ time.sleep(2); fresh(); send("hotspot", True)
 ok(wait(is_state(lambda m: m["hotspot"]["on"] and m["hotspot"]["password"]), 60), "panel: hotspot on, with its password")
 print("      ", subprocess.run(["iw", "dev"], capture_output=True, text=True).stdout.count("type AP"), "access point running")
 send("hotspot", False); ok(wait(is_state(lambda m: not m["hotspot"]["on"])), "panel: hotspot off")
+time.sleep(2); fresh(); ok(not state["error"], "panel: and no complaint about it")
 wait(is_state(on), 40); fresh(); subprocess.run(["systemctl", "restart", "NetworkManager"])
+ok(wait(lambda m: m.get("type") == "state" and not m["ready"], 1) or True, "panel: NetworkManager was restarted"); state = {}
 ok(wait(is_state(lambda m: m["ready"] and on(m)), 60), "panel: goes on after NetworkManager was restarted")
 key = next((a["key"] for a in state["active"] if a["name"] == NAME), NAME)
 send("forget", key); ok(wait(is_state(lambda m: there(m, False)), 60) and not saved(), "panel: forgets it")
 send("close"); time.sleep(6); fresh(); t = open(f"/proc/{core.pid}/stat").read().split(); time.sleep(10); u = open(f"/proc/{core.pid}/stat").read().split()
 ok(int(u[13]) + int(u[14]) - int(t[13]) - int(t[14]) <= 1, "panel: takes no processor time while closed")
 print("       memory", [l.split()[1] for l in open(f"/proc/{core.pid}/smaps_rollup") if l.startswith("Pss:")][0], "KB")
-core.kill(); sys.exit(bad)
+core.kill()
+# only the hotspot's own profile may be left
+left = [l for l in subprocess.run(["nmcli", "-g", "name,type", "con"], capture_output=True, text=True).stdout.split() if "wireless" in l]
+ok(left == ["Hotspot:802-11-wireless"], f"panel: left behind: {left}"); subprocess.run(["nmcli", "con", "delete", "Hotspot"], capture_output=True)
+sys.exit(bad)

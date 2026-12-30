@@ -462,6 +462,8 @@ impl Core {
     fn hotspot(&mut self, on: bool) {
         let active = view::hotspot_active(&self.world).map(String::from);
         if !on {
+            // switched off while it was still starting: nothing went wrong
+            self.job.take_if(|j| j.key.is_empty());
             if let Some(a) = active {
                 self.leave(&a, "The hotspot could not be switched off.".into());
             }
