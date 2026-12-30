@@ -8,7 +8,8 @@ Read this first, then docs/HANDOFF.md. Kian switches between accounts; everythin
 - Websites: floppabeats, floppacalculator, floppaterminal (.pages.dev), all three in "My tools" of kianfloppa-site. FloppaBot is launched.
 
 ## First step: is 0.6.66 (notifications of our own) out?
-Look at `VERSION` on `main`. If it says 0.6.65:
+The chat before is publishing it itself, until about 9:50 (Berlin). **Until then push nothing to `main` of floppaos**; work on a branch of your own, or in another repo.
+After 9:50 look at `VERSION` on `main`. If it still says 0.6.65, that chat ran out of its limit, so finish it:
 1. Run 52709829160 (packages, branch `notify66`) must be green. All other tests of that branch were green except those still running (quick-test, kill-test, dualboot-app).
 2. `git fetch origin notify66 && git push origin FETCH_HEAD:main` (fast-forward, exactly that commit: then the finished packages are published without building again).
 3. After about 5 minutes: `floppaos-common-1.0.6.66` in the release `packages-x86_64`, and "0.6.66" on floppaos.pages.dev/changelog/.
