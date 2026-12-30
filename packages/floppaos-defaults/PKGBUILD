@@ -1,7 +1,7 @@
 # FloppaOS: makes the FloppaOS look the default for every NEW user account (ISO only).
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
-pkgver=0.13
+pkgver=0.14
 pkgrel=1
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')

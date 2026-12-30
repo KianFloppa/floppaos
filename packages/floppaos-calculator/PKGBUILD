@@ -1,5 +1,5 @@
-# FloppaOS: Floppa Calculator. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
-# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-calculator is public.
+# FloppaOS: Floppa Calculator (branch floppa-calculator of this repo). The released Linux build, pinned by its checksum; picture and
+# licence list from one commit: raise pkgver, _commit and sha256sums for a new version.
 pkgname=floppaos-calculator
 pkgver=0.1.0
 pkgrel=1
@@ -9,10 +9,12 @@ url="https://floppacalculator.pages.dev"
 license=('MIT' 'Apache-2.0')
 depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts')
 options=('!strip' '!debug')
-_commit=FILL_IN
-_raw="https://raw.githubusercontent.com/KianFloppa/floppa-calculator/${_commit}"
-source=("floppa-calculator-${pkgver}::${_raw}/site/floppa-calculator-linux-x86_64" "floppa-calculator.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
-sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
+_commit=2d984c1a7b8d0475dd82b4ec130d6d2c2229d46f
+_raw="https://raw.githubusercontent.com/KianFloppa/floppaos/${_commit}"
+source=("floppa-calculator-${pkgver}::https://github.com/KianFloppa/floppaos/releases/download/floppa-calculator-${pkgver}/floppa-calculator-linux-x86_64" "floppa-calculator.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
+sha256sums=('e89ca9c92ff7f3b4794d6942c80a17f0ab08570cd539678986fc6543632777a4'
+            '1487b6f6c91ed4553b625215e26810c65378721d9effafdc0b5b94692ec508d9'
+            'a184ed1c2577ea33866cdc58e35e51bc13e0d908aaaed18ea0c8fb03c5f7138b')
 
 package() {
   install -Dm755 "${srcdir}/floppa-calculator-${pkgver}" "${pkgdir}/usr/bin/floppa-calculator"

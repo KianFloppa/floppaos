@@ -1,5 +1,5 @@
-# FloppaOS: Floppa Terminal. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
-# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-terminal is public.
+# FloppaOS: Floppa Terminal (branch floppa-terminal of this repo). The released Linux build, pinned by its checksum; picture and
+# licence list from one commit: raise pkgver, _commit and sha256sums for a new version.
 pkgname=floppaos-terminal
 pkgver=0.1.0
 pkgrel=1
@@ -9,10 +9,12 @@ url="https://floppaterminal.pages.dev"
 license=('MIT' 'Apache-2.0')
 depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'noto-fonts-emoji' 'ncurses' 'xdg-utils')
 options=('!strip' '!debug')
-_commit=FILL_IN
-_raw="https://raw.githubusercontent.com/KianFloppa/floppa-terminal/${_commit}"
-source=("floppa-terminal-${pkgver}::${_raw}/site/floppa-terminal-linux-x86_64" "floppa-terminal.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
-sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
+_commit=c27fe17c601d5ca04a143a08e834c2d454cf4487
+_raw="https://raw.githubusercontent.com/KianFloppa/floppaos/${_commit}"
+source=("floppa-terminal-${pkgver}::https://github.com/KianFloppa/floppaos/releases/download/floppa-terminal-${pkgver}/floppa-terminal-linux-x86_64" "floppa-terminal.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
+sha256sums=('a088f0d314a2235ef15b6e231774246418043b7d42792a9b20c4164d6fd23e30'
+            '66fbfd0b9ddf03cba404e8c6b4d01d71c6ae7234f660449d9db8f81fe55594f5'
+            '6fdbc40e5280726529fab4669da1b405cb602c2a4b536f1de86c7d1cb84749cc')
 
 package() {
   install -Dm755 "${srcdir}/floppa-terminal-${pkgver}" "${pkgdir}/usr/bin/floppa-terminal"

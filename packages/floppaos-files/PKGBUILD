@@ -1,7 +1,7 @@
 # FloppaOS: Floppa Files, the file manager (github.com/KianFloppa/floppa-files, folder app). Released Linux build, pinned to
 # one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel for a new version.
 pkgname=floppaos-files
-pkgver=0.1.10
+pkgver=0.1.11
 pkgrel=1
 pkgdesc="Floppa Files: the FloppaOS file manager"
 arch=('x86_64')
@@ -12,10 +12,10 @@ depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'li
          'gvfs' 'gvfs-smb' 'gvfs-mtp' 'gvfs-gphoto2' 'gvfs-afc' 'libsecret')  # network drives and phones
 optdepends=('ffmpeg: previews of videos' 'noto-fonts-cjk: Chinese, Japanese and Korean names')
 options=('!strip' '!debug')
-_commit=5373ca7f8e36f3a4dff955df5ed363977aeb66f5
+_commit=cb448fcdc5999ae8efa3dba64afc9644c4e41d4d
 _raw="https://raw.githubusercontent.com/KianFloppa/floppa-files/${_commit}/app"
 source=("floppa-files-${pkgver}::${_raw}/site/floppa-files-linux-x86_64" "floppa-files.png::${_raw}/assets/icon256.png")
-sha256sums=('2b5b27ada4ec7edf319a41dc0c861d8ca8ae333d277fb6167019bc8abda21b19'
+sha256sums=('078fd261d1a2d66db6ff249ec2fb10fee5667479ee0138115222e785b45a39ed'
             '4985491e2039c28546b3acba5abec5793f49b9cb67d3953e350223934064e9c1')
 
 package() {
