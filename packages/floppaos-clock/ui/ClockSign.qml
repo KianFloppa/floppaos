@@ -5,7 +5,8 @@ import QtQuick.Controls as QQC2
 
 Item {
     id: sign
-    property var now: ({})              // from the core
+    property string time                // from the core
+    property var now: ({})              // the rest from there: changes with the day
     property var conf: ({})
     property color ink: "#f2f2f2"
     property font plain                 // the system's
@@ -47,7 +48,7 @@ Item {
     readonly property real space: Math.ceil(scale.advanceWidth(" ") / 100 * size)
     implicitWidth: kind !== 0 ? 0 : line ? timeWide + gap + (placed ? place.implicitWidth : 0) + (dated ? date.implicitWidth + space : 0)
         : Math.max(timeWide + (beside && placed ? gap + place.implicitWidth : 0), !beside && placed ? place.implicitWidth : 0, dated ? date.implicitWidth : 0) + 8
-    implicitHeight: kind === 1 ? time.height + (placed ? place.height : 0) + (dated ? date.height : 0) : 0
+    implicitHeight: kind === 1 ? hours.height + (placed ? place.height : 0) + (dated ? date.height : 0) : 0
 
     component Words: QQC2.Label {
         color: sign.ink
@@ -59,10 +60,10 @@ Item {
     }
     // the lines of a taskbar stand close together
     readonly property real tight: kind === 0 && !line ? 1 : tall
-    readonly property real above: line ? 0 : (height - time.height - (dated ? date.height : 0) - (placed && !beside ? place.height : 0)) / 2
+    readonly property real above: line ? 0 : (height - hours.height - (dated ? date.height : 0) - (placed && !beside ? place.height : 0)) / 2
     Words {
-        id: time
-        text: sign.now.time ?? ""
+        id: hours
+        text: sign.time
         font.pixelSize: sign.size
         font.features: ({ "tnum": 1 })
         width: sign.timeWide
@@ -76,10 +77,10 @@ Item {
         text: sign.kind === 0 && (sign.dated || sign.line) ? `(${sign.now.zone})` : sign.now.zone ?? ""
         font.pixelSize: Math.max(4, Math.round(sign.size * (sign.kind === 0 && !sign.beside ? 0.8 : 0.7)))
         width: sign.beside ? implicitWidth : sign.width
-        height: sign.beside ? time.height : Math.round(font.pixelSize * sign.tight)
+        height: sign.beside ? hours.height : Math.round(font.pixelSize * sign.tight)
         elide: Text.ElideRight
-        x: sign.beside ? time.x + time.width + sign.gap : 0
-        y: sign.beside ? time.y : time.y + time.height
+        x: sign.beside ? hours.x + hours.width + sign.gap : 0
+        y: sign.beside ? hours.y : hours.y + hours.height
     }
     Words {
         id: date
@@ -91,7 +92,7 @@ Item {
         wrapMode: sign.kind === 1 ? Text.WordWrap : Text.NoWrap
         fontSizeMode: sign.kind === 2 ? Text.HorizontalFit : Text.FixedSize
         elide: sign.kind === 0 ? Text.ElideNone : Text.ElideRight
-        x: sign.line ? time.x - sign.space - width : 0
-        y: sign.line ? time.y : time.y + time.height + (sign.placed && !sign.beside ? place.height : 0)
+        x: sign.line ? hours.x - sign.space - width : 0
+        y: sign.line ? hours.y : hours.y + hours.height + (sign.placed && !sign.beside ? place.height : 0)
     }
 }

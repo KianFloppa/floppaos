@@ -18,7 +18,8 @@ class Clock : public QObject
     QML_ELEMENT
     // the settings, called as KDE calls them (applet/contents/config/main.xml)
     Q_PROPERTY(QVariantMap conf MEMBER m_conf WRITE setConf NOTIFY confChanged)
-    // what the taskbar shows
+    // what the taskbar shows: the time, and all that mostly stays the same (date, zone, day, how wide it can get)
+    Q_PROPERTY(QString time MEMBER m_time NOTIFY timeChanged)
     Q_PROPERTY(QVariantMap now MEMBER m_now NOTIFY nowChanged)
     // how often it has to look: 0 never, 1 each minute, 2 each second
     Q_PROPERTY(int need MEMBER m_need WRITE setNeed NOTIFY needChanged)
@@ -45,6 +46,7 @@ public Q_SLOTS:
     void sleeps(bool begins);
 Q_SIGNALS:
     void confChanged();
+    void timeChanged(); // also when only the seconds of other places moved on
     void nowChanged();
     void needChanged();
     void seenChanged();
@@ -57,6 +59,7 @@ private:
     ClockCore *m_core;
     QSocketNotifier *m_timer;
     QVariantMap m_conf, m_now;
+    QString m_time;
     int m_need = 0;
     bool m_seen = true;
     QPointer<QQuickItem> m_sign;

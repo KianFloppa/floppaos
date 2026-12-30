@@ -83,10 +83,12 @@ QVariant Clock::ask(const QVariantList &what) const
 
 void Clock::look()
 {
-    const QVariantMap now = ask({u"now"_s}).toMap();
+    QVariantMap now = ask({u"now"_s}).toMap();
+    m_time = now.take(u"time"_s).toString();
     if (std::exchange(m_now, now) != now) {
         Q_EMIT nowChanged();
     }
+    Q_EMIT timeChanged();
 }
 
 void Clock::setConf(const QVariantMap &conf)
@@ -113,7 +115,6 @@ void Clock::again()
 {
     ask({u"again"_s});
     look();
-    Q_EMIT nowChanged(); // the other places too
 }
 
 void Clock::sleeps(bool begins)

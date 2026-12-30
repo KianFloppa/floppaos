@@ -85,7 +85,7 @@
                 id: shown
                 readonly property real high: page.one.where === "desktop" ? 90 : Math.min(page.one.height || 54, 120)
                 implicitWidth: sign.implicitWidth; implicitHeight: high
-                ClockSign { id: sign; objectName: "sign"; anchors.fill: parent; conf: page.c; now: page.sample; ink: page.ink; plain: Application.font; dot: Screen.pixelDensity * 25.4 / 72 }
+                ClockSign { id: sign; objectName: "sign"; anchors.fill: parent; conf: page.c; time: page.sample.time; now: page.sample; ink: page.ink; plain: Application.font; dot: Screen.pixelDensity * 25.4 / 72 }
             }
         }
     }

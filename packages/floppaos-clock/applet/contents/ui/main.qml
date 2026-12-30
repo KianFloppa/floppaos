@@ -84,7 +84,7 @@ PlasmoidItem {
         Connections {
             target: core
             enabled: over.there
-            function onNowChanged() { over.look() }
+            function onTimeChanged() { over.look() }
         }
         Component.onDestruction: root.tipShown = false
         ClockTip {
@@ -112,7 +112,7 @@ PlasmoidItem {
         activeFocusOnTab: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         Accessible.role: Accessible.Button
-        Accessible.name: `${core.now.time}, ${core.now.date}`
+        Accessible.name: `${core.time}, ${core.now.date}`
         Accessible.description: "Opens the calendar"
         Accessible.onPressAction: open()
         Keys.onReturnPressed: open()
@@ -138,6 +138,7 @@ PlasmoidItem {
             id: sign
             visible: !place.lost
             anchors.fill: parent
+            time: core.time
             now: core.now
             conf: core.conf
             ink: Kirigami.Theme.textColor

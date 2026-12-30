@@ -33,7 +33,7 @@ def words(l, alone=False):
 
 class Clock(QObject):
     """What clock.cpp is, with the core as a program."""
-    nowChanged, confChanged = pyqtSignal(), pyqtSignal()
+    nowChanged, confChanged, timeChanged = pyqtSignal(), pyqtSignal(), pyqtSignal()
 
     def __init__(self, conf, region="de_DE", language="en_US", cal="KOrganizer"):
         super().__init__()
@@ -49,7 +49,7 @@ class Clock(QObject):
         return json.loads(self.core.stdout.readline())["answer"]
 
     def set(self, conf): self.c = conf; self.ask(["conf", conf]); self.at(getattr(self, "t", ms(2026, 12, 30, 4, 44, 28)))
-    def at(self, t): self.t = t; self.ask(["pretend", t]); self.n = self.ask(["now"]); self.confChanged.emit(); self.nowChanged.emit()
+    def at(self, t): self.t = t; self.ask(["pretend", t]); self.n = self.ask(["now"]); self.confChanged.emit(); self.nowChanged.emit(); self.timeChanged.emit()
     conf = pyqtProperty("QVariantMap", lambda s: s.c, notify=confChanged)
     now = pyqtProperty("QVariantMap", lambda s: s.n, notify=nowChanged)
     calendar = pyqtProperty(str, lambda s: s.cal, notify=confChanged)
@@ -153,9 +153,9 @@ for n, region, language, accent in (("german", "de_DE", "de_DE", "#ee7a2a"), ("a
 cases = [("his", {}), ("beside", dict(dateDisplayFormat=1)), ("adaptive", dict(dateDisplayFormat=0)), ("no date", dict(showDate=False)), ("automatic", dict(autoFontAndSize=True)), ("place", dict(lastSelectedTimezone="Asia/Tokyo", displayTimezoneFormat=0)), ("only place", dict(showDate=False, lastSelectedTimezone="Asia/Tokyo")), ("12", dict(use24hFormat=0, showSeconds=1)), ("bold", dict(fontWeight=700, italicText=True, fontSize=14, dateFormat="longDate"))]
 v = QQuickView(); v.setColor(QColor("#000000")); rows = []; v.engine().warnings.connect(lambda l: bad.extend(e.toString() for e in l))
 for high in (28, 40, 54, 84):
-    rows.append("Row { spacing: 26; " + "".join(f'Rectangle {{ color: "#222"; width: s{high}_{i}.implicitWidth; height: {high}; ClockSign {{ id: s{high}_{i}; objectName: "{n} {high}"; anchors.fill: parent; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(dict(CONF, **m))).n)}); conf: ({json.dumps(k.c)}) }} }}' for i, (n, m) in enumerate(cases)) + "}")
-side = "Row { spacing: 26; " + "".join(f'Rectangle {{ color: "#222"; width: {w}; height: t{w}{i}.implicitHeight + 6; ClockSign {{ id: t{w}{i}; anchors.fill: parent; kind: 1; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(dict(CONF, **m))).n)}); conf: ({json.dumps(k.c)}) }} }}' for w in (40, 54, 84) for i, (n, m) in enumerate(cases[:6:5])) + \
-    "".join(f'Rectangle {{ color: "#222"; width: {w}; height: {h}; ClockSign {{ anchors.fill: parent; kind: 2; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(CONF)).n)}); conf: ({json.dumps(k.c)}) }} }}' for w, h in ((220, 90), (120, 120))) + "}"
+    rows.append("Row { spacing: 26; " + "".join(f'Rectangle {{ color: "#222"; width: s{high}_{i}.implicitWidth; height: {high}; ClockSign {{ id: s{high}_{i}; objectName: "{n} {high}"; anchors.fill: parent; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(dict(CONF, **m))).n)}); time: now.time; conf: ({json.dumps(k.c)}) }} }}' for i, (n, m) in enumerate(cases)) + "}")
+side = "Row { spacing: 26; " + "".join(f'Rectangle {{ color: "#222"; width: {w}; height: t{w}{i}.implicitHeight + 6; ClockSign {{ id: t{w}{i}; anchors.fill: parent; kind: 1; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(dict(CONF, **m))).n)}); time: now.time; conf: ({json.dumps(k.c)}) }} }}' for w in (40, 54, 84) for i, (n, m) in enumerate(cases[:6:5])) + \
+    "".join(f'Rectangle {{ color: "#222"; width: {w}; height: {h}; ClockSign {{ anchors.fill: parent; kind: 2; plain.family: "Noto Sans"; plain.pixelSize: 13; now: ({json.dumps((k := Clock(CONF)).n)}); time: now.time; conf: ({json.dumps(k.c)}) }} }}' for w, h in ((220, 90), (120, 120))) + "}"
 q = QQmlComponent(v.engine()); q.setData(("import QtQuick\nColumn { padding: 14; spacing: 12\n" + "\n".join(rows + [side]) + "}").encode(), QUrl.fromLocalFile(str(HERE / "ui/y.qml"))); i = q.create(); assert i, q.errorString()
 i.setParentItem(v.contentItem()); v.resize(int(i.width()), int(i.height())); v.show(); QTest.qWait(200); v.grabWindow().save(f"{out}/sign.png")
 his = next(x for x in items(i) if x.objectName() == "his 54"); assert his.property("size") == 15 and his.property("dateSize") == 12, (his.property("size"), his.property("dateSize"))

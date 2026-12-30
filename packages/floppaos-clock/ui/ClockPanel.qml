@@ -34,18 +34,18 @@ Item {
 
     Binding { target: panel.events; property: "on"; value: panel.open && panel.dated }
     Binding { target: panel.events; property: "plugins"; value: panel.conf.enabledCalendarPlugins ?? [] }
-    onOpenChanged: if (open) { home(false); pages.forceActiveFocus() }
+    onOpenChanged: if (open) { count(); home(false); pages.forceActiveFocus() }
     Component.onCompleted: { count(); home(false) }
     Connections {
         target: panel.clock
-        function onNowChanged() { panel.count() }
+        function onTimeChanged() { if (panel.open && panel.several) panel.count() }
         function onConfChanged() { panel.count(); panel.turn(0) }
     }
     // the day ends while the calendar is open: today moves on, and what was chosen with it
     property string before: ""
     onTodayChanged: { if (chosen === before || chosen === "") { chosen = today; if (kind === "days") see(today, 0) } before = today }
 
-    function count() { if (open || !places.length) places = clock.ask(["zones"]) ?? [] }
+    function count() { places = clock.ask(["zones"]) ?? [] }
     /// way: where the new page comes from. -1 left, 1 right, 0 it just appears
     function show(k, y, m, way) {
         const p = clock.ask(["page", k, y, m])
