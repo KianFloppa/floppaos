@@ -347,3 +347,4 @@ input:not([type=button]):not([type=submit]):not([type=reset]),textarea,[contente
 .shots3 img { width: calc(50% - 9px); height: auto; border: 1px solid var(--line); border-radius: 12px; }
 .hero.tall { grid-template-columns: 1fr; gap: 30px; }
 .brand span { font-size: .9em; }
+.prose code { overflow-wrap: anywhere; }

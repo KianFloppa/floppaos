@@ -1,0 +1,336 @@
+From f0fedd46ed9774e239f1fcb95e0d16d6254c29e8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 07:18:37 +0100
+Subject: [PATCH] Floppa Terminal and Floppa Calculator in place of Konsole and
+ KCalc (not ready: needs the public repositories)
+
+---
+ .../etc/skel/.config/kglobalshortcutsrc       |  2 +-
+ iso/packages.extra                            |  6 +++--
+ look/apply-extras.sh                          |  2 +-
+ .../layouts/org.kde.plasma.desktop-layout.js  |  2 +-
+ look/start-menu/contents/config/main.xml      |  2 +-
+ look/uninstall.sh                             |  2 +-
+ packages/floppaos-calculator/PKGBUILD         | 22 +++++++++++++++++++
+ .../floppa-calculator.desktop                 | 13 +++++++++++
+ packages/floppaos-defaults/PKGBUILD           |  2 ++
+ packages/floppaos-setup/apps.rs               |  5 +++--
+ packages/floppaos-setup/default-apps          |  2 ++
+ packages/floppaos-setup/install-app           |  2 +-
+ packages/floppaos-setup/numbers.rs            |  4 ++--
+ packages/floppaos-setup/remove-app            |  2 +-
+ packages/floppaos-setup/update.rs             |  4 ++--
+ packages/floppaos-terminal/PKGBUILD           | 22 +++++++++++++++++++
+ .../floppaos-terminal/floppa-terminal.desktop | 18 +++++++++++++++
+ 17 files changed, 97 insertions(+), 15 deletions(-)
+ create mode 100644 packages/floppaos-calculator/PKGBUILD
+ create mode 100644 packages/floppaos-calculator/floppa-calculator.desktop
+ create mode 100644 packages/floppaos-terminal/PKGBUILD
+ create mode 100644 packages/floppaos-terminal/floppa-terminal.desktop
+
+diff --git a/iso/airootfs/etc/skel/.config/kglobalshortcutsrc b/iso/airootfs/etc/skel/.config/kglobalshortcutsrc
+index d385caa..45cdf95 100644
+--- a/iso/airootfs/etc/skel/.config/kglobalshortcutsrc
++++ b/iso/airootfs/etc/skel/.config/kglobalshortcutsrc
+@@ -1,7 +1,7 @@
+ [kwin]
+ Overview=Meta+W\tMeta+Tab,Meta+W,Toggle Overview
+ 
+-[services][org.kde.konsole.desktop]
++[services][floppa-terminal.desktop]
+ _launch=Ctrl+Alt+T
+ 
+ [services][org.kde.krunner.desktop]
+diff --git a/iso/packages.extra b/iso/packages.extra
+index 44588f9..9e67e79 100644
+--- a/iso/packages.extra
++++ b/iso/packages.extra
+@@ -11,7 +11,8 @@ kscreen
+ breeze
+ breeze-gtk
+ kde-gtk-config
+-konsole
++# our own terminal (2026-12-30)
++floppaos-terminal
+ kdialog
+ xdg-user-dirs
+ xdg-desktop-portal-kde
+@@ -82,7 +83,8 @@ zram-generator
+ # Everyday apps that Windows has out of the box (decision 20): pictures, PDFs, text, calculator, videos, file-manager thumbnails
+ 7zip
+ unzip
+-kcalc
++# our own calculator (2026-12-30)
++floppaos-calculator
+ kdegraphics-thumbnailers
+ ffmpegthumbs
+ # Bluetooth (wireless controllers, headsets) and power profiles (Plasma's power menu); services on in iso/airootfs
+diff --git a/look/apply-extras.sh b/look/apply-extras.sh
+index e21ce4b..1276430 100755
+--- a/look/apply-extras.sh
++++ b/look/apply-extras.sh
+@@ -14,7 +14,7 @@ ks() { kwriteconfig6 --file kglobalshortcutsrc --group services --group "$1" --k
+ ks org.kde.plasma-systemmonitor.desktop "Meta+Esc${TAB}Ctrl+Shift+Esc"   # Task Manager
+ ks systemsettings.desktop               "Meta+I"                          # Settings
+ ks org.kde.krunner.desktop              "Alt+Space${TAB}Alt+F2${TAB}Search${TAB}Meta+R"   # Run
+-ks org.kde.konsole.desktop              "Ctrl+Alt+T"
++ks floppa-terminal.desktop              "Ctrl+Alt+T"
+ # Win+Tab = Task View: KWin's Overview (Meta+W stays). Meta+Tab is free on Plasma 6.8 (activity switching has no
+ # shortcut there any more). Set through the running shortcut service, which takes effect at once and keeps it: it
+ # rewrites KWin's lines in kglobalshortcutsrc from memory, so a plain file edit was lost (seen in the VM, research
+diff --git a/look/global-theme/org.floppaos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js b/look/global-theme/org.floppaos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+index 7b7b065..ab782c8 100644
+--- a/look/global-theme/org.floppaos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
++++ b/look/global-theme/org.floppaos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+@@ -31,7 +31,7 @@ tasks.writeConfig("fill", false);
+ var pinned = [
+     "applications:floppa-files.desktop",
+     "applications:floppa-browser.desktop",
+-    "applications:org.kde.konsole.desktop",
++    "applications:floppa-terminal.desktop",
+     "applications:systemsettings.desktop"
+ ];
+ try {
+diff --git a/look/start-menu/contents/config/main.xml b/look/start-menu/contents/config/main.xml
+index b9ac20c..55b969d 100644
+--- a/look/start-menu/contents/config/main.xml
++++ b/look/start-menu/contents/config/main.xml
+@@ -46,7 +46,7 @@
+     </entry>
+ 
+     <entry name="favoriteApps" type="StringList">
+-      <default>preferred://browser,floppa-files.desktop,systemsettings.desktop,org.kde.konsole.desktop,floppa-notepad.desktop,org.kde.kcalc.desktop,floppa-media.desktop,floppa-shot.desktop,floppa-task-manager.desktop,org.kde.ark.desktop</default>
++      <default>preferred://browser,floppa-files.desktop,systemsettings.desktop,floppa-terminal.desktop,floppa-notepad.desktop,floppa-calculator.desktop,floppa-media.desktop,floppa-shot.desktop,floppa-task-manager.desktop,org.kde.ark.desktop</default>
+     </entry>
+     <entry name="favoriteSystemActions" type="StringList">
+          <label>List of system action favorites.</label>
+diff --git a/look/uninstall.sh b/look/uninstall.sh
+index 15fd3de..1fac429 100755
+--- a/look/uninstall.sh
++++ b/look/uninstall.sh
+@@ -9,7 +9,7 @@ kde=org.kde.breezedark.desktop; [ -d /usr/share/plasma/look-and-feel/$kde ] || k
+ plasma-apply-lookandfeel -a $kde --resetLayout || true
+ 
+ # Our shortcut additions (back to KDE's defaults).
+-for svc in org.kde.plasma-systemmonitor.desktop systemsettings.desktop org.kde.krunner.desktop org.kde.konsole.desktop; do
++for svc in org.kde.plasma-systemmonitor.desktop systemsettings.desktop org.kde.krunner.desktop floppa-terminal.desktop; do
+   kwriteconfig6 --file kglobalshortcutsrc --group services --group "${svc}" --key _launch --delete
+ done
+ # Four numbers per shortcut, unused ones 0 (see apply-extras.sh: with one number KWin crashed).
+diff --git a/packages/floppaos-calculator/PKGBUILD b/packages/floppaos-calculator/PKGBUILD
+new file mode 100644
+index 0000000..8e35803
+--- /dev/null
++++ b/packages/floppaos-calculator/PKGBUILD
+@@ -0,0 +1,22 @@
++# FloppaOS: Floppa Calculator. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
++# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-calculator is public.
++pkgname=floppaos-calculator
++pkgver=0.1.0
++pkgrel=1
++pkgdesc="Floppa Calculator: the FloppaOS calculator"
++arch=('x86_64')
++url="https://floppacalculator.pages.dev"
++license=('MIT' 'Apache-2.0')
++depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts')
++options=('!strip' '!debug')
++_commit=FILL_IN
++_raw="https://raw.githubusercontent.com/KianFloppa/floppa-calculator/${_commit}"
++source=("floppa-calculator-${pkgver}::${_raw}/site/floppa-calculator-linux-x86_64" "floppa-calculator.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
++sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
++
++package() {
++  install -Dm755 "${srcdir}/floppa-calculator-${pkgver}" "${pkgdir}/usr/bin/floppa-calculator"
++  install -Dm644 "${srcdir}/floppa-calculator.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-calculator.png"
++  install -Dm644 "${startdir}/floppa-calculator.desktop" "${pkgdir}/usr/share/applications/floppa-calculator.desktop"
++  install -Dm644 "${srcdir}/THIRD_PARTY.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY.md"
++}
+diff --git a/packages/floppaos-calculator/floppa-calculator.desktop b/packages/floppaos-calculator/floppa-calculator.desktop
+new file mode 100644
+index 0000000..f840cf0
+--- /dev/null
++++ b/packages/floppaos-calculator/floppa-calculator.desktop
+@@ -0,0 +1,13 @@
++[Desktop Entry]
++Type=Application
++Name=Calculator
++GenericName=Floppa Calculator
++Comment=Exact, scientific and programmer calculator
++Exec=floppa-calculator
++Icon=floppa-calculator
++Terminal=false
++Categories=Utility;Calculator;
++StartupWMClass=floppa-calculator
++StartupNotify=true
++Keywords=calculator;maths;kcalc;hex;floppa;
++X-KDE-Shortcuts=Calculator
+diff --git a/packages/floppaos-defaults/PKGBUILD b/packages/floppaos-defaults/PKGBUILD
+index 2519e0f..991e209 100644
+--- a/packages/floppaos-defaults/PKGBUILD
++++ b/packages/floppaos-defaults/PKGBUILD
+@@ -23,6 +23,8 @@ DefaultDarkLookAndFeel=org.floppaos.desktop
+ [General]
+ ColorScheme=FloppaOSBlack
+ accentColorFromWallpaper=false
++TerminalApplication=floppa-terminal
++TerminalService=floppa-terminal.desktop
+ 
+ [Icons]
+ Theme=Fluent-dark
+diff --git a/packages/floppaos-setup/apps.rs b/packages/floppaos-setup/apps.rs
+index 740d307..b85a1b9 100644
+--- a/packages/floppaos-setup/apps.rs
++++ b/packages/floppaos-setup/apps.rs
+@@ -16,7 +16,7 @@ const INSTALLER: &str = "/usr/lib/floppaos/install-app";
+ /// Not offered any more, but still there for whoever has it: it has no menu entry of its own
+ const MANGOHUD: (&str, &str, &str) = ("FPS overlay for games (MangoHud)", "mangohud", "speedometer");
+ /// Apps that can be added with one button (name, package, icon); install-app accepts exactly these packages
+-const CATALOGUE: [(&str, &str, &str); 17] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
++const CATALOGUE: [(&str, &str, &str); 19] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
+     ("Claude", "floppaos-claude", "applications-internet"), ("Discord", "discord", "discord"),
+     ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
+     ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"), ("Floppa Cut (video editor)", "floppaos-cut", "floppa-cut"),
+@@ -24,12 +24,13 @@ const CATALOGUE: [(&str, &str, &str); 17] = [("Steam", "steam", "steam"), ("Epic
+     ("FINALS-DATA", "floppaos-finals-data", "floppaos-finals-data"), ("Floppa Shot", "floppaos-shot", "floppa-shot"),
+     ("Floppad", "floppaos-notepad", "floppa-notepad"), ("Floppa Media", "floppaos-media", "floppa-media"),
+     ("Floppa Files", "floppaos-files", "floppa-files"), ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),
++    ("Floppa Terminal", "floppaos-terminal", "floppa-terminal"), ("Floppa Calculator", "floppaos-calculator", "floppa-calculator"),
+     // last on purpose: FloppaOS does not advertise its maker's own games and chat
+     ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher")];
+ /// Sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
+ const SETS: [(&str, &[&str]); 4] = [("Gaming", &["steam", "discord", "floppaos-epic"]), ("Streaming", &["discord", "floppa-studio", "floppaos-streamchat"]),
+     ("Making videos", &["floppaos-cut", "floppa-studio"]), ("Making music", &["floppaos-beats"])];
+-const OURS: [&str; 13] = ["floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
++const OURS: [&str; 15] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
+     "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats"];
+ const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
+ const KEEP: [&str; 7] = ["kwin", "systemsettings", "pacman", "base", "sudo", "systemd", "grub"];
+diff --git a/packages/floppaos-setup/default-apps b/packages/floppaos-setup/default-apps
+index 6b0401f..be8dc02 100644
+--- a/packages/floppaos-setup/default-apps
++++ b/packages/floppaos-setup/default-apps
+@@ -10,3 +10,5 @@ floppaos-settings
+ vulkan-radeon
+ lib32-vulkan-radeon
+ steam
++floppaos-terminal
++floppaos-calculator
+diff --git a/packages/floppaos-setup/install-app b/packages/floppaos-setup/install-app
+index 455447e..3f39130 100755
+--- a/packages/floppaos-setup/install-app
++++ b/packages/floppaos-setup/install-app
+@@ -10,7 +10,7 @@ for app in "$@"; do
+     mangohud) list="$list mangohud lib32-mangohud" ;;
+     openrgb) list="$list openrgb i2c-tools" ;;
+     lact) list="$list lact" lact=1 ;;
+-    discord|floppaos-epic|floppaos-claude|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager|floppaos-files|floppaos-cut|floppaos-beats)
++    discord|floppaos-epic|floppaos-claude|floppa-browser|floppa-studio|floppaos-streamchat|floppaos-chat|floppaos-launcher|floppaos-finals-data|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-task-manager|floppaos-files|floppaos-terminal|floppaos-calculator|floppaos-cut|floppaos-beats)
+       list="$list $app" ;;
+     *) echo "Not an app from the list."; exit 2 ;;
+   esac
+diff --git a/packages/floppaos-setup/numbers.rs b/packages/floppaos-setup/numbers.rs
+index e4c1b26..6c11efe 100644
+--- a/packages/floppaos-setup/numbers.rs
++++ b/packages/floppaos-setup/numbers.rs
+@@ -13,9 +13,9 @@ use json::{list, quoted};
+ /// measured in a new installation on a virtual PC with 4 processor cores and 8 GB (dualboot/test/measure.sh, 0.5.0)
+ const FRESH: [(&str, &str); 4] = [("5.3 GB", "on the disk"), ("0.9 GB", "of memory at the desktop"), ("3.7 s", "from Linux starting to the login screen"), ("0 %", "processor use when idle")];
+ const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
+-const OURS: [&str; 14] = ["floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
++const OURS: [&str; 16] = ["floppaos-terminal", "floppaos-calculator", "floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
+     "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats", "floppaos-studio"];
+-const NEEDED: [&str; 16] = ["kwin", "systemsettings", "konsole", "pacman", "base", "sudo", "systemd", "grub", "bluedevil", "kscreen", "avahi",
++const NEEDED: [&str; 15] = ["kwin", "systemsettings", "pacman", "base", "sudo", "systemd", "grub", "bluedevil", "kscreen", "avahi",
+     "polkit-kde-agent", "kdialog", "xdg-desktop-portal-kde", "networkmanager", ""];
+ 
+ struct Package { bytes: u64, wanted: bool, needs: Vec<String>, entry: bool }
+diff --git a/packages/floppaos-setup/remove-app b/packages/floppaos-setup/remove-app
+index e392b0b..d05d27e 100755
+--- a/packages/floppaos-setup/remove-app
++++ b/packages/floppaos-setup/remove-app
+@@ -5,7 +5,7 @@ export LC_ALL=C
+ pkg=$1
+ case "$pkg" in
+   ''|-*|*[!a-z0-9@._+-]*) echo "Not a package name."; exit 2 ;;
+-  floppaos-files|floppaos-task-manager|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-launcher|floppaos-chat|floppaos-streamchat|floppaos-finals-data|floppaos-epic|floppaos-claude|floppaos-cut|floppaos-beats) ;;
++  floppaos-files|floppaos-terminal|floppaos-calculator|floppaos-task-manager|floppaos-shot|floppaos-notepad|floppaos-media|floppaos-launcher|floppaos-chat|floppaos-streamchat|floppaos-finals-data|floppaos-epic|floppaos-claude|floppaos-cut|floppaos-beats) ;;
+   floppaos-*|plasma-*|kwin|systemsettings|pacman|linux|linux-*|base|sudo|systemd|grub) echo "$pkg is part of the system and stays."; exit 3 ;;
+ esac
+ [ "$pkg" != lact ] || systemctl disable --now lactd.service
+diff --git a/packages/floppaos-setup/update.rs b/packages/floppaos-setup/update.rs
+index 5835396..072e860 100644
+--- a/packages/floppaos-setup/update.rs
++++ b/packages/floppaos-setup/update.rs
+@@ -46,7 +46,7 @@ fn version() -> String { text(&place("FLOPPAOS_VERSION_FILE", "/usr/share/floppa
+ // ---------------------------------------------------------------- names
+ 
+ const SYSTEM: &str = "FloppaOS system";
+-const NAMES: [(&str, &str); 26] = [("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
++const NAMES: [(&str, &str); 28] = [("floppaos-terminal", "Floppa Terminal"), ("floppaos-calculator", "Floppa Calculator"), ("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
+     ("floppaos-look", "Taskbar and look"), ("floppaos-theme-parts", "Taskbar and look"), ("floppaos-shot", "Floppa Shot"), ("floppaos-notepad", "Floppad"), ("floppaos-media", "Floppa Media"),
+     ("floppaos-launcher", "Floppa Launcher"), ("floppaos-chat", "FloppaChat"), ("floppaos-streamchat", "Floppa StreamChat"), ("floppaos-finals-data", "FINALS-DATA"), ("floppaos-cut", "Floppa Cut"), ("floppaos-beats", "Floppa Beats"),
+     ("floppa-studio", "Floppa Studio"), ("floppa-browser", "Floppa Browser"), ("floppaos-epic", "Epic Games"), ("floppaos-claude", "Claude"), ("lact", "GPU settings (LACT)"), ("steam", "Steam"),
+@@ -379,7 +379,7 @@ fn main() {
+         Some("--reopen") => reopen(&args[1..]),
+         _ => {
+             // the way to repair this must not be the thing that is broken
+-            let e = if Path::new(PAGE).exists() { Command::new("systemsettings").arg("kcm_floppaos_update").exec() } else { Command::new("konsole").args(["--hold", "-e", "floppaos-update", "--install"]).exec() };
++            let e = if Path::new(PAGE).exists() { Command::new("systemsettings").arg("kcm_floppaos_update").exec() } else { Command::new("floppa-terminal").args(["--hold", "-e", "floppaos-update", "--install"]).exec() };
+             eprintln!("{e}");
+         }
+     }
+diff --git a/packages/floppaos-terminal/PKGBUILD b/packages/floppaos-terminal/PKGBUILD
+new file mode 100644
+index 0000000..a01c5b9
+--- /dev/null
++++ b/packages/floppaos-terminal/PKGBUILD
+@@ -0,0 +1,22 @@
++# FloppaOS: Floppa Terminal. Released Linux build, pinned to one commit and checksum: raise _commit, sha256sums and pkgver/pkgrel
++# for a new version. NOT READY: _commit and the checksums are filled in when github.com/KianFloppa/floppa-terminal is public.
++pkgname=floppaos-terminal
++pkgver=0.1.0
++pkgrel=1
++pkgdesc="Floppa Terminal: the FloppaOS terminal"
++arch=('x86_64')
++url="https://floppaterminal.pages.dev"
++license=('MIT' 'Apache-2.0')
++depends=('libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'noto-fonts' 'noto-fonts-emoji' 'ncurses' 'xdg-utils')
++options=('!strip' '!debug')
++_commit=FILL_IN
++_raw="https://raw.githubusercontent.com/KianFloppa/floppa-terminal/${_commit}"
++source=("floppa-terminal-${pkgver}::${_raw}/site/floppa-terminal-linux-x86_64" "floppa-terminal.png::${_raw}/assets/icon256.png" "THIRD_PARTY.md::${_raw}/THIRD_PARTY.md")
++sha256sums=('FILL_IN' 'FILL_IN' 'FILL_IN')
++
++package() {
++  install -Dm755 "${srcdir}/floppa-terminal-${pkgver}" "${pkgdir}/usr/bin/floppa-terminal"
++  install -Dm644 "${srcdir}/floppa-terminal.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-terminal.png"
++  install -Dm644 "${startdir}/floppa-terminal.desktop" "${pkgdir}/usr/share/applications/floppa-terminal.desktop"
++  install -Dm644 "${srcdir}/THIRD_PARTY.md" "${pkgdir}/usr/share/licenses/${pkgname}/THIRD_PARTY.md"
++}
+diff --git a/packages/floppaos-terminal/floppa-terminal.desktop b/packages/floppaos-terminal/floppa-terminal.desktop
+new file mode 100644
+index 0000000..848bb8d
+--- /dev/null
++++ b/packages/floppaos-terminal/floppa-terminal.desktop
+@@ -0,0 +1,18 @@
++[Desktop Entry]
++Type=Application
++Name=Terminal
++GenericName=Floppa Terminal
++Comment=A fast terminal with tabs and split screens
++Exec=floppa-terminal
++Icon=floppa-terminal
++Terminal=false
++Categories=System;TerminalEmulator;
++StartupWMClass=floppa-terminal
++StartupNotify=true
++Keywords=terminal;console;shell;command;konsole;floppa;
++X-KDE-Shortcuts=Ctrl+Alt+T
++Actions=new-window;
++
++[Desktop Action new-window]
++Name=New window
++Exec=floppa-terminal
+-- 
+2.43.0
+
