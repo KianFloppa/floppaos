@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Beats
+Comment=Make music
+Exec=FloppaBeats %f
+Icon=floppa-beats
+Categories=AudioVideo;Audio;Sequencer;
+MimeType=application/x-floppa-beats;
+StartupWMClass=floppa-beats

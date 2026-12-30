@@ -1,0 +1,38 @@
+[package]
+name = "floppa-beats"
+version = "0.1.0"
+description = "Floppa Beats: make music with patterns, a piano roll, a playlist and a mixer"
+license = "MIT"
+authors = ["KianFloppa"]
+edition = "2024"
+
+[[bin]]
+name = "FloppaBeats"
+path = "src/main.rs"
+
+[dependencies]
+cpal = "0.16"
+egui = "0.38"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+symphonia = { version = "0.5", default-features = false, features = ["wav", "pcm", "adpcm", "mp3", "flac", "ogg", "vorbis", "aiff"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "links", "x11", "wayland"] }
+floppa-window = { path = "window", features = ["eframe", "x11"] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
