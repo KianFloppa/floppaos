@@ -1,0 +1,35 @@
+# Floppa Desktop: taskbar, tray, desktop and window manager become our own
+
+Kian, 30 December 2026: make the taskbar, the tray, the desktop and the window manager ours, faster, core in Rust, under our name. Nothing goes to `main` before he has seen the
+list of what changes and said yes. Every part is built so that KDE's own part comes back by itself when ours does not load.
+
+## Rules for every part
+- Same build as the panels that are ours already (`packages/floppaos-network`, `-bluetooth`, `-player`, `-clock`, `-notifications`): `core/` is a small Rust program (few or no crates,
+  `Cargo.lock`), it holds all the logic, sleeps until something happens (no polling) and talks JSON, one line each way, on stdin/stdout. `ui/` is QML that only shows what the core says, plus the little C++
+  that starts the core. `applet/` is the part of the taskbar. `test.py` tests the core with pretend services, `test-panel.py` loads the QML offscreen.
+- Everything KDE's part can do must still be there, or be named in the part's report as missing. Settings the user made with KDE's part are taken over (same keys where possible, `taskbar_look.rs` writes them).
+- Look: like our other panels (`Look.qml`): black, flat, grey boxes, accent only for what is on. No emoji. Texts in simple English.
+- Code of KDE that is used stays GPL with KDE's copyright lines; CREDITS.md says so. Names the user sees say Floppa Desktop or FloppaOS. D-Bus names, file names and protocols that other programs need keep their names.
+- Claims about speed only with a measurement next to them (before, after, how).
+- Fallback: the scripts `one-*` only take KDE's part away when ours is complete.
+
+## Parts and branches
+| Part | Package | Branch |
+|---|---|---|
+| Taskbar apps, core | `packages/floppaos-tasks/core` | `fd-tasks-core` |
+| Taskbar apps, what is seen | `packages/floppaos-tasks/{ui,applet}` | `fd-tasks-ui` |
+| Tray | `packages/floppaos-tray` | `fd-tray` |
+| Clipboard and USB drives | `packages/floppaos-clipboard`, `packages/floppaos-drives` | `fd-clip` |
+| Battery, brightness, keyboard layout | `packages/floppaos-power` | `fd-power` |
+| Desktop with icons | `packages/floppaos-desktop` | `fd-icons` |
+| Window manager | `packages/floppaos-wm` | `fd-wm` |
+| Real Plasma lab, layout, taking over, fallback | `tools/desktoplab`, `look/`, `packages/floppaos-look` | `fd-lab` |
+
+## Taskbar: what core and ui say to each other
+Core to ui, one line for every change, always the whole state:
+`{"apps":[{"id":"firefox.desktop","name":"Firefox","icon":"firefox","pinned":true,"count":3,"progress":0.4,"urgent":false,"actions":[{"id":"new-window","name":"New Window"}],"recent":[{"name":"a.txt","url":"file:///..."}],
+"windows":[{"id":"<uuid of the window>","title":"...","pid":12,"active":true,"minimized":false,"maximized":false,"fullscreen":false,"above":false,"attention":false,"desktops":["<id>"],"allDesktops":false,"screen":"DP-1","canClose":true,"canMinimize":true,"canMaximize":true,"canMove":true,"canResize":true,"sound":false}]}],
+"desktops":[{"id":"...","name":"Desktop 1"}],"desktop":"<id>","wrong":""}`
+`count` and `progress` are left out when there are none. Order: pinned as the user put them, then others in the order they came.
+Ui to core, a JSON array per line: `["activate",win]`, `["minimize",win]`, `["toggle",win]` (what a left click does), `["maximize",win]`, `["close",win]`, `["kill",win]`, `["above",win]`, `["below",win]`, `["fullscreen",win]`, `["move",win]`,
+`["resize",win]`, `["desktop",win,id|"all"|"new"]`, `["launch",app]`, `["action",app,action]`, `["open",app,url]`, `["pin",app]`, `["unpin",app]`, `["order",[app,...]]`, `["place",win,x,y,w,h]` (where the icon is, for the minimize animation), `["set",{"pins":[...],"group":true,...}]`.
