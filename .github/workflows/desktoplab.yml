@@ -3,7 +3,7 @@
 name: desktoplab
 on:
   workflow_dispatch:
-  push: {branches: [fd-all], paths: ['.github/workflows/desktoplab.yml', 'tools/desktoplab/**', 'packages/floppaos-{tasks,tray,clipboard,drives,power,desktop,desktop-switch,wm}/**', 'packages/floppaos-tasks/**', 'packages/floppaos-tray/**', 'packages/floppaos-clipboard/**', 'packages/floppaos-drives/**', 'packages/floppaos-power/**', 'packages/floppaos-desktop/**', 'packages/floppaos-desktop-switch/**', 'packages/floppaos-wm/**']}
+  push: {branches: [fd-all], paths: ['.github/workflows/desktoplab.yml', 'tools/desktoplab/**', 'packages/floppaos-tasks/**', 'packages/floppaos-tray/**', 'packages/floppaos-clipboard/**', 'packages/floppaos-drives/**', 'packages/floppaos-power/**', 'packages/floppaos-desktop/**', 'packages/floppaos-desktop-switch/**', 'packages/floppaos-wm/**']}
 permissions: {contents: read}
 concurrency: {group: "desktoplab-${{ github.ref }}", cancel-in-progress: true}
 jobs:
