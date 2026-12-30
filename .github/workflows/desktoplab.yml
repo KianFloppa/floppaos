@@ -13,7 +13,7 @@ jobs:
     strategy: {fail-fast: false, matrix: {part: [tasks, tray, clipboard, drives, power, desktop]}}
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -q -t fdlab tools/desktoplab
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
       - run: mkdir -p /tmp/out && docker run --rm --privileged -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/part.sh ${{ matrix.part }}
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
@@ -25,10 +25,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -q -t fdlab tools/desktoplab
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
       - run: bash tools/desktoplab/lab.sh /tmp/out floppaos-tasks=. floppaos-tray=. floppaos-clipboard=. floppaos-drives=. floppaos-power=. floppaos-desktop=.
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
       - if: always()
         uses: actions/upload-artifact@v6
         with: {name: together, path: /tmp/out, if-no-files-found: ignore}
+  wm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
+      - run: bash tools/desktoplab/wm/all.sh /tmp/out
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: wm, path: /tmp/out, if-no-files-found: ignore}
