@@ -11,7 +11,11 @@ A fast terminal for Linux and Windows, written in Rust. Tabs, screens side by si
 
 Pasted text can't press keys: control codes are taken out.
 
+Website and downloads: [floppaterminal.pages.dev](https://floppaterminal.pages.dev/). This branch of the FloppaOS repo holds only this app.
+
 ## Building
+
+Release: raise `version` in Cargo.toml, write one line into `RELEASE` and push. GitHub tests, builds and publishes it.
 
 `cargo build --release`, tests with `cargo test`.
 

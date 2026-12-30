@@ -21,7 +21,8 @@ PATREON = "https://www.patreon.com/c/kianfloppa"
 IMPRINT = "https://mein.online-impressum.de/kianfloppa/"
 CONTACT = "https://floppaland.com/contact/"
 DISCORD = "https://discord.gg/eMkAEEGpPB"
-GITHUB = "https://github.com/KianFloppa/floppa-terminal"
+REPO = "https://github.com/KianFloppa/floppaos"  # the code is on its own branch there
+GITHUB = REPO + "/tree/floppa-terminal"
 BING = "9A0A752A0233CA00ADC194C65C154B3F"  # same Bing Webmaster code on every KianFloppa site
 INDEXNOW_KEY = "db97373e0ea0b1c3a9dee970c253e4ec"
 GOOGLE_FILE = "googlee3e2342532254b80.html"  # same Google Search Console verification file as the other KianFloppa sites
@@ -49,7 +50,7 @@ UPDATED = nice_date(VERSION.get("date") or LOG[0]["date"])
 
 
 def mb(name):
-    return f"{(OUT / name).stat().st_size / 1_000_000:.1f} MB"
+    return next(f"{x['size'] / 1_000_000:.1f} MB" for x in (VERSION["windows"], VERSION["linux"]) if x["file"] == name)
 
 
 SIZE = mb(EXE)
@@ -292,7 +293,7 @@ def legal():
 <h2>Legal imprint</h2>
 <p>The legal imprint (Impressum) of KianFloppa is at <a href="{IMPRINT}" rel="noopener">mein.online-impressum.de/kianfloppa</a>.</p>
 <h2>License</h2>
-<p>Floppa Terminal is free and open source under the <a href="{GITHUB}/blob/main/LICENSE" rel="noopener">MIT license</a>: you may use, copy, change and share it; the license text has to stay with it. The only official download is on this site, so please share the link instead of the file. The terminal core is <a href="https://github.com/alacritty/alacritty" rel="noopener">alacritty_terminal</a> (Apache License 2.0), the window <a href="https://github.com/emilk/egui" rel="noopener">egui</a> (MIT or Apache 2.0). The fonts on this site are under the SIL Open Font License (<a href="/fonts/OFL-chakra-petch.txt">Chakra Petch</a>, <a href="/fonts/OFL-atkinson-hyperlegible.txt">Atkinson Hyperlegible</a>).</p>
+<p>Floppa Terminal is free and open source under the <a href="{REPO}/blob/floppa-terminal/LICENSE" rel="noopener">MIT license</a>: you may use, copy, change and share it; the license text has to stay with it. The only official download is on this site, so please share the link instead of the file. The terminal core is <a href="https://github.com/alacritty/alacritty" rel="noopener">alacritty_terminal</a> (Apache License 2.0), the window <a href="https://github.com/emilk/egui" rel="noopener">egui</a> (MIT or Apache 2.0). The fonts on this site are under the SIL Open Font License (<a href="/fonts/OFL-chakra-petch.txt">Chakra Petch</a>, <a href="/fonts/OFL-atkinson-hyperlegible.txt">Atkinson Hyperlegible</a>).</p>
 <h2>Use at your own risk</h2>
 <p>Floppa Terminal is given away for free; liability is limited as far as the law allows, which for a free gift under German law means intent and gross negligence (&sect; 521 BGB). Nothing here limits liability where the law doesn't allow it. Keep backups of files that matter to you.</p>
 <h2>Trademarks</h2>
@@ -311,7 +312,7 @@ def contact():
 <p class="lede">For problems, ideas, press and business.</p>
 <div class="two">
 <section><h2>Email</h2><p>My email address is on my <a href="{CONTACT}" rel="noopener">main contact page</a> and in the <a href="{IMPRINT}" rel="noopener">legal imprint</a>. I usually reply within a few days.</p></section>
-<section><h2>Bugs and ideas</h2><p>Open an issue on <a href="{GITHUB}/issues" rel="noopener">GitHub</a>, or ask in the <a href="{DISCORD}" rel="noopener">Floppa Discord</a>.</p></section>
+<section><h2>Bugs and ideas</h2><p>Open an issue on <a href="{REPO}/issues" rel="noopener">GitHub</a>, or ask in the <a href="{DISCORD}" rel="noopener">Floppa Discord</a>.</p></section>
 </div>
 <h2>A good bug report has</h2>
 <ul class="ticks"><li><b>The Floppa Terminal version</b><span>It's in the app under About or Settings, and on the <a href="/patch-notes/">patch notes</a>.</span></li>
