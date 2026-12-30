@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.70
+New for curious people: "sudo floppaos-fps-test" in the terminal measures on your own PC whether two ideas bring FPS in your game
 0.6.69
 Mouse: the old program Solaar is removed now and disappears from the tray
 0.6.68

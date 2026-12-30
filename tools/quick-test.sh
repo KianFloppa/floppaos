@@ -19,6 +19,7 @@ now=own
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
 check "Fans: a pretend mainboard and card" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fans.sh'
 check "Taskbar restart: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-taskbar.sh'
+check "FPS test: own tests" 'cd /home/b/r/packages/floppaos-setup && rustc --edition 2024 -D warnings --test -o /tmp/ft fps-test.rs && /tmp/ft && command -v floppaos-fps-test'
 check "counts exactly the pictures of the game" 'cd /home/b/r && (command -v Xvfb || pacman -S --noconfirm --needed xorg-server-xvfb) >/dev/null && bash tools/fpslab/lab.sh'
 check "which app uses the most: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b sh -c "rustc --edition 2024 --test usage.rs -o /tmp/us && /tmp/us && rustc --edition 2024 --test gamenet.rs -o /tmp/gn && /tmp/gn && rustc --edition 2024 --test internet.rs -o /tmp/inet && /tmp/inet"'
 check "the report about a problem: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-report.sh'
