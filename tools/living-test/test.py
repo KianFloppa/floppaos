@@ -50,11 +50,17 @@ W = {"CPU": [["THE FINALS", "31 %"], ["Floppa Studio", "4 %"], ["A program with 
 MORE = [dict(label=l, text=t, part=p) for l, t, p in (("Disk", "12.0 MB/s", .1), ("CPU clock", "5.21 GHz", .8), ("GPU clock", "3.29 GHz", .9), ("GPU power", "182 W", .5))]
 EVERY = [dict(n, who=W.get(n["label"], W["CPU"])) if n["label"] in ("CPU", "GPU", "RAM", "VRAM", "Down", "Up", "Disk") else n for n in N + MORE]
 ONE = [dict(n, who=W[n["label"]][:1]) if n["label"] in W else n for n in N]
+from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter
+def cover(name, w, h):
+    i = QImage(w, h, QImage.Format.Format_RGB32); p = QPainter(i); g = QLinearGradient(0, 0, w, h); g.setColorAt(0, QColor("#1d3557")); g.setColorAt(1, QColor("#e07a3f")); p.fillRect(i.rect(), g); p.end()
+    f = f"{sys.argv[1]}/{name}.jpg"; i.save(f); return dict(file=f, width=w, height=h)
+SONG = dict(title="Night train", artist="The Example Band", name="Floppa Media", length=214000, playing=True, cover=cover("cover", 512, 512))
+LONG = dict(SONG, title="A very long name of a song that nobody can remember, <b>not even</b> the people who wrote it " * 2, artist="An artist with many friends, " * 5, cover=cover("wide", 512, 288))
 for look in ("clock", "corner", "wander", "outline", "console"):
-    for name, r, nums in (("good", full, N), ("bad", bad, N), ("idle", idle, N), ("app", full, ONE), ("everything", full, EVERY)):
+    for name, r, nums, song in (("good", full, N, None), ("bad", bad, N, None), ("idle", idle, N, SONG), ("app", full, ONE, dict(SONG, cover=None, length=0)), ("everything", full, EVERY, LONG), ("music", read(dict(MODE, game=None)), N[:3], SONG)):
         v, warned = QQuickView(), []
         v.engine().warnings.connect(lambda l: warned.extend(w.toString() for w in l))
-        v.setInitialProperties(dict(look=look, move=False, numbers=nums, gameOn=r["game"] != "", game=r["game"], played="1:24 h" if r["game"] else "", overclock=r["overclock"], signs=r["signs"]))
+        v.setInitialProperties(dict(look=look, move=False, numbers=nums, gameOn=r["game"] != "", game=r["game"], played="1:24 h" if r["game"] else "", overclock=r["overclock"], signs=r["signs"], song=song, songAt=83000))
         v.setSource(QUrl.fromLocalFile(str(UI / "View.qml")))
         v.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
         v.resize(1920, 1080)

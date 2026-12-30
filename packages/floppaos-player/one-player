@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's media player is in the taskbar, so KDE's goes. Everything else of KDE's (package plasma-workspace) stays: the part in the background
+# that has the media keys (kf6/kded/mprisservice.so) and the bar on the screen. Back to KDE's: sudo pacman -R floppaos-player (and what needs it), sudo pacman -S plasma-workspace
+[ -f /usr/share/plasma/plasmoids/org.floppaos.player/metadata.json ] && [ -x /usr/lib/floppaos/player ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.mediacontroller.so

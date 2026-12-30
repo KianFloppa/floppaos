@@ -132,6 +132,15 @@ WallpaperItem {
         }
     }
 
+    // ---- what plays: only told when it changes ----
+    Loader {
+        id: music
+        active: root.cfg.ShowMusic
+        source: "Listen.qml"
+        Binding { target: music.item; property: "running"; value: root.running; when: music.status === Loader.Ready }
+        Binding { target: music.item; property: "game"; value: root.inGame; when: music.status === Loader.Ready }
+    }
+
     // ---- time: on the minute ----
     property date now: new Date()
     Timer {
@@ -161,6 +170,8 @@ WallpaperItem {
         game: gameOn ? root.playing.game : ""
         played: gameOn ? Esports.played(root.playing.since, root.now.getTime()) : ""
         overclock: gameOn ? root.playing.overclock : ""
+        song: music.item?.song ?? null
+        songAt: music.item?.at ?? 0
         signs: root.cfg.ShowGame && root.playing ? root.playing.signs : []
     }
 }

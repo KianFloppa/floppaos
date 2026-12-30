@@ -13,6 +13,8 @@ Column {
     property string played
     property string overclock
     property var signs: []
+    property var song: null             // {title, artist, name, length}
+    property real songAt: 0
     property var tone: name => accent
     property real unit: 14
     property color accent
@@ -24,6 +26,21 @@ Column {
 
     component Letters: Text { font.family: "Noto Sans Mono"; font.pixelSize: console_.unit; color: console_.ink; textFormat: Text.PlainText }
     component Name: Letters { required property string of; width: console_.unit * 7.2; text: of.toLowerCase(); color: console_.dim }
+    component Gauge: Row {
+        id: gauge
+        property int full: 0            // of 20
+        property color tint: console_.accent
+        Letters { text: "["; color: console_.dim }
+        // fixed widths: the lines stay under each other with every font
+        Item {
+            width: whole.width
+            height: whole.height
+            Letters { id: whole; text: "#".repeat(20); visible: false }
+            Letters { id: solid; text: "#".repeat(gauge.full); color: gauge.tint }
+            Letters { x: solid.width; width: whole.width - x; clip: true; text: ".".repeat(60); color: Qt.alpha(console_.dim, 0.45) }
+        }
+        Letters { text: "]"; color: console_.dim }
+    }
 
     Row {
         Letters { text: "floppaos"; color: console_.accent }
@@ -44,19 +61,19 @@ Column {
             readonly property var it: console_.list[index] ?? ({ label: "", text: "", part: 0 })
             readonly property int full: Math.round(Math.max(0, Math.min(1, it.part || 0)) * 20)
             Name { of: row.it.label }
-            Letters { text: "["; color: console_.dim }
-            // fixed widths: the lines stay under each other with every font
-            Item {
-                width: whole.width
-                height: whole.height
-                Letters { id: whole; text: "#".repeat(20); visible: false }
-                Letters { id: solid; text: "#".repeat(row.full); color: row.it.color ?? console_.accent }
-                Letters { x: solid.width; width: whole.width - x; clip: true; text: ".".repeat(60); color: Qt.alpha(console_.dim, 0.45) }
-            }
-            Letters { text: "]"; color: console_.dim }
+            Gauge { full: row.full; tint: row.it.color ?? console_.accent }
             Letters { width: console_.unit * 6; horizontalAlignment: Text.AlignRight; text: row.it.text }
             Letters { leftPadding: console_.unit * 1.2; color: console_.dim; text: (row.it.who ?? []).filter(w => w[0]).map(w => w[0].slice(0, 24) + " " + w[1]).join("   ") }
         }
+    }
+    Row {
+        id: music
+        visible: console_.song !== null
+        readonly property var it: console_.song ?? ({})
+        readonly property int full: Math.round(Math.max(0, Math.min(1, console_.songAt / (it.length || 1))) * 20)
+        Name { of: "music" }
+        Gauge { visible: (music.it.length ?? 0) > 0; full: music.full }
+        Letters { width: Math.min(implicitWidth, console_.unit * 34); elide: Text.ElideRight; leftPadding: console_.unit * 0.6; text: [music.it.title || music.it.name, music.it.artist].filter(x => x).join("  ") }
     }
     Row {
         visible: console_.gameOn

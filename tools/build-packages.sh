@@ -90,7 +90,7 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "::warning::${name} did not build"
     fi
-  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-fortnite* ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-fortnite* ]]; then
     sources
     (cd "${dir}" && sudo -u builder SRCDEST="${SRCDEST}" makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
@@ -103,8 +103,8 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "${name}: compiling (fingerprint ${key}, not in the cache)"
       [ "${name}" != floppaos-sound ] || pacman -S --needed --noconfirm rust cmake qt6-declarative libpulse >/dev/null
-      [[ "${name}" != floppaos-network && "${name}" != floppaos-bluetooth ]] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus >/dev/null
-      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
+      [[ "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player ]] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus >/dev/null
+      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
       (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
       kept="${cached}"

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Multimedia",
+        "Description": "What plays right now, and its buttons",
+        "EnabledByDefault": true,
+        "Icon": "applications-multimedia",
+        "Id": "org.floppaos.player",
+        "License": "GPL-3.0+",
+        "Name": "Media player",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DBusActivationService": "org.mpris.MediaPlayer2.*",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices",
+    "X-Plasma-Provides": ["org.kde.plasma.multimediacontrols"]
+}
