@@ -54,5 +54,3 @@ Launching (`launch`, `action`, `open`) is done by the C++ part of the ui with KI
 
 ### What the ui does and asks for (30 December)
 - One core for all taskbars of a session: the first line is `["set",{"pins":[...],"group":true,"desk":false,"here":"","minimize":true}]`, `pins` in KDE's words. Which monitor, which desktop, grouping and sorting is done by the ui. It keeps the pins itself (key `launchers`): after every change it sends the whole list, never `pin` or `unpin`, and the same first line after a restart of the core. `["order",...]` after a drag is only information.
-- Asked for: a window that has a stream also says `"volume":80` (percent of its loudest stream, left out without a stream). Without it there is no slider in the preview, everything else works.
-- An app may say `"starting":true` (somebody else started it, no window yet).

@@ -27,6 +27,7 @@ Item {
     readonly property bool still: tasks.still
 
     property Tile previewed: null       // set by whoever shows the preview
+    property bool dragging: false
     property bool byKey: false          // the keyboard is used: show where it is
     signal menuWanted(Tile tile, string window)
     signal previewWanted(Tile tile, bool now)
@@ -163,7 +164,7 @@ Item {
     function mute(t) { const on = t.sound !== 2; for (const w of t.windows) if (heard(w)) tasks.tell(["mute", w.id, on]) }
 
     function drag(t, x, y) {
-        if (!t.dragged) { previewOver(); t.dragged = true; t.forceActiveFocus(); byKey = false }
+        if (!t.dragged) { dragging = true; previewOver(); t.dragged = true; t.forceActiveFocus(); byKey = false }
         const p = t.mapToItem(bar, x, y)
         // far away from the taskbar: the app itself is carried (to the desktop, into a folder)
         const away = upright ? Math.max(-p.x, p.x - width) : Math.max(-p.y, p.y - height)
@@ -185,6 +186,7 @@ Item {
         if (now) t.off = Qt.point(upright && strips < 2 ? 0 : p.x - t.hold.x - now.x, upright || strips > 1 ? p.y - t.hold.y - now.y : 0)
     }
     function dropped(t) {
+        dragging = false
         t.dragged = false
         t.off = Qt.point(0, 0)
         t.placed = true

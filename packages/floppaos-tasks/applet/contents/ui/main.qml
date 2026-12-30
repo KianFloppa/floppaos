@@ -125,7 +125,7 @@ PlasmoidItem {
 
         function want(t, now) {
             away.stop()
-            if (menu.item) return
+            if (menu.item || bar.dragging) return
             next = t
             if (now || shown) open()
             else soon.restart()
