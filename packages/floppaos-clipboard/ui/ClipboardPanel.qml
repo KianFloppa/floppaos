@@ -98,10 +98,11 @@ Item {
             readonly property var one: rows.by[key] ?? ({})
             readonly property bool picture: one.kind === "picture"
             readonly property bool here: ListView.isCurrentItem
-            readonly property bool near: hovered || here || activeFocus
+            readonly property bool near: mouse.hovered || here || activeFocus
             width: list.width - panel.u * 0.65
             implicitHeight: picture ? panel.u * 5.2 : Math.max(panel.u * 2.2, words_.implicitHeight + panel.u * 0.9)
             padding: 0
+            HoverHandler { id: mouse }      // "hovered" ends over the buttons in it
             opacity: one.gone ? 0.4 : 1
             enabled: !one.gone
             Accessible.name: picture ? `Picture, ${one.wide} by ${one.high}` : one.text ?? ""
@@ -138,7 +139,8 @@ Item {
                 }
                 Row {
                     id: tools
-                    anchors { right: parent.right; rightMargin: panel.u * 0.35; top: row.picture ? parent.top : undefined; topMargin: panel.u * 0.35; verticalCenter: row.picture ? undefined : parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: panel.u * 0.35 }
+                    y: row.picture ? panel.u * 0.35 : (parent.height - height) / 2
                     spacing: panel.u * 0.15
                     Push { visible: row.near && row.one.kind === "text"; look: panel.look; icon_: "document-edit-symbolic"; text: "Change"; onClicked: { words.text = row.one.text; panel.edits = row.key; panel.clipboard.tell(["get", row.key]) } }
                     Push { visible: row.near; look: panel.look; icon_: "edit-delete-symbolic"; text: "Delete"; onClicked: panel.remove(row.key) }

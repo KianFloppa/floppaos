@@ -8,6 +8,7 @@ QQC2.AbstractButton {
     required property Look look
     property bool main: false           // the one that is meant
     property string icon_
+    focusPolicy: Qt.TabFocus            // typing goes on where it was
     readonly property real u: look.u
     readonly property bool bare: icon_ !== ""
     implicitWidth: bare ? implicitHeight : Math.ceil(words.implicitWidth) + leftPadding + rightPadding

@@ -1,0 +1,25 @@
+# FloppaOS: USB sticks, memory cards and drives in the taskbar. core/: a small program in Rust that talks to UDisks2; ui/: what is seen (QML);
+# applet/: the part of the taskbar.
+pkgname=floppaos-drives
+pkgver=1.0
+pkgrel=1
+pkgdesc="FloppaOS drives: USB sticks and memory cards, open them and take them out safely"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('dbus' 'udisks2' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
+makedepends=('rust' 'cmake')
+options=(!debug)
+
+build() {
+  cp -r "${startdir}"/{core,ui} "${srcdir}/"
+  (cd core && cargo build --release --locked)
+  cmake -S ui -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  install -Dm755 core/target/release/tray "${pkgdir}/usr/lib/floppaos/drives"
+  DESTDIR="${pkgdir}" cmake --install build
+  cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.drives/"
+}
