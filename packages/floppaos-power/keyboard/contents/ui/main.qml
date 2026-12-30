@@ -10,7 +10,7 @@ import org.kde.plasma.plasmoid
 PlasmoidItem {
     id: root
 
-    Power { id: core }
+    Power { id: core; part: "keyboard" }
     readonly property var all: core.state.layouts ?? []
     readonly property var one: all[core.state.layout ?? 0] ?? null
     readonly property int style: Plasmoid.configuration.displayStyle

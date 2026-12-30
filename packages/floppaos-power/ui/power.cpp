@@ -25,7 +25,13 @@ PowerCore::PowerCore()
     const auto ended = [this] {
         state.clear();
         Q_EMIT changed();
-        m_again.start();
+        // one that has said something was a good one: a crash after days counts from the beginning
+        if (++m_failed < 5) {
+            m_again.start();
+        } else {
+            broken = true;
+            Q_EMIT gaveUp();
+        }
     };
     connect(&m_core, &QProcess::finished, this, ended);
     connect(&m_core, &QProcess::errorOccurred, this, [ended](QProcess::ProcessError e) {
@@ -59,6 +65,7 @@ void PowerCore::read()
         }
     }
     if (!newest.isEmpty()) {
+        m_failed = 0;
         state = newest.toVariantMap();
         Q_EMIT changed();
     }
@@ -92,6 +99,22 @@ Power::Power(QObject *parent)
         shared = m_core;
     }
     connect(m_core.get(), &PowerCore::changed, this, &Power::stateChanged);
+    connect(m_core.get(), &PowerCore::gaveUp, this, &Power::sayBroken);
+}
+
+void Power::setPart(const QString &part)
+{
+    m_part = part;
+    if (m_core->broken) {
+        sayBroken();
+    }
+}
+
+void Power::sayBroken()
+{
+    if (!m_part.isEmpty()) {
+        qWarning("floppaos-part-broken: %s", qPrintable(m_part));
+    }
 }
 
 void Power::settings(const QString &page)

@@ -10,7 +10,7 @@ import org.kde.plasma.plasmoid
 PlasmoidItem {
     id: root
 
-    Power { id: core }
+    Power { id: core; part: "power" }
     readonly property var s: core.state
     readonly property bool mine: s.awake?.mine === true
     readonly property bool lights: (s.monitors ?? []).length > 0
