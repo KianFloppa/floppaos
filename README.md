@@ -1,5 +1,7 @@
 # Floppa Calculator
 
+**Moved:** this app now lives in [KianFloppa/floppa-calculator](https://github.com/KianFloppa/floppa-calculator), with its website and releases. This branch is only kept as it was; nothing reads it any more.
+
 A fast, exact calculator for Linux and Windows, written in Rust.
 
 - **Exact:** 1/3 × 3 is 1. It calculates with fractions of any size and only rounds roots, sines and the like
