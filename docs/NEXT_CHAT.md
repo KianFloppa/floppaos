@@ -7,14 +7,12 @@ Read this first, then docs/HANDOFF.md. Kian switches between accounts; everythin
   Game Mode (0.6.63), Terminal and Calculator (0.6.64), Bluetooth menu, media player, Music on the living desktop, clock and calendar (0.6.65).
 - Websites: floppabeats, floppacalculator, floppaterminal (.pages.dev), all three in "My tools" of kianfloppa-site. FloppaBot is launched.
 
-## First step: is 0.6.66 (notifications of our own) out?
-The chat before is publishing it itself, until about 9:50 (Berlin). **Until then push nothing to `main` of floppaos**; work on a branch of your own, or in another repo.
-After 9:50 look at `VERSION` on `main`. If it still says 0.6.65, that chat ran out of its limit, so finish it:
-1. Run 52709829160 (packages, branch `notify66`) must be green. All other tests of that branch were green except those still running (quick-test, kill-test, dualboot-app).
-2. `git fetch origin notify66 && git push origin FETCH_HEAD:main` (fast-forward, exactly that commit: then the finished packages are published without building again).
-3. After about 5 minutes: `floppaos-common-1.0.6.66` in the release `packages-x86_64`, and "0.6.66" on floppaos.pages.dev/changelog/.
-If main has moved on: merge, then a new packages run on the branch, then push.
-kill-test sometimes fails at "the tab is gone / 0 MB" (browser test): known, older than all of this.
+## 0.6.66 (notifications of our own) is out, `main` is free
+Published 2026-12-30 at 9:41 (commit 60324fc), checked in the package list and on the changelog page. The old chat pushes nothing any more.
+- Floppa Cut in the package list is still 0.4.6. 0.5.0 comes with the next packages build.
+- quick-test on `main` can fail at "the notifications: list, popups, sign" and run into its 10 minutes: only the test (qt6-svg missing, too many checks
+  in one part). Fixed on `after66`, merge that with the next release.
+- kill-test sometimes fails at "the tab is gone / 0 MB" (browser test): known, older than all of this.
 
 ## Where the code of the new apps is
 - Floppa Beats: branch `floppa-beats` of this repo. Release: raise `version` in Cargo.toml, one line into `RELEASE`, push.
