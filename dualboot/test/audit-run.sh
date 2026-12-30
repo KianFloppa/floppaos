@@ -3,7 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 exec > >(sudo tee /mnt/result.txt) 2>&1
 pkill calamares; sudo pacman -Sy >/dev/null 2>&1; sudo pacman -S --noconfirm --needed $(pacman -Qq | grep '^floppaos-' | grep -vE 'theme-parts|fortnite|nvidia|settings') 2>&1 | tail -2
-pacman -Q | grep -E '^floppaos-(common|look|tasks|tray|desktop) '; systemctl --user daemon-reload; systemctl --user restart plasma-plasmashell; sleep 45
+mem() { local s=0 p m; for p in $(pgrep -u "$UID"); do m=$(sudo awk '/^Pss:/{print $2}' /proc/$p/smaps_rollup 2>/dev/null); s=$((s + ${m:-0})); done; echo "$((s / 1024)) MB"; }
+echo "== login with the packages of now"; pgrep -a "kaccess|gmenudbus"; echo "everything of the user: $(mem)"
+sudo pacman -U --noconfirm --overwrite '*' /mnt/*.pkg.tar.zst 2>&1 | tail -2; systemctl --user daemon-reload; ls -l /etc/systemd/user/plasma-*; systemctl --user stop plasma-kaccess plasma-gmenudbusmenuproxy; sleep 3; systemctl --user start plasma-kaccess plasma-gmenudbusmenuproxy; systemctl --user is-enabled plasma-kaccess plasma-gmenudbusmenuproxy
+sleep 2; pgrep -a "kaccess|gmenudbus" && echo "FAIL still there" || echo "ok both are gone"; echo "everything of the user: $(mem)"
+floppaos-pc-check --print | head -4; pacman -Qi floppaos-setup | grep -c "python " ; pacman -Q | grep -E '^floppaos-(common|look|tasks|tray|desktop) '; systemctl --user daemon-reload; systemctl --user restart plasma-plasmashell; sleep 45
 echo "== PC check: Python and Rust"; for i in 1 2; do /usr/bin/time -f "python %es %MkB" python3 /mnt/old.py --print > /tmp/a; /usr/bin/time -f "rust %es %MkB" /mnt/pc-check --print > /tmp/b; done 2>&1; diff /tmp/a /tmp/b | head -40; wc -l /tmp/b
 ( for i in 1 2; do s=$(date +%s%N); python3 /mnt/old.py --print >/dev/null; m=$(date +%s%N); /mnt/pc-check --print >/dev/null; e=$(date +%s%N); echo "python $(((m-s)/1000000)) ms, rust $(((e-m)/1000000)) ms"; done )
 echo "== who needs Python"; pacman -Qi python | grep -E "Required By|Optional For|Installed Size" | cut -c1-700; pacman -Qqs '^python-' | tr '\n' ' '; echo; sudo grep -lIE '^#! ?/usr/bin/(env )?python' /usr/bin/* /usr/lib/floppaos/* /usr/lib/*/* 2>/dev/null | head -60 | tr '\n' ' '; echo

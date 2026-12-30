@@ -13,7 +13,9 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
-          mkdir /tmp/files; rustc --edition 2024 -C opt-level=s -C target-feature=+crt-static -o /tmp/files/pc-check pc-check/pc-check.rs; cp pc-check/floppaos-pc-check.py /tmp/files/old.py; cp dualboot/test/audit-run.sh /tmp/files/run.sh
+          mkdir /tmp/files; cp -r . /tmp/src
+          docker run --rm -v /tmp/src:/src -v /tmp/files:/out archlinux:base-devel bash -c 'set -e; for n in 1 2 3; do pacman -Syu --noconfirm --needed rust git >/dev/null 2>&1 && break; sleep 10; done; useradd -m b; chown -R b /src; cd /src/packages/floppaos-setup; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; rm -f /out/*-debug-*'
+          sudo chown -R "$USER" /tmp/files; rustc --edition 2024 -C opt-level=s -C target-feature=+crt-static -o /tmp/files/pc-check pc-check/pc-check.rs; cp pc-check/floppaos-pc-check.py /tmp/files/old.py; cp dualboot/test/audit-run.sh /tmp/files/run.sh
       - name: Test image
         env:
           RCLONE_CONFIG_R2_TYPE: s3

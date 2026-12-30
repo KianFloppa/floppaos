@@ -134,6 +134,12 @@ CFG
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-drive-health.{timer,service}
   install -d "${pkgdir}/usr/lib/systemd/user/timers.target.wants"
   ln -s ../floppaos-drive-health.timer "${pkgdir}/usr/lib/systemd/user/timers.target.wants/floppaos-drive-health.timer"
+  # Two helpers of KDE that would run all the time for nothing: kaccess (16 MB; since Plasma 6.8 only the beep of old X11 programs, keys that stick
+  # and so on are KWin's) and gmenudbusmenuproxy (5 MB; for a menu bar at the top of the screen, which FloppaOS does not have).
+  # Back: sudo ln -sf /usr/lib/systemd/user/plasma-kaccess.service /etc/systemd/user/
+  install -d "${pkgdir}/etc/systemd/user"
+  ln -s /dev/null "${pkgdir}/etc/systemd/user/plasma-kaccess.service"
+  ln -s /dev/null "${pkgdir}/etc/systemd/user/plasma-gmenudbusmenuproxy.service"
   install -Dm644 "${startdir}/floppaos-user-defaults.desktop" "${pkgdir}/etc/xdg/autostart/floppaos-user-defaults.desktop"
   # "Uninstall apps", and the apps FloppaOS comes with
   install -Dm755 "${srcdir}/apps" "${pkgdir}/usr/bin/floppaos-apps"
