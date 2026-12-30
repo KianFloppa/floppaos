@@ -772,7 +772,7 @@ impl App {
         egui::Panel::right("details").default_size(232.0).size_range(210.0..=360.0).frame(frame(PANEL, 10)).show(ui, |ui| self.details(ui));
         let h = ui.available_height();
         egui::Panel::bottom("below").resizable(true).default_size(h * 0.55).size_range(160.0..=h - 90.0).frame(frame(PANEL, 6)).show(ui, |ui| {
-            ui.horizontal(|ui| self.pattern_bar(ui));
+            ui.horizontal_wrapped(|ui| self.pattern_bar(ui));
             match self.tab { Tab::Rack => self.rack(ui), Tab::Piano => self.piano(ui), Tab::Mixer => self.mixer(ui) }
         });
         egui::CentralPanel::default().frame(frame(BACK, 0)).show(ui, |ui| self.playlist(ui));
