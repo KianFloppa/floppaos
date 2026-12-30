@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Clipboard",
+        "Description": "Texts, pictures and files that were copied",
+        "EnabledByDefault": true,
+        "Icon": "klipper",
+        "Id": "org.floppaos.clipboard",
+        "License": "GPL-3.0+",
+        "Name": "Clipboard",
+        "Version": "1.0"
+    },
+    "X-FloppaOS-Replaces": ["org.kde.plasma.clipboard"],
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "SystemServices"
+}
