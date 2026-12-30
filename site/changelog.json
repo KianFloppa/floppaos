@@ -1,1 +1,7 @@
-[]
+[
+ {
+  "version": "0.1.1",
+  "date": "2026-12-30",
+  "notes": "First version: step patterns, piano roll, playlist, mixer with effects, 8 drums, a synthesizer, your own sound files, and export as WAV, MP3 or FLAC."
+ }
+]

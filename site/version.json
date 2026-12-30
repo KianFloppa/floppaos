@@ -1,0 +1,13 @@
+{
+ "version": "0.1.1",
+ "date": "2026-12-30",
+ "notes": "First version: step patterns, piano roll, playlist, mixer with effects, 8 drums, a synthesizer, your own sound files, and export as WAV, MP3 or FLAC.",
+ "linux": {
+  "file": "FloppaBeats-linux-x86_64",
+  "sha256": "e4d12b62c7bc260c6b613b8ac99c18775b02bce291382272aaba90455265b21d"
+ },
+ "windows": {
+  "file": "FloppaBeats.exe",
+  "sha256": "c40ac3fa186b9873b3a444649105d361548583c92e990d4dde4ec185d9561a26"
+ }
+}
