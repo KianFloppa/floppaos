@@ -53,7 +53,6 @@ struct Kept {
     next: u32,
     next_portal: u32,
     next_job: u32,
-    read: i64,
 }
 
 type Any = Variant<Box<dyn RefArg>>;
@@ -77,8 +76,6 @@ struct Core {
     next_portal: u32,
     next_job: u32,
     next_cookie: u32,
-    /// everything before this has been seen
-    read: i64,
     open: bool,
     fullscreen: bool,
     mirrored: bool,
@@ -88,6 +85,7 @@ struct Core {
     changed: bool,
     save: bool,
     said_at: Instant,
+    trimmed: Instant,
     said: [String; 2],
     order: String,
     seen: HashMap<String, String>,
@@ -890,7 +888,7 @@ impl Core {
             }
             "close" => {
                 self.open = false;
-                self.read = clock::now();
+                self.notes.iter_mut().for_each(|n| n.read = true); // also what came in while it was open
                 self.seen.clear();
                 self.touch(true);
             }
@@ -972,7 +970,7 @@ impl Core {
         let until = if s.until > clock::now() { s.until } else { 0 };
         let state = json!({
             "type": "state", "valid": self.own.contains(NOTES),
-            "unread": l.iter().filter(|n| !n.read && (n.expired || n.quiet) && n.at() > self.read).count(),
+            "unread": l.iter().filter(|n| !n.read && (n.expired || n.quiet)).count(),
             "waits": l.iter().filter(|n| !n.expired && n.resident && n.hidden).count(),
             "jobs": jobs.len(), "percent": jobs.iter().map(|j| j.percent).sum::<i64>().checked_div(jobs.len() as i64).unwrap_or(0), "job": title,
             "all": l.len(), "clear": l.iter().any(|n| n.expired || n.quiet),
@@ -1051,7 +1049,7 @@ impl Core {
         }
         over.iter().for_each(|(k, on)| self.expire(k, *on));
         // while a game has the whole screen nobody looks at the taskbar: once a second is enough, and it costs next to nothing
-        let wait = Duration::from_millis(if self.dnd && self.fullscreen && !self.open { 1000 } else { 40 });
+        let wait = Duration::from_millis(if self.dnd && self.fullscreen && !self.open { 1000 } else { 20 });
         if self.changed && now >= self.said_at + wait {
             self.say();
             if std::mem::take(&mut self.save) {
@@ -1072,15 +1070,20 @@ impl Core {
 
     // ---- should this program end
 
-    fn keep(&self) {
+    fn keep(&mut self) {
         let mut notes: Vec<Note> = self.notes.iter().rev().filter(|n| n.key != "own" && !n.transient).take(SAVED).cloned().collect();
         notes.reverse();
-        let k = Kept { notes, silences: self.silences.clone(), next: self.next, next_portal: self.next_portal, next_job: self.next_job, read: self.read };
+        let k = Kept { notes, silences: self.silences.clone(), next: self.next, next_portal: self.next_portal, next_job: self.next_job };
         let (new, to) = (picture::dir().join("kept.new"), picture::dir().join("kept"));
         if let Ok(t) = serde_json::to_vec(&k)
             && std::fs::write(&new, t).is_ok()
         {
             let _ = std::fs::rename(new, to);
+        }
+        if self.trimmed.elapsed().as_secs() > 30 {
+            self.trimmed = Instant::now();
+            // SAFETY: gives back to the system what big messages needed
+            unsafe { libc::malloc_trim(0) };
         }
     }
 
@@ -1088,7 +1091,7 @@ impl Core {
         // taken away first: should it be what ended the last one, it does not end this one too
         let (from, old) = (picture::dir().join("kept"), picture::dir().join("kept.old"));
         let k: Kept = std::fs::rename(&from, &old).ok().and_then(|_| std::fs::read(&old).ok()).and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
-        (self.next, self.next_portal, self.next_job, self.read) = (k.next.max(1), k.next_portal.max(0x8000_0001), k.next_job.max(1), if k.read > 0 { k.read } else { clock::now() });
+        (self.next, self.next_portal, self.next_job) = (k.next.max(1), k.next_portal.max(0x8000_0001), k.next_job.max(1));
         (self.notes, self.silences) = (k.notes, k.silences);
         self.next_cookie = self.silences.iter().map(|s| s.cookie + 1).max().unwrap_or(1);
         for n in self.notes.iter_mut().filter_map(|n| n.job.as_mut()).filter(|j| !j.shown) {
@@ -1187,8 +1190,8 @@ pub fn run() {
     });
     let mut c = Core {
         bus, system, panels, own: HashSet::new(), notes: vec![], apps: Apps::default(), set, file, silences: vec![], watchers: HashSet::new(), listens: HashSet::new(), targets: HashMap::new(),
-        next: 1, next_portal: 1, next_job: 1, next_cookie: 1, read: clock::now(), open: false, fullscreen: false, mirrored: false, dnd: false, last: None, registered: HashSet::new(),
-        changed: true, save: false, said_at: Instant::now() - Duration::from_secs(1), said: Default::default(), order: String::new(), seen: HashMap::new(),
+        next: 1, next_portal: 1, next_job: 1, next_cookie: 1, open: false, fullscreen: false, mirrored: false, dnd: false, last: None, registered: HashSet::new(),
+        changed: true, save: false, said_at: Instant::now() - Duration::from_secs(1), trimmed: Instant::now(), said: Default::default(), order: String::new(), seen: HashMap::new(),
     };
     c.back();
     c.ask("AddMatch", |m| m.append1("type='signal',interface='org.kde.kconfig.notify',member='ConfigChanged',path='/plasmanotifyrc'"));
