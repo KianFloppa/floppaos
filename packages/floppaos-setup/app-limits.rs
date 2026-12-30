@@ -85,6 +85,12 @@ fn is_tab(cmdline: &[u8]) -> bool {
     let has = |w: &str| cmdline.windows(w.len()).any(|x| x == w.as_bytes());
     has("--type=renderer") && !has("--extension-process")
 }
+/// Its name will not change any more. A tab is a copy of the browser's "zygote" and is called like it until it has its own name, on a busy
+/// PC for longer than one would think; the first processes have no kind at all until they become somebody
+fn has_final_name(cmdline: &[u8]) -> bool {
+    let has = |w: &str| cmdline.windows(w.len()).any(|x| x == w.as_bytes());
+    has("--type=") && !has("--type=zygote")
+}
 fn bytes(mb: u64) -> String { if mb == 0 { "max".into() } else { (mb << 20).to_string() } }
 
 /// The group that a process is in
@@ -111,7 +117,7 @@ fn watch(g: &Path, pid: u32, split: bool) {
     let watcher = g.join("watch");
     if fs::create_dir(&watcher).is_err() || !put(watcher.join("cgroup.procs"), &std::process::id().to_string()) { return }
     let main = g.join("main");
-    let mut seen: Vec<u32> = vec![];
+    let (mut before, mut done): (Vec<u32>, Vec<u32>) = (vec![], vec![]);
     let (mut quiet, mut empty, mut away) = (0u32, 0u32, None);
     for round in 0u32.. {
         // often at the start, when the app sorts itself; later only new tabs come. When none came for half a minute, less often:
@@ -124,20 +130,21 @@ fn watch(g: &Path, pid: u32, split: bool) {
         empty = if now.is_empty() { empty + 1 } else { 0 };
         if empty > 0 { if closed(empty, Path::new(&format!("/proc/{pid}")).exists()) { return }; continue }
         if !split { if round > 300 { thread::sleep(Duration::from_secs(4)) }; continue }
+        done.retain(|p| now.contains(p));
         for p in &now {
-            // a process has its final name only a moment after it was made, so a new one is looked at twice
-            if seen.iter().filter(|s| *s == p).count() > 1 || !fs::read(format!("/proc/{p}/cmdline")).is_ok_and(|c| is_tab(&c)) { continue }
+            if done.contains(p) { continue }
+            let Ok(name) = fs::read(format!("/proc/{p}/cmdline")) else { continue };
+            if !is_tab(&name) { if has_final_name(&name) { done.push(*p); } continue }
             let tab = g.join(format!("tab-{p}"));
-            if fs::create_dir(&tab).is_ok() {
+            if fs::create_dir(&tab).is_ok() || tab.is_dir() {
                 put(tab.join("memory.high"), &bytes(of(&limits(), "tab")));
                 put(tab.join("cgroup.procs"), &p.to_string());
             }
         }
         // the kernel only lets a group go that has nobody in it, so there is no need to look first
         if round % 5 == 0 { for t in tabs(g) { let _ = fs::remove_dir(t); } }
-        quiet = if now.iter().all(|p| seen.contains(p)) { quiet.saturating_add(1) } else { 0 };
-        let before = std::mem::take(&mut seen);
-        for p in now { if before.contains(&p) { seen.push(p); } seen.push(p); }
+        quiet = if now.iter().all(|p| before.contains(p)) { quiet.saturating_add(1) } else { 0 };
+        before = now;
     }
 }
 fn tabs(g: &Path) -> Vec<PathBuf> {
@@ -305,6 +312,11 @@ mod tests {
     fn an_empty_group_is_not_always_a_closed_app() {
         assert!(!closed(1, true) && !closed(20, true));
         assert!(closed(1, false) && closed(21, true));
+    }
+    #[test]
+    fn a_tab_is_looked_at_until_it_has_its_name() {
+        assert!(!has_final_name(b"/opt/floppa-browser/chrome\0--type=zygote\0--no-zygote-sandbox\0") && !has_final_name(b"/opt/floppa-browser/chrome\0") && !has_final_name(b""));
+        assert!(has_final_name(b"/opt/floppa-browser/chrome\0--type=gpu-process\0") && has_final_name(b"/opt/floppa-browser/chrome --type=renderer --extension-process"));
     }
     #[test]
     fn where_an_app_goes_by_itself() {

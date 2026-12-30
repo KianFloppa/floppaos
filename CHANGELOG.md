@@ -14,7 +14,7 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 
 ## 0.6.67 (2026-12-30)
 
-- App limits: in about one of ten starts of Floppa Browser its tabs had no group of their own, so a limit for tabs did nothing until the next start (seen in 14 of 140 starts of a real Chromium). Chromium moves its helper processes one step after itself, and only the first step was undone. The small watcher also no longer stays behind after the browser was closed.
+- App limits: in about one of ten starts of Floppa Browser its tabs had no group of their own, so a limit for tabs did nothing until the next start. A tab carries the name of the process it was copied from for a moment, and was looked at only during its first 0.2 seconds; also, Chromium moves its helper processes one step after itself, and only the first step was undone. The small watcher also no longer stays behind after the browser was closed.
 - Calculator and Terminal: their code, website and next releases are in their own repos now.
 
 ## 0.6.66 (2026-12-30)
