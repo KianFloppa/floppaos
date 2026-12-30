@@ -19,7 +19,8 @@ build() {
 }
 
 package() {
-  install -Dm755 core/target/release/tray "${pkgdir}/usr/lib/floppaos/drives"
+  install -Dm755 core/target/release/drives "${pkgdir}/usr/lib/floppaos/drives"
   DESTDIR="${pkgdir}" cmake --install build
+  install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.drives"
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.drives/"
 }

@@ -39,7 +39,7 @@ Item {
         function onStateChanged() { panel.take() }
         function onSaid(what) {
             if (what.type === "found" && what.words === panel.find) { panel.found = what.keys; panel.take() }
-            if (what.type === "text" && what.key === panel.edits) { words.text = what.text; words.forceActiveFocus() }
+            if (what.type === "text" && what.key === panel.edits) { words.text = what.text; words.cursorPosition = words.length; words.forceActiveFocus() }
         }
     }
     function use(key) { clipboard.tell(["use", key]); used() }
@@ -131,7 +131,7 @@ Item {
                 QQC2.Label {
                     id: words_
                     visible: !row.picture
-                    anchors { left: sign.right; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: sign.active ? panel.u * 0.5 : panel.u * 0.65; rightMargin: row.near || row.one.pin ? tools.width + panel.u * 0.6 : panel.u * 0.5 }
+                    anchors { left: sign.right; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: sign.active ? panel.u * 0.5 : 0; rightMargin: row.near || row.one.pin ? tools.width + panel.u * 0.6 : panel.u * 0.5 }
                     text: row.one.text ?? ""
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: 3; elide: Text.ElideRight

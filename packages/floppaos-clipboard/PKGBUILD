@@ -19,7 +19,8 @@ build() {
 }
 
 package() {
-  install -Dm755 core/target/release/tray "${pkgdir}/usr/lib/floppaos/clipboard"
+  install -Dm755 core/target/release/clipboard "${pkgdir}/usr/lib/floppaos/clipboard"
   DESTDIR="${pkgdir}" cmake --install build
+  install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clipboard"
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clipboard/"
 }
