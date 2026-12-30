@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.62
+Taskbar: the microphone fills up while you talk and turns red when you are too loud. With more room you can choose a level bar: System Settings, Taskbar
+Taskbar: a calm grey box behind an open sign instead of the blue one
 0.6.61
 Taskbar: a new network menu of our own, with Wi-Fi, hotspot, airplane mode, speed and a QR code to share your Wi-Fi. It appears after the next login
 0.6.60

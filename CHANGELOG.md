@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.62 (2026-12-30)
+
+- Microphone in the taskbar: while a program uses the microphone the sign shows how loud you are. Small fills the microphone, Wide has a bar next to it, Off is the plain sign (System Settings, Taskbar, or a right click on the sign). Red when it is too loud, crossed out when it is muted. The level is only measured while another program records, and no sound is kept.
+- Taskbar: the box behind an open sign, or one with the mouse over it, is grey instead of the accent color.
+
 ## 0.6.61 (2026-12-30)
 
 - Network menu in the taskbar (new package floppaos-network) in place of KDE's: a small Rust program talks to NetworkManager and the panel only shows what it says. Wi-Fi, cable, VPN, hotspot, airplane mode, search, speed graph, details, sharing by QR code, password typed right in the list. Networks stay in place while the mouse is over them. While the panel is closed the program only waits. KDE's part that asks for the passwords of VPNs and company networks stays.
