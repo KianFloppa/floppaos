@@ -34,7 +34,7 @@ Start menu entries of test programs that only came along as parts of others (Qt 
 Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).
 
 Less work in the background: file search looks at names, not at the text inside files (System Settings, File Search switches
-it on); Solaar only starts when a Logitech device has saved settings.
+it on); Solaar is gone since 0.6.68: DPI and polling rate of Logitech mice are our own program.
 
 ## Documentation files
 
