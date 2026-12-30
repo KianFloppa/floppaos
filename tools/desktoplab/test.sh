@@ -28,7 +28,7 @@ cost() {
 }
 
 command -v bc >/dev/null || pacman -S --noconfirm bc >/dev/null 2>&1 || bc() { python3 -c 'print(eval(input()))'; }
-: > /out/numbers.txt
+: > /out/numbers.txt; rm -f /dev/udmabuf   # the stand-in, on every PC the same
 say "a user with KDE's desktop"
 runuser -u b -- "$here/session.sh" || exit 1; sleep 12
 ask "$(cat "$here/old-layout.js")" >/dev/null; sleep 5; again; again

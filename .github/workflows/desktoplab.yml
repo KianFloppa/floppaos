@@ -1,0 +1,34 @@
+# Floppa Desktop: every part with its own tests, all of them together in a real Plasma, and the window manager (tools/desktoplab).
+# Pictures are in the log ("PIC name base64") and with the packages in the run's files.
+name: desktoplab
+on:
+  workflow_dispatch:
+  push: {branches: [fd-all], paths: ['.github/workflows/desktoplab.yml', 'tools/desktoplab/**', 'packages/floppaos-{tasks,tray,clipboard,drives,power,desktop,desktop-switch,wm}/**', 'packages/floppaos-tasks/**', 'packages/floppaos-tray/**', 'packages/floppaos-clipboard/**', 'packages/floppaos-drives/**', 'packages/floppaos-power/**', 'packages/floppaos-desktop/**', 'packages/floppaos-desktop-switch/**', 'packages/floppaos-wm/**']}
+permissions: {contents: read}
+concurrency: {group: "desktoplab-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {part: [tasks, tray, clipboard, drives, power, desktop]}}
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -q -t fdlab tools/desktoplab
+      - run: mkdir -p /tmp/out && docker run --rm --privileged -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/part.sh ${{ matrix.part }}
+      - if: always()
+        run: bash tools/desktoplab/pictures.sh /tmp/out
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: "part-${{ matrix.part }}", path: /tmp/out, if-no-files-found: ignore}
+  together:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -q -t fdlab tools/desktoplab
+      - run: bash tools/desktoplab/lab.sh /tmp/out floppaos-tasks=. floppaos-tray=. floppaos-clipboard=. floppaos-drives=. floppaos-power=. floppaos-desktop=.
+      - if: always()
+        run: bash tools/desktoplab/pictures.sh /tmp/out
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: together, path: /tmp/out, if-no-files-found: ignore}
