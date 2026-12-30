@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.67 (2026-12-30)
+
+- App limits: in about one of ten starts of Floppa Browser its tabs had no group of their own, so a limit for tabs did nothing until the next start (seen in 14 of 140 starts of a real Chromium). Chromium moves its helper processes one step after itself, and only the first step was undone. The small watcher also no longer stays behind after the browser was closed.
+- Calculator and Terminal: their code, website and next releases are in their own repos now.
+
 ## 0.6.66 (2026-12-30)
 
 - Notifications (new package floppaos-notifications) in place of KDE's: a small service in Rust takes the messages of all apps, list and pop-ups are ours. Groups by app, buttons and replies, progress of copying and downloads with pause and cancel, previews of files, Do not disturb (by hand, for a time, in fullscreen, by apps). The settings of every app stay as they are. Messages are no longer lost when the taskbar restarts, and should the service ever fail it is there again at once.
