@@ -1,0 +1,36 @@
+# What runs in FloppaOS after the login and what it costs (dualboot/test/audit-run.sh). By hand, or with a push to a branch that changes it.
+name: audit
+on:
+  workflow_dispatch:
+  push: {branches-ignore: [main], paths: ['.github/workflows/audit.yml', 'dualboot/test/audit-run.sh']}
+permissions: {contents: read}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
+          mkdir /tmp/files; rustc --edition 2024 -C opt-level=s -C target-feature=+crt-static -o /tmp/files/pc-check pc-check/pc-check.rs; cp pc-check/floppaos-pc-check.py /tmp/files/old.py; cp dualboot/test/audit-run.sh /tmp/files/run.sh
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso; echo "${IMAGE}"
+      - name: Run it
+        env: {SECONDS_TO_WATCH: '240'}
+        run: |
+          sudo chmod 666 /dev/kvm || true
+          sudo --preserve-env=SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test

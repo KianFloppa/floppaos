@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""FloppaOS PC check: what works on this PC, as one text file to send along with a problem report.
+"""Only for the Setup Pack on other systems (setup/install.sh), which has nothing to build with. FloppaOS itself has pc-check.rs, the same in Rust.
+
+FloppaOS PC check: what works on this PC, as one text file to send along with a problem report.
 
 Read-only: it changes nothing on the PC. It leaves out serial numbers, network addresses, disk IDs and user
 files. Made for trying FloppaOS on a real PC from the USB stick (graphics, screens, sound, Wi-Fi, Bluetooth,

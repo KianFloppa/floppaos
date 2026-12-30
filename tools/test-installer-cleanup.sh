@@ -230,7 +230,7 @@ check "installer runs the floppasetup step" bash -c "grep -q '^ *- floppasetup\$
 check "floppasetup step saves the ticked apps" floppasetup_step_test
 check "nothing offers the Floppa Launcher by itself" bash -c "[ ! -e '${T}/usr/bin/floppa-setup' ] && [ ! -e '${T}/etc/xdg/autostart/floppa-setup.desktop' ] && [ ! -e '${T}/usr/share/applications/floppa-launcher.desktop' ]"
 check "FloppaOS PC check is installed" test -x "${T}/usr/bin/floppaos-pc-check"
-check "FloppaOS PC check runs (read-only report)" bash -c "python3 '${T}/usr/bin/floppaos-pc-check' --print | grep -q '^FloppaOS PC check'"
+check "FloppaOS PC check runs (read-only report)" bash -c "'${T}/usr/bin/floppaos-pc-check' --print | grep -q '^FloppaOS PC check'"
 check "installer leaves Secure Boot to System Settings" bash -c "! grep -v '^#' '${T}/etc/calamares/settings.conf' | grep -qi secureboot"
 check "Calamares has the modules of our own pages" bash -c "for m in welcomeq usersq summaryq; do test -s '${T}/usr/lib/calamares/modules/'\$m/module.desc && test -s '${T}/etc/calamares/branding/floppaos/'\$m.qml || exit 1; done"
 check "installer writes everything out (floppaflush) right before the final unmount" bash -c "grep -A1 '^ *- floppaflush\$' '${T}/etc/calamares/settings.conf' | grep -q '^ *- umount\$' && test -s '${T}/usr/lib/floppaos-installer/calamares-modules/floppaflush/module.desc'"
