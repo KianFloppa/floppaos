@@ -90,7 +90,8 @@ Item {
                     readonly property var p: panel.players[index] ?? ({})
                     look: panel.look
                     side: panel.u * 1.6
-                    text: p.name ?? ""
+                    // two windows of the same player: by what they play
+                    text: p.title && panel.players.some((o, i) => i !== index && o.name === p.name) ? p.title : p.name ?? ""
                     icon_: p.icon || "folder-music-symbolic"
                     on: panel.chosen === index + 1
                     onClicked: panel.pick(index + 1)

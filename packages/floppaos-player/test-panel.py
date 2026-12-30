@@ -90,6 +90,7 @@ c.say(state(can={**CAN, "seek": False})); n = len(c.told); p.key(K.Key_5); QTest
 c.say(state("Floppa Browser", "Spoken words")); p.shot("three-players"); p.click("Floppa Browser", "pick", "p0"); p.click("Automatic", "pick", ""); p.root.forceActiveFocus(); p.key(K.Key_2, "pick", "a", m=Qt.KeyboardModifier.AltModifier); p.key(K.Key_Tab, "pick", "a", m=Qt.KeyboardModifier.ControlModifier)
 c.say(state("Floppa Browser", "Spoken words", picked=True)); p.key(K.Key_Tab, "pick", "p0", m=Qt.KeyboardModifier.ControlModifier); p.key(K.Key_Backtab, "pick", "", m=Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
 c.say(state(*[f"Player number {i}" for i in range(9)])); p.fits("many")
+c.say(state("Floppa Media")); c.s["players"][1]["title"] = "The other song"; c.say(c.s); assert p.has("The other song"), "two of the same kind"
 # nothing
 NONE = dict(status="stopped", there=False, title="", artist="", album="", length=0, position=0, cover=None, name="Floppa Browser", icon="web-browser")
 c.say(state(**NONE)); assert p.has("Nothing is playing") and not p.has("Pause"); p.shot("nothing"); p.click("Open Floppa Browser", "raise")

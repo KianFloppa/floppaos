@@ -120,7 +120,7 @@ impl Core {
             o.insert("cover".into(), self.pic.as_ref().map_or(Value::Null, |(f, w, h)| json!({"file": f, "width": w, "height": h})));
             o.insert("coming".into(), self.child.is_some().into());
         }
-        let list: Vec<Value> = self.all.shown().iter().map(|(k, p)| json!({"key": k, "name": p.name, "icon": p.icon, "status": p.status().word(), "there": p.there()})).collect();
+        let list: Vec<Value> = self.all.shown().iter().map(|(k, p)| json!({"key": k, "name": p.name, "icon": p.icon, "title": p.title(), "status": p.status().word(), "there": p.there()})).collect();
         let key = self.all.now().map_or("", |p| &p.0);
         let mut new = json!({"type": "state", "ready": true, "players": list, "key": key, "picked": self.all.picked.is_some(), "now": one});
         if new == self.said && !(self.open && self.moved) {
