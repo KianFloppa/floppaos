@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "core.h"
+#include "tasks.h"
+#include <KGlobalAccel>
+#include <QAction>
+#include <QGuiApplication>
+#include <QJsonDocument>
+#include <QScreen>
+
+using namespace Qt::StringLiterals;
+
+std::shared_ptr<Core> Core::get()
+{
+    static std::weak_ptr<Core> one;
+    auto c = one.lock();
+    if (!c) {
+        c = std::shared_ptr<Core>(new Core);
+        one = c;
+    }
+    return c;
+}
+
+Core::Core()
+{
+    m_core.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+    m_core.setProgram(qEnvironmentVariable("FLOPPAOS_TASKS", u"/usr/lib/floppaos/tasks"_s));
+    m_again.setSingleShot(true);
+    connect(&m_again, &QTimer::timeout, this, &Core::start);
+    m_calm.setSingleShot(true);
+    m_calm.setInterval(30000);
+    connect(&m_calm, &QTimer::timeout, this, [this] { m_fell = 0; });
+    connect(&m_core, &QProcess::readyReadStandardOutput, this, &Core::read);
+    connect(&m_core, &QProcess::finished, this, &Core::ended);
+    connect(&m_core, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart) {
+            ended();
+        }
+    });
+    start();
+    keys();
+}
+
+Core::~Core()
+{
+    m_core.disconnect(this);
+    m_core.closeWriteChannel(); // it ends by itself
+    if (m_core.state() != QProcess::NotRunning && !m_core.waitForFinished(300)) {
+        m_core.kill();
+        m_core.waitForFinished(300);
+    }
+}
+
+void Core::start()
+{
+    m_core.start();
+    if (m_hasPins) {
+        sendPins();
+    }
+    m_calm.start();
+}
+
+void Core::ended()
+{
+    m_calm.stop();
+    ++m_fell;
+    if (m_fell >= 5 && !broken) {
+        broken = true;
+        qWarning("floppaos-part-broken: tasks"); // floppaos-desktop-switch waits for this line and brings KDE's back
+        Q_EMIT changed();
+    }
+    // the icons stay as they were: usually it is back before anybody sees it
+    m_again.start(m_fell < 3 ? 200 : m_fell < 6 ? 1500 : 10000);
+}
+
+void Core::read()
+{
+    QByteArray last;
+    while (m_core.canReadLine()) {
+        last = m_core.readLine(); // always the whole state: only the newest counts
+    }
+    const QJsonObject o = QJsonDocument::fromJson(last).object();
+    if (!o.contains("apps"_L1)) {
+        return;
+    }
+    state = o;
+    ready = true;
+    broken = false;
+    QHash<QString, int> now;
+    for (const auto &a : o["apps"_L1].toArray()) {
+        const QJsonArray windows = a["windows"_L1].toArray();
+        for (const auto &w : windows) {
+            const QString id = w["id"_L1].toString();
+            now[id] = w["active"_L1].toBool() ? ++m_count : used.value(id);
+        }
+        if (!windows.isEmpty()) {
+            delete m_starting.take(a["id"_L1].toString());
+        }
+    }
+    // two active ones do not exist: the last one keeps the highest number until another one is active
+    used = now;
+    Q_EMIT changed();
+}
+
+void Core::tell(const QJsonArray &what)
+{
+    if (m_core.state() != QProcess::NotRunning) {
+        m_core.write(QJsonDocument(what).toJson(QJsonDocument::Compact) + '\n');
+    }
+}
+
+void Core::setPins(const QStringList &pins, bool first)
+{
+    if ((first && m_hasPins) || (m_hasPins && pins == m_pins)) {
+        return;
+    }
+    m_pins = pins;
+    m_hasPins = true;
+    sendPins();
+}
+
+void Core::sendPins()
+{
+    // which monitor, which desktop and how they are grouped is this side's work: every taskbar can be different
+    tell({u"set"_s, QJsonObject{{u"pins"_s, QJsonArray::fromStringList(m_pins)}, {u"group"_s, true}, {u"desk"_s, false}, {u"here"_s, QString()}, {u"minimize"_s, true}}});
+}
+
+void Core::setOrder(const QStringList &apps)
+{
+    order = apps;
+    tell({u"order"_s, QJsonArray::fromStringList(apps)});
+    Q_EMIT changed();
+}
+
+void Core::starting(const QString &app)
+{
+    if (m_starting.contains(app)) {
+        return;
+    }
+    // a program without a window, or one that needs very long: do not wait for ever
+    auto *t = new QTimer(this);
+    t->setSingleShot(true);
+    connect(t, &QTimer::timeout, this, [this, app] {
+        if (auto *t = m_starting.take(app)) {
+            t->deleteLater();
+            Q_EMIT changed();
+        }
+    });
+    t->start(8000);
+    m_starting[app] = t;
+    Q_EMIT changed();
+}
+
+void Core::add(Tasks *bar)
+{
+    bars << bar;
+}
+
+void Core::remove(Tasks *bar)
+{
+    bars.removeAll(bar);
+}
+
+void Core::keys()
+{
+    auto *accel = KGlobalAccel::self();
+    if (qEnvironmentVariableIsSet("FLOPPAOS_TASKS_NO_KEYS")) {
+        return;
+    }
+    // the same names as KDE's taskbar has: keys that somebody changed in System Settings stay as they are
+    const auto add = [&](const QString &name, const QString &text, QKeySequence keys, int number) {
+        auto *a = new QAction(text, this);
+        a->setObjectName(name);
+        a->setProperty("componentName", u"plasmashell"_s);
+        connect(a, &QAction::triggered, this, [this, number] { key(number); });
+        accel->setGlobalShortcut(a, keys);
+    };
+    for (int i = 0; i < 10; ++i) {
+        add(u"activate task manager entry %1"_s.arg(i + 1), u"Open app %1 of the taskbar"_s.arg(i + 1), i < 9 ? QKeySequence(Qt::META | Qt::Key(Qt::Key_1 + i)) : QKeySequence(), i);
+    }
+    add(u"activate previous task manager entry"_s, u"Window before this one on the taskbar"_s, Qt::META | Qt::CTRL | Qt::Key_PageUp, -1);
+    add(u"activate next task manager entry"_s, u"Window after this one on the taskbar"_s, Qt::META | Qt::CTRL | Qt::Key_PageDown, 1000);
+    add(u"move active task to left"_s, u"Move this app to the left on the taskbar"_s, Qt::META | Qt::CTRL | Qt::SHIFT | Qt::Key_PageUp, -2);
+    add(u"move active task to right"_s, u"Move this app to the right on the taskbar"_s, Qt::META | Qt::CTRL | Qt::SHIFT | Qt::Key_PageDown, 1001);
+}
+
+void Core::key(int number)
+{
+    if (bars.isEmpty()) {
+        return;
+    }
+    // the taskbar where the work is: the monitor of the active window, else the main one
+    QString screen;
+    for (const auto &a : state["apps"_L1].toArray()) {
+        for (const auto &w : a["windows"_L1].toArray()) {
+            if (w["active"_L1].toBool()) {
+                screen = w["screen"_L1].toString();
+            }
+        }
+    }
+    const QString main = qGuiApp->primaryScreen() ? qGuiApp->primaryScreen()->name() : QString();
+    Tasks *bar = bars.first();
+    for (auto *b : bars) {
+        if (b->screenName() == main) {
+            bar = b;
+        }
+    }
+    for (auto *b : bars) {
+        if (!screen.isEmpty() && b->screenName() == screen) {
+            bar = b;
+        }
+    }
+    bar->key(number);
+}

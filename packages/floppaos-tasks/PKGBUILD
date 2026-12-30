@@ -1,0 +1,36 @@
+# FloppaOS: the apps on the taskbar. core/: a small program in Rust that watches the windows; ui/: what is seen (QML, and C++ for starting apps);
+# applet/: the part for Plasma. one-tasks puts it in the place of KDE's list of apps.
+pkgname=floppaos-tasks
+pkgver=1.0
+pkgrel=1
+pkgdesc="FloppaOS taskbar: pinned apps and open windows"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('plasma-workspace' 'plasma-desktop' 'libplasma' 'kwin' 'kpipewire' 'qt6-base' 'qt6-declarative' 'kirigami' 'kio' 'kservice' 'kglobalaccel' 'knotifications' 'kconfig' 'kcmutils' 'wayland' 'dbus')
+makedepends=('rust' 'cmake' 'plasma-wayland-protocols' 'wayland')
+# KDE's list of apps with "Kill": ours has that itself, and a second one in the way would mix the two
+replaces=('floppaos-taskbar')
+conflicts=('floppaos-taskbar')
+provides=('floppaos-taskbar')
+install=floppaos-tasks.install
+options=(!debug)
+
+build() {
+  cp -r "${startdir}"/{core,ui} "${srcdir}/"
+  (cd core && cargo build --release --locked)
+  cmake -S ui -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  install -Dm755 core/target/release/tasks "${pkgdir}/usr/lib/floppaos/tasks"
+  # KWin shows the windows only to a program with this file
+  install -Dm644 core/org.floppaos.tasks.desktop "${pkgdir}/usr/share/applications/org.floppaos.tasks.desktop"
+  DESTDIR="${pkgdir}" cmake --install build
+  install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.tasks"
+  cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.tasks/"
+  install -Dm755 "${startdir}/one-tasks" "${pkgdir}/usr/lib/floppaos/one-tasks"
+  install -Dm644 "${startdir}/floppaos-tasks.sh" "${pkgdir}/etc/xdg/plasma-workspace/env/floppaos-tasks.sh"
+  install -Dm644 "${startdir}/floppaos-tasks.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-tasks.hook"
+}
