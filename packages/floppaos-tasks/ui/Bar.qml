@@ -43,7 +43,7 @@ Item {
     readonly property real inset: upright && names ? 3 : strip > 34 ? Math.max(2, Math.round(strip * 0.075)) : 1
     readonly property int iconSize: { const n = Math.min(Math.round(strip * 0.56), upright && names ? look.u * 2 : 256); return Math.max(14, n - n % 2) }
     readonly property bool wide: names && (!upright || width > look.u * 7)
-    readonly property real cell: iconSize + 2 * Math.round(strip * (0.1 + 0.07 * room))       // one icon, as it should be
+    readonly property real cell: Math.round(strip * (1 + 0.3 * room))       // one icon, as it should be: as wide as in KDE's with FloppaOS's look
     readonly property real most: look.u * [8, 12, 18][Math.max(0, Math.min(2, widest))]
     property real length: 0             // how long all of them are, as they should be
     readonly property int fitting: Math.floor((upright ? height / cell : width / (look.u * 7)) * Math.max(1, strips))    // so many windows fit with their names

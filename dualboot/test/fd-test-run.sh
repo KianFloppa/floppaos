@@ -19,8 +19,10 @@ grep -E '^(plugin|extraItems)=' "$f" | sort | diff /tmp/then - | cut -c1-600
 sudo journalctl -b _UID=$UID --since -40s --no-pager -o cat | grep -aE 'floppaos.*(TypeError|ReferenceError|Error:|not installed)|part-broken|error when loading' | sort | uniq -c | cut -c1-300 | grep . && echo "FAIL something complains" || echo "ok nothing complains"
 for x in none; do /usr/lib/floppaos/taskbar-look --facts | cut -c1-600; done
 echo "READY after $((SECONDS - begin)) s"
-floppa-files >/dev/null 2>&1 & systemsettings >/dev/null 2>&1 & QT_QPA_PLATFORM=xcb kwrite >/dev/null 2>&1 & QT_QPA_PLATFORM=xcb kate >/dev/null 2>&1 & QT_QPA_PLATFORM=xcb kcalc >/dev/null 2>&1 & QT_QPA_PLATFORM=xcb gwenview >/dev/null 2>&1 &   # old X11 windows too, whatever this image has
+sudo pacman -S --noconfirm --needed wl-clipboard >/dev/null 2>&1; /usr/lib/floppaos/desktop-icons --facts
+floppa-files >/dev/null 2>&1 & QT_QPA_PLATFORM=xcb systemsettings >/dev/null 2>&1 &   # an old X11 window: Steam and its games are such
 sleep 12
+pgrep -a Xwayland | cut -c1-60
 ps -eo pcpu,rss,args | grep '[/]usr/lib/floppaos/\(tasks\|tray\|power\|clipboard\|drives\|desktop\)$'
 wl-copy "https://www.youtube.com/@KianFloppa" 2>/dev/null; wl-copy "sudo pacman -Syu" 2>/dev/null
 echo "CLICKS after $((SECONDS - begin)) s"; at 330

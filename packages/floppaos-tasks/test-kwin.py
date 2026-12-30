@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The core of the taskbar with a real KWin without a screen and real windows, and what it costs: python3 test-kwin.py <the program "tasks">.
 Needs kwin, python-pyqt6, xorg-xwayland, xorg-xmessage, dbus. Run it as a user (not root), nothing of the real desktop is touched."""
-import atexit, json, os, re, select, shutil, signal, subprocess, sys, tempfile, time
+import atexit, json, os, select, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 if sys.argv[1] == "window":       # a window: what it is called, and what it is told
     from PyQt6.QtCore import QSocketNotifier, Qt, QTimer
@@ -96,11 +96,12 @@ other = next(m["name"] for m in s["screens"] if m["name"] != w(s, "one")["screen
 three = window("strange.window", "Strange", "icon"); s = c.until(lambda s: a(s, "window:strange.window")["icon"] and s, "its icon"); print("     icon of a Wayland window without an app:", a(s, "window:strange.window")["icon"])
 display = there(lambda: next((p.name[1:] for p in Path("/tmp/.X11-unix").glob("X*") if p.stat().st_uid == os.getuid()), None), "Xwayland"); auth = next(run.glob("xauth*"), None)
 xq = start(sys.executable, __file__, "window", "xstrange", "X11", "icon", env={**env, "QT_QPA_PLATFORM": "xcb", "DISPLAY": ":" + display, "XAUTHORITY": str(auth or "")}, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
-try: s = c.until(lambda s: next(x for x in s["apps"] if any(v["title"] == "X11" for v in x["windows"]))["icon"] and s, "an X11 window", 60)
+try: s = c.until(lambda s: next(x for x in s["apps"] if any(v["title"] == "X11" for v in x["windows"]))["icon"] and s, "an X11 window", 40)
 except AssertionError:
-    print("     the window's program:", xq.poll(), "display", display, "key", auth, [(p.name, p.stat().st_uid) for p in Path("/tmp/.X11-unix").glob("*")]); print(subprocess.run(["ps", "-eo", "pid,etimes,args"], capture_output=True, text=True).stdout[-1800:])
-    print(re.sub(r"(?m)^.*(portal|dbus-daemon).*\n?", "", (T / "err").read_text())[-1500:]); print([(v["title"], x["id"], x["icon"]) for x in c.last["apps"] for v in x["windows"]]); raise SystemExit("an X11 window did not come")
-x = next(x for x in s["apps"] if any(v["title"] == "X11" for v in x["windows"])); print("     an X11 window:", x["id"], x["icon"], x["windows"][0]["pid"] == xq.pid); assert x["icon"].startswith("/") and Path(x["icon"]).read_bytes()[:4] == b"\x89PNG"; ok("the pictures of windows without an app")
+    if "Xwayland" in subprocess.run(["ps", "-eo", "comm"], capture_output=True, text=True).stdout: raise
+    s = None; print("--   X11 windows: KWin does not start Xwayland in this container, so not tested here (dualboot/test/fd-test-run.sh does)")
+if s:
+    x = next(x for x in s["apps"] if any(v["title"] == "X11" for v in x["windows"])); print("     an X11 window:", x["id"], x["icon"], x["windows"][0]["pid"] == xq.pid); assert x["icon"].startswith("/") and Path(x["icon"]).read_bytes()[:4] == b"\x89PNG"; ok("the pictures of windows without an app")
 
 t = []
 for i in range(40):

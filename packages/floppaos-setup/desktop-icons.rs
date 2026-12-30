@@ -11,29 +11,31 @@ const KEYS: [(&str, &str, u8, u8); 9] = [
     ("size", "iconSize", 3, 7),          // 22, 32, 48, 64, 96, 128, 256 pixels
     ("room", "labelWidth", 1, 3),
     ("lines", "textLines", 2, 6),
-    ("sort", "sortMode", 0, 5),          // by hand, name, size, type, date
+    ("sort", "sortMode", 1, 5),          // by hand, name, size, type, date: KDE's numbers are in ORDERS
     ("columns", "arrangement", 0, 2),
     ("right", "alignment", 0, 2),
     ("locked", "locked", 0, 2),
     ("previews", "previews", 1, 2),
     ("tips", "toolTips", 0, 2),
 ];
+/// What KDE's code calls them (the text in its settings file is wrong: 0 is not "by hand")
+const ORDERS: [i8; 5] = [-1, 0, 1, 6, 2];
 const SWITCHES: [&str; 3] = ["locked", "previews", "tips"];
 // a desktop without icons (another kind, or made by somebody) has no such settings and is left alone
-const DESKS: &str = r#"const desks = desktops().filter(d => d.type === "org.kde.plasma.folder" || d.type === "org.kde.desktopcontainment");"#;
+const DESKS: &str = r#"const desks = desktops().filter(d => d.type === "org.floppaos.desktop" || d.type === "org.kde.plasma.folder" || d.type === "org.kde.desktopcontainment");"#;
 
 fn script(a: &[&str]) -> Option<String> {
     let body = match a {
         ["--facts"] => {
             let l: Vec<String> = KEYS.iter().map(|(k, name, plain, _)| {
-                if SWITCHES.contains(k) { format!("{k}: String(d.readConfig(\"{name}\", {})) === \"true\"", *plain == 1) } else { format!("{k}: Number(d.readConfig(\"{name}\", {plain}))") }
+                if SWITCHES.contains(k) { format!("{k}: String(d.readConfig(\"{name}\", {})) === \"true\"", *plain == 1) } else if *k == "sort" { format!("{k}: Math.max(0, {ORDERS:?}.indexOf(Number(d.readConfig(\"{name}\", 0))))") } else { format!("{k}: Number(d.readConfig(\"{name}\", {plain}))") }
             }).collect();
             format!("const d = desks[0]; if (!d) {{ print(\"{{\\\"missing\\\":true}}\"); return; }} d.currentConfigGroup = [\"General\"]; print(JSON.stringify({{ {}, screens: desks.length }}));", l.join(", "))
         }
         ["--set", key, value] => {
             let (k, name, _, many) = KEYS.iter().find(|x| x.0 == *key)?;
             let n: u8 = value.parse().ok().filter(|n| n < many)?;
-            let v = if SWITCHES.contains(k) { (n == 1).to_string() } else if *k == "lines" { n.max(1).to_string() } else { n.to_string() };
+            let v = if SWITCHES.contains(k) { (n == 1).to_string() } else if *k == "lines" { n.max(1).to_string() } else if *k == "sort" { ORDERS[n as usize].to_string() } else { n.to_string() };
             format!("desks.forEach(d => {{ d.currentConfigGroup = [\"General\"]; d.writeConfig(\"{name}\", {v}); d.reloadConfig(); }});")
         }
         _ => return None,
@@ -61,5 +63,6 @@ mod tests {
         for (k, _, plain, many) in KEYS { assert!(plain < many && script(&["--set", k, "0"]).is_some() && script(&["--set", k, &many.to_string()]).is_none(), "{k}") }
         for a in [&["--set", "size", "x"][..], &["--set", "size"], &["--set", "nothing", "1"], &["--set", "size", "1;"], &[], &["--facts", "x"]] { assert!(script(a).is_none(), "{a:?}") }
         assert!(script(&["--set", "locked", "1"]).unwrap().contains("\"locked\", true"));
+        assert!(script(&["--set", "sort", "0"]).unwrap().contains("\"sortMode\", -1") && script(&["--set", "sort", "3"]).unwrap().contains("\"sortMode\", 6"));
     }
 }

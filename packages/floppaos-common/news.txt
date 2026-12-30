@@ -1,5 +1,10 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.0
+Floppa Desktop: the apps on the taskbar, the tray, the desktop icons, clipboard, USB drives, battery, brightness and keyboard layout are our own now, in Rust. Your settings and pins stay. If a part ever fails, the old one comes back by itself
+Clipboard: Win+V shows what you copied, with search and pictures
+Power: the battery of your mouse, headset and controller, brightness and power profile in one place
+Desktop icons: "My own order" in System Settings really keeps your order now. Before, it sorted by name
 0.6.70
 New for curious people: "sudo floppaos-fps-test" in the terminal measures on your own PC whether two ideas bring FPS in your game
 0.6.69

@@ -1,7 +1,7 @@
 # FloppaOS: the sound panel in the taskbar. core/: a small program in Rust that knows every device and program; ui/: what is seen (QML),
 # also used by the page Sound in System Settings (floppaos-settings); applet/ and mic/: the parts of the taskbar.
 pkgname=floppaos-sound
-pkgver=1.2
+pkgver=1.3
 pkgrel=1
 pkgdesc="FloppaOS sound panel: every device and every program, up to 200 %"
 arch=('x86_64')

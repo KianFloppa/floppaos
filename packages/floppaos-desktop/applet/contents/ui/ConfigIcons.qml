@@ -10,7 +10,8 @@ KCM.SimpleKCM {
     property alias cfg_iconSize: size.currentIndex
     property alias cfg_labelWidth: room.currentIndex
     property alias cfg_textLines: lines.value
-    property alias cfg_sortMode: sort.currentIndex
+    property int cfg_sortMode
+    readonly property var orders: [-1, 0, 1, 6, 2]     // KDE's numbers
     property alias cfg_sortDesc: down.checked
     property alias cfg_sortDirsFirst: dirs.checked
     property alias cfg_arrangement: order.currentIndex
@@ -29,7 +30,7 @@ KCM.SimpleKCM {
         QQC2.ComboBox { id: size; Kirigami.FormData.label: "Size:"; model: ["Tiny", "Very small", "Small", "Medium", "Large", "Very large", "Huge"] }
         QQC2.ComboBox { id: room; Kirigami.FormData.label: "Room for the names:"; model: ["Little", "Normal", "Much"] }
         QQC2.SpinBox { id: lines; Kirigami.FormData.label: "Lines of a name:"; from: 1; to: 5 }
-        QQC2.ComboBox { id: sort; Kirigami.FormData.label: "Order:"; model: ["As I put them", "Name", "Size", "Type", "Date"] }
+        QQC2.ComboBox { id: sort; Kirigami.FormData.label: "Order:"; model: ["As I put them", "Name", "Size", "Type", "Date"]; currentIndex: Math.max(0, orders.indexOf(cfg_sortMode)); onActivated: n => cfg_sortMode = orders[n] }
         QQC2.CheckBox { id: down; text: "The other way round"; enabled: sort.currentIndex > 0 }
         QQC2.CheckBox { id: dirs; text: "Folders first" }
         QQC2.ComboBox { id: order; Kirigami.FormData.label: "Fill:"; model: ["Rows", "Columns"] }

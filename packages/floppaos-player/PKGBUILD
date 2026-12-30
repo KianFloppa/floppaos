@@ -1,7 +1,7 @@
 # FloppaOS: the media player in the taskbar. core/: a small program in Rust that listens to all players; ui/: what is seen (QML), its
 # connection to the core is also used by the living desktop (floppaos-look); applet/: the part of the taskbar.
 pkgname=floppaos-player
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="FloppaOS media player: what plays right now, in the taskbar and on the living desktop"
 arch=('x86_64')

@@ -18,7 +18,7 @@ warn = []; e.warnings.connect(lambda l: warn.extend(x.toString() for x in l))
 (H / "t.qml").write_text('''import QtQuick
 import org.floppaos.desktop
 Item { width: 1000; height: 800; property int wanted: -1; property alias d: i.desk; QtObject { id: any }
-Icons { id: i; anchors.fill: parent; place: any; size: "1000x800"; settings: ({previews: false}); Connections { target: i.desk; function onRenameWanted(n) { wanted = n } } } }''')
+Icons { id: i; anchors.fill: parent; place: any; size: "1000x800"; settings: ({previews: false, sortMode: -1}); Connections { target: i.desk; function onRenameWanted(n) { wanted = n } } } }''')
 v.setSource(QUrl.fromLocalFile(str(H / "t.qml"))); assert not v.errors(), [x.toString() for x in v.errors()]; v.resize(1000, 800); v.show(); R = v.rootObject()
 def js(t):
     x = QQmlExpression(e.rootContext(), R, t); r, u = x.evaluate(); assert not x.hasError(), x.error().toString(); return r.toVariant() if hasattr(r, "toVariant") else r

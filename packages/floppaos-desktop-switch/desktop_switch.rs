@@ -44,9 +44,9 @@ fn place(head: &str) -> Option<String> {
     well.then(|| p.iter().skip(1).step_by(2).copied().collect::<Vec<_>>().join("/"))
 }
 
-/// was: which of KDE's parts stood at a place. ours: the parts that are to be ours. A part that is in no list of these stays untouched
+/// was: which of KDE's parts stood at a place, and a list as it was ("[group]key"), because one part of ours can stand for two of KDE's. ours: the parts that are to be ours. A part that is in no list of these stays untouched
 fn turn(text: &str, ours: &BTreeSet<&str>, was: &mut BTreeMap<String, String>) -> Option<String> {
-    let (mut out, mut at, mut changed) = (String::with_capacity(text.len() + 256), None::<String>, false);
+    let (mut out, mut at, mut group, mut changed) = (String::with_capacity(text.len() + 256), None::<String>, String::new(), false);
     let name = |n: &str| PARTS.iter().find_map(|p| match (ours.contains(p.id), p.ours == n) {
         (true, false) if p.kdes.contains(&n) => Some((p, true)),
         (false, true) => Some((p, false)),
@@ -54,7 +54,7 @@ fn turn(text: &str, ours: &BTreeSet<&str>, was: &mut BTreeMap<String, String>) -
     });
     for l in text.split_inclusive('\n') {
         let (t, end) = l.trim_end_matches(['\n', '\r']).pipe(|t| (t, &l[t.len()..]));
-        if t.starts_with('[') { at = place(t); }
+        if t.starts_with('[') { at = place(t); group = t.into(); }
         if let (Some(here), Some(n)) = (&at, t.strip_prefix("plugin=")) && let Some((p, take)) = name(n) {
             let new = if take { was.insert(here.clone(), n.into()); p.ours.to_string() } else { was.remove(here).filter(|w| p.kdes.contains(&w.as_str())).unwrap_or_else(|| p.kdes[0].into()) };
             out += &format!("plugin={new}{end}");
@@ -63,16 +63,27 @@ fn turn(text: &str, ours: &BTreeSet<&str>, was: &mut BTreeMap<String, String>) -
         }
         if let Some((k, v)) = t.split_once('=') && LISTS.contains(&k) {
             let mut list: Vec<String> = Vec::new();
+            let spot = format!("{group}{k}");
+            let before: Vec<String> = was.get(&spot).map(|w| w.split(',').map(String::from).collect()).unwrap_or_default();
             for n in v.split(',') {
                 // what a tray already knows: KDE's and ours, or the tray switches the other one on as something new
                 if k == "knownItems" && let Some(p) = PARTS.iter().find(|p| p.ours == n || p.kdes.contains(&n)) {
                     for n in p.kdes.iter().chain([&p.ours]) { if !list.iter().any(|l| l == n) { list.push(n.to_string()) } }
                     continue;
                 }
-                let new: Vec<String> = match name(n) { Some((p, true)) => vec![p.ours.into()], Some((p, false)) => p.kdes.iter().map(|k| k.to_string()).collect(), None => vec![n.into()] };
+                let new: Vec<String> = match name(n) { Some((p, true)) => vec![p.ours.into()], Some((p, false)) => {
+                    let all = || p.kdes.iter().map(|k| k.to_string());
+                    let some: Vec<String> = all().filter(|k| before.contains(k)).collect();
+                    if some.is_empty() { all().collect() } else { some }
+                } None => vec![n.into()] };
                 for n in new { if n.is_empty() || !list.contains(&n) { list.push(n) } }
             }
             let new = list.join(",");
+            // kept while something of ours is in it. What is added by hand meanwhile stays, only KDE's names are looked up there
+            if k != "knownItems" {
+                if !PARTS.iter().any(|p| list.iter().any(|l| l == p.ours)) { was.remove(&spot); }
+                else if new != v && !PARTS.iter().any(|p| v.split(',').any(|n| n == p.ours)) { was.insert(spot, v.into()); }
+            }
             changed |= new != v;
             out += &format!("{k}={new}{end}");
             continue;
@@ -316,6 +327,10 @@ mod tests {
         assert!(new.contains("\"13\"]}\nplugin=org.kde.plasma.icontasks\n") && new.contains("extraItems=org.floppaos.power,org.kde.plasma.volume\nhiddenItems=\n"));
         assert!(turn(&new, &all, &mut was).is_none());
         let back = turn(&new, &BTreeSet::new(), &mut was).unwrap();
+        // only the battery was to be shown always, not the brightness too
+        let (one, mut w) = ("[Containments][8][General]\nshownItems=org.kde.plasma.battery,x\n", BTreeMap::new());
+        let t = turn(one, &all, &mut w).unwrap();
+        assert_eq!((t.as_str(), turn(&t, &BTreeSet::new(), &mut w).unwrap().as_str(), w.is_empty()), ("[Containments][8][General]\nshownItems=org.floppaos.power,x\n", one, true));
         // a tray that knows KDE's also knows ours, whichever of them is there
         for ours in [&all, &BTreeSet::new()] {
             let t = turn("[Containments][8][General]\nknownItems=org.kde.plasma.volume,org.kde.plasma.battery\n", ours, &mut BTreeMap::new()).unwrap();

@@ -12,6 +12,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.0 (2026-12-31)
+
+- **Floppa Desktop**: seven parts of KDE's desktop are replaced by our own, written new, each with a small program in Rust and what is seen in QML: apps on the taskbar (`floppaos-tasks`), tray (`floppaos-tray`), clipboard, drives, power with brightness, keyboard layout (`floppaos-power`), and the desktop with its icons (`floppaos-desktop`). Settings, pins and places of icons are taken over.
+- `floppaos-desktop-switch` changes over at the start of the taskbar, and back when a part is missing, does not load, or the taskbar crashes twice within three minutes. By hand: `/usr/lib/floppaos/desktop-switch back` gives the desktop from before, `on` ours again. KDE's parts stay installed for that.
+- Measured in a test PC, all together against KDE's parts: the start of the taskbar needs 16 to 18 % less processor time, 7 to 10 MB less memory, idle the same. Each program sleeps until something happens (0 wake-ups in 20 seconds).
+- System Settings, Desktop icons: "My own order" sorted by name, and size, type and date were mixed up, because KDE's settings file describes other numbers than its code uses.
+- KDE's window manager stays: our build of it was measured and brought nothing (docs/parts/wm.md).
+
 ## 0.6.70 (2026-12-30)
 
 - `sudo floppaos-fps-test`: measures on your own PC, in your own game, whether two ideas bring FPS: other apps only on two cores, and cores that don't sleep deeply. It switches each on and off by turns for about ten minutes, compares FPS and the slowest 1 %, says how sure that is, and puts everything back. Nothing is loaded into the game. Nothing of it is on by default: first it has to show that it helps.

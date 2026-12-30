@@ -17,11 +17,11 @@ helper=$!
 # items, extraItems, takes effect at once.) An installed FloppaOS keeps the notifier and its pop-up.
 tray_items_js() {  # $1 = off | on
   cat <<JS
-var n = 0, ps = panels(), id = "org.kde.plasma.devicenotifier";
+var n = 0, ps = panels();
 for (var i = 0; i < ps.length; i++) {
     var trays = ps[i].widgets("org.floppaos.tray").concat(ps[i].widgets("org.kde.plasma.systemtray"));
     for (var j = 0; j < trays.length; j++) {
-        var t = trays[j];
+        var t = trays[j], id = t.type === "org.floppaos.tray" ? "org.floppaos.drives" : "org.kde.plasma.devicenotifier";
         t.currentConfigGroup = ["General"];
         var items = String(t.readConfig("extraItems") || "").split(",").filter(function (x) { return x !== ""; });
         var has = items.indexOf(id) >= 0;

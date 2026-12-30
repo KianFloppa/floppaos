@@ -71,11 +71,11 @@ for p in "${parts[@]}"; do
 done
 say "the taskbar crashes again and again"
 for _ in 1 2; do p=$(pid); kill -SEGV "$p"; for _ in $(seq 40); do sleep 0.5; n=$(pid); [ "$n" != 0 ] && [ "$n" != "$p" ] && break; done; sleep 4; done
-check "KDE's parts are back after two crashes" "returned ${parts[0]} && fine"; check "none of ours is left" "! grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop)' $cfg"
+check "KDE's parts are back after two crashes" "returned ${parts[0]} && fine"; check "none of ours is left" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives)'"
 "$in" "$sw" facts
 ours "${parts[0]}"
 say "back"
 "$in" "$sw" back; sleep 3; shell stop; sleep 1
 check "exactly the layout from before (Plasma's own notes left out)" 'kept | diff /tmp/kept-old - && names | diff /tmp/names-old -'
-again; picture back; check "it stays KDE's at the next login" "! grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop)' $cfg"
+again; picture back; check "it stays KDE's at the next login" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives)'"
 chmod -R a+rX /out; echo "$bad failed"; exit "$bad"

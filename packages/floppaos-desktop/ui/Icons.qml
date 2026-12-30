@@ -14,6 +14,8 @@ FocusScope {
     readonly property alias desk: list
     readonly property int iconSize: [22, 32, 48, 64, 96, 128, 256][settings.iconSize ?? 3] ?? 64
     readonly property int lines: Math.max(1, settings.textLines ?? 2)
+    // KDE's numbers for: own order, name, size, type, date (its settings file says something else, its code does this)
+    readonly property var orders: [-1, 0, 1, 6, 2]
     readonly property color textColor: settings.textColor || "white"
     readonly property bool mirrored: settings.alignment === 1
     readonly property bool tips: settings.toolTips === true
@@ -37,10 +39,10 @@ FocusScope {
         id: list
         want: !icons.ready || !icons.cols || !icons.rows ? ({}) : ({
             url: icons.settings.url ?? "desktop:/", screen: icons.screen, activity: icons.activity, size: icons.size, cols: icons.cols, rows: icons.rows, columns: icons.settings.arrangement === 1,
-            sort: Math.max(0, icons.settings.sortMode ?? 0), desc: icons.settings.sortDesc === true, dirsFirst: icons.settings.sortDirsFirst !== false, hidden: icons.settings.showHiddenFiles === true,
+            sort: Math.max(0, icons.orders.indexOf(icons.settings.sortMode ?? 0)), desc: icons.settings.sortDesc === true, dirsFirst: icons.settings.sortDirsFirst !== false, hidden: icons.settings.showHiddenFiles === true,
             filter: icons.settings.filterMode ?? 0, pattern: icons.settings.filterPattern ?? "*",
             iconSize: icons.iconSize, sizeStep: icons.settings.iconSize ?? 3, previews: icons.settings.previews !== false, previewPlugins: icons.settings.previewPlugins ?? [], locked: icons.settings.locked === true, scale: Screen.devicePixelRatio })
-        onSetting: (key, value) => icons.settings[key] = value
+        onSetting: (key, value) => icons.settings[key] = key === "sortMode" ? icons.orders[value] : value
         onRenameWanted: n => { const i = all.itemAt(n); if (i) i.renames = true }
         onWrongChanged: if (wrong) gone.restart()
         onCountChanged: if (icons.current >= count) icons.current = -1
