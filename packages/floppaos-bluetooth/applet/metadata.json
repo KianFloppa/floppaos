@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "System Information",
+        "Description": "Headsets, controllers, keyboards, mice and phones without a cable",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-bluetooth",
+        "Id": "org.floppaos.bluetooth",
+        "License": "GPL-3.0+",
+        "Name": "Bluetooth",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-DBusActivationService": "org.bluez",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}
