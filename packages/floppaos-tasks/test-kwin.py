@@ -79,7 +79,8 @@ def cost(p):
     s = Path(f"/proc/{p.pid}/stat").read_text().rsplit(")")[1].split(); c = {l.split(":")[0]: int(l.split()[1]) for l in Path(f"/proc/{p.pid}/status").read_text().splitlines() if "ctxt" in l}
     return m, (int(s[11]) + int(s[12])) * 1000 // os.sysconf("SC_CLK_TCK"), sum(c.values())
 
-one = window("org.test.one", "First"); c = Core(); c.tell("set", {"pins": ["applications:org.test.two.desktop"]}); s = c.until(lambda s: s, "the first line"); first = time.monotonic() - c.t; assert s["wrong"] == "", s
+# KWin needs a while itself: the first core only waits for it
+one = window("org.test.one", "First"); c = Core(); c.tell("set", {"pins": []}); c.until(lambda s: s["wrong"] == "" and w(s, "one"), "KWin is up", 60); c.p.stdin.close(); c.p.wait(3); c = Core(); c.tell("set", {"pins": ["applications:org.test.two.desktop"]}); s = c.until(lambda s: s, "the first line"); first = time.monotonic() - c.t; assert s["wrong"] == "", s
 s = c.until(lambda s: w(s, "one")["title"] == "First" and w(s, "one")["active"] and w(s, "one")["ready"] and s, "a window"); x = w(s, "one"); assert x["pid"] == one.pid and x["canClose"] and x["screen"].startswith("Virtual") and len(s["screens"]) == 2 and s["desktop"] == s["desktops"][0]["id"], s; ok(f"a real window; the first line came {first * 1000:.0f} ms after the start")
 two = window("org.test.two", "Second"); s = c.until(lambda s: w(s, "two")["active"] and not w(s, "one")["active"] and s, "the second"); assert s["apps"][0]["pinned"]
 id1, id2 = w(s, "one")["id"], w(s, "two")["id"]
