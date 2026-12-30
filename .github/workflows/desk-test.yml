@@ -1,4 +1,4 @@
-# New packages of the desktop (sound panel, System Settings) in the real live desktop of the newest private image, with pictures in the log
+# New packages of the desktop (sound panel, network panel, System Settings) in the real live desktop of the newest private image, with pictures in the log
 # ("PIC name base64"; dualboot/test/app-test.sh, desk-test-run.sh). By hand.
 name: desk-test
 on:
@@ -6,7 +6,7 @@ on:
     inputs:
       clicks: {description: 'picture=x,y ... on 1280 x 800', default: '50=1194,780'}
       show: {description: 'numbers of the pictures to print', default: '020 054 060'}
-  push: {branches: [fps], paths: ['.github/workflows/desk-test.yml', 'dualboot/test/desk-test-run.sh', 'packages/floppaos-sound/**', 'packages/floppaos-settings/sound/**']}
+  push: {branches: [fps], paths: ['.github/workflows/desk-test.yml', 'dualboot/test/desk-test-run.sh', 'packages/floppaos-sound/**', 'packages/floppaos-network/**', 'packages/floppaos-settings/sound/**']}
 permissions: {contents: read}
 jobs:
   desk:
@@ -14,15 +14,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      - name: Build the two packages
+      - name: Build the packages
         run: |
           mkdir -p /tmp/files && cp -r . /tmp/src
           docker run --rm -v /tmp/src:/src -v /tmp/files:/out archlinux:base-devel bash -c '
-            set -e; pacman -Syu --noconfirm --needed git rust cmake extra-cmake-modules python qt6-declarative libpulse systemsettings wireplumber pipewire-audio plasma-pa dbus >/dev/null 2>&1
+            set -e; pacman -Syu --noconfirm --needed git rust cmake extra-cmake-modules python qt6-declarative libpulse systemsettings wireplumber pipewire-audio plasma-pa plasma-nm dbus >/dev/null 2>&1
             useradd -m b; chown -R b /src; cd /src/packages/floppaos-sound; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }
             pacman -Udd --noconfirm floppaos-sound-*.pkg.tar.zst >/dev/null
+            cd ../floppaos-network; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/c 2>&1 || { tail -40 /tmp/c; exit 1; }
             cd ../floppaos-settings; runuser -u b -- makepkg --nodeps --noconfirm >/tmp/b 2>&1 || { tail -60 /tmp/b; exit 1; }
-            grep -A12 "kcm_floppaos_sound:" /tmp/b | head -20; cp /src/packages/floppaos-{sound,settings}/*.pkg.tar.zst /out/; rm -f /out/*-debug-*'
+            grep -A12 "kcm_floppaos_sound:" /tmp/b | head -20; cp /src/packages/floppaos-{sound,network,settings}/*.pkg.tar.zst /out/; rm -f /out/*-debug-*'
           sudo cp dualboot/test/desk-test-run.sh /tmp/files/run.sh; ls -la /tmp/files
       - name: Tools
         timeout-minutes: 8

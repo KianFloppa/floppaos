@@ -33,6 +33,7 @@ check "programs in Rust: own tests" 'cd /home/b/r/packages/floppaos-setup && for
 now=pages
 check "our pages in System Settings" 'cd /home/b/r/packages/floppaos-settings && for p in home power mic gamemode fortnite about tool; do sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 $p/test.py /tmp || exit 1; done'
 check "the sound panel" 'cd /home/b/r/packages/floppaos-sound && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 test.py /tmp' 
+check "the network panel" 'cd /home/b/r/packages/floppaos-network && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 100 python3 test-panel.py /tmp'
 check "our pages keep their size at every size of the window" 'cd /home/b/r/packages/floppaos-settings && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 170 python3 tool/fit.py'
 check "the living desktop during a game" 'cd /home/b/r && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 90 python3 tools/living-test/test.py /tmp'
 check "an update that takes long is not called broken" 'cd /home/b/r/packages/floppaos-settings/tool && g++ -std=c++20 -fPIC -DWITH_QT $(pkg-config --cflags --libs Qt6Core) test-alive.cpp -o /tmp/alive $(pkg-config --libs Qt6Core) && /tmp/alive'

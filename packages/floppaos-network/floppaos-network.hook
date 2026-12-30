@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.networkmanagement.so
+Target = usr/share/plasma/plasmoids/org.floppaos.network/metadata.json
+
+[Action]
+Description = One network sign in the taskbar...
+When = PostTransaction
+Exec = /usr/lib/floppaos/one-network
