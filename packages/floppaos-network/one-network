@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's network panel is in the taskbar, so KDE's goes. Everything else of KDE's (package plasma-nm) stays: the page for VPN and special
+# settings, and the part in the background that keeps passwords and asks for those of VPNs and company networks (kf6/kded/networkmanagement.so,
+# it starts with the desktop by itself). Back to KDE's: sudo pacman -R floppaos-network (and what needs it), sudo pacman -S plasma-nm
+[ -f /usr/share/plasma/plasmoids/org.floppaos.network/metadata.json ] && [ -x /usr/lib/floppaos/network ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.networkmanagement.so
