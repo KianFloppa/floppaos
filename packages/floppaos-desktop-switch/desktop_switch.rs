@@ -194,9 +194,15 @@ impl Here {
         let _ = write(&f, &l.iter().map(|c| format!("{c}\n")).collect::<String>());
     }
 
+    /// The desktop is there: the window manager of ours counts how often it was not (floppaos-wm)
+    fn came_up(&self) { let _ = fs::remove_file(self.state.with_file_name("wm").join("trying")); }
+
     fn check(&self) {
         let used = self.used();
-        if used.is_empty() { return }
+        if used.is_empty() {
+            thread::sleep(Duration::from_secs(15));
+            return self.came_up();
+        }
         let said = |c: &[&str]| Command::new(c[0]).args(&c[1..]).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
         let id = said(&["systemctl", "--user", "show", SHELL, "-P", "InvocationID"]);
         for (i, wait) in [6u64, 9, 45].into_iter().enumerate() {
@@ -210,6 +216,7 @@ impl Here {
             }
             // another start in the meantime has a check of its own
             if said(&["systemctl", "--user", "show", SHELL, "-P", "InvocationID"]) != id { return }
+            if i == 1 { self.came_up() }
             if i == 2 {
                 let mut m = self.map("proven");
                 for p in &used { if let Some(n) = self.mark(p) { m.insert(p.id.into(), n); } }
