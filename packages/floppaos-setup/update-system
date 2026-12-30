@@ -78,6 +78,15 @@ if [ ! -e "$done_file" ] && pacman -Qq floppaos-media >/dev/null 2>&1; then
   { [ -z "$old" ] || pacman -Rns --noconfirm --noprogressbar --color never $old; } &&
     mkdir -p /var/lib/floppaos && : >"$done_file"
 fi
+# Once: Solaar, which only came along for the Mouse page (floppaos-mouse 8 talks to the mouse itself). Who installed it on purpose keeps it,
+# and so does everybody whose PC has something else that needs it (-t).
+done_file=/var/lib/floppaos/removed-apps-2
+if [ ! -e "$done_file" ] && [ ! -e /usr/lib/floppaos/mouse-restore ] && pacman -Qq floppaos-mouse >/dev/null 2>&1; then
+  old=$(pacman -Qdtq solaar 2>/dev/null)
+  # shellcheck disable=SC2086
+  { [ -z "$old" ] || pacman -Rns --noconfirm --noprogressbar --color never $old; } &&
+    mkdir -p /var/lib/floppaos && : >"$done_file"
+fi
 # Apps that FloppaOS now comes with: install them here, so the window shows them too.
 [ ! -x /usr/lib/floppaos/install-default-apps ] || /usr/lib/floppaos/install-default-apps 8>&-
 exit 0
