@@ -196,7 +196,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: top.bottom; leftMargin: panel.u * 0.8; rightMargin: panel.u * 0.8; topMargin: panel.u * 0.6 }
         look: panel.look
         one: panel.s.pair ?? null
-        onAnswered: what => panel.bluetooth.tell(["answer", what])
+        onAnswered: what => panel.bluetooth.tell(["answer", what, one.key, one.code])
         onCancelled: panel.bluetooth.tell(["cancel"])
     }
 
