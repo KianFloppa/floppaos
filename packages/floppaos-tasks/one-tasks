@@ -64,6 +64,9 @@ again() {  # the running taskbar with the new choice
   systemctl --user restart plasma-plasmashell.service
 }
 
+# the package floppaos-desktop-switch does this another way: it names ours in the settings of the taskbar, and KDE's files stay where they are
+[ -e /usr/lib/floppaos/desktop-switch ] && exit 0
+
 case "${1:-}" in
   --back) back ;;
   --old) mkdir -p "${mark%/*}" && : > "$mark" && again old ;;

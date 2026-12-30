@@ -14,7 +14,7 @@ PlasmoidItem {
     id: root
     readonly property var c: Plasmoid.configuration
     readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
-    readonly property bool names: Plasmoid.pluginName === "org.kde.plasma.taskmanager"
+    readonly property bool names: Plasmoid.pluginName === "org.kde.plasma.taskmanager" || c.names
     readonly property string edge: { switch (Plasmoid.location) { case PlasmaCore.Types.TopEdge: return "top"; case PlasmaCore.Types.LeftEdge: return "left"; case PlasmaCore.Types.RightEdge: return "right"; default: return "bottom" } }
     readonly property bool locked: Plasmoid.immutability === PlasmaCore.Types.SystemImmutable
     readonly property real gap: Kirigami.Units.gridUnit

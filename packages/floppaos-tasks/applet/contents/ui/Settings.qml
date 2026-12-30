@@ -9,7 +9,9 @@ import org.kde.plasma.plasmoid
 
 KCM.SimpleKCM {
     id: page
-    readonly property bool names: Plasmoid.pluginName === "org.kde.plasma.taskmanager"
+    readonly property bool always_: Plasmoid.pluginName === "org.kde.plasma.taskmanager"
+    readonly property bool names: always_ || named.checked
+    property alias cfg_names: named.checked
 
     property alias cfg_showToolTips: pictures.checked
     property alias cfg_highlightWindows: alone.checked
@@ -50,6 +52,7 @@ KCM.SimpleKCM {
 
     Kirigami.FormLayout {
         Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Look" }
+        QQC2.CheckBox { id: named; visible: !page.always_; text: "Names next to the icons" }
         Choice { id: space; Kirigami.FormData.label: "Room between icons:"; model: ["Small", "Normal", "Large"]; values: [0, 1, 3] }
         Choice { id: wide; visible: page.names; Kirigami.FormData.label: "Width of an app:"; model: ["Narrow", "Medium", "Wide"] }
         QQC2.SpinBox { id: lines; visible: page.names; Kirigami.FormData.label: "Lines of a name:"; from: 0; to: 5; textFromValue: v => v === 0 ? "As many as fit" : v }

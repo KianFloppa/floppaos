@@ -119,6 +119,10 @@
       <label>Room between the icons, 0 to 3</label>
       <default>1</default>
     </entry>
+    <entry name="names" type="Bool">
+      <label>Names next to the icons. Under the name of KDE's list with names they are always there</label>
+      <default>false</default>
+    </entry>
     <entry name="showKill" type="Bool">
       <label>Kill in the menu of an app</label>
       <default>false</default>

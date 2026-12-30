@@ -65,6 +65,7 @@ void Core::ended()
     ++m_fell;
     if (m_fell >= 5 && !broken) {
         broken = true;
+        qWarning("floppaos-part-broken: tasks"); // floppaos-desktop-switch waits for this line and brings KDE's back
         Q_EMIT changed();
     }
     // the icons stay as they were: usually it is back before anybody sees it
