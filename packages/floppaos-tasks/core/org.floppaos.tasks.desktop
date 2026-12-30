@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=FloppaOS taskbar
+Exec=/usr/lib/floppaos/tasks
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
