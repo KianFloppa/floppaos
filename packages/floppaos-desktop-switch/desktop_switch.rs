@@ -218,7 +218,8 @@ fn main() {
     let known = which.is_none() || which.is_some_and(|w| part(w).is_some());
     match args.first().map_or("", String::as_str) {
         "prepare" => if let Err(e) = here.prepare() { eprintln!("desktop-switch: {}: {e}", here.layout.display()) },
-        "ended" => here.ended(&env::var("SERVICE_RESULT").unwrap_or_default()),
+        // without the window manager nothing can run: that is nobody's fault here
+        "ended" => if std::os::unix::net::UnixStream::connect(here.run.join(env::var_os("WAYLAND_DISPLAY").unwrap_or("wayland-0".into()))).is_ok() { here.ended(&env::var("SERVICE_RESULT").unwrap_or_default()) },
         "check" => here.check(),
         "facts" => println!("{}", here.facts()),
         w @ ("back" | "on") if known => {
