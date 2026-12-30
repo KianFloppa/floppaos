@@ -25,7 +25,7 @@ FocusScope {
     property bool all: false            // the whole text
     property bool more: false           // details of a job
     property bool answers: false
-    readonly property bool busy: over.hovered || answers && (answer.activeFocus || answer.text !== "") || drop.waits || !!menus?.open && mine || view.Drag.active
+    readonly property bool busy: over.hovered || answers && (answer.activeFocus || answer.text !== "") || drop.waits || !!menus?.open && mine || view.Drag.active || opens.Drag.active
     property bool mine: false           // the open menu is about this one
     signal wantsKeys()
     onBusyChanged: if (!listed) core.tell(["hold", one.k, busy])
@@ -40,6 +40,9 @@ FocusScope {
     Keys.onReturnPressed: go()
     Keys.onEnterPressed: go()
 
+    // the message itself, not the button in it that was used last
+    Item { id: me; focus: true }
+    function take() { me.forceActiveFocus(Qt.TabFocusReason) }
     function close() { core.tell(["dismiss", one.k]) }
     function go() {
         if (one.default) core.act(card, one, "default")
@@ -58,7 +61,7 @@ FocusScope {
         const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000)
         return days <= 1 ? "Yesterday" : days < 7 ? Qt.locale().dayName(d.getDay()) : Qt.formatDate(d, Qt.locale().dateFormat(Locale.ShortFormat))
     }
-    function left() {
+    function remaining() {
         const s = job && job.state === "runs" && job.speed > 0 ? (job.bytes[1] - job.bytes[0]) / job.speed : 0
         return s < 0.5 || s > 18000 ? "" : s < 60 ? `${Math.round(s)} s left` : s < 3600 ? `${Math.round(s / 60)} min left` : `${Math.round(s / 3600)} h left`
     }
@@ -128,7 +131,7 @@ FocusScope {
         id: drop
         property bool waits: false
         anchors.fill: parent
-        enabled: !card.listed && card.clicks && !view.Drag.active
+        enabled: !card.listed && card.clicks && !view.Drag.active && !opens.Drag.active
         onEntered: { waits = true; soon.restart() }
         onPositionChanged: if (waits) soon.restart()
         onExited: { waits = false; soon.stop() }
@@ -148,7 +151,7 @@ FocusScope {
             spacing: card.u * 0.4
             Icon { source_: card.one.icon ?? ""; visible: active; Layout.preferredWidth: Math.round(card.u * 0.9); Layout.preferredHeight: Layout.preferredWidth }
             Words { Layout.fillWidth: true; text: (card.one.app ?? "") + (card.one.origin ? ` on ${card.one.origin}` : ""); color: card.look.dim; font.pixelSize: card.u * 0.68 }
-            Words { text: card.left() || card.when(card.one.t ?? 0); visible: text !== ""; color: card.look.dim; font.pixelSize: card.u * 0.66 }
+            Words { text: card.remaining() || card.when(card.one.t ?? 0); visible: text !== ""; color: card.look.dim; font.pixelSize: card.u * 0.66 }
             Row {
                 spacing: card.u * 0.15
                 Mini { visible: !!card.one.gear; icon_: "configure-symbolic"; text: card.one.gearWords || "Settings for this app"; onClicked: card.core.settings(card, card.one) }
@@ -179,7 +182,7 @@ FocusScope {
                     spacing: card.u * 0.4
                     Words { Layout.fillWidth: true; visible: text !== ""; text: card.one.title ?? ""; font.pixelSize: card.u * 0.8; font.weight: Font.DemiBold; wrapMode: Text.Wrap; maximumLineCount: 3 }
                     Item { Layout.fillWidth: true; visible: !card.head && !card.one.title }
-                    Words { visible: !card.head && text !== ""; Layout.alignment: Qt.AlignTop; Layout.topMargin: card.u * 0.1; text: card.left() || card.when(card.one.t ?? 0); color: card.look.dim; font.pixelSize: card.u * 0.66 }
+                    Words { visible: !card.head && text !== ""; Layout.alignment: Qt.AlignTop; Layout.topMargin: card.u * 0.1; text: card.remaining() || card.when(card.one.t ?? 0); color: card.look.dim; font.pixelSize: card.u * 0.66 }
                     Mini { visible: !card.head && !!card.one.hidden; Layout.alignment: Qt.AlignTop; icon_: "window-restore-symbolic"; text: "Show it on the screen again"; onClicked: card.core.tell(["hide", card.one.k, false]) }
                     Mini { visible: !card.head && !!card.one.closes; Layout.alignment: Qt.AlignTop; Layout.topMargin: -card.u * 0.15; Layout.rightMargin: -card.u * 0.15; icon_: "window-close-symbolic"; text: "Close"; onClicked: card.close() }
                 }
@@ -195,7 +198,8 @@ FocusScope {
                     TextEdit {
                         id: body
                         readonly property string plain: card.one.plain ?? ""
-                        readonly property real lineHeight: Math.ceil(font.pixelSize * 1.36)
+                        readonly property real lineHeight: letters.lineSpacing
+                        FontMetrics { id: letters; font: body.font }
                         width: parent.width
                         text: card.one.tags ? `<style>a{color:${card.look.accent}}</style>${card.one.body}` : plain
                         textFormat: card.one.tags ? TextEdit.RichText : TextEdit.PlainText
@@ -209,6 +213,7 @@ FocusScope {
                         onLinkActivated: l => card.open(l)
                         HoverHandler { cursorShape: body.hoveredLink !== "" || !card.listed && card.clicks ? Qt.PointingHandCursor : Qt.IBeamCursor }
                         TapHandler { acceptedButtons: Qt.LeftButton; enabled: !card.listed && card.clicks; onTapped: if (body.hoveredLink === "" && body.selectedText === "") card.go() }
+                        TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: if (card.one.closes) card.close() }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: { card.mine = false; card.menus.text(body, body.hoveredLink) } }
                     }
                 }
@@ -242,7 +247,10 @@ FocusScope {
             TapHandler { onTapped: card.open(card.file) }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { card.mine = true; card.menus.file(view, card.file, false) } }
             TapHandler { acceptedDevices: PointerDevice.TouchScreen | PointerDevice.Stylus; onLongPressed: { card.mine = true; card.menus.file(view, card.file, false) } }
-            Dragged { url: card.file }
+            Drag.dragType: Drag.Automatic
+            Drag.supportedActions: Qt.CopyAction
+            Drag.mimeData: ({ "text/uri-list": card.file })
+            DragHandler { target: null; onActiveChanged: view.Drag.active = active }
             Mini { id: menu; anchors { right: parent.right; top: parent.top; margins: card.u * 0.3 } icon_: "application-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu, card.file, true) } }
         }
 
@@ -302,7 +310,7 @@ FocusScope {
             visible: url !== ""
             Layout.fillWidth: true
             spacing: card.u * 0.35
-            Mini { id: opens; Layout.fillWidth: true; text: card.job?.one ? card.menus.openWords(result.url) : "Open the folder"; onClicked: card.open(result.url); Dragged { url: result.url } }
+            Mini { id: opens; Layout.fillWidth: true; text: card.job?.one ? card.menus.openWords(result.url) : "Open the folder"; onClicked: card.open(result.url); Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction; Drag.mimeData: ({ "text/uri-list": result.url }); DragHandler { target: null; onActiveChanged: opens.Drag.active = active } }
             Mini { id: menu2; icon_: "application-menu-symbolic"; text: "More"; onClicked: { card.mine = true; card.menus.file(menu2, result.url, true) } }
         }
 
@@ -342,17 +350,4 @@ FocusScope {
         }
     }
     function beginAnswer() { answers = true; wantsKeys(); answer.forceActiveFocus() }
-
-    component Dragged: Item {
-        id: dragged
-        property string url
-        anchors.fill: parent
-        DragHandler {
-            target: null
-            onActiveChanged: view.Drag.active = active
-        }
-        Binding { target: view.Drag; property: "mimeData"; value: ({ "text/uri-list": dragged.url }); when: dragged.url !== "" }
-        Binding { target: view.Drag; property: "dragType"; value: Drag.Automatic }
-        Binding { target: view.Drag; property: "supportedActions"; value: Qt.CopyAction }
-    }
 }

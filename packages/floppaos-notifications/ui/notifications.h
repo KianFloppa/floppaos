@@ -55,11 +55,14 @@ Q_SIGNALS:
     void show();
     void otherChanged();
 
+private Q_SLOTS:
+    void fullscreen();
+
 private:
+    static constexpr int Version = 1; // as in core/src/core.rs
     void link();
     void read();
     void screens();
-    void fullscreen();
     void withToken(QQuickItem *from, const QString &app, std::function<void(const QString &)> then);
     QModelIndex window(QAbstractItemModel *windows, const QString &entry) const;
     void osd(const QString &icon, const QString &text);
@@ -71,5 +74,5 @@ private:
     QPointer<QAbstractItemModel> m_windows;
     QPointer<QWindow> m_other;
     int m_fullRole = -1, m_tries = 0;
-    bool m_ready = false, m_full = false, m_mirrored = false, m_byKey = false;
+    bool m_ready = false, m_full = false, m_mirrored = false, m_byKey = false, m_renewed = false;
 };

@@ -7,28 +7,29 @@ Item {
     required property var core
     required property var menus
     required property Look look
-    property bool top: false            // at the upper edge of the screen
+    property bool upper: false           // at the upper edge of the screen
     property real room: 1000            // no higher than this; what does not fit waits, and its time has not begun
     property var windowOf: e => false
     readonly property real gap: look.u * 0.5
-    readonly property bool some: here.list.count > 0
+    // Wayland ends the whole taskbar when a window without any height is shown: there is always at least a line, and nothing to show until it is known how high
+    readonly property bool some: here.list.count > 0 && stack.implicitHeight >= look.u
     readonly property bool over: (core.popups ?? []).some(n => n.over)      // also over a fullscreen window
     property bool typing: false
     property double now: Date.now()
     signal showWindow(var note)
     signal wantsKeys()
     implicitWidth: look.u * 20
-    implicitHeight: stack.implicitHeight
+    implicitHeight: Math.max(look.u, stack.implicitHeight)
 
     Rows { id: here }
     function take() {
-        here.take(core.popups ?? [])
+        here.take((core.popups ?? []).map(n => Object.assign({ key: n.k }, n)))
         if (!(core.popups ?? []).length) typing = false
         fit.restart()
     }
     Component.onCompleted: take()
     Connections { target: popups.core; function onPopupsChanged() { popups.take() } }
-    Timer { interval: 60000; repeat: true; running: popups.some && popups.visible; onTriggered: popups.now = Date.now() }
+    Timer { interval: 60000; repeat: true; running: popups.some; onTriggered: popups.now = Date.now() }
 
     // tells the core which can be seen, so that the time of those begins
     property string said
@@ -64,7 +65,7 @@ Item {
                 visible: fits
                 width: stack.width
                 height: implicitHeight
-                y: popups.top ? start : stack.height - end
+                y: popups.upper ? start : stack.height - end
                 core: popups.core; menus: popups.menus; look: popups.look
                 one: here.by[key] ?? ({})
                 window: popups.windowOf(one.entry ?? "")

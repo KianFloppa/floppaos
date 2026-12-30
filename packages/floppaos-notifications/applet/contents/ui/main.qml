@@ -89,9 +89,10 @@ PlasmoidItem {
     readonly property int place: s.place ?? 0
     readonly property bool above: place ? place < 4 : Plasmoid.location === PlasmaCore.Types.TopEdge
     readonly property int side: place ? (place - 1) % 3 : Plasmoid.location === PlasmaCore.Types.LeftEdge ? 0 : Plasmoid.location === PlasmaCore.Types.RightEdge ? 2 : root.half()
+    // which half of the taskbar the bell is in. Behind the arrow of the tray it is in no taskbar: then on the right, as usual
     function half() {
-        const w = root.Window.window
-        return !w || w.width < 200 || root.mapToItem(null, root.width / 2, 0).x > w.width / 2 ? 2 : 0
+        const w = popups.some ? root.Window.window : null
+        return !w || !String(w).startsWith("PanelView") || root.mapToItem(null, root.width / 2, 0).x > w.width / 2 ? 2 : 0
     }
     PlasmaCore.Dialog {
         id: dialog
@@ -114,10 +115,10 @@ PlasmoidItem {
         y: root.above ? root.screen.y + edge + past : root.screen.y + root.screen.height - height - edge - past
         mainItem: Popups {
             id: popups
-            width: Math.min(implicitWidth, root.screen.width - dialog.edge * 2)
-            height: implicitHeight
+            width: Math.max(look.u, Math.min(implicitWidth, root.screen.width - dialog.edge * 2))
+            height: Math.max(look.u, implicitHeight)
             core: root.core; menus: Menus; look: root.colors
-            top: root.above
+            upper: root.above
             room: root.screen.height * 0.8
             windowOf: root.windowOf
             onShowWindow: n => root.core.showWindow(windows.item, n.entry ?? "")

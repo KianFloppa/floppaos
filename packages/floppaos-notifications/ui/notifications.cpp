@@ -118,6 +118,9 @@ void Notifications::read()
             const bool before = m_state[u"dnd"_s].toMap()[u"on"_s].toBool();
             m_state = o.toVariantMap();
             m_ready = o["valid"_L1].toBool();
+            if (o["v"_L1].toInt() != Version && !std::exchange(m_renewed, true)) {
+                QProcess::startDetached(u"systemctl"_s, {u"--user"_s, u"restart"_s, u"floppaos-notifications.service"_s});
+            }
             const bool now = o["dnd"_L1]["on"_L1].toBool();
             if (before != now && std::exchange(m_byKey, false)) {
                 osd(now ? u"notifications-disabled"_s : u"notifications"_s, now ? u"Notifications off"_s : u"Notifications on"_s);

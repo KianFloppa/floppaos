@@ -21,6 +21,9 @@ pub struct Panels {
 }
 
 impl Panels {
+    /// Is there one of us already?
+    pub fn taken() -> bool { UnixStream::connect(crate::picture::dir().join("panel")).is_ok() }
+
     pub fn open() -> std::io::Result<Panels> {
         let p = crate::picture::dir().join("panel");
         let _ = std::fs::remove_file(&p);

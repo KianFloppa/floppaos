@@ -49,8 +49,8 @@ Item {
     QQC2.Label { anchors.centerIn: parent; visible: sign.jobs; text: Math.min(99, sign.s.jobs ?? 0); textFormat: Text.PlainText; color: sign.look.ink; font.pixelSize: sign.size * 0.5; font.weight: Font.DemiBold }
     Rectangle {
         visible: sign.unread > 0 && !sign.quiet && !sign.jobs
-        anchors { right: bell.right; top: bell.top; rightMargin: -width * 0.25; topMargin: -height * 0.2 }
-        height: Math.round(sign.size * 0.56); width: Math.max(height, number.implicitWidth + height * 0.5); radius: height / 2
+        anchors { right: bell.right; top: bell.top }
+        height: Math.round(sign.size * 0.54); width: Math.max(height, number.implicitWidth + height * 0.5); radius: height / 2
         color: sign.look.accent
         QQC2.Label { id: number; anchors.centerIn: parent; text: Math.min(99, sign.unread); textFormat: Text.PlainText; color: "white"; font.pixelSize: parent.height * 0.74; font.weight: Font.Bold }
     }

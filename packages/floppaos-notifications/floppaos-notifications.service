@@ -1,0 +1,21 @@
+# All messages of the desktop. It starts before the taskbar and does not end with it; should it ever fail, it is there again at once, and
+# D-Bus keeps what apps send in the meantime (KDE's file org.kde.plasma.Notifications.service, plasma_waitforname)
+[Unit]
+Description=Notifications
+PartOf=graphical-session.target
+Before=plasma-plasmashell.service
+StartLimitIntervalSec=0
+
+[Service]
+# ready when it has KDE's names for progress too: the taskbar's icons would take those for themselves otherwise
+Type=notify
+ExecStart=/usr/lib/floppaos/notifications
+Restart=always
+RestartSec=50ms
+# not that often when it fails again and again
+RestartSteps=6
+RestartMaxDelaySec=10s
+Slice=session.slice
+
+[Install]
+WantedBy=plasma-core.target

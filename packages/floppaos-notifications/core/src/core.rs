@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 
 const DBUS: &str = "org.freedesktop.DBus";
 const PROPS: &str = "org.freedesktop.DBus.Properties";
+/// Goes up when the lines to the taskbar change: after an update the taskbar starts this program anew when it is still the old one
+const VERSION: u32 = 1;
 /// More than this is kept of nobody
 const MOST: usize = 500;
 /// How many outlive a restart of this program
@@ -969,7 +971,7 @@ impl Core {
         let title = l.iter().filter(same).map(|n| n.title.as_str()).reduce(|a, b| if a == b { a } else { "" }).unwrap_or("");
         let until = if s.until > clock::now() { s.until } else { 0 };
         let state = json!({
-            "type": "state", "valid": self.own.contains(NOTES),
+            "type": "state", "v": VERSION, "valid": self.own.contains(NOTES),
             "unread": l.iter().filter(|n| !n.read && (n.expired || n.quiet)).count(),
             "waits": l.iter().filter(|n| !n.expired && n.resident && n.hidden).count(),
             "jobs": jobs.len(), "percent": jobs.iter().map(|j| j.percent).sum::<i64>().checked_div(jobs.len() as i64).unwrap_or(0), "job": title,
@@ -1168,6 +1170,9 @@ pub fn run() {
         eprintln!("notifications: {}: {e}", picture::dir().display());
         std::process::exit(1);
     }
+    if Panels::taken() {
+        return eprintln!("notifications: it runs already");
+    }
     let Ok(mut bus) = Channel::get_private(BusType::Session) else {
         eprintln!("notifications: no D-Bus");
         std::process::exit(3);
@@ -1201,6 +1206,9 @@ pub fn run() {
         if c.ask("RequestName", |m| m.append2(n, 0u32)).and_then(|m| m.get1::<u32>()).is_some_and(|r| r == 1 || r == 4) {
             c.own.insert(n.into());
         }
+    }
+    if let Some(s) = std::env::var_os("NOTIFY_SOCKET") {
+        let _ = std::os::unix::net::UnixDatagram::unbound().and_then(|u| u.send_to(b"READY=1", s)); // systemd goes on with the taskbar now
     }
     if !c.quiet_now() {
         myself(&["--sounds", "on"]); // should the last one have ended in the middle of it

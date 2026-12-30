@@ -23,12 +23,14 @@ FocusScope {
     implicitHeight: u * 30
 
     Rows { id: here }
+    property bool was: false
     onOpenChanged: {
         now = Date.now(); asks = false; wide = ({})
-        core.tell([open ? "open" : "close"])
+        if (open || was) core.tell([open ? "open" : "close"])   // "close" means that everything was seen
+        was = open
         if (open) list.positionViewAtBeginning()
     }
-    Component.onCompleted: { if (open) core.tell(["open"]); take() }
+    Component.onCompleted: { if (open && !was) { was = true; core.tell(["open"]) } take() }
     function take() {
         here.take((core.groups ?? []).map(g => ({ key: g.k, app: g.app, icon: g.icon, origin: g.origin, entry: g.entry, rc: g.rc, gear: g.gear, closes: g.closes, notes: g.notes.map(n => n.k) })))
         const all = {}
@@ -47,7 +49,7 @@ FocusScope {
     property bool lost: false
     Timer { interval: 30000; repeat: true; running: panel.open; onTriggered: panel.now = Date.now() }
 
-    function spans() {
+    function times() {
         const d = new Date(), at = (days, hour) => { const x = new Date(d); x.setDate(x.getDate() + days); x.setHours(hour, 0, 0, 0); return x.getTime() }
         const l = [["1 hour", d.getTime() + 3600000], ["4 hours", d.getTime() + 4 * 3600000]]
         if (d.getHours() < 20) l.push(["Until this evening", at(0, 20)])
@@ -72,7 +74,7 @@ FocusScope {
     function step(by) {
         const l = cards(), at = l.findIndex(c => c.activeFocus), to = l[by === "first" ? 0 : by === "last" ? l.length - 1 : Math.max(0, Math.min(l.length - 1, at + by))]
         if (!to) return
-        to.forceActiveFocus(Qt.TabFocusReason)
+        to.take()
         const y = to.mapToItem(list.contentItem, 0, 0).y
         if (y < list.contentY) list.contentY = Math.max(list.originY, y - u); else if (y + to.height > list.contentY + list.height) list.contentY = y + to.height - list.height + u * 0.5
     }
@@ -125,8 +127,9 @@ FocusScope {
             columns: panel.width < panel.u * 17 ? 1 : 2
             columnSpacing: panel.u * 0.35; rowSpacing: columnSpacing
             Repeater {
-                model: panel.asks ? panel.spans() : []
-                Push { required property var modelData; look: panel.look; text: modelData[0]; Layout.fillWidth: true; Layout.preferredWidth: 1; onClicked: { panel.asks = false; panel.core.tell(["dnd", modelData[1]]) } }
+                id: spans
+                model: panel.asks ? panel.times() : []
+                Push { required property var modelData; required property int index; look: panel.look; text: modelData[0]; Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.columnSpan: index % 2 === 0 && index === spans.count - 1 ? parent.columns : 1; onClicked: { panel.core.tell(["dnd", modelData[1]]); panel.asks = false } }
             }
         }
     }
@@ -146,6 +149,7 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         spacing: panel.u * 0.7
         model: here.list
+        keyNavigationEnabled: false         // step() does it, message by message
         cacheBuffer: panel.u * 20
         QQC2.ScrollBar.vertical: QQC2.ScrollBar { width: Math.round(panel.u * 0.5); policy: list.contentHeight > list.height + 1 ? QQC2.ScrollBar.AsNeeded : QQC2.ScrollBar.AlwaysOff }
         delegate: ColumnLayout {
