@@ -131,7 +131,7 @@ impl Core {
 
     fn copy(&mut self) -> Value {
         let (t, s) = (self.here(), self.conf.seconds == 2);
-        let (long, short) = (self.region.format(&t, &self.region.time_long), self.region.format(&t, &self.region.time_short));
+        let (long, short) = (self.region.format(&t, &self.region.time_long.replace("tttt", "t")), self.region.format(&t, &self.region.time_short));
         let time = if s { &long } else { &short };
         let (day, iso) = (self.region.format(&t, &self.region.date_long), t.day.iso());
         let ms = self.ms();
