@@ -40,3 +40,12 @@ Ui to core, a JSON array per line: `["activate",win]`, `["minimize",win]`, `["to
 
 Launching (`launch`, `action`, `open`) is done by the C++ part of the ui with KIO, inside plasmashell (start feedback, own scope, activation): the core only gets what is about windows, pins and settings.
 `place` also belongs to the C++ part: `set_minimized_geometry` needs the surface of the panel, which only plasmashell has. The core has to be named in a .desktop file with `X-KDE-Wayland-Interfaces=org_kde_plasma_window_management`, or KWin does not show it the windows.
+
+Added by the ui (30 December), all of it optional for the core, the ui works without:
+- The core starts empty. The first line of the ui is `["set",{"pins":["firefox.desktop","/home/kian/x.desktop"]}]`: names of .desktop files (or whole paths), always the whole list. The ui keeps the list in Plasma's settings (key `launchers`, as KDE's),
+  turns `preferred://browser` into the app of today, and sends it again after every change and after a restart of the core. So the core stores no pins. `["pin",app]`, `["unpin",app]` are not sent by the ui, `["order",[app,...]]` is sent after a drag, only for information: the ui keeps the order.
+- One core for all taskbars (all monitors) of a session. It always sends ALL windows that belong into a taskbar (not those with "skip taskbar"); which monitor, which desktop, grouping and sorting is the ui's work.
+- `icon` is a name of a theme or a whole path. `id` of a window without a .desktop file: whatever stays the same for windows of one program.
+- An app may say `"starting":true` (somebody else started it, no window yet).
+- A window that has a sound stream may say `"sound":true` (it can be heard now), `"muted":true`, `"volume":80` (percent, left out without a stream). Commands: `["mute",win,true|false]`, `["volume",win,percent]`.
+- `"can":["mute","volume","forget"]` at the top: which of these commands the core knows. `["forget",app]` forgets the recent files of an app. What is not named is not shown in the menu.
