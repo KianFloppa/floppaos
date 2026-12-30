@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. The names of the keys are the ones people have in their settings already -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="showOnlyCurrentScreen" type="Bool">
+      <label>Only windows on the same monitor as this taskbar</label>
+      <default>false</default>
+    </entry>
+    <entry name="showOnlyCurrentDesktop" type="Bool">
+      <label>Only windows on the desktop that is shown</label>
+      <default>true</default>
+    </entry>
+    <entry name="showOnlyMinimized" type="Bool">
+      <label>Only windows that are minimized</label>
+      <default>false</default>
+    </entry>
+    <entry name="unhideOnAttention" type="Bool">
+      <label>A hidden taskbar comes back when a window asks for something</label>
+      <default>true</default>
+    </entry>
+    <entry name="groupingStrategy" type="Int">
+      <label>0: every window on its own, 1: the windows of an app together</label>
+      <default>1</default>
+    </entry>
+    <entry name="onlyGroupWhenFull" type="Bool">
+      <label>With names: together only when there is no more room</label>
+      <default>true</default>
+    </entry>
+    <entry name="groupedTaskVisualization" type="Int">
+      <label>A click on an app with several windows: 0 the next one, 1 previews, 2 all side by side, 3 a list</label>
+      <default>0</default>
+    </entry>
+    <entry name="groupingAppIdBlacklist" type="StringList">
+      <label>Apps whose windows always stay on their own</label>
+      <default></default>
+    </entry>
+    <entry name="sortingStrategy" type="Int">
+      <label>1 as the user puts them, 2 by name, 3 by desktop</label>
+      <default>1</default>
+    </entry>
+    <entry name="separateLaunchers" type="Bool">
+      <label>With names: pinned apps that do not run stand on the left</label>
+      <default>true</default>
+    </entry>
+    <entry name="maxStripes" type="Int">
+      <label>Rows of icons</label>
+      <default>1</default>
+      <min>1</min>
+    </entry>
+    <entry name="forceStripes" type="Bool">
+      <label>Always as many rows, also when one is enough</label>
+      <default>false</default>
+    </entry>
+    <entry name="showToolTips" type="Bool">
+      <label>Pictures of the windows in the preview</label>
+      <default>true</default>
+    </entry>
+    <entry name="highlightWindows" type="Bool">
+      <label>The window under the mouse in the preview is shown alone</label>
+      <default>false</default>
+    </entry>
+    <entry name="taskMaxWidth" type="Enum">
+      <label>Width of an app with its name: 0 narrow, 1 medium, 2 wide</label>
+      <choices><choice name="Narrow"/><choice name="Medium"/><choice name="Wide"/></choices>
+      <default>1</default>
+    </entry>
+    <entry name="wheelEnabled" type="Enum">
+      <label>The wheel: 0 nothing, 1 goes through all windows, 2 through those of the app, 3 makes the app louder</label>
+      <choices><choice name="None"/><choice name="AllTask"/><choice name="TaskOnly"/><choice name="AdjustVolume"/></choices>
+      <default>0</default>
+    </entry>
+    <entry name="wheelSkipMinimized" type="Bool">
+      <label>The wheel leaves out minimized windows</label>
+      <default>true</default>
+    </entry>
+    <entry name="launchers" type="StringList">
+      <label>The pinned apps</label>
+      <default>applications:systemsettings.desktop,preferred://filemanager,preferred://browser</default>
+    </entry>
+    <entry name="middleClickAction" type="Enum">
+      <label>The middle button: 0 nothing, 1 close, 2 new window, 3 minimize, 4 together or on their own, 5 bring to this desktop</label>
+      <choices><choice name="None"/><choice name="Close"/><choice name="NewInstance"/><choice name="ToggleMinimized"/><choice name="ToggleGrouping"/><choice name="BringToCurrentDesktop"/></choices>
+      <default>2</default>
+    </entry>
+    <entry name="indicateAudioStreams" type="Bool">
+      <label>A sign on apps that can be heard</label>
+      <default>true</default>
+    </entry>
+    <entry name="interactiveMute" type="Bool">
+      <label>A click on that sign turns the sound off</label>
+      <default>true</default>
+    </entry>
+    <entry name="tooltipControls" type="Bool">
+      <label>Music and volume in the preview</label>
+      <default>true</default>
+    </entry>
+    <entry name="fill" type="Bool">
+      <label>Takes all the room there is</label>
+      <default>true</default>
+    </entry>
+    <entry name="taskHoverEffect" type="Bool">
+      <label>The app under the mouse is brighter</label>
+      <default>true</default>
+    </entry>
+    <entry name="maxTextLines" type="Int">
+      <label>Lines of a name, 0: as many as fit</label>
+      <default>0</default>
+    </entry>
+    <entry name="minimizeActiveTaskOnClick" type="Bool">
+      <label>A click on the app in front minimizes it</label>
+      <default>true</default>
+    </entry>
+    <entry name="reverseMode" type="Bool">
+      <label>From the other end</label>
+      <default>false</default>
+    </entry>
+    <entry name="iconSpacing" type="Int">
+      <label>Room between the icons, 0 to 3</label>
+      <default>1</default>
+    </entry>
+    <entry name="showKill" type="Bool">
+      <label>Kill in the menu of an app</label>
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>
