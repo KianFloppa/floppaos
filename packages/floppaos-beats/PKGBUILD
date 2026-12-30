@@ -21,8 +21,13 @@ pkgver() {
 
 prepare() {
   cd "${srcdir}"
-  curl -sfL --retry 3 -o app.dl "https://floppabeats.pages.dev/FloppaBeats-linux-x86_64"
-  echo "$(_field sha256 "$(_linux)")  app.dl" | sha256sum -c -
+  # a release that goes online at this very moment: the file is new and the checksum still old, so look again a little later
+  local n
+  for n in 1 2 3 4 5; do
+    curl -sfL --retry 3 -o app.dl "https://floppabeats.pages.dev/FloppaBeats-linux-x86_64"
+    echo "$(_field sha256 "$(_linux)")  app.dl" | sha256sum -c - && break
+    [ $n -lt 5 ]; sleep 20; curl -sfL --retry 3 -o info.json "https://floppabeats.pages.dev/version.json"
+  done
   mv app.dl FloppaBeats
 }
 
