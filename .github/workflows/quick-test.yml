@@ -10,7 +10,7 @@ jobs:
   quick:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy: {fail-fast: false, matrix: {part: [own, pages, booted]}}
+    strategy: {fail-fast: false, matrix: {part: [own, pages, panels, booted]}}
     steps:
       - uses: actions/checkout@v6
       - run: bash tools/quick-test.sh ${{ matrix.part }}

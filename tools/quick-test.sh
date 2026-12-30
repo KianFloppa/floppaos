@@ -1,6 +1,6 @@
 #!/bin/bash
 # The quick test: FloppaOS's own system parts, installed into a small Arch system that really boots (a container with systemd).
-# Three parts, side by side on GitHub: tools/quick-test.sh own|pages|booted (without a word: all of it).
+# Four parts, side by side on GitHub: tools/quick-test.sh own|pages|panels|booted (without a word: all of it).
 # Two to three minutes instead of an image and a virtual installation. It has no desktop, graphics card or start menu: those
 # still need install-test.yml before something big. Usage: tools/quick-test.sh (needs docker)
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -12,7 +12,7 @@ in_it() { docker exec -i quick bash -c "$1"; }
 part="${1:-}"; now=booted   # the part the next checks belong to
 mine() { [ -z "$part" ] || [ "$part" = "$now" ]; }
 check() { local t="$1" s=$SECONDS; mine || return 0; if in_it "$2" >/tmp/out 2>&1; then echo "ok    $t ($((SECONDS - s)) s)"; else echo "FAIL  $t ($((SECONDS - s)) s)"; tail -15 /tmp/out; bad=1; fi; }
-in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject pacman-contrib fakeroot python-pyqt6 qt6-declarative power-profiles-daemon mkinitcpio ntsync-autoload rsync adwaita-fonts noto-fonts >/dev/null 2>&1; sed -i "s/--retry 3 --retry-delay 3/--retry 12 --retry-delay 10 --retry-all-errors/" /etc/makepkg.conf; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
+in_it 'pacman -Syu --noconfirm --needed git python rust dbus python-dbus python-gobject pacman-contrib fakeroot python-pyqt6 qt6-declarative qt6-svg power-profiles-daemon mkinitcpio ntsync-autoload rsync adwaita-fonts noto-fonts >/dev/null 2>&1; sed -i "s/--retry 3 --retry-delay 3/--retry 12 --retry-delay 10 --retry-all-errors/" /etc/makepkg.conf; useradd -m b; cp -r /repo /home/b/r; chown -R b /home/b; git config --global --add safe.directory "*"'
 check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos-setup floppaos-files; do (cd $p && sudo -u b makepkg --nodeps --noconfirm) || exit 1; done'
 check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup,files}/*.pkg.tar.zst'
 now=own
@@ -33,6 +33,7 @@ check "programs in Rust: own tests" 'cd /home/b/r/packages/floppaos-setup && for
 now=pages
 check "our pages in System Settings" 'cd /home/b/r/packages/floppaos-settings && for p in home power mic gamemode fortnite about tool; do sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 $p/test.py /tmp || exit 1; done'
 check "the sound panel" 'cd /home/b/r/packages/floppaos-sound && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 60 python3 test.py /tmp' 
+now=panels
 check "the network panel" 'cd /home/b/r/packages/floppaos-network && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 100 python3 test-panel.py /tmp'
 check "the Bluetooth panel" 'cd /home/b/r/packages/floppaos-bluetooth && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 100 python3 test-panel.py /tmp'
 check "the Bluetooth panel's core with a pretend BlueZ" 'pacman -S --noconfirm --needed dbus >/dev/null 2>&1; cd /home/b/r/packages/floppaos-bluetooth && sudo -u b sh -c "cd core && cargo test --release --locked -q && cargo build --release --locked -q" && sudo -u b timeout 100 python3 test.py core/target/release/bluetooth'
@@ -42,6 +43,7 @@ check "the clock: dates, time zones, formats, settings" 'cd /home/b/r/packages/f
 check "the calendar" 'cd /home/b/r/packages/floppaos-clock && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 170 python3 test-panel.py /tmp /tmp/clock-t/release/clock'
 check "the notifications: list, popups, sign" 'cd /home/b/r/packages/floppaos-notifications && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 150 python3 test-panel.py /tmp'
 check "the notifications: everything apps can ask for" 'pacman -S --noconfirm --needed libnotify glib2 >/dev/null 2>&1; cd /home/b/r/packages/floppaos-notifications && sudo -u b cargo test --release --locked --manifest-path core/Cargo.toml && sudo -u b cargo build --release --locked --manifest-path core/Cargo.toml && sudo -u b timeout 150 python3 test.py core/target/release/notifications'
+now=pages
 check "our pages keep their size at every size of the window" 'cd /home/b/r/packages/floppaos-settings && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Fusion timeout 170 python3 tool/fit.py'
 check "the living desktop during a game" 'cd /home/b/r && sudo -u b env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software timeout 120 python3 tools/living-test/test.py /tmp'
 check "an update that takes long is not called broken" 'cd /home/b/r/packages/floppaos-settings/tool && g++ -std=c++20 -fPIC -DWITH_QT $(pkg-config --cflags --libs Qt6Core) test-alive.cpp -o /tmp/alive $(pkg-config --libs Qt6Core) && /tmp/alive'

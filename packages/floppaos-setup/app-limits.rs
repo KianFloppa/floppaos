@@ -95,19 +95,25 @@ fn bring_back(g: &Path, pid: u32) {
     for p in pids(&is) { put(g.join("main/cgroup.procs"), &p.to_string()); }
 }
 
+/// Nobody was in the group this many times in a row. The number of a process can belong to somebody else later, so it does not count for ever
+fn closed(empty: u32, runs: bool) -> bool { !runs || empty > 20 }
+
 fn watch(g: &Path, pid: u32, split: bool) {
     let watcher = g.join("watch");
     if fs::create_dir(&watcher).is_err() || !put(watcher.join("cgroup.procs"), &std::process::id().to_string()) { return }
     let main = g.join("main");
     let mut seen: Vec<u32> = vec![];
-    let mut quiet = 0u32;
+    let (mut quiet, mut empty) = (0u32, 0u32);
     for round in 0u32.. {
         // often at the start, when the app sorts itself; later only new tabs come. When none came for half a minute, less often:
         // during a game this would only wake a core
         thread::sleep(Duration::from_millis(if round < 80 { 100 } else if quiet < 40 { 700 } else { 2000 }));
-        if round < 300 { bring_back(g, pid); }
+        if round < 300 || empty > 0 { bring_back(g, pid); }
         let now = pids(&main);
-        if now.is_empty() { return }        // the app was closed
+        // nobody there: the app was closed, or it is just on its way into its own group (bring_back). Whoever left here would never
+        // come back, and no tab would have a limit until the next start
+        empty = if now.is_empty() { empty + 1 } else { 0 };
+        if empty > 0 { if closed(empty, Path::new(&format!("/proc/{pid}")).exists()) { return }; continue }
         if !split { if round > 300 { thread::sleep(Duration::from_secs(4)) }; bring_back(g, pid); continue }
         for p in &now {
             // a process has its final name only a moment after it was made, so a new one is looked at twice
@@ -286,6 +292,11 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_empty_group_is_not_always_a_closed_app() {
+        assert!(!closed(1, true) && !closed(20, true));
+        assert!(closed(1, false) && closed(21, true));
+    }
     #[test]
     fn what_may_be_set() {
         for (k, n) in [("browser", 4096), ("tab", 256), ("claude", 0), ("discord-cpu", 25), ("steam", 4096), ("org.kde.dolphin-cpu", 10)] { assert!(allowed(k, n), "{k} {n}") }
