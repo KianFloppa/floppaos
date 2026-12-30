@@ -61,6 +61,7 @@
             Switch2 { text: "Seconds"; key: "seconds"; can: page.f.clock === true; on: page.f.seconds === true }
             Switch2 { text: "Date"; key: "date"; can: page.f.clock === true; on: page.f.date === true }
             Ask { text: "Hours"; key: "hours"; can: page.f.clock === true; now: ["12", "", "24"][page.f.day24] || ""; list: [["12", "12"], ["24", "24"]] }
+            RowLayout { Layout.fillWidth: true; Fine { text: "Letters, own formats, time zones, calendar" } Pick { text: "More"; onClicked: page.service.start("systemsettings", ["kcm_floppaos_clock"]) } }
         }
         Box {
             title: "Microphone"

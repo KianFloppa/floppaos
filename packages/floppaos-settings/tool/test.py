@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from PyQt6.QtCore import QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QMetaObject, QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QColor
 from PyQt6.QtQml import QQmlComponent
 from PyQt6.QtQuick import QQuickView
@@ -43,6 +43,12 @@ LIVING = dict(on=True, cfg={m[1]: {"true": True, "false": False}.get(m[2], int(m
 LIVING["cfg"]["Color"] = "245,130,32"   # as KDE writes a color
 # page, name, facts, other values, width, what has to be there, [(button, what it does)]
 BAR = dict(center=False, every=False, screens=2, kill=False, size=54, edge="bottom", hide="none", glass="adaptive", floating=False, names=False, group=True, room=1, previews=True, here=False, desk=True, sound=True, wheel=0, middle=2, minimize=True, clock=True, seconds=True, date=True, day24=2, mic="small")
+CLOCK = dict(clocks=[dict(id=33, where="panel", screen=0, height=54, upright=False, shortcut="", old=False, here=dict(minutes=0, code="CET", city="Berlin", utc="UTC+1"), names={"America/New_York": "New York"},
+             cfg=dict(showDate=True, dateDisplayFormat=2, showSeconds=2, showLocalTimezone=False, displayTimezoneFormat=0, use24hFormat=2, dateFormat="custom", customDateFormat="d MMM yyyy", autoFontAndSize=False, fontFamily="Noto Sans", fontWeight=400, fontStyleName="Regular", boldText=False, italicText=False, fontSize=11,
+                      selectedTimeZones=["Local"], lastSelectedTimezone="Local", wheelChangesTimezone=False, showWeekNumbers=False, firstDayOfWeek=-1, enabledCalendarPlugins=[], pin=False))],
+             missing=False, local=dict(id="Europe/Berlin", city="Berlin"), places=[["Europe/Berlin", "Berlin", "Germany"], ["America/New_York", "New York", "United States"], ["America/Noronha", "Noronha", "Brazil"], ["Asia/Tokyo", "Tokyo", "Japan"], ["UTC", "UTC", ""]])
+def clock(where={}, **k): return dict(CLOCK, clocks=[dict(CLOCK["clocks"][0], **where, cfg=dict(CLOCK["clocks"][0]["cfg"], **k))])
+PLUGINS = [dict(id="alternatecalendar", name="Alternate Calendar", text="A second calendar below the days", icon="", page="file:///x.qml", module="", component=""), dict(id="astronomicalevents", name="Astronomical Events", text="Moon and seasons", icon="", page="file:///x.qml", module="", component=""), dict(id="holidaysevents", name="Holidays", text="Holidays of your region", icon="", page="file:///x.qml", module="", component="")]
 ICONS = dict(size=3, room=1, lines=2, sort=0, columns=0, right=0, locked=False, previews=True, tips=False, screens=1)
 POINTS = [[40, 30], [55, 42], [68, 58], [78, 80], [86, 100]]
 FANS = dict(cpu=61, heat=58, lact=False, laptop=False, can=True, zero=True, fans=[dict(id="nct6799-pwm1", name="Front", rpm=1240, percent=45, kind="own", by="cpu", points=POINTS), dict(id="nct6799-pwm2", name="Fan 2", rpm=890, percent=38, kind="bios", by="cpu", points=POINTS), dict(id="nct6799-pwm5", name="Fan 3", rpm=2100, percent=100, kind="full", by="cpu", points=[[20, 100], [40, 100], [60, 100], [80, 100], [90, 100]])],
@@ -59,6 +65,11 @@ CASES = [("limits", "some", LIMITS, {}, 2200, ["Floppa Browser", "Not open right
          ("taskbar", "left", BAR, {}, 2200, ["Look", "Apps", "Clock", "Microphone", "2 monitors"], [("Center", "tell --center on"), ("Every monitor", "tell --every on"), ("Large", "tell --set size large"), ("Top", "tell --set edge top"), ("Behind windows", "tell --set hide windows"), ("Each one", "tell --set group off"), ("App volume", "tell --set wheel volume"), ("12", "tell --set hours 12"), ("Wide, with a bar", "tell --set mic wide")]),
          ("taskbar", "center", dict(BAR, center=True, every=True, kill=True, size=68, names=True, group=False, hide="autohide", glass="translucent"), {}, 1500, [], [("Left", "tell --center off"), ("Main one only", "tell --every off"), ("Solid", "tell --set glass solid"), ("Never", "tell --set hide never")]),
          ("taskbar", "one", dict(BAR, screens=1), {}, 900, ["One monitor"], []), ("taskbar", "missing", dict(missing=True), {}, 1500, ["No taskbar was found."], []),
+         ("clock", "his", clock(), {}, 2200, ["Your clock", "This PC: Berlin", "11 pt", "Holidays"], [("Never", "tell --set all showSeconds Never"), ("As in my region", "tell --set all use24hFormat 1"), ("Beside", "tell --set all dateDisplayFormat BesideTime"), ("Long", "tell --set all dateFormat longDate"), ("Larger", "tell --set all fontSize 12"), ("Bold", "tell --set all fontWeight 700 boldText true italicText false fontStyleName Bold"), ("By city", "tell --set all displayTimezoneFormat FullText"), ("Sun", "tell --set all firstDayOfWeek 0"), ("Date and time", "start systemsettings"), ("Noto Sans", "")]),
+         ("clock", "places", clock(dict(here=dict(minutes=-360, code="EST", city="New York", utc="UTC-5")), selectedTimeZones=["America/New_York", "Local", "Europe/Berlin"], lastSelectedTimezone="America/New_York", autoFontAndSize=True, dateFormat="longDate", enabledCalendarPlugins=["holidaysevents"], use24hFormat=0), {}, 1500, ["New York", "The same as this PC right now, so it is shown once", "EST"],
+          [("Remove", "tell --set all lastSelectedTimezone Local selectedTimeZones Local,Europe/Berlin"), ("Choose", ""), ("My own", "tell --set all dateFormat custom")]),
+         ("clock", "small", clock(), {}, 900, [], []), ("clock", "missing", dict(missing=True, clocks=[]), {}, 1500, ["There is no clock in the taskbar. A right click on the taskbar, Add or Manage Widgets, brings it back."], []), ("clock", "first", {}, {}, 1500, ["Looking"], []),
+         ("clock", "two", dict(clock(), clocks=CLOCK["clocks"] + [dict(CLOCK["clocks"][0], id=41, where="desktop")]), {}, 1500, ["All"], [("Desktop", ""), ("Never", "tell --set 41 showSeconds Never")]),
          ("desktop", "normal", ICONS, {}, 2200, ["64 pixels", "Giant"], [("Large", "tell --set size 4"), ("Tiny", "tell --set size 0"), ("Name", "tell --set sort 1"), ("4", "tell --set lines 4"), ("Locked", "tell --set locked 1"), ("In columns, like Windows", "tell --set columns 1")]),
          ("desktop", "small", dict(ICONS, size=6, locked=True), {}, 1100, ["256 pixels"], []), ("desktop", "missing", dict(missing=True), {}, 1500, ["This desktop shows no icons. Right-click it, Desktop and Wallpaper, Layout: Folder View."], []),
          ("fans", "own", FANS, {}, 2200, ["Your fans", "Front", "1240 rpm", "Stands still", "Processor 61 °C, graphics card 58 °C", "61 °C, 45 %"], [("Quiet", "tell --set nct6799-pwm1 quiet"), ("The hotter one", "tell --set nct6799-pwm1 own both 40:30,55:42,68:58,78:80,86:100"), ("Which one is it?", "tell --find nct6799-pwm1")]),
@@ -161,6 +172,8 @@ def all_items(i):
 
 
 def desktop_settings(made):
+    # the page Clock shows the sign of the taskbar
+    (made / "ClockSign.qml").write_text((HERE.parents[1] / "floppaos-clock/ui/ClockSign.qml").read_text())
     # the living desktop's page shows the desktop's own settings, with a few parts of KDE: pretend ones here
     DESK = HERE.parents[2] / "look/living-desktop/org.floppaos.living/contents/ui"
     (made / "desktop").mkdir()
@@ -181,6 +194,16 @@ def desktop_settings(made):
         (d / "qmldir").write_text("\n".join(lines))
 
 
+def clock_parts(engine):
+    # what the page Clock gets from KDE
+    c = QQmlComponent(engine)
+    c.setData(b'import QtQuick\nRectangle { property var plugin; color: "#222"; radius: 8 }', QUrl())
+    k = QQmlComponent(engine)
+    k.setData(b'import QtQuick\nRectangle { property string keys; signal chosen(string k); implicitWidth: 120; implicitHeight: 34; color: "#222"; radius: 8 }', QUrl())
+    c.setParent(engine), k.setParent(engine)
+    return {"plugins": PLUGINS, "pluginPage": c, "keyField": k}
+
+
 app = QApplication(sys.argv[:1])
 made = Path(tempfile.mkdtemp())
 desktop_settings(made)
@@ -195,7 +218,7 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
     v.setColor(QColor("#0b0b0c"))
     room = 1150 if width == 2200 else 0
     v.setInitialProperties({"service": s, "picture": icon, "accent": QColor("#ff9a2e"), "ink": QColor("#f2f2f2"), "dim": QColor("#a0a0a8"), "good": QColor("#3ddc84"), "wait": QColor("#f5c542"), "bad": QColor("#ff5c5c"),
-                            "unit": 20, "room": room})
+                            "unit": 20, "room": room, **(clock_parts(v.engine()) if page == "clock" else {})})
     v.setSource(QUrl.fromLocalFile(str(f)))
     assert not v.errors(), [e.toString() for e in v.errors()]
     root = v.rootObject()
@@ -253,6 +276,21 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
         there.setProperty("cfg_Color", QColor("#5aa9ff"))
         QTest.qWait(400)
         assert s.did[-1:] == ["tell --set Style clock Size 120 Color #5aa9ff"], s.did
+    if (page, name) == ("clock", "his"):   # a city, typed; my own date, after a moment
+        def field(n): return [i for i in all_items(root) if i.isVisible() and i.property("placeholderText") == n][0]
+        assert [i for i in all_items(root) if i.isVisible() and i.objectName() == "sign"][0].property("size") == 15
+        field("Add a city or a country").setProperty("text", "united st")
+        QTest.qWait(80)
+        b = [i for i in all_items(root) if i.isVisible() and i.property("text") == "New York, United States" and i.metaObject().indexOfSignal("clicked()") >= 0][0]
+        QMetaObject.invokeMethod(b, "clicked")
+        assert s.did[-1:] == ["tell --set all selectedTimeZones Local,America/New_York"], s.did
+        own = [i for i in all_items(root) if i.isVisible() and i.property("saved") == "d MMM yyyy"][0]
+        own.setProperty("text", "dddd d")
+        QMetaObject.invokeMethod(own, "editingFinished")
+        QMetaObject.invokeMethod(own, "textEdited")
+        v.grabWindow().save(f"{sys.argv[1]}/clock-typing.png")
+        QTest.qWait(900)
+        assert s.did[-1:] == ["tell --set all customDateFormat dddd d"], s.did
     if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu
         s.wanted.emit("Steam.desktop")
         QTest.qWait(50)

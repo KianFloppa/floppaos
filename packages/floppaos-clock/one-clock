@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's clock is in the taskbar, so KDE's goes. Who still asks for KDE's by its name (a taskbar made by KDE's own menu) gets ours too: this
+# package has it under both names. KDE's page Date and Time and all its calendar add-ons stay.
+# Back to KDE's: sudo pacman -R floppaos-clock (and what needs it), sudo pacman -S plasma-workspace
+[ -f /usr/share/plasma/plasmoids/org.kde.plasma.digitalclock/metadata.json ] && [ -f /usr/lib/qt6/qml/org/floppaos/clock/qmldir ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.digitalclock.so

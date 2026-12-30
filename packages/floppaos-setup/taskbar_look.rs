@@ -14,6 +14,7 @@ use std::path::PathBuf;
 // made is never taken away.
 const TOOLS: &str = r#"
 const MIC = "org.floppaos.microphone";
+const CLOCKS = ["org.floppaos.clock", "org.kde.plasma.digitalclock"];   // ours, and KDE's until the next start of the taskbar
 const TRAY = "org.kde.plasma.systemtray";
 const GAP = ["org.floppaos.spacer", "org.kde.plasma.panelspacer"];
 const apps = p => p.widgets("org.kde.plasma.icontasks")[0] || p.widgets("org.kde.plasma.taskmanager")[0];
@@ -27,7 +28,7 @@ const place = list => list.slice(0, -1).forEach((w, i) => { w.index = i; });
 const get = (w, group, key, plain) => { w.currentConfigGroup = [group]; return String(w.readConfig(key, plain)); };
 const put = (w, group, key, v) => { w.currentConfigGroup = [group]; w.writeConfig(key, v); w.reloadConfig(); };
 const tasks = (key, v) => bars().forEach(p => put(apps(p), "General", key, v));
-const clocks = (key, v) => bars().forEach(p => p.widgets("org.kde.plasma.digitalclock").forEach(w => put(w, "Appearance", key, v)));
+const clocks = (key, v) => bars().forEach(p => p.widgets().filter(w => CLOCKS.includes(w.type)).forEach(w => put(w, "Appearance", key, v)));
 const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; return String(t.readConfig("showKill", false)) === "true"; };
 "#;
 
@@ -41,7 +42,7 @@ print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: sc
 const MORE: &str = r#"
 const pick = (v, words) => { const i = words.findIndex(w => w.toLowerCase() === v.toLowerCase()); return i < 0 ? Number(v) || 0 : i; };
 const more = m => {
-    const t = apps(m), g = (k, plain) => get(t, "General", k, plain), on = (k, plain) => g(k, plain) === "true", c = m.widgets("org.kde.plasma.digitalclock")[0];
+    const t = apps(m), g = (k, plain) => get(t, "General", k, plain), on = (k, plain) => g(k, plain) === "true", c = m.widgets().find(w => CLOCKS.includes(w.type));
     return {
         size: m.height, edge: m.location, hide: m.hiding, glass: m.opacity, floating: m.floating,
         names: t.type === "org.kde.plasma.taskmanager", group: Number(g("groupingStrategy", 1)) > 0, room: Number(g("iconSpacing", 1)), previews: on("showToolTips", true),

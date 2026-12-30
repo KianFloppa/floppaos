@@ -38,7 +38,7 @@ copy_packages() {
 
 fingerprint() {  # of the files git tracks in a package folder (so downloads and build output don't count)
   local more=()
-  [ "$1" != floppaos-settings ] || more=(packages/floppaos-sound/ui)   # its page Sound
+  [ "$1" != floppaos-settings ] || more=(packages/floppaos-sound/ui packages/floppaos-clock/ui)   # its pages Sound and Clock
   [ "$1" != floppaos-theme-parts ] || more=(look/fluent-build.sh look/parts-build.sh look/calm-box.py look/fetch-parts.sh look/fluent-system-icons.txt look/assets CREDITS.md
     tools/icon-audit.py tools/icon-own-apps.py)   # it is built from these, not from the rest of look/
   git -C "${ROOT}" ls-files -s -- "packages/$1" "${more[@]}" | sha256sum | cut -c1-16
@@ -90,7 +90,7 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "::warning::${name} did not build"
     fi
-  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-fortnite* ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-fortnite* ]]; then
     sources
     (cd "${dir}" && sudo -u builder SRCDEST="${SRCDEST}" makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
@@ -104,7 +104,8 @@ for dir in "${ROOT}"/packages/*/; do
       echo "${name}: compiling (fingerprint ${key}, not in the cache)"
       [ "${name}" != floppaos-sound ] || pacman -S --needed --noconfirm rust cmake qt6-declarative libpulse >/dev/null
       [[ "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player ]] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus >/dev/null
-      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
+      [ "${name}" != floppaos-clock ] || pacman -S --needed --noconfirm rust cmake extra-cmake-modules qt6-declarative kdeclarative kio kservice kcoreaddons >/dev/null
+      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
       (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
       kept="${cached}"

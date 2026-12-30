@@ -1,0 +1,26 @@
+[package]
+name = "floppaos-clock"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+# the same core twice: inside the taskbar (a library in ui/), and as a small program for the settings page and the tests
+[lib]
+name = "floppaclock"
+path = "src/lib.rs"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "clock"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+tz-rs = { version = "0.7", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

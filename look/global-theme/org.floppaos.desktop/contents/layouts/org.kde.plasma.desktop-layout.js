@@ -48,7 +48,12 @@ try {
 p.addWidget(spacer);
 p.addWidget("org.kde.plasma.systemtray");
 
-var clock = p.addWidget("org.kde.plasma.digitalclock");
+// The clock with FloppaOS's calendar, KDE's if it is missing. Both have the same settings.
+var clockWidget = "org.kde.plasma.digitalclock";
+try {
+    if (knownWidgetTypes.indexOf("org.floppaos.clock") >= 0) { clockWidget = "org.floppaos.clock"; }
+} catch (e) {}
+var clock = p.addWidget(clockWidget);
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("showDate", true);
 clock.writeConfig("autoFontAndSize", false);
