@@ -7,7 +7,7 @@ pkgdesc="FloppaOS clipboard: texts, pictures and files that were copied, search,
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('glibc' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami' 'kglobalaccel' 'kcmutils' 'kconfig')
+depends=('floppaos-desktop-switch' 'glibc' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami' 'kglobalaccel' 'kcmutils' 'kconfig')
 makedepends=('rust' 'cmake' 'extra-cmake-modules')
 options=(!debug)
 

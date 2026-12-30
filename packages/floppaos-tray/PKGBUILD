@@ -8,7 +8,7 @@ pkgdesc="FloppaOS tray: icons of apps, their menus, and the panels for network, 
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('dbus' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'libplasma' 'kirigami' 'kwindowsystem' 'kio' 'kservice' 'kconfig' 'kcoreaddons' 'kcmutils')
+depends=('floppaos-desktop-switch' 'dbus' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'libplasma' 'kirigami' 'kwindowsystem' 'kio' 'kservice' 'kconfig' 'kcoreaddons' 'kcmutils')
 makedepends=('rust' 'cmake' 'extra-cmake-modules')
 options=(!debug)
 

@@ -168,7 +168,20 @@ impl Here {
         self.keep("broken", &b);
     }
 
-    fn prepare(&self) -> io::Result<()> {
+    /// A mouse whose battery is low: KDE's PowerDevil says it again and again, our power sign says it once. So KDE's message is off while ours is
+    /// there. Settings of the user's own are never touched
+    fn one_message(&self) {
+        const QUIET: &str = "# FloppaOS\n[Event/lowperipheralbattery]\nAction=\n";
+        let f = self.layout.with_file_name("powerdevil.notifyrc");
+        match (self.used().iter().any(|p| p.id == "power"), fs::read_to_string(&f)) {
+            (true, Err(e)) if e.kind() == io::ErrorKind::NotFound => drop(write(&f, QUIET)),
+            (false, Ok(t)) if t == QUIET => drop(fs::remove_file(f)),
+            _ => {}
+        }
+    }
+
+    fn prepare(&self) -> io::Result<()> { let done = self.change(); self.one_message(); done }
+    fn change(&self) -> io::Result<()> {
         let old = match fs::read_to_string(&self.layout) { Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()), r => r? };
         let before = self.state.join("before");
         if self.state.join("exact").exists() {
@@ -360,6 +373,22 @@ mod tests {
         h.prepare().unwrap();
         assert_eq!(h.used().len(), 1);
         assert!(h.facts().contains(r#"{"id":"tray","there":true,"on":false,"why":"the taskbar crashed"}"#));
+    }
+    #[test]
+    fn one_message_about_a_low_mouse() {
+        let h = tried("message");
+        let f = h.layout.with_file_name("powerdevil.notifyrc");
+        h.prepare().unwrap();
+        assert!(!f.exists());
+        install(&h, part("power").unwrap());
+        h.prepare().unwrap();
+        assert!(fs::read_to_string(&f).unwrap().contains("lowperipheralbattery"));
+        fs::remove_file(h.root.join("usr/lib/floppaos/power")).unwrap();
+        h.prepare().unwrap();
+        assert!(!f.exists());
+        write(&f, "mine").unwrap();
+        h.prepare().unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "mine");
     }
     #[test]
     fn the_log() {

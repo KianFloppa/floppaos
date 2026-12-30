@@ -24,7 +24,3 @@ target_link_libraries(floppaostasks PRIVATE Qt6::Core Qt6::DBus Qt6::Gui Qt6::Gu
 set(TO lib/qt6/qml/org/floppaos/tasks)
 install(TARGETS floppaostasks LIBRARY DESTINATION ${TO})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org/floppaos/tasks/qmldir ${CMAKE_CURRENT_BINARY_DIR}/org/floppaos/tasks/floppaostasks.qmltypes DESTINATION ${TO})
-# loads all of it once without a screen: one-tasks takes KDE's taskbar away only when this says yes
-add_executable(tasks-check check.cpp)
-target_link_libraries(tasks-check PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick)
-install(TARGETS tasks-check RUNTIME DESTINATION lib/floppaos)

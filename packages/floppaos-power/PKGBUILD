@@ -7,10 +7,9 @@ pkgdesc="FloppaOS power panel: batteries of all devices, brightness, power profi
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('upower' 'powerdevil' 'dbus' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
+depends=('floppaos-desktop-switch' 'upower' 'powerdevil' 'dbus' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
 optdepends=('power-profiles-daemon: power profiles' 'plasma-desktop: flags of keyboard layouts')
 makedepends=('rust' 'cmake')
-install=floppaos-power.install
 options=(!debug)
 
 build() {
@@ -26,6 +25,4 @@ package() {
   install -d "${pkgdir}"/usr/share/plasma/plasmoids/org.floppaos.{power,keyboard}
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.power/"
   cp -r "${startdir}/keyboard/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.keyboard/"
-  install -Dm755 "${startdir}/one-power" "${pkgdir}/usr/lib/floppaos/one-power"
-  install -Dm644 "${startdir}/floppaos-power.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-power.hook"
 }

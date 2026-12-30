@@ -7,7 +7,7 @@ pkgdesc="FloppaOS drives: USB sticks and memory cards, open them and take them o
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('dbus' 'udisks2' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
+depends=('floppaos-desktop-switch' 'dbus' 'udisks2' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami')
 makedepends=('rust' 'cmake')
 options=(!debug)
 

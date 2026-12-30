@@ -16,7 +16,7 @@ declare -A of=([keyboard]=power)
 named() { grep -qE "^(plugin|extraItems)=(.*,)?org\.floppaos\.$1(,|\$)" "$cfg"; }
 names() { grep -a '^plugin=' "$cfg" | sort; }
 # every setting without the names of the parts and what Plasma notes for itself
-kept() { sed -E '/^(plugin|knownItems|extraItems|popup(Width|Height)|ItemGeometries.*|lastResolution|names)=/d; s/org\.kde\.plasma\.(battery|brightness)/org.floppaos.power/g; s/org\.kde\.plasma\.keyboardlayout/org.floppaos.keyboard/g; s/org\.kde\.plasma\.devicenotifier/org.floppaos.drives/g; s/org\.kde\.plasma\.clipboard/org.floppaos.clipboard/g' "$cfg"; }
+kept() { sed -E '/^(plugin|screenMapping|itemsOnDisabledScreens|knownItems|extraItems|popup(Width|Height)|ItemGeometries.*|lastResolution|names)=/d; s/org\.kde\.plasma\.(battery|brightness)/org.floppaos.power/g; s/org\.kde\.plasma\.keyboardlayout/org.floppaos.keyboard/g; s/org\.kde\.plasma\.devicenotifier/org.floppaos.drives/g; s/org\.kde\.plasma\.clipboard/org.floppaos.clipboard/g' "$cfg"; }
 # memory that only the taskbar has (PSS), its processor time while nothing happens, and what a start costs. Cores of ours count too
 tree() { local p; for p in $1 $(pgrep -P "$1"); do echo "$p"; done; }
 cost() {
@@ -31,13 +31,15 @@ command -v bc >/dev/null || pacman -S --noconfirm bc >/dev/null 2>&1 || bc() { p
 : > /out/numbers.txt; rm -f /dev/udmabuf   # the stand-in, on every PC the same
 say "a user with KDE's desktop"
 runuser -u b -- "$here/session.sh" || exit 1; sleep 12
+# (which screen an icon is on: KDE writes that anew at every start, in another order)
 runuser -u b -- bash -c 'mkdir -p ~/Desktop/Clips && cd ~/Desktop && echo a > a.txt && echo b > "Shopping list.txt" && convert -size 640x360 gradient:orange-black Thumbnail.png && printf "[Desktop Entry]\nType=Application\nName=Terminal\nIcon=utilities-terminal\nExec=konsole\n" > t.desktop && chmod +x t.desktop'
 ask "$(cat "$here/old-layout.js")" >/dev/null; sleep 5; again; again
 picture before; shell stop; sleep 2; cp "$cfg" /out/old; kept > /tmp/kept-old; names > /tmp/names-old
 if [ -z "${QUICK:-}" ]; then for i in 1 2 3; do cost "KDE's parts, $i"; done; fi
 
 say "the packages come, next login"
-shell stop; pacman -Udd --noconfirm /out/packages/*.pkg.tar.zst >/dev/null 2>/tmp/pac || { cat /tmp/pac; exit 1; }
+shell stop; sleep 2; cp "$cfg" /out/old; kept > /tmp/kept-old; names > /tmp/names-old
+pacman -Udd --noconfirm /out/packages/*.pkg.tar.zst >/dev/null 2>/tmp/pac || { cat /tmp/pac; exit 1; }
 # shellcheck disable=SC2086
 [ -z "${PRETEND:-}" ] || "$here/pretend.sh" $PRETEND
 "$in" systemctl --user daemon-reload; again 14

@@ -9,6 +9,7 @@
 #include <Plasma/Corona>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QPainter>
 
 using namespace Qt::StringLiterals;
 
@@ -251,6 +252,21 @@ void Desk::items(const QJsonObject &o)
     previews();
 }
 
+/// The icon fills its square with a picture: a wide one gets empty room above and below, or it would be squeezed
+static QImage square(const QPixmap &p)
+{
+    const int side = std::max(p.width(), p.height());
+    if (p.width() == p.height()) {
+        return p.toImage();
+    }
+    QImage i(side, side, QImage::Format_ARGB32_Premultiplied);
+    i.fill(Qt::transparent);
+    QImage from = p.toImage();
+    from.setDevicePixelRatio(1);
+    QPainter(&i).drawImage((side - from.width()) / 2, (side - from.height()) / 2, from);
+    return i;
+}
+
 void Desk::previews()
 {
     const int size = m_want.value(u"previews"_s).toBool() ? m_want.value(u"iconSize"_s).toInt() : 0;
@@ -289,7 +305,7 @@ void Desk::previews()
     connect(m_preview, &KIO::PreviewJob::gotPreview, this, [this](const KFileItem &f, const QPixmap &p) {
         for (int n = 0; n < m_all.size(); ++n) {
             if (urlOf(m_all[n]) == f.url()) {
-                m_all[n].preview = p.toImage();
+                m_all[n].preview = square(p);
                 changed(n, {Preview});
                 break;
             }

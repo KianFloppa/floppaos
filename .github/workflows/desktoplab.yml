@@ -65,12 +65,14 @@ jobs:
       - name: Run it
         env:
           SECONDS_TO_WATCH: '330'
-          RCLICK: '215=640,300 255=300,780'
-          CLICKS: '235=640,200 245=1080,780 275=640,200'
-          KEYS: '228=esc 252=esc 268=esc 285=meta_l-v 297=esc'
+          RCLICK: '150=166,518 168=336,33 184=201,779'
+          CLICKS: '200=1212,779 210=1212,779 214=1134,779 236=1134,779'
+          KEYS: '162=esc 180=esc 196=esc 228=esc 240=meta_l-v 250=esc'
         run: |
           sudo chmod 666 /dev/kvm || true
           sudo --preserve-env=CLICKS,RCLICK,KEYS,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test | tee /tmp/said
-          mkdir -p /tmp/out; sudo cp /mnt/test/both-*.png /tmp/out/ || true; for n in 220 240 249 261 291 310; do sudo cp /mnt/test/shots/$n.png /tmp/out/shot-$n.png || true; done; sudo chmod -R a+rX /tmp/out
+          mkdir -p /tmp/out
+          # a picture that is the same as the one before is not kept: then that one
+          for n in 048 095 125 156 174 190 206 220 246 329; do m=$((10#$n)); while [ $m -gt 1 ] && ! sudo test -f /mnt/test/shots/$(printf %03d $m).png; do m=$((m - 1)); done; sudo cp /mnt/test/shots/$(printf %03d $m).png /tmp/out/shot-$n.png || true; done; sudo chmod -R a+rX /tmp/out
           bash tools/desktoplab/pictures.sh /tmp/out
           ! grep FAIL /tmp/said && grep -q '^== done' /tmp/said
