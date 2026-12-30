@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.65 (2026-12-30)
+
+- Bluetooth menu in the taskbar (new package floppaos-bluetooth) in place of KDE's, with everything it had: on and off, connect, battery, send and browse files, media buttons, details. New: adding a device right in the menu (with codes and number comparison), search, a phone's internet, music or call mode for headsets. While the menu is closed the taskbar is no longer woken up when devices nearby change (in our test 298 instead of 790 to 870 times in 10 seconds). KDE's part for requests from outside and received files stays. Tested with the real Bluetooth service and pretend devices, not yet with real ones.
+
 ## 0.6.64 (2026-12-30)
 
 - Floppa Terminal (new package floppaos-terminal): tabs, screens side by side, search, links, Ctrl+C and Ctrl+V like on Windows. On new installs it takes the place of Konsole, also for Ctrl + Alt + T. Where Konsole is already installed it stays until you remove it.

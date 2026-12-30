@@ -22,6 +22,7 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
   package takes the newest build from floppabeats.pages.dev, so **that site must be online before the packages are built**: without its `version.json` the
   whole package run stops. `floppa-beats.xml` makes `.fbeat` files open with it. Not yet seen in an installed FloppaOS.
 
+- **Bluetooth menu (0.6.65)**: on the real PC: add and connect a headset, battery, music and call mode, a controller, a phone (its music, files, internet). Lab with pretend chips: `tools/btlab`.
 - **Game Mode 0.6.63**: on the real PC with a game and a stream: are voice and stream still sorted right on the page, is `/sys/fs/cgroup/system.slice/cpu.weight` 10 during the game and 100 after it? Ideas that wait for Kian's yes: end of docs/game-mode-speed.md.
 
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
