@@ -46,7 +46,7 @@ c.tell("take", 0, ["later.txt"], 8, 4); c.look(); (D / "later.txt").write_text("
 big = c.at(); c.view(size="800x600", cols=4, rows=5); s = c.look().at(); assert len(s) == len(big) and len(set(s.values())) == len(s); c.view(); assert c.look().at() == big; ok("a small screen and back")
 c.view(size="800x600", cols=2, rows=2); c.look(); assert c.v[0]["rows"] > 2 and len(set(c.at().values())) == len(big); c.view(); c.look(); ok("more icons than room: none is hidden")
 # sorting keeps the own places
-c.view(sort=1); s = c.look().at(); assert s["z folder"] == (0, 0) and s["-rf"] == (1, 0), s; c.view(); assert c.look().at() == big; c.view(sort=1); c.look(); c.tell("move", 0, [["a.txt", 9, 0]]); n = c.look().at(); assert c.other[-1] == {"type": "sort", "view": 0, "mode": 0} and n["a.txt"] == (9, 0) and n["z folder"] == (0, 0); ok("sorted, and dragged out of the order")
+c.view(sort=1); s = c.look().at(); assert s["z folder"] == (0, 0) and s["-rf"] == (1, 0), s; c.view(); assert c.look().at() == big; c.view(sort=1); c.look(); c.tell("move", 0, [["a.txt", 9, 4]]); n = c.look().at(); assert c.other[-1] == {"type": "sort", "view": 0, "mode": 0} and n["a.txt"] == (9, 4) and n["z folder"] == (0, 0); ok("sorted, and dragged out of the order")
 c.view(filter=1, pattern="*.txt"); assert "-rf" not in c.look().at(); c.view(hidden=True); assert ".hidden" in c.look().at(); c.view(); c.look()
 # two screens
 c.view(1, screen=1); c.look(); assert c.at(1) == {}; c.tell("take", 1, ["a.txt"], 3, 3); c.look(); assert c.at(1) == {"a.txt": (3, 3)} and "a.txt" not in c.at(0); l = c.other[-1]; assert l["type"] == "screens" and ["desktop:/a.txt", "1", "A"] == l["list"][:3], l
