@@ -15,11 +15,12 @@ use std::path::PathBuf;
 const TOOLS: &str = r#"
 const MIC = "org.floppaos.microphone";
 const CLOCKS = ["org.floppaos.clock", "org.kde.plasma.digitalclock"];   // ours, and KDE's until the next start of the taskbar
-const TRAY = "org.kde.plasma.systemtray";
+const TRAYS = ["org.floppaos.tray", "org.kde.plasma.systemtray"];       // Floppa Desktop's, and KDE's where ours is not there (desktop-switch)
+const APPS = ["org.floppaos.tasks", "org.kde.plasma.icontasks", "org.kde.plasma.taskmanager"];
 const GAP = ["org.floppaos.spacer", "org.kde.plasma.panelspacer"];
-const apps = p => p.widgets("org.kde.plasma.icontasks")[0] || p.widgets("org.kde.plasma.taskmanager")[0];
+const apps = p => APPS.map(n => p.widgets(n)[0]).find(w => w);
 const bars = () => panels().filter(p => apps(p));
-const main = () => bars().find(p => p.widgets("org.kde.plasma.systemtray").length) || bars()[0];
+const main = () => bars().find(p => TRAYS.some(n => p.widgets(n).length)) || bars()[0];
 const sorted = p => p.widgets().slice().sort((a, b) => (a.index < 0 ? 999 : a.index) - (b.index < 0 ? 999 : b.index));
 const before = p => p.widgets(GAP[0]).filter(w => w.index >= 0 && w.index < apps(p).index);
 const added = p => { p.currentConfigGroup = ["FloppaOS"]; return String(p.readConfig("second", false)) === "true"; };
@@ -45,7 +46,7 @@ const more = m => {
     const t = apps(m), g = (k, plain) => get(t, "General", k, plain), on = (k, plain) => g(k, plain) === "true", c = m.widgets().find(w => CLOCKS.includes(w.type));
     return {
         size: m.height, edge: m.location, hide: m.hiding, glass: m.opacity, floating: m.floating,
-        names: t.type === "org.kde.plasma.taskmanager", group: Number(g("groupingStrategy", 1)) > 0, room: Number(g("iconSpacing", 1)), previews: on("showToolTips", true),
+        names: t.type === APPS[2] || t.type === APPS[0] && on("names", false), group: Number(g("groupingStrategy", 1)) > 0, room: Number(g("iconSpacing", 1)), previews: on("showToolTips", true),
         here: on("showOnlyCurrentScreen", false), desk: on("showOnlyCurrentDesktop", true), sound: on("indicateAudioStreams", true), wheel: pick(g("wheelEnabled", 0), ["None", "AllTask", "TaskOnly", "AdjustVolume"]),
         middle: pick(g("middleClickAction", 2), ["None", "Close", "NewInstance", "ToggleMinimized", "ToggleGrouping", "BringToCurrentDesktop"]), minimize: on("minimizeActiveTaskOnClick", true),
         clock: !!c, seconds: !!c && ["always", "2"].includes(get(c, "Appearance", "showSeconds", "ToolTip").toLowerCase()), date: !!c && get(c, "Appearance", "showDate", true) === "true", day24: c ? Number(get(c, "Appearance", "use24hFormat", 1)) : 1,
@@ -53,10 +54,11 @@ const more = m => {
 };
 "#;
 
-// The list of apps with names is another widget: it takes the place and all settings of the one before
+// In KDE's the list of apps with names is another widget: it takes the place and all settings of the one before. Ours has a setting for it
 const NAMES: &str = r#"
 bars().forEach(p => {
     const t = apps(p);
+    if (t.type === APPS[0]) { put(t, "General", "names", WANTED === APPS[2]); return; }
     if (t.type === WANTED) return;
     const old = sorted(p), at = old.findIndex(w => w.id === t.id), n = p.addWidget(WANTED);
     if (!n) return;
@@ -76,7 +78,7 @@ bars().forEach(p => {
 const WIDE: &str = r#"
 const m = main();
 if (m && !m.widgets(MIC).length) {
-    const old = sorted(m), at = old.findIndex(w => w.type === TRAY), n = m.addWidget(MIC);
+    const old = sorted(m), at = old.findIndex(w => TRAYS.includes(w.type)), n = m.addWidget(MIC);
     if (n) { old.splice(at < 0 ? old.length : at, 0, n); place(old); }
 }
 "#;
@@ -157,7 +159,7 @@ for (let s = 0; m && s < screenCount; s++) {
     q.currentConfigGroup = ["FloppaOS"];
     q.writeConfig("second", true);
     for (const w of sorted(m)) {
-        if (w.type === TRAY || w.type === MIC) continue;
+        if (TRAYS.includes(w.type) || w.type === MIC) continue;
         const n = q.addWidget(w.type);
         if (!n) continue;
         w.currentConfigGroup = [];

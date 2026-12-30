@@ -1,0 +1,15 @@
+The name that is shown is Floppa Desktop. Authors, copyright and licence of KDE stay
+
+diff --git a/src/main.cpp b/src/main.cpp
+index 0f303c4..f08a751 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -175,7 +175,7 @@ void Application::destroyPlatform()
+ void Application::createAboutData()
+ {
+     KAboutData aboutData(QStringLiteral("kwin"), // The program name used internally
+-                         i18n("KWin"), // A displayable program name string
++                         QStringLiteral("Floppa Desktop (KWin)"), // A displayable program name string. Changed by FloppaOS
+                          KWIN_VERSION_STRING, // The program version string
+                          i18n("KDE window manager"), // Short description of what the app does
+                          KAboutLicense::GPL, // The license this code is released under

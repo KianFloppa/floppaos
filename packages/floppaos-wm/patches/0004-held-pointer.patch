@@ -1,0 +1,22 @@
+While a game holds the pointer, the window below it is looked for 20 times a second at most instead of with every message of the mouse
+
+diff --git a/src/pointer_input.cpp b/src/pointer_input.cpp
+index 954d8f5..2f315bb 100644
+--- a/src/pointer_input.cpp
++++ b/src/pointer_input.cpp
+@@ -283,7 +283,14 @@ void PointerInputRedirection::processMotionInternal(const QPointF &pos, const QP
+         .timestamp = time,
+     };
+ 
+-    update();
++    // FloppaOS: while a game holds the pointer it does not move, so there is no other window below it. Looking for one with every
++    // message of a fast mouse is not needed; now and then is, for windows that appear or move (stacking changes call update() themselves)
++    static std::chrono::steady_clock::time_point s_lastUpdate;
++    const auto now = std::chrono::steady_clock::now();
++    if (!m_locked || now - s_lastUpdate > std::chrono::milliseconds(50)) {
++        s_lastUpdate = now;
++        update();
++    }
+     input()->processSpies(&InputEventSpy::pointerMotion, &event);
+     input()->processFilters(&InputEventFilter::pointerMotion, &event);
+ }

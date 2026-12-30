@@ -1,0 +1,6 @@
+[Unit]
+Description=Floppa Desktop: looks whether every part of the desktop loaded, ends after a minute
+
+[Service]
+ExecStart=/usr/lib/floppaos/desktop-switch check
+Nice=10
