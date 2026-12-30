@@ -16,7 +16,7 @@ declare -A of=([keyboard]=power)
 named() { grep -qE "^(plugin|extraItems)=(.*,)?org\.floppaos\.$1(,|\$)" "$cfg"; }
 names() { grep -a '^plugin=' "$cfg" | sort; }
 # every setting without the names of the parts and what Plasma notes for itself
-kept() { sed -E '/^(plugin|knownItems|extraItems|popup(Width|Height)|ItemGeometries.*|lastResolution)=/d' "$cfg"; }
+kept() { sed -E '/^(plugin|knownItems|extraItems|popup(Width|Height)|ItemGeometries.*|lastResolution|names)=/d; s/org\.kde\.plasma\.(battery|brightness)/org.floppaos.power/g; s/org\.kde\.plasma\.keyboardlayout/org.floppaos.keyboard/g; s/org\.kde\.plasma\.devicenotifier/org.floppaos.drives/g; s/org\.kde\.plasma\.clipboard/org.floppaos.clipboard/g' "$cfg"; }
 # memory that only the taskbar has (PSS), its processor time while nothing happens, and what a start costs. Cores of ours count too
 tree() { local p; for p in $1 $(pgrep -P "$1"); do echo "$p"; done; }
 cost() {
