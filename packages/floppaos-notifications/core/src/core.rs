@@ -292,6 +292,7 @@ impl Core {
 
     /// Into the list, or in the place of the one with the same key
     fn add(&mut self, mut n: Note) {
+        let key = n.key.clone();
         if let Some(i) = self.notes.iter().position(|o| o.key == n.key) {
             let o = &self.notes[i];
             // the same message with new words: nothing starts again
@@ -306,6 +307,11 @@ impl Core {
                 self.targets.remove(&old.key);
             }
             self.notes.push(n);
+        }
+        // the whole list is written a little later; until then this line is what would be left of it
+        if let Some(t) = self.at(&key).and_then(|n| serde_json::to_string(n).ok()) {
+            use std::io::Write;
+            let _ = std::fs::OpenOptions::new().append(true).create(true).open(picture::dir().join("fresh")).and_then(|mut f| f.write_all(format!("{t}\n").as_bytes()));
         }
         self.touch(true);
         self.listen();
@@ -1080,7 +1086,7 @@ impl Core {
         if let Ok(t) = serde_json::to_vec(&k)
             && std::fs::write(&new, t).is_ok()
         {
-            let _ = std::fs::rename(new, to);
+            let _ = std::fs::rename(new, to).and_then(|_| std::fs::remove_file(picture::dir().join("fresh")));
         }
         if self.trimmed.elapsed().as_secs() > 30 {
             self.trimmed = Instant::now();
@@ -1095,6 +1101,12 @@ impl Core {
         let k: Kept = std::fs::rename(&from, &old).ok().and_then(|_| std::fs::read(&old).ok()).and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
         (self.next, self.next_portal, self.next_job) = (k.next.max(1), k.next_portal.max(0x8000_0001), k.next_job.max(1));
         (self.notes, self.silences) = (k.notes, k.silences);
+        let fresh = picture::dir().join("fresh");
+        for n in std::fs::read_to_string(&fresh).unwrap_or_default().lines().filter_map(|l| serde_json::from_str::<Note>(l).ok()).filter(|n| n.key != "own" && !n.transient) {
+            if n.key.starts_with('n') { self.next = self.next.max(n.id + 1) } else { self.next_portal = self.next_portal.max(n.id.saturating_add(1)) }
+            match self.notes.iter_mut().find(|o| o.key == n.key) { Some(o) => *o = n, None => self.notes.push(n) }
+        }
+        let _ = std::fs::remove_file(fresh);
         self.next_cookie = self.silences.iter().map(|s| s.cookie + 1).max().unwrap_or(1);
         for n in self.notes.iter_mut().filter_map(|n| n.job.as_mut()).filter(|j| !j.shown) {
             n.show_at = Some(Instant::now() + Duration::from_millis(500));

@@ -3,10 +3,22 @@
 Needs dbus-daemon, python-dbus, python-gobject, notify-send, gdbus. Nothing of the real desktop is touched."""
 import atexit, base64, json, os, shutil, signal, socket, stat, subprocess, sys, tempfile, threading, time
 from pathlib import Path
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 import dbus, dbus.mainloop.glib, dbus.service
 from gi.repository import GLib
 
 N, NP, J, K, P = "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.kde.JobViewServer", "org.kde.kuiserver", "org.freedesktop.impl.portal.desktop.plasmanotify"
+if sys.argv[1] == "listen":      # a process of its own: prints every signal, also those for one app only, and is somebody who looks along
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True); m, w = dbus.bus.BusConnection(sys.argv[2]), dbus.bus.BusConnection(sys.argv[2]); say = lambda *a: print(json.dumps(a, default=str), flush=True)
+    class Watch(dbus.service.Object):
+        @dbus.service.method("org.kde.NotificationWatcher", "ususssasa{sv}i")
+        def Notify(s, a, b, c, d, e, f, g, h, i): say("watch", a, e, f, h)
+        @dbus.service.method("org.kde.NotificationWatcher", "u")
+        def CloseNotification(s, i): say("watch", i)
+    Watch(w, "/NotificationWatcher"); m.add_message_filter(lambda c, x: say(x.get_member(), x.get_interface(), x.get_args_list()) if x.get_type() == 4 else None)
+    m.call_blocking("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus.Monitoring", "BecomeMonitor", "asu", (["type='signal'"], 0)); say("here")
+    def order(*_): w.call_async(N, NP, "org.kde.NotificationManager", sys.stdin.readline().strip(), "", (), None, None); return True
+    GLib.io_add_watch(0, GLib.IO_IN, order); GLib.MainLoop().run()
 program = str(Path(sys.argv[1]).resolve()); T = Path(tempfile.mkdtemp()); run = T / "run"; run.mkdir(mode=0o700); (T / "bin").mkdir(); home = T / "home"; (home / ".config").mkdir(parents=True); rc = home / ".config/plasmanotifyrc"
 apps = home / ".local/share/applications"; apps.mkdir(parents=True); rcs = home / ".local/share/knotifications6"; rcs.mkdir()
 (apps / "org.test.Mail.desktop").write_text("[Desktop Entry]\nName=Test Mail\nIcon=mail-client\nExec=true\n")
@@ -65,12 +77,19 @@ class Panel:
     def history(s): return [n for g in s.last.get("history", {}).get("groups", []) for n in g["notes"]]
     def find(s, t): return next((n for n in s.pop() + s.history() if n.get("title") == t), None)
 
-dbus.mainloop.glib.DBusGMainLoop(set_as_default=True); dbus.mainloop.glib.threads_init(); loop = GLib.MainLoop(); threading.Thread(target=loop.run, daemon=True).start()
-conn = lambda: dbus.bus.BusConnection(env["DBUS_SESSION_BUS_ADDRESS"])
-me, ear = conn(), conn(); heard = []     # one that only listens: a waiting call may swallow what the other one is woken by
-for n in ("NotificationClosed", "ActionInvoked", "NotificationReplied", "ActivationToken"): ear.add_signal_receiver(lambda *a, n=n: heard.append((n, *a)), n, N, path=NP)
-ear.add_signal_receiver(lambda i, c, v: heard.append(("Inhibited", bool(c["Inhibited"]))), "PropertiesChanged", "org.freedesktop.DBus.Properties", path=NP)
-badge = []; ear.add_signal_receiver(lambda u, p: badge.append((str(u), bool(p["progress-visible"]), float(p["progress"]))), "Update", "com.canonical.Unity.LauncherEntry")
+conn = lambda: dbus.bus.BusConnection(env["DBUS_SESSION_BUS_ADDRESS"]); me = conn(); heard, badge, asked, told, saw = [], [], [], [], []
+ear = subprocess.Popen([sys.executable, __file__, "listen", env["DBUS_SESSION_BUS_ADDRESS"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env); all_.append(ear); ear.stdout.readline()
+def hear():
+    for l in ear.stdout:
+        n, *r = json.loads(l)
+        if n == "watch": saw.append(r); continue
+        i, a = r
+        if i == N: heard.append((n, *a))
+        elif n == "PropertiesChanged" and a[0] == N: heard.append(("Inhibited", bool(a[1]["Inhibited"])))
+        elif n == "Update": badge.append((a[0], bool(a[1]["progress-visible"]), a[1]["progress"]))
+        elif i.startswith("org.kde.JobViewV"): asked.append((i[-2:], n))
+        elif i == "org.freedesktop.impl.portal.Notification": told.append(a)
+threading.Thread(target=hear, daemon=True).start()
 def notes(b=None): return dbus.Interface((b or me).get_object(N, NP, introspect=False), N)
 def send(title, body="", app="Test", icon="", actions=(), hints={}, wait=-1, replaces=0, b=None): return int(notes(b).Notify(app, dbus.UInt32(replaces), icon, title, body, dbus.Array(actions, "s"), dbus.Dictionary(hints, "sv"), wait))
 def clear():
@@ -116,8 +135,8 @@ same((n["app"], n["icon"], n["body"], n["plain"], n["actions"], n["default"], n[
 same(send("Two", app="", hints={"desktop-entry": "org.test.Mail"}, replaces=a), a); n = until(lambda: panel.find("Two"), "Two"); assert not panel.find("One") and n["app"] == "Test Mail" and "actions" not in n
 notes().CloseNotification(dbus.UInt32(a)); until(lambda: not panel.pop() and ("NotificationClosed", a, 3) in heard, "closed by the app"); notes().CloseNotification(dbus.UInt32(9999)); until(lambda: ("NotificationClosed", 9999, 3) in heard, "one that is not there")
 a = send("Act", actions=["default", "Open", "x", "X"]); until(lambda: panel.find("Act"), "Act"); panel.tell("action", f"n{a}", "not there", ""); panel.tell("action", f"n{a}", "x", "tok"); until(lambda: heard[-3:] == [("ActivationToken", a, "tok"), ("ActionInvoked", a, "x"), ("NotificationClosed", a, 3)], "action with its token"); until(lambda: not panel.pop(), "used up")
-a = send("Stay", actions=["x", "X"], hints={"resident": True}); until(lambda: panel.find("Stay"), "Stay"); panel.tell("action", f"n{a}", "x", ""); until(lambda: heard[-1] == ("ActionInvoked", a, "x"), "resident"); assert panel.find("Stay")
-a = send("Chat", "Hi", actions=["inline-reply", "Reply"], hints={"x-kde-reply-placeholder-text": "Answer Ada", "x-kde-reply-submit-button-text": "Go", "x-kde-display-appname": "Signal", "x-kde-origin-name": "Pixel"}, b=ear)     # the answer is only for the one that asked
+a = send("Stay", actions=["x", "X"], hints={"resident": True}); until(lambda: panel.find("Stay"), "Stay"); panel.tell("action", f"n{a}", "x", ""); until(lambda: heard and heard[-1] == ("ActionInvoked", a, "x"), "resident"); assert panel.find("Stay")
+a = send("Chat", "Hi", actions=["inline-reply", "Reply"], hints={"x-kde-reply-placeholder-text": "Answer Ada", "x-kde-reply-submit-button-text": "Go", "x-kde-display-appname": "Signal", "x-kde-origin-name": "Pixel"})
 n = until(lambda: panel.find("Chat"), "Chat")
 same((n["reply"], n["app"], n["origin"]), ({"words": "Reply", "hint": "Answer Ada", "button": "Go"}, "Signal", "Pixel")); panel.tell("reply", n["k"], "Hello\nAda"); until(lambda: ("NotificationReplied", a, "Hello\nAda") in heard, "reply")
 send("Same"); refused(lambda: send("Same"), "ExcessNotificationGeneration")
@@ -126,7 +145,7 @@ assert "NotificationReplied" in str(me.get_object(N, NP, introspect=False).Intro
 print("ok    actions, replies, replacing, closing, activation tokens")
 
 # ---- times
-send("Short", wait=700); until(lambda: panel.find("Short"), "Short"); t = time.monotonic(); until(lambda: not panel.pop(), "over"); assert 0.5 < time.monotonic() - t < 1.0; until(lambda: heard[-1][0::2] == ("NotificationClosed", 1), "expired")
+send("Short", wait=700); until(lambda: panel.find("Short"), "Short"); t = time.monotonic(); until(lambda: not panel.pop(), "over"); assert 0.5 < time.monotonic() - t < 1.0; until(lambda: heard and heard[-1][0::2] == ("NotificationClosed", 1), "expired")
 until(lambda: panel.state()["unread"] == 1 and panel.state()["all"] == 1, "unread")
 a = send("Buttons", wait=600, actions=["x", "X"]); until(lambda: panel.find("Buttons"), "B"); until(lambda: not panel.pop(), "over"); time.sleep(0.05); assert ("NotificationClosed", a, 1) not in heard      # still to be used in the list
 send("Gone", wait=600, hints={"transient": True}); until(lambda: panel.find("Gone"), "G"); until(lambda: not panel.pop(), "over"); time.sleep(0.05); same(panel.state()["all"], 2)
@@ -170,9 +189,6 @@ settings(f"[DoNotDisturb]\nUntil={time.strftime('%Y,%-m,%-d,%-H,%-M,', time.loca
 print("ok    Do not disturb: by hand, by apps, fullscreen, mirrored, its end, sounds")
 
 # ---- jobs
-asked = []
-for v in ("org.kde.JobViewV2", "org.kde.JobViewV3"):
-    for w in ("suspendRequested", "resumeRequested", "cancelRequested"): ear.add_signal_receiver(lambda v=v, w=w: asked.append((v[-2:], w)), w, v)
 jb = conn(); S = lambda b=jb: b.get_object(J, "/JobViewServer", introspect=False); U = dbus.UInt64
 def job(hints={}, can=3, entry="org.test.Mail", b=jb): return b.get_object(J, S(b).requestView(entry, dbus.Int32(can), dbus.Dictionary(hints, "sv"), dbus_interface="org.kde.JobViewServerV2"), introspect=False)
 def up(j, **k): j.update(dbus.Dictionary(k, "sv"), dbus_interface="org.kde.JobViewV3")
@@ -192,7 +208,7 @@ send("y2"); j = job({"immediate": True, "title": "Hides"}); until(lambda: panel.
 print("ok    jobs: progress, pause, cancel, failed, finished, old and new way")
 
 # ---- sandboxed apps
-pb = lambda: dbus.Interface(me.get_object(P, "/org/freedesktop/portal/desktop", introspect=False), "org.freedesktop.impl.portal.Notification"); told = []; ear.add_signal_receiver(lambda *a: told.append(a), "ActionInvoked", "org.freedesktop.impl.portal.Notification")
+pb = lambda: dbus.Interface(me.get_object(P, "/org/freedesktop/portal/desktop", introspect=False), "org.freedesktop.impl.portal.Notification");
 def add(id, **k): pb().AddNotification("org.test.Mail", id, dbus.Dictionary({a.replace("_", "-"): b for a, b in k.items()}, "sv"))
 add("1", title="Sand", body="<b>plain</b> & words", priority="high", icon=dbus.Struct(("themed", dbus.Array(["mail"], "s", variant_level=1)), signature="sv"), default_action="open", default_action_target=dbus.UInt32(7), buttons=dbus.Array([dbus.Dictionary({"label": "Go", "action": "go", "target": "there"}, "sv")], "a{sv}"))
 n = until(lambda: panel.find("Sand"), "Sand"); same((n["plain"], n["app"], n["image"], n["actions"], n["default"]), ("<b>plain</b> & words", "Test Mail", "mail", [["go", "Go"]], True)); panel.tell("action", n["k"], "go", "tok"); until(lambda: told, "told"); same((*map(str, told[0][:3]), str(told[0][3][0]), str(told[0][3][1]["activation-token"])), ("org.test.Mail", "1", "go", "there", "tok")); until(lambda: not panel.pop(), "used")
@@ -201,18 +217,13 @@ add("3", title="Three"); until(lambda: panel.find("Three"), "Three"); pb().Remov
 print("ok    sandboxed apps (portal)")
 
 # ---- somebody who looks along (KDE Connect and the like)
-wb = conn(); saw = []
-class Watch(dbus.service.Object):
-    @dbus.service.method("org.kde.NotificationWatcher", "ususssasa{sv}i")
-    def Notify(s, a, b, c, d, e, f, g, h, i): saw.append((a, b, c, d, e, f, g, h, i))
-    @dbus.service.method("org.kde.NotificationWatcher", "u")
-    def CloseNotification(s, i): saw.append(i)
-w = Watch(wb, "/NotificationWatcher"); m = dbus.Interface(wb.get_object(N, NP, introspect=False), "org.kde.NotificationManager"); m.RegisterWatcher(); a = send("Seen", "<b>raw", hints={"k": "v"}); until(lambda: saw, "watched"); same((int(saw[0][0]), str(saw[0][4]), str(saw[0][5]), str(saw[0][7]["k"])), (a, "Seen", "<b>raw", "v")); notes().CloseNotification(dbus.UInt32(a)); until(lambda: len(saw) == 2, "close"); m.InvokeAction(dbus.UInt32(5), "x"); until(lambda: ("ActionInvoked", 5, "x") in heard, "invoked"); m.UnRegisterWatcher(); clear()
+def look(what): print(what, file=ear.stdin, flush=True); time.sleep(0.1)
+look("RegisterWatcher"); a = send("Seen", "<b>raw", hints={"k": "v"}); until(lambda: saw, "watched"); same((*saw[0][:3], saw[0][3]["k"]), (a, "Seen", "<b>raw", "v")); notes().CloseNotification(dbus.UInt32(a)); until(lambda: len(saw) == 2, "close"); dbus.Interface(me.get_object(N, NP, introspect=False), "org.kde.NotificationManager").InvokeAction(dbus.UInt32(5), "x"); until(lambda: ("ActionInvoked", 5, "x") in heard, "invoked"); look("UnRegisterWatcher"); clear()
 
 # ---- the panel goes, this program goes
-c1 = conn(); a = send("Keep", "body", actions=["x", "X"], b=c1); send("Lost one", actions=["x", "X"], b=b2); i = dbus.Interface(c1.get_object(N, NP, introspect=False), N); i.Inhibit("org.test.Mail", "busy", dbus.Dictionary({}, "sv")); j = job({"immediate": True, "title": "Goes on"}); until(is_dnd, "silent"); time.sleep(0.1)
+c1 = conn(); a = send("Keep", "body", actions=["x", "X"], b=c1); send("Lost one", actions=["x", "X"], b=b2); i = dbus.Interface(c1.get_object(N, NP, introspect=False), N); i.Inhibit("org.test.Mail", "busy", dbus.Dictionary({}, "sv")); j = job({"immediate": True, "title": "Goes on"}); until(is_dnd, "silent"); time.sleep(0.1); send("At the last moment")
 os.kill(core.pid, signal.SIGKILL); core.wait(); b2.close()
-core = start(); panel = Panel(); until(lambda: panel.state().get("valid"), "back"); assert is_dnd(); same(panel.state()["dnd"]["apps"], [["Test Mail", "busy"]]); panel.tell("open"); until(lambda: panel.history(), "h"); same({n["title"] for n in panel.history()}, {"Keep", "Lost one", "Goes on"}); assert panel.find("Keep")["actions"] and "actions" not in panel.find("Lost one")
+core = start(); panel = Panel(); until(lambda: panel.state().get("valid"), "back"); assert is_dnd(); same(panel.state()["dnd"]["apps"], [["Test Mail", "busy"]]); panel.tell("open"); until(lambda: panel.history(), "h"); same({n["title"] for n in panel.history()}, {"Keep", "Lost one", "Goes on", "At the last moment"}); assert panel.find("Keep")["actions"] and "actions" not in panel.find("Lost one")
 until(lambda: jb.name_has_owner(J), "jobs"); up(jb.get_object(J, j.object_path, introspect=False), percent=dbus.UInt32(70)); until(lambda: panel.find("Goes on")["job"]["percent"] == 70, "the job goes on"); assert send("Next") > a; panel.s.shutdown(socket.SHUT_RDWR); time.sleep(0.1); send("Without a panel"); panel = Panel(); until(lambda: panel.state().get("valid"), "a new panel"); panel.tell("dnd", 0); c1.close(); done(jb.get_object(J, j.object_path, introspect=False)); clear()
 print("ok    killed in the middle: list, Do not disturb, jobs and buttons are back")
 
