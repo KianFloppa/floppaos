@@ -6,7 +6,7 @@
         "Description": "Shows the keyboard layout and changes it with a click",
         "EnabledByDefault": true,
         "Icon": "input-keyboard",
-        "Id": "org.floppaos.keys",
+        "Id": "org.floppaos.keyboard",
         "License": "GPL-3.0+",
         "Name": "Keyboard layout",
         "Version": "1.0"
