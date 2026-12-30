@@ -55,7 +55,9 @@ if con:
     fresh(); send("connect", NAME)
     ok(wait(is_state(on), 60), "panel: connects again without asking"); time.sleep(1); fresh()
 send("wifi", False); ok(wait(is_state(lambda m: m["wifi"] is False and not on(m))), "panel: Wi-Fi off")
-send("wifi", True); ok(wait(is_state(lambda m: m["wifi"] and on(m)), 60), "panel: Wi-Fi on, connects by itself")
+# the switch turns every radio of this PC off, here also those of the pretend router and repeater
+send("wifi", True); time.sleep(2); subprocess.run("rfkill unblock wifi 2>/dev/null; pkill hostapd; sleep 1; for i in 1 2; do ip netns exec ap hostapd -B /tmp/ap$i.conf >/dev/null; done", shell=True)
+ok(wait(is_state(lambda m: m["wifi"] and on(m)), 60), "panel: Wi-Fi on, connects by itself")
 time.sleep(2); fresh(); send("hotspot", True)
 ok(wait(is_state(lambda m: m["hotspot"]["on"] and m["hotspot"]["password"]), 60), "panel: hotspot on, with its password")
 print("      ", subprocess.run(["iw", "dev"], capture_output=True, text=True).stdout.count("type AP"), "access point running")
