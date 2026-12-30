@@ -126,7 +126,8 @@ fn windows(x: &mut X) -> Vec<u32> {
     out
 }
 
-pub fn count(time: Duration) -> Option<f64> {
+/// When each picture of the game was done, for this long: of the window with the most pictures
+pub fn pictures(time: Duration) -> Option<Vec<Instant>> {
     let mut x = X::open()?;
     let op = x.present()?;
     let all = windows(&mut x);
@@ -135,23 +136,22 @@ pub fn count(time: Duration) -> Option<f64> {
         let id = x.id();
         x.send(op, 3, &[id.to_ne_bytes(), w.to_ne_bytes(), 2u32.to_ne_bytes()].concat())?; // tell me when a picture is done
     }
-    let (start, mut seen, mut ends) = (Instant::now(), HashMap::<u32, u32>::new(), HashMap::<u32, (Instant, Instant)>::new());
+    let (start, mut seen) = (Instant::now(), HashMap::<u32, Vec<Instant>>::new());
     while let Some(left) = time.checked_sub(start.elapsed()).filter(|l| l.as_millis() > 0) {
         x.s.set_read_timeout(Some(left)).ok()?;
         let Some(m) = (if x.events.is_empty() { x.message() } else { x.events.pop() }) else { break };
         // a generic event of "Present", number 1 (done), of a picture (0) and not of a mere question for the time (1)
-        if m[0] & 127 == 35 && m[1] == op && u16_at(&m, 8) == 1 && m[10] == 0 {
-            let (w, now) = (u32_at(&m, 16), Instant::now());
-            *seen.entry(w).or_default() += 1;
-            ends.entry(w).and_modify(|e| e.1 = now).or_insert((now, now));
-        }
+        if m[0] & 127 == 35 && m[1] == op && u16_at(&m, 8) == 1 && m[10] == 0 { seen.entry(u32_at(&m, 16)).or_default().push(Instant::now()); }
     }
-    // the window with the most pictures. From the first to the last one, so a second that begins in the middle of a picture doesn't matter
-    let (w, n) = seen.into_iter().max_by_key(|s| s.1)?;
-    let (a, b) = ends[&w];
-    let secs = b.duration_since(a).as_secs_f64();
-    if n < 3 || secs < 0.2 { return Some(f64::from(n) / time.as_secs_f64()) }
-    Some(f64::from(n - 1) / secs)
+    seen.into_values().max_by_key(Vec::len)
+}
+
+pub fn count(time: Duration) -> Option<f64> {
+    // From the first to the last one, so a second that begins in the middle of a picture doesn't matter
+    let all = pictures(time)?;
+    let secs = all[all.len() - 1].duration_since(all[0]).as_secs_f64();
+    if all.len() < 3 || secs < 0.2 { return Some(all.len() as f64 / time.as_secs_f64()) }
+    Some((all.len() - 1) as f64 / secs)
 }
 
 #[allow(dead_code)] // the test program brings its own

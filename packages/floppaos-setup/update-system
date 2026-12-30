@@ -86,8 +86,8 @@ if [ ! -e "$done_file" ] && [ ! -e /usr/lib/floppaos/mouse-restore ] && pacman -
   # shellcheck disable=SC2086
   { [ -z "$old" ] || pacman -Rns --noconfirm --noprogressbar --color never $old; } &&
     mkdir -p /var/lib/floppaos && : >"$done_file"
-  # one that runs stays in the tray until the next login, although it is gone
-  [ -z "$old" ] || [ ! -e "$done_file" ] || pkill -f '/usr/bin/solaar( |$)' || :
+  # one that runs stays in the tray until the next login, although it is gone. Only Solaar itself (a Python program), not what just names it
+  [ -z "$old" ] || [ ! -e "$done_file" ] || pkill -f '^([^ ]*python[^ ]* (-[^ ]+ )*)?/usr/bin/solaar( |$)' || :
 fi
 # Apps that FloppaOS now comes with: install them here, so the window shows them too.
 [ ! -x /usr/lib/floppaos/install-default-apps ] || /usr/lib/floppaos/install-default-apps 8>&-

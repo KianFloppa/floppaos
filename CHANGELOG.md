@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.70 (2026-12-30)
+
+- `sudo floppaos-fps-test`: measures on your own PC, in your own game, whether two ideas bring FPS: other apps only on two cores, and cores that don't sleep deeply. It switches each on and off by turns for about ten minutes, compares FPS and the slowest 1 %, says how sure that is, and puts everything back. Nothing is loaded into the game. Nothing of it is on by default: first it has to show that it helps.
+
 ## 0.6.69 (2026-12-30)
 
 - Solaar, which 0.6.68 replaced, is removed with this update, and one that is running is closed, so its icon leaves the tray. Coming from 0.6.67 or older it goes with the update after this one. Who installed it on purpose keeps it.

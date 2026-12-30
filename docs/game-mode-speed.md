@@ -58,3 +58,11 @@ Not `cpu.idle`: NetworkManager and Bluetooth are in there. When no service is bu
 - `/dev/cpu_dma_latency` held open during a game: cores don't fall into deep sleep. Can cost FPS, because one core is fastest while others sleep.
 - `PROTON_ENABLE_WAYLAND=1`: no FPS numbers found. Steam's overlay fails with it in Proton-CachyOS, works in GE-Proton
   (discuss.cachyos.org/t/37823, October and November 2026).
+
+## Measured on the real PC: `sudo floppaos-fps-test` (0.6.70)
+
+`cpuset.cpus` and `/dev/cpu_dma_latency` (at most 50 us, not 0) can now be compared in a real game: `packages/floppaos-setup/fps-test.rs`, result in `/var/log/floppaos-fps-test`.
+Only what is BETTER there goes into Game Mode. `memory.low` and Proton's Wayland can't be switched while a game runs.
+
+Streaming, read in the source on 30 December 2026 (Floppa Studio 0.8.9, OBS 33.0.3, Aitum 1.2.6): nothing to gain in the code. The four outputs use the encoders that take the picture straight from the
+card (`*_vaapi_tex`), smaller sizes are scaled on the card, the scene is drawn once and used again (`can_reuse_mix_texture`). What is left is the number of encodes itself.
