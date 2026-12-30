@@ -2,7 +2,7 @@
 # also used by the page Sound in System Settings (floppaos-settings); applet/: the part of the taskbar.
 pkgname=floppaos-sound
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="FloppaOS sound panel: every device and every program, up to 200 %"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"

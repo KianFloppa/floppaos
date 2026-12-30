@@ -18,6 +18,10 @@ Floppa Shot 1.2.2 was checked in the installed FloppaOS (`install-test.yml`, `on
   floppaos-settings. Only pretend hardware so far. On the real PC: does Fans list the mainboard's fans (a chip without a driver shows nothing), does "Find"
   spin the right one, does the card go back to its own curve with "BIOS", does Lights find the RGB parts. Logs: `journalctl -u floppaos-fans`.
 
+- **Floppa Beats (30 December)**: optional app `floppaos-beats`, made like `floppaos-cut` (Apps, installer sets and single apps, sound panel name). The
+  package takes the newest build from floppabeats.pages.dev, so **that site must be online before the packages are built**: without its `version.json` the
+  whole package run stops. `floppa-beats.xml` makes `.fbeat` files open with it. Not yet seen in an installed FloppaOS.
+
 THE FINALS has no Linux version and Embark does not plan one, so its FSR can only be raised through Proton.
 
 - **Public since 29 December: image 0.6.44 and Dual Boot 0.1.19 (new installer).** Before: 0.6.28 and 0.1.18. 0.1.16 on makes the Windows drive smaller in steps (`dualboot/app/src/shrink.rs`, report YPCBZW). v0.6.0 and v0.6.11 stayed drafts on GitHub.

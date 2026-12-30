@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.85
+pkgver=3.86
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -80,7 +80,7 @@ package() {
   install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${startdir}/floppaos-discord-scroll.hook"
   # pictures for the page Apps of what is not installed yet: until then nothing else brings them
   local app
-  for app in chat cut finals-data-2 launcher streamchat; do
+  for app in beats chat cut finals-data-2 launcher streamchat; do
     install -Dm644 "${startdir}/../floppaos-${app%-2}/floppaos-${app}.png" "${pkgdir}/usr/share/floppaos/app-icons/floppaos-${app%-2}.png"
   done
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" "${startdir}/floppaos-taskbar.svg" "${startdir}/floppaos-limits.svg"

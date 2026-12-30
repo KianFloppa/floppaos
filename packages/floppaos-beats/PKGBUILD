@@ -1,0 +1,38 @@
+# FloppaOS: Floppa Beats. Takes the newest released Linux build when the package is built (checked against the
+# checksum the app's own update file names); after that the app keeps itself up to date (lib run-app).
+pkgname=floppaos-beats
+pkgver=0
+pkgrel=1
+pkgdesc="Floppa Beats: music maker"
+arch=('x86_64')
+license=('MIT')
+depends=('floppaos-setup' 'alsa-lib' 'ffmpeg' 'libxkbcommon' 'libxkbcommon-x11' 'libglvnd' 'wayland' 'curl' 'xdg-utils' 'shared-mime-info')
+options=('!strip' '!debug')
+source=("info.json::https://floppabeats.pages.dev/version.json")
+sha256sums=('SKIP')
+
+# Fields of the app's version file: _field name "<json>"; _linux = the part inside "linux".
+_field() { grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" <<<"$2" | head -1 | sed -E 's/.*:[[:space:]]*"(.*)"/\1/'; }
+_linux() { tr -d '\n' < "${srcdir}/info.json" | sed -E 's/.*"linux"[[:space:]]*:[[:space:]]*\{//'; }
+
+pkgver() {
+  local j; j="$(cat "${srcdir}/info.json")"; _field version "$j"
+}
+
+prepare() {
+  cd "${srcdir}"
+  curl -sfL --retry 3 -o app.dl "https://floppabeats.pages.dev/FloppaBeats-linux-x86_64"
+  echo "$(_field sha256 "$(_linux)")  app.dl" | sha256sum -c -
+  mv app.dl FloppaBeats
+}
+
+package() {
+  # so Update FloppaOS sees whether the app has already fetched this very build itself
+  local build; build="$(sha256sum "${srcdir}/FloppaBeats" | cut -d' ' -f1)"
+  provides=("app-build-${pkgname}=${build:-0}")  # 0: makepkg reads this line once before there is a file
+  install -Dm755 "${srcdir}/FloppaBeats" "${pkgdir}/usr/lib/floppaos/apps/FloppaBeats"
+  sha256sum "${srcdir}/FloppaBeats" | cut -d' ' -f1 > "${pkgdir}/usr/lib/floppaos/apps/FloppaBeats.sha256"
+  install -Dm644 "${startdir}/floppaos-beats.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/floppa-beats.png"
+  install -Dm644 "${startdir}/floppa-beats.desktop" "${pkgdir}/usr/share/applications/floppa-beats.desktop"
+  install -Dm644 "${startdir}/floppa-beats.xml" "${pkgdir}/usr/share/mime/packages/floppa-beats.xml"   # songs (*.fbeat)
+}

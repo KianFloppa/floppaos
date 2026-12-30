@@ -23,13 +23,15 @@ FPage {
         { pkg: "floppaos-streamchat", name: "Floppa StreamChat" },
         { pkg: "floppaos-finals-data", name: "FINALS-DATA" },
         { pkg: "floppaos-cut", name: "Floppa Cut (test version)" },
+        { pkg: "floppaos-beats", name: "Floppa Beats (test version)" },
         { pkg: "floppaos-claude", name: "Claude" }
     ]
     // The same sets as in System Settings, Apps (packages/floppaos-setup/floppaos-apps); Steam is always there already, so it is only named
     readonly property var sets: [
         { name: "Gaming", picture: "gaming", say: "Steam, Discord, Epic Games", pkgs: ["discord", "floppaos-epic"] },
         { name: "Streaming", picture: "streaming", say: "Discord, Floppa Studio, Floppa StreamChat", pkgs: ["discord", "floppa-studio", "floppaos-streamchat"] },
-        { name: "Making videos", picture: "videos", say: "Floppa Cut, Floppa Studio", pkgs: ["floppaos-cut", "floppa-studio"] }
+        { name: "Making videos", picture: "videos", say: "Floppa Cut, Floppa Studio", pkgs: ["floppaos-cut", "floppa-studio"] },
+        { name: "Making music", picture: "music", say: "Floppa Beats", pkgs: ["floppaos-beats"] }
     ]
     property var chosen: ({})       // set name: ticked
     property var single: ({})       // package: ticked by itself
@@ -59,7 +61,7 @@ FPage {
             model: page.sets
             FTile {
                 required property var modelData
-                Layout.preferredHeight: 76
+                Layout.preferredHeight: 70
                 picture: modelData.picture
                 text: modelData.name
                 say: modelData.say

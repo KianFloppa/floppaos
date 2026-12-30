@@ -13,8 +13,8 @@ use json::{list, quoted};
 /// measured in a new installation on a virtual PC with 4 processor cores and 8 GB (dualboot/test/measure.sh, 0.5.0)
 const FRESH: [(&str, &str); 4] = [("5.3 GB", "on the disk"), ("0.9 GB", "of memory at the desktop"), ("3.7 s", "from Linux starting to the login screen"), ("0 %", "processor use when idle")];
 const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
-const OURS: [&str; 13] = ["floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
-    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-studio"];
+const OURS: [&str; 14] = ["floppaos-files", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
+    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats", "floppaos-studio"];
 const NEEDED: [&str; 16] = ["kwin", "systemsettings", "konsole", "pacman", "base", "sudo", "systemd", "grub", "bluedevil", "kscreen", "avahi",
     "polkit-kde-agent", "kdialog", "xdg-desktop-portal-kde", "networkmanager", ""];
 

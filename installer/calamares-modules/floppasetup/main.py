@@ -16,7 +16,7 @@ import libcalamares
 APPS_FILE = "etc/floppaos/chosen-apps"
 # Only these names are ever written.
 APPS = ("floppaos-streamchat", "floppa-studio", "floppaos-finals-data", "discord", "floppaos-epic", "floppaos-claude",
-        "floppaos-cut", "wine", "lact")
+        "floppaos-cut", "floppaos-beats", "wine", "lact")
 
 
 def pretty_name():

@@ -46,9 +46,9 @@ fn version() -> String { text(&place("FLOPPAOS_VERSION_FILE", "/usr/share/floppa
 // ---------------------------------------------------------------- names
 
 const SYSTEM: &str = "FloppaOS system";
-const NAMES: [(&str, &str); 25] = [("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
+const NAMES: [(&str, &str); 26] = [("floppaos-files", "Floppa Files"), ("floppaos-task-manager", "Task Manager"), ("floppaos-mouse", "Mouse settings"), ("floppaos-settings", "System Settings"),
     ("floppaos-look", "Taskbar and look"), ("floppaos-theme-parts", "Taskbar and look"), ("floppaos-shot", "Floppa Shot"), ("floppaos-notepad", "Floppad"), ("floppaos-media", "Floppa Media"),
-    ("floppaos-launcher", "Floppa Launcher"), ("floppaos-chat", "FloppaChat"), ("floppaos-streamchat", "Floppa StreamChat"), ("floppaos-finals-data", "FINALS-DATA"), ("floppaos-cut", "Floppa Cut"),
+    ("floppaos-launcher", "Floppa Launcher"), ("floppaos-chat", "FloppaChat"), ("floppaos-streamchat", "Floppa StreamChat"), ("floppaos-finals-data", "FINALS-DATA"), ("floppaos-cut", "Floppa Cut"), ("floppaos-beats", "Floppa Beats"),
     ("floppa-studio", "Floppa Studio"), ("floppa-browser", "Floppa Browser"), ("floppaos-epic", "Epic Games"), ("floppaos-claude", "Claude"), ("lact", "GPU settings (LACT)"), ("steam", "Steam"),
     ("discord", "Discord"), ("mesa", "Graphics driver"), ("vulkan-radeon", "Graphics driver"), ("nvidia-utils", "Graphics driver"), ("plasma-desktop", "Desktop")];
 /// The name the user knows a package by. None: a part nobody knows, only counted
@@ -236,8 +236,8 @@ fn facts() -> String {
 // ---------------------------------------------------------------- looking for updates
 
 /// Apps that update themselves: each user runs a copy of their own (run-app). (package, file, folder in ~/.local/share)
-const OWN_COPY: [(&str, &str, &str); 5] = [("floppaos-finals-data", "FinalsData-linux-x86_64", "floppaos/apps"), ("floppaos-streamchat", "FloppaStreamChat", "floppaos/apps"),
-    ("floppaos-chat", "FloppaChat", "floppaos/apps"), ("floppaos-cut", "FloppaCut", "floppaos/apps"), ("floppaos-launcher", "FloppaLauncher.x86_64", "FloppaLauncher")];
+const OWN_COPY: [(&str, &str, &str); 6] = [("floppaos-finals-data", "FinalsData-linux-x86_64", "floppaos/apps"), ("floppaos-streamchat", "FloppaStreamChat", "floppaos/apps"),
+    ("floppaos-chat", "FloppaChat", "floppaos/apps"), ("floppaos-cut", "FloppaCut", "floppaos/apps"), ("floppaos-beats", "FloppaBeats", "floppaos/apps"), ("floppaos-launcher", "FloppaLauncher.x86_64", "FloppaLauncher")];
 /// Does this package bring nothing new, because the app has already updated its own copy to that version (or a newer one)?
 fn already_there(package: &str) -> bool {
     let look = || -> Option<bool> {

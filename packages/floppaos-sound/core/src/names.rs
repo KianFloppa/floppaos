@@ -17,7 +17,7 @@ const KNOWN: &[(&str, &str, &str)] = &[
     ("discovery", "THE FINALS", "steam_icon_2073850"), ("discord", "Discord", "discord"), ("vesktop", "Discord", "vesktop"), ("legcord", "Discord", "legcord"), ("webcord", "Discord", "webcord"),
     ("chrome", "Google Chrome", "google-chrome"), ("chromium", "Chromium", "chromium"), ("floppa-browser", "Floppa Browser", "floppa-browser"), ("firefox", "Firefox", "firefox"),
     ("brave", "Brave", "brave-browser"), ("steamwebhelper", "Steam", "steam"), ("steam", "Steam", "steam"), ("spotify", "Spotify", "spotify"), ("obs", "OBS Studio", "com.obsproject.Studio"),
-    ("floppa-studio", "Floppa Studio", "floppa-studio"), ("floppacut", "Floppa Cut", "floppa-cut"), ("cs2", "Counter-Strike 2", "steam_icon_730"), ("pioneergame", "ARC Raiders", "steam_icon_1808500"),
+    ("floppa-studio", "Floppa Studio", "floppa-studio"), ("floppacut", "Floppa Cut", "floppa-cut"), ("floppabeats", "Floppa Beats", "floppa-beats"), ("cs2", "Counter-Strike 2", "steam_icon_730"), ("pioneergame", "ARC Raiders", "steam_icon_1808500"),
     ("mpv", "mpv", "mpv"), ("vlc", "VLC", "vlc"), ("teamspeak", "TeamSpeak", "teamspeak3"), ("fortniteclient-win64-shipping", "Fortnite", "applications-games"),
 ];
 

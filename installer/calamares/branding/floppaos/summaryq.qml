@@ -15,7 +15,7 @@ FPage {
     property string who
     property string pc
     readonly property var names: ({ "discord": "Discord", "floppaos-epic": "Epic Games", "floppa-studio": "Floppa Studio", "floppaos-streamchat": "Floppa StreamChat",
-        "floppaos-finals-data": "FINALS-DATA", "floppaos-cut": "Floppa Cut", "floppaos-claude": "Claude" })
+        "floppaos-finals-data": "FINALS-DATA", "floppaos-cut": "Floppa Cut", "floppaos-beats": "Floppa Beats", "floppaos-claude": "Claude" })
     function look() {
         var list = [], ticked = {}
         try { ticked = JSON.parse(Global.value("floppaos_apps") || "{}") } catch (e) {}

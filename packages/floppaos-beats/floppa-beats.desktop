@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Beats
+GenericName=Music maker
+Comment=Make music
+Exec=/usr/lib/floppaos/run-app FloppaBeats "data:floppaos/apps" %f
+Icon=floppa-beats
+Terminal=false
+Categories=AudioVideo;Audio;Sequencer;
+MimeType=application/x-floppa-beats;
+Keywords=music;beat;drums;piano;song;synthesizer;musik;
+StartupWMClass=floppa-beats
