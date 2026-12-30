@@ -10,6 +10,4 @@ QtObject {
     property real u: 18
     // shows an icon, by its name in "source"
     property Component picture: null
-    // the same on something light
-    property Component darkPicture: picture
 }

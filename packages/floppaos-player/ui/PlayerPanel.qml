@@ -178,7 +178,7 @@ Item {
             component Act: Push { look: panel.look; bare: true; side: Math.round(panel.u * 1.9) }
             Act { enabled: typeof panel.now.shuffle === "boolean"; opacity: enabled ? 1 : 0; on: panel.now.shuffle === true; icon_: "media-playlist-shuffle-symbolic"; text: on ? "Shuffle is on" : "Shuffle"; onClicked: panel.player.tell(["shuffle", !on]) }
             Act { enabled: panel.can.previous === true; icon_: "media-skip-backward-symbolic"; text: "Previous"; onClicked: panel.player.tell(["previous"]) }
-            Act { enabled: panel.playing ? panel.can.pause === true || panel.can.stop === true : panel.can.play === true; strong: true; side: Math.round(panel.u * 2.5); icon_: panel.playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"; text: panel.playing ? "Pause" : "Play"; onClicked: panel.player.tell(["toggle"]) }
+            Act { enabled: panel.playing ? panel.can.pause === true || panel.can.stop === true : panel.can.play === true; strong: panel.playing ? "pause" : "play"; side: Math.round(panel.u * 2.5); text: panel.playing ? "Pause" : "Play"; onClicked: panel.player.tell(["toggle"]) }
             Act { enabled: panel.can.next === true; icon_: "media-skip-forward-symbolic"; text: "Next"; onClicked: panel.player.tell(["next"]) }
             Act {
                 readonly property string is: panel.now.loop ?? ""

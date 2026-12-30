@@ -31,14 +31,12 @@ class Core(QObject):
     @pyqtSlot("QVariantList")
     def tell(self, what): self.told.append(json.loads(json.dumps(what)))
 if len(sys.argv) > 2:       # Breeze's icons in the color of the words, as KDE shows them
-    for kind, color in (("light", "#f2f2f2"), ("dark", "#0b0b0b")):
-        (own / kind).mkdir()
-        for f in Path(sys.argv[2]).glob("*/22/*.svg"): f.exists() and (own / kind / f.name).write_text(re.sub(r"color: *#[0-9a-f]{6}", "color:" + color, f.read_text()))
-PIC = '''Component { Item { property string source
+    for f in Path(sys.argv[2]).glob("*/22/*.svg"): f.exists() and (own / f.name).write_text(re.sub(r"color: *#[0-9a-f]{6}", "color:#f2f2f2", f.read_text()))
+LOOK = '''import QtQuick
+Look { u: 19; picture: Component { Item { property string source
     readonly property bool there: %s.includes(source)
     Image { visible: parent.there; anchors.fill: parent; source: parent.there ? "file://%s/" + parent.source + ".svg" : ""; sourceSize: Qt.size(64, 64); mipmap: true }
-    Rectangle { visible: !parent.there; anchors.fill: parent; radius: width * 0.2; color: Qt.hsla((parent.source.length * 37 %% 100) / 100, 0.45, 0.45, 1) } } }'''
-LOOK = "import QtQuick\nLook { u: 19; picture: %s\ndarkPicture: %s }" % tuple(PIC % (json.dumps([f.stem for f in (own / k).glob("*")]), own / k) for k in ("light", "dark"))
+    Rectangle { visible: !parent.there; anchors.fill: parent; radius: width * 0.2; color: Qt.hsla((parent.source.length * 37 %% 100) / 100, 0.45, 0.45, 1) } } } }''' % (json.dumps([f.stem for f in own.glob("*.svg")]), own)
 def items(i):
     for c in i.childItems(): yield c; yield from items(c)
 class Show:

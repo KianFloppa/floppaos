@@ -35,23 +35,16 @@ PlasmoidItem {
     hideOnWindowDeactivate: true
 
     // Plasma gives every part of the taskbar a "Configure" entry. There is nothing to set here
-    function noSettings() {
-        const a = Plasmoid.internalAction("configure")
-        if (a) { a.visible = false; a.enabled = false }
-    }
-    Component.onCompleted: { noSettings(); if (there) Plasmoid.status = PlasmaCore.Types.ActiveStatus }
-    Connections {
-        target: Plasmoid
-        function onContextualActionsAboutToShow() { root.noSettings() }
-    }
-    component Entry: PlasmaCore.Action { property string does; onTriggered: core.tell([does]) }
+    Component.onCompleted: { Plasmoid.removeInternalAction("configure"); if (there) Plasmoid.status = PlasmaCore.Types.ActiveStatus }
+    // low: only on the right click, not as buttons over the panel
+    component Entry: PlasmaCore.Action { property string does; priority: PlasmaCore.Action.LowPriority; onTriggered: core.tell([does]) }
     Plasmoid.contextualActions: [
         Entry { does: "raise"; text: `Open ${root.now.name ?? ""}`; icon.name: "go-up-symbolic"; visible: root.can.raise === true },
         Entry { does: "previous"; text: "Previous"; icon.name: "media-skip-backward"; visible: root.there; enabled: root.can.previous === true },
         Entry { does: "toggle"; text: root.playing ? "Pause" : "Play"; icon.name: root.playing ? "media-playback-pause" : "media-playback-start"; visible: root.there; enabled: root.playing ? root.can.pause === true || root.can.stop === true : root.can.play === true },
         Entry { does: "next"; text: "Next"; icon.name: "media-skip-forward"; visible: root.there; enabled: root.can.next === true },
         Entry { does: "stop"; text: "Stop"; icon.name: "media-playback-stop"; visible: root.there; enabled: root.can.stop === true },
-        PlasmaCore.Action { isSeparator: true; visible: root.can.quit === true },
+        PlasmaCore.Action { isSeparator: true; priority: PlasmaCore.Action.LowPriority; visible: root.can.quit === true },
         Entry { does: "quit"; text: `Quit ${root.now.name ?? ""}`; icon.name: "application-exit"; visible: root.can.quit === true }
     ]
 
@@ -63,7 +56,6 @@ PlasmoidItem {
         dim: Kirigami.Theme.disabledTextColor
         hot: Kirigami.Theme.negativeTextColor
         picture: Component { Kirigami.Icon { fallback: "folder-music-symbolic" } }
-        darkPicture: Component { Kirigami.Icon { isMask: true; color: Kirigami.Theme.backgroundColor } }
     }
 
     compactRepresentation: MouseArea {
