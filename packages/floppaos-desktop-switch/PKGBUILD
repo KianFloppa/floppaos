@@ -1,0 +1,21 @@
+# Floppa Desktop takes the place of KDE's taskbar, tray and so on in the layout a user already has, and gives it back when something is wrong.
+pkgname=floppaos-desktop-switch
+pkgver=1.0
+pkgrel=1
+pkgdesc="Floppa Desktop: from KDE's parts of the desktop to ours and back"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libgcc' 'systemd' 'plasma-workspace')
+makedepends=('rust')
+options=(!debug)
+
+build() { rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/desktop-switch" "${startdir}/desktop_switch.rs"; }
+
+check() { rustc --edition 2024 --test -o "${srcdir}/test" "${startdir}/desktop_switch.rs" && "${srcdir}/test" -q; }
+
+package() {
+  install -Dm755 "${srcdir}/desktop-switch" "${pkgdir}/usr/lib/floppaos/desktop-switch"
+  install -Dm644 "${startdir}/floppaos-switch.conf" "${pkgdir}/usr/lib/systemd/user/plasma-plasmashell.service.d/floppaos-switch.conf"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-desktop-check.service"
+}
