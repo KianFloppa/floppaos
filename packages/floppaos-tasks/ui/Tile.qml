@@ -164,7 +164,7 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
         preventStealing: true
-        onContainsMouseChanged: containsMouse ? tile.bar.entered(tile) : tile.bar.left(tile)
+        onContainsMouseChanged: containsMouse ? tile.bar.entered(tile) : tile.bar.exited(tile)
         onPressed: m => {
             tile.hold = Qt.point(m.x, m.y)
             if (m.button === Qt.RightButton) tile.bar.menuWanted(tile, "")

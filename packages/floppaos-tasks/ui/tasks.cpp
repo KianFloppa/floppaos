@@ -635,6 +635,10 @@ void Tasks::settings() const
 
 void Tasks::useOld() const
 {
+    if (QFile::exists(u"/usr/lib/floppaos/desktop-switch"_s)) {
+        QProcess::startDetached(u"/bin/sh"_s, {u"-c"_s, u"/usr/lib/floppaos/desktop-switch back tasks; systemctl --user restart plasma-plasmashell.service"_s});
+        return;
+    }
     // floppaos-tasks.sh looks at this file when somebody logs in, one-tasks at once
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u"/floppaos"_s;
     QDir().mkpath(dir);

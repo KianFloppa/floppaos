@@ -123,7 +123,7 @@ Item {
     // ---- what happens
 
     function entered(t) { byKey = false; previewWanted(t, false) }
-    function left(t) { previewUnwanted() }
+    function exited(t) { previewUnwanted() }
     function touched(t) { byKey = false; previewOver() }
 
     function press(t, button, keys) {
