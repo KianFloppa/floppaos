@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "System Information",
+        "Description": "USB sticks, memory cards and drives: open them, take them out safely",
+        "EnabledByDefault": true,
+        "Icon": "device-notifier",
+        "Id": "org.floppaos.drives",
+        "License": "GPL-3.0+",
+        "Name": "Drives",
+        "Version": "1.0"
+    },
+    "X-FloppaOS-Replaces": ["org.kde.plasma.devicenotifier"],
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}
