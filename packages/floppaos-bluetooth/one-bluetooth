@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# FloppaOS's Bluetooth panel is in the taskbar, so KDE's goes. Everything else of KDE's (package bluedevil) stays: the page in System Settings,
+# the window that sends files, and the part in the background that remembers on and off, takes files and answers devices from outside
+# (kf6/kded/bluedevil.so, it starts with the desktop by itself). Back to KDE's: sudo pacman -R floppaos-bluetooth (and what needs it), sudo pacman -S bluedevil
+[ -f /usr/share/plasma/plasmoids/org.floppaos.bluetooth/metadata.json ] && [ -x /usr/lib/floppaos/bluetooth ] || exit 0
+rm -f /usr/lib/qt6/plugins/plasma/applets/org.kde.plasma.bluetooth.so
