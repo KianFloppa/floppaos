@@ -16,6 +16,11 @@ Target = usr/share/sounds/freedesktop/index.theme
 Target = usr/share/color-schemes/Breeze*
 Target = usr/share/plasma/desktoptheme/*/metadata.json
 Target = usr/share/plasma/look-and-feel/*/metadata.json
+Target = usr/share/applications/org.kde.plasmashell.desktop
+Target = usr/share/applications/org.kde.plasmawindowed.desktop
+Target = usr/share/applications/org.kde.kded6.desktop
+Target = usr/share/applications/org.freedesktop.impl.portal.desktop.kde.desktop
+Target = usr/share/knotifications6/*.notifyrc
 Target = usr/lib/floppaos/left-out
 
 [Action]

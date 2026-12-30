@@ -12,6 +12,8 @@
 #    names that our icons don't have fall back to Breeze. Color schemes, Plasma styles and global themes are deleted, but
 #    not one that somebody uses. "Breeze" itself stays as a global theme, window frame and application style: Plasma needs
 #    it to start. Looks that someone installs later are never touched.
+#  - KDE's name and sign on what belongs to the desktop itself: windows of the taskbar and messages of the system carry
+#    FloppaOS's. About pages, licences and KDE's own programs keep theirs.
 # To get the first two back: remove the hook file, then sudo pacman -S plasma-workspace
 root=${1:-}
 rm -f "$root/usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_feedback.so" "$root/usr/share/applications/kcm_feedback.desktop"
@@ -53,4 +55,27 @@ if [ -x "$root/usr/lib/floppaos/emoji" ] && [ -f "$root/usr/share/applications/$
 elif [ -f "$own/$f" ] && head -n 1 "$own/$f" | grep -q '^# Hidden by FloppaOS'; then
   rm -f "$own/$f"
 fi
+
+# Changed in place, not as a copy: these files also give the taskbar its rights, and an old copy would miss new ones.
+apps=$root/usr/share/applications
+for f in org.kde.plasmashell org.kde.plasmawindowed org.kde.kded6 org.freedesktop.impl.portal.desktop.kde; do
+  f=$apps/$f.desktop
+  [ ! -f "$f" ] || grep -qx 'Icon=floppaos' "$f" || sed -i -e '/^Name\[/d' -e 's/^Name=.*/Name=FloppaOS/' -e 's/^Icon=.*/Icon=floppaos/' "$f"
+done
+# says FILE [COMMENT]: who a message is from, and what System Settings > Notifications says about it
+says() {
+  sed -i -e '0,/^\[Global\]/b' -e '/^\[[CE]/,$b' -e '/^Name/d' -e '/^IconName/d' ${2:+-e '/^Comment/d'} "$1"
+  sed -i "s/^\[Global\]\$/[Global]\nIconName=floppaos\nName=FloppaOS${2:+\\nComment=$2}/" "$1"
+}
+for f in "$root"/usr/share/knotifications6/*.notifyrc; do
+  case $f in */donationmessage.notifyrc) continue ;; esac   # this one is really from KDE (and off)
+  sed '/^\[[CE]/,$d' "$f" 2>/dev/null | grep -Eq '^IconName=(start-here-kde|plasma|kde|kwin)' || continue
+  case $f in
+    */xdg-desktop-portal-kde.notifyrc) says "$f" "Screen sharing and other rights of apps" ;;
+    */kwin.notifyrc) says "$f" "Windows and graphics" ;;
+    *) says "$f" ;;
+  esac
+done
+f=$root/usr/share/knotifications6/freespacenotifier.notifyrc
+[ ! -f "$f" ] || ! grep -q '^Comment=KDE ' "$f" || sed -i -e '/^\[C/,$b' -e '/^Comment\[/d' -e 's/^Comment=.*/Comment=Warns when a drive is almost full/' "$f"
 exit 0

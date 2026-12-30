@@ -74,6 +74,18 @@ done
 python3 -I "${here}/../tools/icon-audit.py" strip "${std}" "${here}/assets/floppaos-start.svg"
 python3 -I "${here}/../tools/icon-audit.py" strip "${dark}" "${here}/assets/floppaos-start.svg"
 
+# The sign of the desktop itself is ours, not KDE's: windows of the taskbar, messages of the system, the start menu. "kde" and "kde-logo" stay as
+# they are, "About KDE" shows them.
+for f in plasma plasma-symbolic plasmashell start-here-symbolic start-here-kde start-here-kde-symbolic start-here-kde-plasma start-here-kde-plasma-symbolic; do
+  find "${std}" "${dark}" -name "${f}.svg" -delete
+  install -m644 "${here}/assets/floppaos-start.svg" "${std}/scalable/apps/${f}.svg"
+done
+# two pages of System Settings with KDE's sign in the picture: the brush of "Global Theme" says the same
+for f in preferences-desktop-plasma preferences-desktop-plasma-theme; do
+  rm -f "${std}/scalable/apps/${f}.svg"
+  cp -L "${std}/scalable/apps/preferences-desktop-theme-global.svg" "${std}/scalable/apps/${f}.svg"
+done
+
 # Fluent itself has a few alias links to an icon it does not ship (c8a244f: ten links to scalable/apps/search.svg,
 # e.g. kfind). They are removed, so those names fall back to Breeze like the removed logos.
 dangling="$(find "${std}" "${dark}" -xtype l -print -delete | wc -l)"
