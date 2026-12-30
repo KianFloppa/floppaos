@@ -19,6 +19,10 @@ num-rational = "0.4"
 num-traits = "0.2"
 num-integer = "0.1"
 
+# Windows draws with Direct3D, which is there on every PC, also without a graphics driver
+[target.'cfg(windows)'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
+
 [profile.release]
 opt-level = "s"
 lto = true
