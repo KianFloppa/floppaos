@@ -126,10 +126,10 @@ p.click("Show 2 without a name"); assert len(p.names()) == 6; p.shot("nameless")
 QTest.mouseMove(p.v, p.row("DualSense").mapToScene(QPointF(60, 10)).toPoint()); QTest.qWait(80); before = p.names(); c.say(found=[new("Brand new"), *FOUND[2:]]); assert p.names() == before + ["Brand new"], p.names(); assert js(p.row("DualSense"), "one")["gone"]; p.away(); assert p.names()[0] == "Brand new"; c.say(found=FOUND)
 KEYS = FOUND[2]; p.click("Pair: Keyboard K380"); assert c.told[-1] == ["pair", KEYS["key"]]; p.away(); assert "Keyboard K380" not in p.names() and not p.find("Pair: DualSense").isEnabled(); p.shot("pairing")
 c.say(pair=pair(KEYS, "show", code="012345", entered=2)); p.shot("type-there"); c.say(pair=pair(FOUND[0], "confirm", code="004711")); p.shot("same-number")
-p.click("Yes, the same"); assert c.told[-1] == ["answer", True]; c.say(pair=pair(FOUND[0], "confirm", code="004711")); p.click("No"); assert c.told[-1] == ["answer", False]
-c.say(pair=pair(FOUND[3], "type")); p.type("12a"); p.shot("type-here"); assert not p.find("OK").isEnabled(); p.key(Qt.Key.Key_Backspace); p.key(Qt.Key.Key_Return); assert c.told[-1] == ["answer", "12"], c.told
-c.say(pair=pair(FOUND[0], "pin")); p.type("0000"); p.shot("old-code"); p.click("OK"); assert c.told[-1] == ["answer", "0000"]
-c.say(pair=pair(FOUND[1], "allow", wants="control this PC as a keyboard, mouse or controller")); p.shot("allow"); p.click("Allow"); assert c.told[-1] == ["answer", True]
+p.click("Yes, the same"); assert c.told[-1] == ["answer", True, FOUND[0]["key"], "004711"]; c.say(pair=pair(FOUND[0], "confirm", code="004711")); p.click("No"); assert c.told[-1][:2] == ["answer", False]
+c.say(pair=pair(FOUND[3], "type")); p.type("12a"); p.shot("type-here"); assert not p.find("OK").isEnabled(); p.key(Qt.Key.Key_Backspace); p.key(Qt.Key.Key_Return); assert c.told[-1][:2] == ["answer", "12"], c.told
+c.say(pair=pair(FOUND[0], "pin")); p.type("0000"); p.shot("old-code"); p.click("OK"); assert c.told[-1][:2] == ["answer", "0000"]
+c.say(pair=pair(FOUND[1], "allow", wants="control this PC as a keyboard, mouse or controller")); p.shot("allow"); p.click("Allow"); assert c.told[-1][:2] == ["answer", True]
 c.say(pair=pair(FOUND[1], "connecting")); p.shot("paired"); p.click("Cancel"); assert c.told[-1] == ["cancel"]
 c.say(searching=False); p.shot("stopped"); p.click("Search again"); assert c.told[-1] == ["search", True]; c.say(found=[]); p.shot("searching"); p.click("Done"); assert c.told[-1] == ["search", False]
 

@@ -9,13 +9,15 @@ bad, SLOW = 0, 1 if os.path.exists("/dev/kvm") or "hypervisor" in open("/proc/cp
 def ok(good, what, more=""):
     global bad
     print("ok   " if good else "FAIL ", what, "" if good else more or json.dumps(state)[:1500], flush=True); bad |= not good
+    if not good: [print(f"         {t - trace[-1][0]:8.2f} {w}", flush=True) for t, w in trace[-25:]]
+    note("== " + what)
 
 # ---- the other side
 dbus.mainloop.glib.DBusGMainLoop(set_as_default=True); bus = dbus.SystemBus(); E = lambda n: dbus.DBusException("", name="org.bluez.Error." + n)
 class Agent(dbus.service.Object):
     """Answers for the other device, and for everything from outside"""
     asked, yes, type_ = [], True, None
-    def say(s, *a): s.asked.append([str(x) for x in a])
+    def say(s, *a): note("other side: " + " ".join(str(x) for x in a)); s.asked.append([str(x) for x in a])
     @dbus.service.method("org.bluez.Agent1", "ou")
     def RequestConfirmation(s, d, n):
         s.say("confirm", d, f"{n:06d}")
@@ -60,6 +62,8 @@ def get(p, i, k): return other.get_object("org.bluez", p, introspect=False).Get(
 
 # ---- the panel's program
 state, lines, count, others = None, queue.Queue(), 0, []
+trace = []      # what was said when, shown when something fails
+def note(t): trace.append((time.time(), t))
 def bluez():
     p = subprocess.Popen(["/usr/lib/bluetooth/bluetoothd", "-n"], stderr=subprocess.PIPE, text=True); log = []; threading.Thread(target=lambda: log.extend(p.stderr), daemon=True).start(); p.log = log; return p
 def read(wait):
@@ -67,7 +71,9 @@ def read(wait):
     try: m = lines.get(timeout=wait)
     except queue.Empty: return False
     count += 1
-    if m["type"] == "state": state = m
+    if m["type"] == "state":
+        state = m; now = json.dumps({"pair": m["pair"], "error": m["error"], "searching": m["searching"], "found": [f["key"][-26:] for f in m["found"]], "devices": [(d["key"][-26:], d["state"]) for d in m["devices"]]})
+        if not trace or trace[-1][1] != now: note(now)
     else: others.append(m)
     return True
 def until(what, seconds=20):
@@ -77,19 +83,21 @@ def until(what, seconds=20):
         if state and what(state): return True
         if time.time() > end: return False
         read(0.2)
-def say(*a): core.stdin.write(json.dumps(a) + "\n"); core.stdin.flush()
+def say(*a): note("> " + json.dumps(a)); core.stdin.write(json.dumps(a) + "\n"); core.stdin.flush()
 ours = lambda l: [d for d in state[l] if d["key"].startswith("/org/bluez/hci0/")]
 the = lambda: next(iter(ours("devices") + ours("found")), None)
 step = lambda s: lambda m: (m["pair"] or {}).get("step") == s
 paired = lambda m: m["pair"] is None and any(d["details"][2 if d["details"][1][0] == "Address" else 3][1] == "Yes" for d in ours("devices"))
 
 def clean():
-    """Both sides know nothing of each other"""
+    """Both sides know nothing of each other. It is done behind the back of the program, so wait until it knows too: on a fast PC the next click
+    would be about the device from before"""
+    say("search", False)
     for a in ("/org/bluez/hci0", "/org/bluez/hci1"):
         for p in [p for p in other.get_object("org.bluez", "/", introspect=False).GetManagedObjects(dbus_interface="org.freedesktop.DBus.ObjectManager") if p.startswith(a + "/dev_") and p.count("/") == 4]:
             try: other.get_object("org.bluez", a, introspect=False).RemoveDevice(dbus.ObjectPath(p), dbus_interface="org.bluez.Adapter1")
             except dbus.DBusException: pass
-    until(lambda m: not ours("devices"), 5); put("/org/bluez/hci1", "org.bluez.Adapter1", "Discoverable", True); put("/org/bluez/hci1", "org.bluez.Adapter1", "Pairable", True)
+    until(lambda m: not m["pair"] and not m["adding"] and not ours("devices") and not ours("found"), 10); put("/org/bluez/hci1", "org.bluez.Adapter1", "Discoverable", True); put("/org/bluez/hci1", "org.bluez.Adapter1", "Pairable", True)
     if kind == "L":
         air_ = dbus.Interface(bus.get_object("org.bluez", "/org/bluez/hci1", introspect=False), "org.bluez.LEAdvertisingManager1"); o = dbus.ObjectPath("/here")
         try: air_.UnregisterAdvertisement(o)
@@ -127,10 +135,12 @@ try:
         say("forget", d); ok(until(lambda m: not ours("devices")), f"{name}: forgets it")
 
         can("DisplayYesNo"); clean(); search(); say("pair", the()["key"]); until(step("confirm")); say("answer", False); ok(until(lambda m: not m["pair"]) and not paired(state) and not state["error"], f"{name}: no: not paired, no complaint")
-        can("DisplayYesNo"); clean(); search(); agent.yes = False; say("pair", the()["key"]); until(step("confirm")); time.sleep(1); say("answer", True); ok(until(lambda m: not m["pair"]) and not paired(state) and state["error"], f"{name}: the other one says no: says so"); print("       it says:", state["error"])
+        can("DisplayYesNo"); clean(); search(); agent.yes = False; say("pair", the()["key"]); until(step("confirm")); time.sleep(1); say("answer", True); ok(until(lambda m: not m["pair"] and m["error"]) and not paired(state) and "not there any more" not in state["error"], f"{name}: the other one says no: says so"); print("       it says:", state["error"])
         # the pretend classic chip always asks, a real one does not
         can("NoInputNoOutput"); clean(); search(); say("pair", the()["key"]); r = until(lambda m: paired(m) or kind == "B" and step("confirm")(m), 40); say("answer", True); ok(r and until(paired, 40), f"{name}: a device without buttons pairs" + (" without a question" if kind == "L" else ""), agent.asked)
         can("DisplayYesNo"); clean(); search(); say("pair", the()["key"]); until(step("confirm")); say("cancel"); ok(until(lambda m: not m["pair"]) and not paired(state) and not state["error"], f"{name}: cancel")
+        can("DisplayYesNo"); clean(); search(); agent.yes = False; d = the()["key"]; say("pair", d); until(step("confirm")); until(lambda m: not m["pair"], 3); say("answer", True, d, "000000"); ok(until(lambda m: not m["pair"] and m["error"]), f"{name}: the other one says no first: says so"); print("       it says:", state["error"])
+        can("DisplayYesNo"); clean(); search(); d = the()["key"]; other.get_object("org.bluez", "/org/bluez/hci0", introspect=False).RemoveDevice(dbus.ObjectPath(d), dbus_interface="org.bluez.Adapter1"); say("pair", d); ok(until(lambda m: m["error"] or m["pair"]), f"{name}: a click on what just went away does not go unanswered"); say("cancel"); until(lambda m: not m["pair"])
     # Low Energy: numbers that are typed
     can("KeyboardOnly"); clean(); search(); say("pair", the()["key"]); ok(until(step("show")) and len(state["pair"]["code"]) == 6, "a keyboard: shows the number to type there"); ok(until(paired, 40), "typed there: paired")
     can("KeyboardOnly"); clean(); search(); agent.yes = False; say("pair", the()["key"]); ok(until(lambda m: not m["pair"] and m["error"], 40), "a wrong number: says so"); print("       it says:", state["error"])

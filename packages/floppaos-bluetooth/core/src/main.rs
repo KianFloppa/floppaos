@@ -7,7 +7,8 @@
 //!   ["power",BOOL]                          all of Bluetooth
 //!   ["connect",KEY] ["disconnect",KEY] ["forget",KEY]
 //!   ["search",BOOL] ["pair",KEY]            new devices
-//!   ["answer",BOOL] ["answer",CODE]         to what a device asks while it is being paired; ["cancel"] ends that
+//!   ["answer",BOOL] ["answer",CODE]         to what a device asks while it is being paired; ["cancel"] ends that. With KEY and NUMBER
+//!                                           behind it only when it still asks exactly that
 //!   ["media",KEY,WHAT]                      play, pause, stop, next, previous
 //!   ["internet",KEY,BOOL]                   the internet of a phone
 //!   ["sound",KEY] ["sound",KEY,PROFILE]     asks for the ways a headset can work, takes one
@@ -48,6 +49,8 @@ type Then = Box<dyn FnOnce(&mut Core, Result<&Message, Bad>)>;
 
 /// A pairing on its way
 struct Job {
+    /// a late answer to an earlier pairing of the same device is not for this one
+    turn: u32,
     show: Pair,
     /// the message of BlueZ that waits for what the person says
     question: Option<Message>,
@@ -75,6 +78,9 @@ struct Core {
     said: String,
     dirty: Option<Instant>,
     job: Option<Job>,
+    /// counts pairings and connections; and which one is the newest of each device
+    turn: u32,
+    tries: HashMap<String, u32>,
     /// these were ended by the person while they were still connecting
     ended: Vec<String>,
     switch: radio::Switch,
@@ -170,6 +176,7 @@ impl Core {
         self.ended.clear();
         (self.own.ready, self.own.searching, self.loaded) = (false, false, true);
         self.own.busy.clear();
+        self.tries.clear();
         self.own.waits.clear();
         self.own.near.clear();
     }
@@ -255,6 +262,7 @@ impl Core {
             (OBJECTS, "InterfacesRemoved") => {
                 let (p, l) = (next(), next());
                 let p = p.text();
+                let name = self.world.name(p);
                 if self.world.gone(p, &l) {
                     self.touch();
                 }
@@ -263,8 +271,13 @@ impl Core {
                     self.own.busy.remove(p);
                     self.own.waits.remove(p);
                     self.online.remove(p);
-                    if self.job.take_if(|j| j.show.dev == p).is_some() {
+                    self.tries.remove(p);
+                    if let Some(j) = self.job.take_if(|j| j.show.dev == p) {
                         self.leave_agent();
+                        self.fail(format!("Pairing with {name}"), Some(format!("{name} is not there any more.")).filter(|_| !j.over));
+                        if self.own.adding && self.open {
+                            self.search();
+                        }
                     }
                 }
                 if self.world.usable().is_none() {
@@ -319,6 +332,11 @@ impl Core {
 
     // ---- devices
 
+    fn next_turn(&mut self) -> u32 {
+        self.turn = self.turn.wrapping_add(1);
+        self.turn
+    }
+
     fn device_job(&mut self, d: &str, connect: bool) {
         if self.own.busy.contains_key(d) {
             // "Cancel": BlueZ ends the connection that it is making
@@ -329,8 +347,13 @@ impl Core {
             return;
         }
         self.own.busy.insert(d.into(), connect);
-        let (key, name) = (d.to_string(), self.world.name(d));
+        let (key, name, turn) = (d.to_string(), self.world.name(d), self.next_turn());
+        self.tries.insert(d.into(), turn);
         self.bluez(d, DEVICE, if connect { "Connect" } else { "Disconnect" }, move |c, r| {
+            if c.tries.get(&key) != Some(&turn) {
+                return; // the device was away in between
+            }
+            c.tries.remove(&key);
             c.own.busy.remove(&key);
             let ended = c.ended.iter().position(|e| *e == key).map(|i| c.ended.remove(i)).is_some();
             match r {
@@ -393,22 +416,26 @@ impl Core {
         if self.job.is_some() || !self.world.has(d, DEVICE) {
             return;
         }
-        self.job = Some(Job { show: Pair { dev: d.into(), step: "pairing", ..Pair::default() }, question: None, over: false });
+        let turn = self.next_turn();
+        self.job = Some(Job { turn, show: Pair { dev: d.into(), step: "pairing", ..Pair::default() }, question: None, over: false });
         let a = self.world.get(d, DEVICE, "Adapter").text().to_string();
         let d = d.to_string();
         // a chip that searches and pairs at the same time does both badly
         self.stop_search(move |c| {
+            if c.job.as_ref().is_none_or(|j| j.turn != turn) {
+                return; // it went away before it began
+            }
             if *c.world.get(&a, ADAPTER, "Pairable") == V::Yes(false) {
                 c.set(&a, ADAPTER, "Pairable", true, |_, _| {});
             }
             // only for as long as it takes. Not as the default one: that is KDE's, for everything that comes from outside
             c.call(BLUEZ, "/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", |m| m.append2(path(AGENT), "KeyboardDisplay"), |_, _| {});
-            c.bluez(&d.clone(), DEVICE, "Pair", move |c, r| c.paired(&d, r.map(|_| ())));
+            c.bluez(&d.clone(), DEVICE, "Pair", move |c, r| c.paired(&d, turn, r.map(|_| ())));
         });
     }
 
-    fn paired(&mut self, d: &str, r: Result<(), Bad>) {
-        let Some(j) = self.job.as_mut().filter(|j| j.show.dev == d) else { return };
+    fn paired(&mut self, d: &str, turn: u32, r: Result<(), Bad>) {
+        let Some(j) = self.job.as_mut().filter(|j| j.turn == turn) else { return };
         if let Err((e, t)) = r && !e.ends_with("AlreadyExists") {
             let says = if j.over { None } else { view::why_pair(&self.world.name(d), &e, &t) };
             return self.done(d, says);
@@ -423,7 +450,7 @@ impl Core {
         self.set(d, DEVICE, "Trusted", true, |_, _| {});
         let of = d.to_string();
         self.bluez(d, DEVICE, "Connect", move |c, r| {
-            let Some(j) = c.job.as_ref().filter(|j| j.show.dev == of) else { return };
+            let Some(j) = c.job.as_ref().filter(|j| j.turn == turn) else { return };
             let name = c.world.name(&of);
             let says = match r {
                 Err((e, t)) if !j.over => view::why(&name, &e, &t).map(|w| if w.contains("offers nothing") { format!("{name} is paired. It connects when it needs to.") } else { format!("{name} is paired, but not connected. {w}") }),
@@ -501,8 +528,9 @@ impl Core {
         Some(answer)
     }
 
-    fn answer(&mut self, what: &Value) {
-        let Some(j) = &mut self.job else { return };
+    /// "to": the device and the number that the person saw. A click that comes late must not say yes to another number
+    fn answer(&mut self, what: &Value, to: Option<(&str, &str)>) {
+        let Some(j) = self.job.as_mut().filter(|j| to.is_none_or(|(d, n)| d == j.show.dev && n == j.show.code)) else { return };
         let step = j.show.step;
         let text = what.as_str().unwrap_or("").trim();
         let Some(q) = j.question.take_if(|_| what.is_boolean() || match step { "type" => text.len() <= 6 && text.parse::<u32>().is_ok(), "pin" => (1..=16).contains(&text.len()), _ => false }) else { return };
@@ -629,10 +657,15 @@ impl Core {
                 }
                 if self.own.adding { self.search() } else { self.stop_search(|_| {}) }
             }
-            ("answer", _) => self.answer(a.get(1).unwrap_or(&Value::Null)),
+            ("answer", _) => self.answer(a.get(1).unwrap_or(&Value::Null), text(2).zip(text(3))),
             ("cancel", _) => self.cancel(),
             // everything else is about one device that is there
-            _ if !self.world.has(key, DEVICE) => return,
+            _ if !self.world.has(key, DEVICE) => {
+                // clicked in the moment in which it went away: without a word it would look as if nothing works
+                if ["connect", "pair"].contains(&what) && key.starts_with("/org/bluez/") {
+                    self.fail("Bluetooth".into(), Some(format!("This device is not there any more. {}", if what == "pair" { "Check that it is still in pairing mode." } else { "It has to be paired again." })));
+                }
+            }
             ("sound", _) => return self.sound(key, text(2)),
             ("media", _) => self.media(key, text(2).unwrap_or("")),
             _ => {
@@ -711,7 +744,7 @@ fn main() {
     switch.drain();
     let mut c = Core {
         bus, waits: HashMap::new(), owner: String::new(), world: World::default(), own: view::Own { lock: radio::lock(), ..Default::default() }, loaded: false, open: false, said: String::new(), dirty: None,
-        job: None, ended: vec![], switch, want: None, until: None, online: HashMap::new(), ask: None,
+        job: None, turn: 0, tries: HashMap::new(), ended: vec![], switch, want: None, until: None, online: HashMap::new(), ask: None,
     };
     let mut rules = vec![format!("type='signal',sender='org.freedesktop.DBus',member='NameOwnerChanged',arg0='{BLUEZ}'"), format!("type='signal',sender='{BLUEZ}',path='/',interface='{OBJECTS}'")];
     rules.extend(world::KNOWN.iter().map(|i| format!("type='signal',sender='{BLUEZ}',interface='{PROPS}',arg0='{i}'")));
@@ -739,6 +772,8 @@ fn main() {
             c.heard_sound();
         }
         if p[0].revents != 0 {
+            // first what happened, then what somebody wants
+            c.read_bus();
             let mut b = [0; 4096];
             // SAFETY: reads at most what fits. Not Rust's stdin: that one keeps lines in a buffer of its own, where poll cannot see them
             match unsafe { libc::read(0, b.as_mut_ptr().cast(), b.len()) } {
