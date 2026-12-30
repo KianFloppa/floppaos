@@ -1,5 +1,7 @@
 # Floppa Terminal
 
+**Moved:** this app now lives in [KianFloppa/floppa-terminal](https://github.com/KianFloppa/floppa-terminal), with its website and releases. This branch is only kept as it was; nothing reads it any more.
+
 A fast terminal for Linux and Windows, written in Rust. Tabs, screens side by side, search, links, 24-bit color.
 
 - **Tabs and splits:** Ctrl+Shift+T new tab, Ctrl+Shift+D split right, Ctrl+Shift+E split down, Ctrl+Shift+arrows change the screen, Alt+1 to 9 choose a tab
