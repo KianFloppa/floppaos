@@ -378,6 +378,7 @@ impl Core {
                 let (who, pid) = (self.who(x), x.pid);
                 let pids: Vec<u32> = w.shown().map(|w| w.1.pid).filter(|p| *p > 0).collect();
                 if what == "mute" { self.sound.mute(pid, &who.id, &who.name, &pids, a.get(2) == Some(&Value::Bool(true))) } else { self.sound.louder(pid, &who.id, &who.name, &pids, a.get(2).and_then(Value::as_i64).unwrap_or(0)) }
+                self.touch(What::Much);
             }
             _ => {}
         }
