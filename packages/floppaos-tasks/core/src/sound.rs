@@ -214,11 +214,14 @@ impl Sound {
         let i = self.waits.iter().position(|w| w.0 == turn)?;
         if self.waits.remove(i).1 != LIST || what != REPLY { return Some(false) }
         if std::mem::take(&mut self.again) { self.list() }
-        let all = streams(t)?;
+        let mut all = streams(t)?;
+        if self.waits.iter().any(|w| w.1 == VOLUME) {
+            // this list is older than what we have just set
+            for s in &mut all { if let Some(o) = self.all.iter().find(|o| o.number == s.number) { s.volume.clone_from(&o.volume) } }
+        }
         let old = std::mem::replace(&mut self.all, all);
         self.parents = self.all.iter().map(|s| self.parents.iter().find(|p| p.0 == s.pid).cloned().unwrap_or_else(|| (s.pid, parents(s.pid)))).collect();
-        // only how loud it is has changed: nobody sees that
-        let seen = |l: &[Stream]| l.iter().map(|s| (s.pid, s.app.clone(), s.stopped, s.muted)).collect::<Vec<_>>();
+        let seen = |l: &[Stream]| l.iter().map(|s| (s.pid, s.app.clone(), s.stopped, s.muted, s.volume.clone())).collect::<Vec<_>>();
         Some(seen(&old) != seen(&self.all))
     }
 
@@ -238,6 +241,8 @@ impl Sound {
         let there = l.peek().is_some();
         (there, there && l.all(|s| s.muted))
     }
+    /// Percent of the loudest one, also while it pauses
+    pub fn volume(&self, pid: u32, id: &str, name: &str, pids: &[u32]) -> Option<u32> { self.of(pid, id, name, pids).filter_map(|s| s.volume.iter().max()).max().map(|v| ((u64::from(*v) * 100 + 0x8000) >> 16) as u32) }
     pub fn mute(&mut self, pid: u32, id: &str, name: &str, pids: &[u32], on: bool) {
         for n in self.of(pid, id, name, pids).map(|s| s.number).collect::<Vec<_>>() { self.ask(MUTE, |p| p.u(n).yes(on)) }
     }
@@ -246,7 +251,8 @@ impl Sound {
         let new: Vec<_> = self.of(pid, id, name, pids).map(|s| (s.number, s.volume.iter().map(|v| (i64::from(*v) + change).clamp(0, i64::from(TOP.max(*v))) as u32).collect::<Vec<_>>())).collect();
         for (n, v) in new {
             // several steps of the wheel come before the first answer
-            if let Some(s) = self.all.iter_mut().find(|s| s.number == n) { s.volume.clone_from(&v) }
+            let Some(s) = self.all.iter_mut().find(|s| s.number == n && s.volume != v) else { continue };
+            s.volume.clone_from(&v);
             self.ask(VOLUME, |p| p.u(n).volume(&v));
         }
     }
@@ -272,6 +278,7 @@ mod tests {
         assert_eq!(s.state(40, "x.desktop", "X", &[40, 9]), (true, false));
         assert_eq!(s.state(9, "x.desktop", "X", &[40, 9]), (false, false));
         assert_eq!(s.state(9, "org.mozilla.firefox.desktop", "Firefox", &[40, 9]), (true, false));
+        assert_eq!((s.volume(40, "", "", &[40]), s.volume(9, "x", "X", &[40, 9])), (Some(100), None));
         s.louder(40, "", "", &[40], -10);
         assert_eq!(s.all[0].volume, [58983; 2]);
         assert!(streams(&mut Take(&b[..b.len() - 3])).is_none());

@@ -27,10 +27,10 @@ pub const CAN_BORDER: u32 = 0x100000;
 pub const HIDDEN: u32 = 0x200000;
 
 /// What we use, and the newest version of it that we know
-const KNOWN: [(&str, u32); 4] = [("org_kde_plasma_window_management", 21), ("org_kde_plasma_virtual_desktop_management", 4), ("wl_output", 4), ("zxdg_output_manager_v1", 3)];
+const KNOWN: [(&str, u32); 5] = [("org_kde_plasma_window_management", 21), ("org_kde_plasma_virtual_desktop_management", 4), ("wl_output", 4), ("zxdg_output_manager_v1", 3), ("org_kde_plasma_activation_feedback", 1)];
 
 #[derive(Clone, Copy, PartialEq)]
-enum Is { Registry, Ready, Manager, Window, Desktops, Desktop, Monitor, MonitorsMore, MonitorMore }
+enum Is { Registry, Ready, Manager, Window, Desktops, Desktop, Monitor, MonitorsMore, MonitorMore, Starts, Start }
 
 #[derive(Default, Clone, PartialEq, Debug)]
 pub struct Window {
@@ -88,6 +88,8 @@ pub struct Windows {
     pub all: Vec<(u32, Window)>,
     pub desktops: Vec<Desktop>,
     pub monitors: Vec<(u32, Monitor)>,
+    /// apps that are being started and have no window yet
+    pub starting: Vec<(u32, String)>,
     turns: u32,
     /// how many answers are still to come until the picture is whole
     ready: u8,
@@ -100,7 +102,7 @@ impl Windows {
         wire.send(1, 1, &[A::U(registry)]);
         wire.send(1, 0, &[A::U(sync)]);
         wire.flush()?;
-        Ok(Windows { wire, objects: HashMap::from([(registry, Is::Registry), (sync, Is::Ready)]), manager: 0, version: 0, desktops_by: 0, monitors_by: 0, all: vec![], desktops: vec![], monitors: vec![], turns: 0, ready: 2 })
+        Ok(Windows { wire, objects: HashMap::from([(registry, Is::Registry), (sync, Is::Ready)]), manager: 0, version: 0, desktops_by: 0, monitors_by: 0, all: vec![], desktops: vec![], monitors: vec![], starting: vec![], turns: 0, ready: 2 })
     }
 
     pub fn fd(&self) -> i32 { self.wire.fd() }
@@ -181,10 +183,14 @@ impl Windows {
                         self.monitors_by = self.bind(who, global, &name, version, Is::MonitorsMore);
                         for m in self.monitors.iter().map(|m| m.0).collect::<Vec<_>>() { self.measure(m) }
                     }
+                    4 => drop(self.bind(who, global, &name, version, Is::Starts)),
                     _ => {}
                 }
                 Nothing
             }
+            (Is::Starts, _) => { self.objects.insert(w.u(), Is::Start); Nothing }
+            (Is::Start, 0) => { let app = w.s(); self.starting.retain(|s| s.0 != who); self.starting.push((who, app)); Much }
+            (Is::Start, _) => { self.wire.send(who, 0, &[]); self.objects.remove(&who); self.starting.retain(|s| s.0 != who); Much }
             (Is::Registry, 1) => {
                 let global = w.u();
                 let Some(i) = self.monitors.iter().position(|m| m.1.global == global) else { return Some(Nothing) };
