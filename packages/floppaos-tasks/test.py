@@ -57,11 +57,12 @@ class KWin:
         u = lambda i: struct.unpack_from("=I", b, i)[0]; s = lambda i: b[i + 4:i + 3 + u(i)].decode(); k = self.kind.get(who)
         if who == 1 and code == 1:
             self.reg = u(0)
-            for n, (name, v) in enumerate([("org_kde_plasma_window_management", 21)] * self.allow + [("org_kde_plasma_virtual_desktop_management", 4), ("wl_output", 4), ("wl_output", 4), ("zxdg_output_manager_v1", 3), ("wl_seat", 9)]): self.say(self.reg, 0, n, name, v)
+            for n, (name, v) in enumerate([("org_kde_plasma_window_management", 21)] * self.allow + [("org_kde_plasma_virtual_desktop_management", 4), ("wl_output", 4), ("wl_output", 4), ("zxdg_output_manager_v1", 3), ("org_kde_plasma_activation_feedback", 1), ("wl_seat", 9)]): self.say(self.reg, 0, n, name, v)
         elif who == 1: self.say(u(0), 0, 0); self.say(1, 1, u(0))
         elif who == self.reg:
             name = s(4); id = struct.unpack("=I", b[-4:])[0]; self.kind[id] = name
             if name == "wl_output": n = len([k for k in self.kind.values() if k == name]); self.say(id, 0, (n - 1) * 1920, 0); self.say(id, 1, 1, 1920, 1080, 60); self.say(id, 4, f"DP-{n}")
+            if "feedback" in name: self.starts = id
             if "management" in name and "desktop" in name: self.desk = id; [self.say(id, 0, d, i) for i, d in enumerate(["one", "two"])]
             if "window" in name: self.man = id; [self.say(id, 4, 0, w) for w in self.windows]
         elif k == "org_kde_plasma_virtual_desktop_management" and code == 0:
@@ -139,6 +140,7 @@ c.tell("set", {"minimize": False}); c.tell("toggle", "w1"); c.tell("close", "w1"
 
 p = subprocess.Popen(["sleep", "100"]); k.open("w7", app="x", pid=p.pid); c.until(lambda s: a(s, "window:x"), "x"); c.tell("kill", "w7"); assert p.wait(3) == -9; k.shut("w7"); ok("kill")
 
+k.say(k.starts, 0, 0xff000001); k.say(0xff000001, 0, "mail"); c.until(lambda s: a(s, "mail.desktop").get("starting"), "it starts"); k.say(0xff000001, 1); c.until(lambda s: "starting" not in a(s, "mail.desktop"), "it has started"); ok("an app that is being started")
 c.tell("pin", "org.kde.dolphin.desktop"); s = c.until(lambda s: a(s, "org.kde.dolphin.desktop")["pinned"] and s, "pin"); assert s["pins"][-1] == "applications:org.kde.dolphin.desktop"
 c.tell("order", ["org.kde.dolphin.desktop", "mail.desktop", "firefox.desktop", "steam://rungameid/730", "Portal.desktop"]); s = c.until(lambda s: ids(s)[0] == "org.kde.dolphin.desktop" and s, "order")
 assert ids(s) == ["org.kde.dolphin.desktop", "mail.desktop", "firefox.desktop", "steam://rungameid/730", "Portal.desktop"] and s["pins"] == ["applications:org.kde.dolphin.desktop", "applications:mail.desktop", "preferred://browser", "applications:gone.desktop"], s["pins"]

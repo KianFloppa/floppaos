@@ -191,6 +191,8 @@ impl Core {
         for id in &self.order {
             if let Some((a, _)) = open.iter().find(|w| w.0.id == *id).filter(|_| !pins.iter().any(|p| p.id == *id)) { all.push((a.clone(), false)) }
         }
+        let starting: Vec<Rc<Who>> = windows.starting.iter().map(|s| self.apps.window(&s.1, "", 0)).filter(|w| !w.launcher.is_empty() && !open.iter().any(|o| o.0.id == w.id)).map(Rc::new).collect();
+        for s in &starting { if !all.iter().any(|a| a.0.id == s.id) { all.push((s.clone(), false)) } }
         let mut apps = vec![];
         for (a, pinned) in all {
             let (mut list, mut icon, mut attention) = (vec![], None, false);
@@ -207,6 +209,7 @@ impl Core {
                     "attention": family(windows::ATTENTION), "border": !on(windows::NO_BORDER), "hidden": on(windows::HIDDEN), "desktops": w.desktops, "allDesktops": on(windows::EVERYWHERE) || w.desktops.is_empty(), "screen": screen, "ready": w.painted, "sound": sound, "muted": muted,
                     "canClose": on(windows::CAN_CLOSE), "canMinimize": on(windows::CAN_MINIMIZE), "canMaximize": on(windows::CAN_MAXIMIZE), "canFullscreen": on(windows::CAN_FULLSCREEN), "canMove": on(windows::CAN_MOVE), "canResize": on(windows::CAN_RESIZE), "canDesktop": on(windows::CAN_DESKTOP), "canBorder": on(windows::CAN_BORDER),
                 });
+                if let Some(v) = self.sound.volume(w.pid, &a.id, &a.name, &pids) { j["volume"] = v.into() }
                 attention |= j["attention"] == true;
                 if a.icon.is_empty() {
                     let i = if !w.icon.is_empty() || w.picture == 0 { w.icon.clone() } else {
@@ -217,9 +220,12 @@ impl Core {
                 }
                 list.push(j);
             }
-            if list.is_empty() && !pinned { continue }
+            let starts = starting.iter().any(|s| s.id == a.id);
+            if list.is_empty() && !pinned && !starts { continue }
             if self.set.group || list.is_empty() {
-                apps.push(self.app(&a, &a.id, pinned, list, icon, attention));
+                let mut j = self.app(&a, &a.id, pinned, list, icon, attention);
+                if starts { j["starting"] = true.into() }
+                apps.push(j);
                 continue;
             }
             for w in list {
