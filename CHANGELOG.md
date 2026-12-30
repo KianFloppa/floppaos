@@ -12,6 +12,14 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.64 (2026-12-30)
+
+- Floppa Terminal (new package floppaos-terminal): tabs, screens side by side, search, links, Ctrl+C and Ctrl+V like on Windows. On new installs it takes the place of Konsole, also for Ctrl + Alt + T. Where Konsole is already installed it stays until you remove it.
+- Floppa Calculator (new package floppaos-calculator): exact results, standard, scientific and programmer mode, history. On new installs in place of KCalc.
+- Floppa Files 0.1.11: "Open terminal here" opens Floppa Terminal.
+- Taskbar: when a hidden sign is open, the grey box stands behind the small arrow and not around the whole tray.
+- FloppaOS's name and logo instead of KDE's on the taskbar's own windows and on messages of the system.
+
 ## 0.6.63 (2026-12-30)
 
 - Game Mode: during a game the services of the system get a tenth of the processor share, afterwards the usual one. In our test with a pretend game next to a very busy service: 130 to 187 FPS, 1 % low 68 to 96. When no service is busy it changes nothing.

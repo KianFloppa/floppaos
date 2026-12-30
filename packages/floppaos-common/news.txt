@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.64
+Two new apps: Floppa Terminal and Floppa Calculator. You find them in the start menu
+Taskbar: the grey box stands behind one sign only, not around all of them
+No more KDE logo on windows of the taskbar and on messages of the system
 0.6.63
 Game Mode: when a service of the system is busy during a game, it no longer takes the processor away from the game
 Game Mode: our own background programs need less than half of the processor time they needed before
