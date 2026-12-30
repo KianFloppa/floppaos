@@ -4,6 +4,7 @@
 Taskbar: a Bluetooth menu of our own. Add headsets, controllers and phones right in it, see their battery, switch a headset between music and calls. It appears after the next login
 Taskbar: a media player of our own, calm and with a cover of normal size
 Living desktop: shows what plays right now. You can switch it off: System Settings, Wallpaper
+Clock: our own clock and calendar. The calendar opens much faster, and all settings are on one page: System Settings, Clock. Your settings stay as they are
 0.6.64
 Two new apps: Floppa Terminal and Floppa Calculator. You find them in the start menu
 Taskbar: the grey box stands behind one sign only, not around all of them

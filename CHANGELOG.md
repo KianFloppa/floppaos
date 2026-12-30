@@ -17,6 +17,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Bluetooth menu in the taskbar (new package floppaos-bluetooth) in place of KDE's, with everything it had: on and off, connect, battery, send and browse files, media buttons, details. New: adding a device right in the menu (with codes and number comparison), search, a phone's internet, music or call mode for headsets. While the menu is closed the taskbar is no longer woken up when devices nearby change (in our test 298 instead of 790 to 870 times in 10 seconds). KDE's part for requests from outside and received files stays. Tested with the real Bluetooth service and pretend devices, not yet with real ones.
 - Media player in the taskbar (new package floppaos-player) in place of KDE's: a cover of normal size, seek and volume line, shuffle, repeat, speed, several players. Without a real cover it shows a small icon instead of a giant one, and "Nothing is playing" when nothing plays. The media keys work as before.
 - Living desktop: "Music" shows cover, title, artist and a thin line of what plays. Nothing to click, gone when nothing plays, can be switched off.
+- Clock and calendar in the taskbar (new package floppaos-clock) in place of KDE's. Everything it could is there: days, months, years, week numbers, holidays and other calendar add-ons, several time zones, copying the time. The calendar opens in 21 to 50 ms, before it was 149 to 205 ms (measured in a virtual PC). Existing clocks are taken over with all their settings and keep their place.
+- System Settings, Clock (new) in place of KDE's window "Digital Clock Settings", with a live example.
 
 ## 0.6.64 (2026-12-30)
 
