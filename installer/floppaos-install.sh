@@ -19,7 +19,7 @@ tray_items_js() {  # $1 = off | on
   cat <<JS
 var n = 0, ps = panels(), id = "org.kde.plasma.devicenotifier";
 for (var i = 0; i < ps.length; i++) {
-    var trays = ps[i].widgets("org.kde.plasma.systemtray");
+    var trays = ps[i].widgets("org.floppaos.tray").concat(ps[i].widgets("org.kde.plasma.systemtray"));
     for (var j = 0; j < trays.length; j++) {
         var t = trays[j];
         t.currentConfigGroup = ["General"];

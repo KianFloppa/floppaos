@@ -17,7 +17,7 @@ PlasmoidItem {
     readonly property var can: now.can ?? ({})
     readonly property bool there: now.there === true
     readonly property bool playing: now.status === "playing"
-    readonly property bool tray: String(Plasmoid.containment?.pluginName).includes("systemtray")
+    readonly property bool tray: /systemtray|floppaos\.tray/.test(String(Plasmoid.containment?.pluginName))
     // next to the tray or on the desktop there is room for the song itself
     readonly property bool wordy: !tray && there && !!now.title
 

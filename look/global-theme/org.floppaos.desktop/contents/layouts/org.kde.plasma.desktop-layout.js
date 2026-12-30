@@ -23,7 +23,12 @@ var start = p.addWidget(menuWidget);
 start.currentConfigGroup = ["General"];
 start.writeConfig("icon", "floppaos");
 
-var tasks = p.addWidget("org.kde.plasma.icontasks");
+// Floppa Desktop's own part when it is installed, otherwise KDE's. Both have the same settings.
+function ours(own, kde) {
+    try { if (knownWidgetTypes.indexOf(own) >= 0) { return own; } } catch (e) {}
+    return kde;
+}
+var tasks = p.addWidget(ours("org.floppaos.tasks", "org.kde.plasma.icontasks"));
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("iconSpacing", 1);
 // only as wide as the icons: the rest is the empty part below, with Task Manager on right-click
@@ -46,7 +51,7 @@ try {
     if (knownWidgetTypes.indexOf("org.floppaos.spacer") >= 0) { spacer = "org.floppaos.spacer"; }
 } catch (e) {}
 p.addWidget(spacer);
-p.addWidget("org.kde.plasma.systemtray");
+p.addWidget(ours("org.floppaos.tray", "org.kde.plasma.systemtray"));
 
 // The clock with FloppaOS's calendar, KDE's if it is missing. Both have the same settings.
 var clockWidget = "org.kde.plasma.digitalclock";

@@ -18,4 +18,7 @@ package() {
   install -Dm755 "${srcdir}/desktop-switch" "${pkgdir}/usr/lib/floppaos/desktop-switch"
   install -Dm644 "${startdir}/floppaos-switch.conf" "${pkgdir}/usr/lib/systemd/user/plasma-plasmashell.service.d/floppaos-switch.conf"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}/floppaos-desktop-check.service"
+  # KDE's parts stay on the disk, or nothing could come back: the scripts that take them away are not run while this package is here
+  install -d "${pkgdir}/etc/pacman.d/hooks"
+  local h; for h in tasks power tray clipboard drives; do ln -s /dev/null "${pkgdir}/etc/pacman.d/hooks/floppaos-${h}.hook"; done
 }

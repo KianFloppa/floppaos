@@ -13,7 +13,7 @@ PlasmoidItem {
     id: root
 
     readonly property var core: TaskbarSound
-    readonly property bool tray: String(Plasmoid.containment?.pluginName).includes("systemtray")
+    readonly property bool tray: /systemtray|floppaos\.tray/.test(String(Plasmoid.containment?.pluginName))
     readonly property var ins: core.state.ins ?? []
     // programs that listen to a microphone. What the speakers play can be recorded too: those have no device here
     readonly property var recs: (core.state.recs ?? []).filter(r => ins.some(d => d.id === r.device))

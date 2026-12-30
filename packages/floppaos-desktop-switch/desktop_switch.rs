@@ -74,7 +74,30 @@ fn turn(text: &str, ours: &BTreeSet<&str>, was: &mut BTreeMap<String, String>) -
         }
         out += l;
     }
-    changed.then_some(out)
+    changed.then(|| names(&out, was))
+}
+
+/// KDE has two lists of apps, with names and without. Ours is one with a setting for it: "names" of the widget
+fn names(text: &str, was: &BTreeMap<String, String>) -> String {
+    let group = |here: &str| format!("[Containments][{}][Configuration][General]", here.replace('/', "][Applets]["));
+    let wide: BTreeSet<String> = was.iter().filter(|(_, k)| *k == "org.kde.plasma.taskmanager").map(|(h, _)| group(h)).collect();
+    // where a list of KDE's stands again the setting goes
+    let mut kdes = BTreeSet::new();
+    let mut at = None;
+    for l in text.lines() {
+        if l.starts_with('[') { at = place(l); }
+        if let (Some(h), Some(n)) = (&at, l.strip_prefix("plugin=")) && PARTS[0].kdes.contains(&n) { kdes.insert(group(h)); }
+    }
+    let (mut out, mut inside, mut done) = (String::with_capacity(text.len() + 64), String::new(), BTreeSet::new());
+    for l in text.split_inclusive('\n') {
+        let t = l.trim_end();
+        if t.starts_with('[') { inside = t.into(); }
+        if t.starts_with("names=") && (kdes.contains(&inside) || wide.contains(&inside)) { continue }
+        out += l;
+        if t.starts_with('[') && wide.contains(t) { out += "names=true\n"; done.insert(t.to_string()); }
+    }
+    for g in wide.difference(&done) { out += &format!("\n{g}\nnames=true\n"); }
+    out
 }
 trait Pipe: Sized { fn pipe<T>(self, f: impl FnOnce(Self) -> T) -> T { f(self) } }
 impl Pipe for &str {}
@@ -241,7 +264,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const OLD: &str = "[Containments][1]\nplugin=org.kde.plasma.folder\n\n[Containments][1][General]\npositions={\"1920x1080\":[\"1\",\"13\"]}\nplugin=org.kde.plasma.icontasks\n\n[Containments][17][Applets][19]\nplugin=org.kde.plasma.icontasks\n\n[Containments][17][Applets][19][Configuration][General]\nlaunchers=applications:a.desktop,applications:b.desktop\n\n[Containments][17][Applets][21]\nplugin=org.kde.plasma.systemtray\n\n[Containments][17][Applets][21][Applets][22]\nplugin=org.kde.plasma.battery\n\n[Containments][17][Applets][21][General]\nextraItems=org.kde.plasma.battery,org.kde.plasma.volume,org.kde.plasma.brightness\nhiddenItems=\n\n[Containments][30][Applets][31]\nplugin=org.kde.plasma.taskmanager\n";
+    const OLD: &str = "[Containments][1]\nplugin=org.kde.plasma.folder\n\n[Containments][1][General]\npositions={\"1920x1080\":[\"1\",\"13\"]}\nplugin=org.kde.plasma.icontasks\n\n[Containments][17][Applets][19]\nplugin=org.kde.plasma.icontasks\n\n[Containments][17][Applets][19][Configuration][General]\nlaunchers=applications:a.desktop,applications:b.desktop\n\n[Containments][17][Applets][21]\nplugin=org.kde.plasma.systemtray\n\n[Containments][17][Applets][21][Applets][22]\nplugin=org.kde.plasma.battery\n\n[Containments][17][Applets][21][General]\nextraItems=org.kde.plasma.battery,org.kde.plasma.volume,org.kde.plasma.brightness\nhiddenItems=\n\n[Containments][30][Applets][31]\nplugin=org.kde.plasma.taskmanager\n\n[Containments][30][Applets][31][Configuration][General]\nmaxStripes=1\n";
 
     fn tried(name: &str) -> Here {
         let d = env::temp_dir().join(format!("desktop-switch-{}-{name}", std::process::id()));
@@ -261,7 +284,7 @@ mod tests {
     fn there_and_back() {
         let (mut was, all) = (BTreeMap::new(), PARTS.iter().map(|p| p.id).collect());
         let new = turn(OLD, &all, &mut was).unwrap();
-        assert!(new.contains("[Containments][17][Applets][19]\nplugin=org.floppaos.tasks\n") && new.contains("[Containments][30][Applets][31]\nplugin=org.floppaos.tasks\n") && new.contains("[Containments][1]\nplugin=org.floppaos.desktop\n"));
+        assert!(new.contains("[Containments][17][Applets][19]\nplugin=org.floppaos.tasks\n") && new.contains("[Containments][30][Applets][31]\nplugin=org.floppaos.tasks\n\n[Containments][30][Applets][31][Configuration][General]\nnames=true\nmaxStripes=1\n") && !new.contains("[19][Configuration][General]\nnames") && new.contains("[Containments][1]\nplugin=org.floppaos.desktop\n"));
         // a setting that is called like that is none of ours
         assert!(new.contains("\"13\"]}\nplugin=org.kde.plasma.icontasks\n") && new.contains("extraItems=org.floppaos.power,org.kde.plasma.volume\nhiddenItems=\n"));
         assert!(turn(&new, &all, &mut was).is_none());

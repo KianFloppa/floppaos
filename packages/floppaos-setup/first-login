@@ -7,7 +7,7 @@
 taskbar_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/taskbar-2"
 if [ ! -e "$taskbar_done" ] && [ -d /usr/share/plasma/plasmoids/org.floppaos.spacer ]; then
   script='panels().forEach(function (p) {
-    var tasks = p.widgets("org.kde.plasma.icontasks")[0];
+    var tasks = (p.widgets("org.floppaos.tasks")[0] || p.widgets("org.kde.plasma.icontasks")[0]);
     if (!tasks) { return; }
     var olds = p.widgets("org.kde.plasma.panelspacer"), own = p.widgets("org.floppaos.spacer")[0];
     var place = !own || own.index <= tasks.index;
@@ -108,7 +108,7 @@ if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ]
   kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.dolphin.desktop --key _launch none
   kwriteconfig6 --file kglobalshortcutsrc --group services --group floppa-files.desktop --key _launch "Meta+E"
   script='panels().forEach(function (p) {
-    p.widgets("org.kde.plasma.icontasks").forEach(function (tasks) {
+    p.widgets("org.floppaos.tasks").concat(p.widgets("org.kde.plasma.icontasks")).forEach(function (tasks) {
       tasks.currentConfigGroup = ["General"];
       var pins = String(tasks.readConfig("launchers", "")).split(",");
       var now = pins.map(function (x) { return x.indexOf("org.kde.dolphin.desktop") >= 0 ? "applications:floppa-files.desktop" : x; });
