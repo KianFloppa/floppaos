@@ -23,8 +23,14 @@ package() {
   DESTDIR="${pkgdir}" cmake --install build
   install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clock"
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.clock/"
+  # the same once more under the name of KDE's clock, in no list: whatever asks for that one finds a clock (one-clock)
+  local old="${pkgdir}/usr/share/plasma/plasmoids/org.kde.plasma.digitalclock"
+  install -d "${old}"
+  cp -r "${startdir}/applet/." "${old}/"
+  sed -i 's/"Id": "org.floppaos.clock"/"Id": "org.kde.plasma.digitalclock"/; s/"KPlugin": {/"NoDisplay": true,\n    "KPlugin": {\n        "Hidden": true,/; /X-Plasma-Provides/d; s/\("X-Plasma-API-Minimum-Version": "6.0"\),/\1/' "${old}/metadata.json"
   install -Dm755 "${startdir}/one-clock" "${pkgdir}/usr/lib/floppaos/one-clock"
   install -Dm644 "${startdir}/floppaos-clock.hook" "${pkgdir}/usr/share/libalpm/hooks/floppaos-clock.hook"
   # KDE's clock in a taskbar from before becomes this one, right before the taskbar starts
   install -Dm644 "${startdir}/floppaos-clock.conf" "${pkgdir}/usr/lib/systemd/user/plasma-plasmashell.service.d/floppaos-clock.conf"
+  install -Dm644 "${startdir}/floppaos-clock.sh" "${pkgdir}/etc/xdg/plasma-workspace/env/floppaos-clock.sh"
 }

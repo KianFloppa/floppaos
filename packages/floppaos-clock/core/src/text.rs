@@ -169,7 +169,7 @@ impl Words {
                     (n, num(v, n))
                 }
                 'z' => {
-                    let n = if run >= 3 { 3 } else { 1 };
+                    let n = run.min(3);
                     let s = format!("{:03}", t.ms);
                     (n, self.digits(if n == 3 || t.ms == 0 { if n == 3 { &s } else { "0" } } else { s.trim_end_matches('0') }))
                 }

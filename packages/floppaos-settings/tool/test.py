@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from PyQt6.QtCore import QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QMetaObject, QObject, QPoint, QPointF, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QColor
 from PyQt6.QtQml import QQmlComponent
 from PyQt6.QtQuick import QQuickView
@@ -65,7 +65,7 @@ CASES = [("limits", "some", LIMITS, {}, 2200, ["Floppa Browser", "Not open right
          ("taskbar", "left", BAR, {}, 2200, ["Look", "Apps", "Clock", "Microphone", "2 monitors"], [("Center", "tell --center on"), ("Every monitor", "tell --every on"), ("Large", "tell --set size large"), ("Top", "tell --set edge top"), ("Behind windows", "tell --set hide windows"), ("Each one", "tell --set group off"), ("App volume", "tell --set wheel volume"), ("12", "tell --set hours 12"), ("Wide, with a bar", "tell --set mic wide")]),
          ("taskbar", "center", dict(BAR, center=True, every=True, kill=True, size=68, names=True, group=False, hide="autohide", glass="translucent"), {}, 1500, [], [("Left", "tell --center off"), ("Main one only", "tell --every off"), ("Solid", "tell --set glass solid"), ("Never", "tell --set hide never")]),
          ("taskbar", "one", dict(BAR, screens=1), {}, 900, ["One monitor"], []), ("taskbar", "missing", dict(missing=True), {}, 1500, ["No taskbar was found."], []),
-         ("clock", "his", clock(), {}, 2200, ["Your clock", "This PC: Berlin", "11 pt", "Holidays"], [("Never", "tell --set all showSeconds Never"), ("As in my region", "tell --set all use24hFormat 1"), ("Beside", "tell --set all dateDisplayFormat BesideTime"), ("Long", "tell --set all dateFormat longDate"), ("Larger", "tell --set all fontSize 12"), ("Bold", "tell --set all fontWeight 700 boldText true italicText false fontStyleName Bold"), ("By city", "tell --set all displayTimezoneFormat FullText"), ("Sun", "tell --set all firstDayOfWeek 0"), ("Date and time", "start systemsettings")]),
+         ("clock", "his", clock(), {}, 2200, ["Your clock", "This PC: Berlin", "11 pt", "Holidays"], [("Never", "tell --set all showSeconds Never"), ("As in my region", "tell --set all use24hFormat 1"), ("Beside", "tell --set all dateDisplayFormat BesideTime"), ("Long", "tell --set all dateFormat longDate"), ("Larger", "tell --set all fontSize 12"), ("Bold", "tell --set all fontWeight 700 boldText true italicText false fontStyleName Bold"), ("By city", "tell --set all displayTimezoneFormat FullText"), ("Sun", "tell --set all firstDayOfWeek 0"), ("Date and time", "start systemsettings"), ("Noto Sans", "")]),
          ("clock", "places", clock(dict(here=dict(minutes=-360, code="EST", city="New York", utc="UTC-5")), selectedTimeZones=["America/New_York", "Local", "Europe/Berlin"], lastSelectedTimezone="America/New_York", autoFontAndSize=True, dateFormat="longDate", enabledCalendarPlugins=["holidaysevents"], use24hFormat=0), {}, 1500, ["New York", "The same as this PC right now, so it is shown once", "EST"],
           [("Remove", "tell --set all lastSelectedTimezone Local selectedTimeZones Local,Europe/Berlin"), ("Choose", ""), ("My own", "tell --set all dateFormat custom")]),
          ("clock", "small", clock(), {}, 900, [], []), ("clock", "missing", dict(missing=True, clocks=[]), {}, 1500, ["There is no clock in the taskbar. A right click on the taskbar, Add or Manage Widgets, brings it back."], []), ("clock", "first", {}, {}, 1500, ["Looking"], []),
@@ -276,6 +276,21 @@ for page, name, facts, more, width, there, press in [c for c in CASES if len(sys
         there.setProperty("cfg_Color", QColor("#5aa9ff"))
         QTest.qWait(400)
         assert s.did[-1:] == ["tell --set Style clock Size 120 Color #5aa9ff"], s.did
+    if (page, name) == ("clock", "his"):   # a city, typed; my own date, after a moment
+        def field(n): return [i for i in all_items(root) if i.isVisible() and i.property("placeholderText") == n][0]
+        assert [i for i in all_items(root) if i.isVisible() and i.objectName() == "sign"][0].property("size") == 15
+        field("Add a city or a country").setProperty("text", "united st")
+        QTest.qWait(80)
+        b = [i for i in all_items(root) if i.isVisible() and i.property("text") == "New York, United States" and i.metaObject().indexOfSignal("clicked()") >= 0][0]
+        QMetaObject.invokeMethod(b, "clicked")
+        assert s.did[-1:] == ["tell --set all selectedTimeZones Local,America/New_York"], s.did
+        own = [i for i in all_items(root) if i.isVisible() and i.property("saved") == "d MMM yyyy"][0]
+        own.setProperty("text", "dddd d")
+        QMetaObject.invokeMethod(own, "editingFinished")
+        QMetaObject.invokeMethod(own, "textEdited")
+        v.grabWindow().save(f"{sys.argv[1]}/clock-typing.png")
+        QTest.qWait(900)
+        assert s.did[-1:] == ["tell --set all customDateFormat dddd d"], s.did
     if (page, name) == ("apps", "all"):   # "Uninstall" in the start menu
         s.wanted.emit("Steam.desktop")
         QTest.qWait(50)

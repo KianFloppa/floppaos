@@ -100,13 +100,15 @@ impl Core {
     fn long(&self, day: Day) -> String { capital(&self.language.format(&Moment { day, ..Moment::default() }, &self.region.date_long)) }
 
     fn now(&mut self) -> Value {
-        let t = self.here();
+        let mut t = self.here();
         let (local, seconds) = (self.local(), self.conf.seconds == 2);
         let shown = self.conf.always || self.conf.zone != "Local" && t.zone != local;
         // the widest this clock can get, so that it never moves: 8 stands for all digits
         let wide: Vec<String> = [1, 13].iter().map(|h| self.time(&Moment { h: *h, ..t.clone() }, seconds).chars().map(|c| if c.is_numeric() { '0' } else { c }).collect()).collect();
         let (place, chosen) = (if shown { self.place(&t) } else { String::new() }, self.conf.zone.clone());
         let lost = self.zone(&chosen).is_none();
+        // the long name of the time zone, for the few who write it in their date
+        if self.conf.custom.contains("tttt") { t.zone = self.cities.long(&t.zone, self.ms()); }
         json!({"time": self.time(&t, seconds), "date": self.date(&t), "zone": place, "wide": wide, "zero": self.region.zero.to_string(), "day": t.day.iso(), "lost": lost})
     }
 

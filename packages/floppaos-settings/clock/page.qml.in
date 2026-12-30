@@ -122,7 +122,7 @@
             Ask { text: "Hours"; key: "use24hFormat"; list: [[0, "12"], [1, "As in my region"], [2, "24"]] }
             Switch2 { text: "Date"; key: "showDate" }
             Ask { text: "Its place"; key: "dateDisplayFormat"; can: page.c.showDate === true && !page.one.upright; list: [["Adaptive", "By room", 0], ["BesideTime", "Beside", 1], ["BelowTime", "Below", 2]] }
-            Ask { text: "How it is written"; key: "dateFormat"; can: page.c.showDate === true; list: [["shortDate", "Short"], ["longDate", "Long"], ["isoDate", "2026-12-30"], ["custom", "My own"]] }
+            Ask { text: "How it is written"; key: "dateFormat"; can: page.c.showDate === true; list: [["shortDate", "Short"], ["longDate", "Long"], ["isoDate", Qt.formatDate(new Date(), "yyyy-MM-dd")], ["custom", "My own"]] }
             Drawer {
                 shows: page.c.dateFormat === "custom" && page.c.showDate === true
                 Input {
@@ -187,7 +187,7 @@
                     boundsBehavior: Flickable.StopAtBounds
                     model: page.fonts ? Qt.fontFamilies().filter(n => n.toLowerCase().includes(wanted.text.trim().toLowerCase())) : []
                     QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
-                    delegate: Pick { required property string modelData; width: ListView.view.width - page.u * 0.8; text: modelData; main: page.c.fontFamily === modelData; font.family: modelData; onClicked: { page.fonts = false; page.set("fontFamily", modelData) } }
+                    delegate: Pick { required property string modelData; width: ListView.view.width - page.u * 0.8; text: modelData; main: page.c.fontFamily === modelData; font.family: modelData; onClicked: { page.set("fontFamily", modelData); page.fonts = false } }
                 }
                 Say { text: "In a thin taskbar the letters get smaller by themselves." }
             }
@@ -222,15 +222,15 @@
                         const t = search.text.trim().toLowerCase()
                         if (!t) return []
                         const l = (page.f.places || []).filter(p => !page.zones.includes(p[0]) && (p.join(" ").toLowerCase().replace(/_/g, " ").includes(t)))
-                        // what starts with it comes first
+                        // what starts with it comes first. A click clears the search last: that takes the button away
                         return l.sort((a, b) => b[1].toLowerCase().startsWith(t) - a[1].toLowerCase().startsWith(t)).slice(0, 5)
                     }
-                    Pick { required property var modelData; width: parent.width; text: modelData[1] + (modelData[2] && modelData[2] !== modelData[1] ? ", " + modelData[2] : ""); enabled: page.free; onClicked: { search.clear(); page.set("selectedTimeZones", page.zones.concat([modelData[0]]).join(",")) } }
+                    Pick { required property var modelData; width: parent.width; text: modelData[1] + (modelData[2] && modelData[2] !== modelData[1] ? ", " + modelData[2] : ""); enabled: page.free; onClicked: { page.set("selectedTimeZones", page.zones.concat([modelData[0]]).join(",")); search.clear() } }
                 }
                 Say { visible: search.text.trim() !== "" && parent.children.length < 3; text: "No such place. Try the next large city." }
             }
             Ask { text: "Called"; key: "displayTimezoneFormat"; list: [["Code", page.one.here.code || "CET", 0], ["FullText", "By city", 1], ["UTCOffset", page.one.here.utc || "UTC+1", 2]] }
-            Ask { text: "In the taskbar"; key: "showLocalTimezone"; list: [["false", "Only when it is not this PC's"], ["true", "Always"]] }
+            Ask { text: "Its name in the taskbar"; key: "showLocalTimezone"; list: [["false", "Only when it is not this PC's"], ["true", "Always"]] }
             Switch2 { visible: page.zones.length > 1; text: "Wheel over the clock goes through them"; key: "wheelChangesTimezone" }
             RowLayout {
                 Layout.fillWidth: true

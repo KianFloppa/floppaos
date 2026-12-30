@@ -26,17 +26,24 @@ impl Cities {
 
     pub fn name(&self, zone: &str) -> String {
         let plain = || zone.rsplit('/').next().unwrap_or(zone).replace('_', " ");
-        let Some((open, format, close)) = self.icu.filter(|_| zone.contains('/') && !zone.starts_with("Etc/")) else { return plain() };
-        let (id, how): (Vec<u16>, Vec<u16>) = (zone.encode_utf16().collect(), "VVV".encode_utf16().collect());
+        if !zone.contains('/') || zone.starts_with("Etc/") { return plain() }
+        self.words(zone, "VVV", 0).unwrap_or_else(plain)
+    }
+    /// "Central European Summer Time"
+    pub fn long(&self, zone: &str, ms: i64) -> String { self.words(zone, "zzzz", ms).unwrap_or(zone.into()) }
+
+    fn words(&self, zone: &str, how: &str, ms: i64) -> Option<String> {
+        let (open, format, close) = self.icu?;
+        let (id, how): (Vec<u16>, Vec<u16>) = (zone.encode_utf16().collect(), how.encode_utf16().collect());
         let (mut to, mut e) = ([0u16; 120], 0i32);
         unsafe {
             // -2: by the pattern
             let f = open(-2, -2, self.language.as_ptr(), id.as_ptr(), id.len() as i32, how.as_ptr(), how.len() as i32, &mut e);
-            if f.is_null() || e > 0 { return plain() }
-            let n = format(f, 0.0, to.as_mut_ptr(), to.len() as i32, std::ptr::null_mut(), &mut e);
+            if f.is_null() || e > 0 { return None }
+            let n = format(f, ms as f64, to.as_mut_ptr(), to.len() as i32, std::ptr::null_mut(), &mut e);
             close(f);
-            if e > 0 || n <= 0 || n as usize > to.len() { return plain() }
-            String::from_utf16_lossy(&to[..n as usize])
+            if e > 0 || n <= 0 || n as usize > to.len() { return None }
+            Some(String::from_utf16_lossy(&to[..n as usize]))
         }
     }
 }
