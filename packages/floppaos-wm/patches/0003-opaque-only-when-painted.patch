@@ -1,0 +1,53 @@
+What every window covers is only worked out when the scene is painted, and not for windows below a full screen one
+
+diff --git a/src/scene/workspacescene.cpp b/src/scene/workspacescene.cpp
+index 2c7d7a3..9a65bdd 100644
+--- a/src/scene/workspacescene.cpp
++++ b/src/scene/workspacescene.cpp
+@@ -645,20 +645,17 @@ static void addOpaqueRegionRecursive(SceneView *view, Item *item, const std::opt
+ void WorkspaceScene::preparePaintSimpleScreen()
+ {
+     for (WindowItem *windowItem : std::as_const(stacking_order)) {
+-        Window *window = windowItem->window();
+         WindowPrePaintData data;
+         data.mask = m_paintContext.mask;
+ 
+         effects->prePaintWindow(painted_delegate, windowItem->effectWindow(), data);
+ 
+-        Region opaque;
+-        if (window->opacity() == 1.0 && !(data.mask & PAINT_WINDOW_TRANSLUCENT)) {
+-            addOpaqueRegionRecursive(painted_delegate, windowItem, std::nullopt, opaque);
+-        }
++        // FloppaOS: what a window covers is worked out in collectDamage(). That is only needed when the
++        // scene is painted, not when a full screen game goes to the monitor directly
+         m_paintContext.phase2Data.append(Phase2Data{
+             .item = windowItem,
+             .deviceRegion = Region{},
+-            .deviceOpaque = std::move(opaque),
++            .deviceOpaque = Region{},
+             .mask = data.mask,
+         });
+     }
+@@ -673,6 +670,22 @@ Region WorkspaceScene::collectDamage()
+     } else {
+         const Region layerDamage = painted_delegate->layer()->deviceRepaints();
+ 
++        // FloppaOS: what the windows cover, from top to bottom. Whatever is below a window that fills the
++        // screen is not seen and needs no calculation
++        Region covered;
++        for (auto &data : m_paintContext.phase2Data | std::views::reverse) {
++            if (data.item->window()->opacity() != 1.0 || (data.mask & PAINT_WINDOW_TRANSLUCENT)) {
++                continue;
++            }
++            addOpaqueRegionRecursive(painted_delegate, data.item, std::nullopt, data.deviceOpaque);
++            if (!(data.mask & PAINT_WINDOW_TRANSFORMED)) {
++                covered |= data.deviceOpaque;
++                if (covered.contains(painted_delegate->deviceRect())) {
++                    break;
++                }
++            }
++        }
++
+         // collect all damage, from bottom to top
+         Region accumulatedRepaints = layerDamage;
+         Region forceTranslucent = layerDamage;

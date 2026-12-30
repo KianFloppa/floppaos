@@ -1,0 +1,48 @@
+# Floppa Desktop's window manager: KDE's KWin of the version that is installed, built from KDE's source with a few changes for games (patches/) and
+# started instead of KDE's own (wm.rs). Only the program and its library: effects, settings pages and everything else stay KDE's package "kwin",
+# which also takes over again by itself when this one does not fit or crashes. KWin is GPL: every copyright line of KDE stays (LICENSES).
+pkgname=floppaos-wm
+# Keep this the current version of kwin: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
+pkgver=6.8.4
+pkgrel=1
+pkgdesc="Floppa Desktop window manager (KWin with changes for games)"
+arch=(x86_64)
+url="https://github.com/KianFloppa/floppaos"
+license=(GPL-2.0-or-later GPL-3.0-or-later LGPL-2.0-or-later)
+depends=(kwin)
+makedepends=(git rust cmake ninja extra-cmake-modules kdoctools krunner plasma-wayland-protocols python vulkan-headers wayland-protocols xorg-xwayland)
+options=(!debug !lto)
+install=floppaos-wm.install
+
+_version() { pacman -Q kwin | sed 's/^[^ ]* //; s/-[^-]*$//; s/^.*://'; }
+
+pkgver() { _version; }
+
+prepare() {
+  rm -rf kwin
+  git clone -q --depth 1 --branch "v$(_version)" https://github.com/KDE/kwin.git
+  local p; for p in "${startdir}"/patches/*.patch; do patch -d kwin -p1 -i "$p"; done
+}
+
+build() {
+  # no classes may change in these patches: KDE's effects and settings pages are used as they are
+  cmake -G Ninja -S kwin -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_LIBEXECDIR=lib -DBUILD_TESTING=OFF \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH=/usr/lib/floppaos/wm
+  ninja -C build kwin kwin_wayland
+  rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o wm "${startdir}/wm.rs"
+}
+
+check() { rustc --edition 2024 --test -o test "${startdir}/wm.rs" && ./test -q; }
+
+package() {
+  local own="${pkgdir}/usr/lib/floppaos/wm"
+  install -Dm755 build/bin/kwin_wayland "${own}/kwin_wayland"
+  install -Dm755 "$(readlink -f build/bin/libkwin.so.6)" "${own}/libkwin.so.6"
+  { pacman -Q kwin; pacman -Q qt6-base | sed -E 's/ ([0-9]+\.[0-9]+\.).*/ \1/'; } > "${own}/built-for"
+  install -Dm755 wm "${own}/bin/kwin_wayland"
+  install -d "${pkgdir}/usr/bin" && ln -s ../lib/floppaos/wm/bin/kwin_wayland "${pkgdir}/usr/bin/floppaos-wm"
+  install -Dm644 "${startdir}/floppaos-wm.conf" "${pkgdir}/usr/lib/systemd/user/plasma-kwin_wayland.service.d/floppaos-wm.conf"
+  install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}" kwin/LICENSES/*
+  # what was changed, as the GPL asks for
+  install -Dm644 -t "${pkgdir}/usr/share/doc/${pkgname}" "${startdir}"/patches/*.patch
+}
