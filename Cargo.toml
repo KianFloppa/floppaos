@@ -1,0 +1,34 @@
+[package]
+name = "floppa-calculator"
+version = "0.1.0"
+edition = "2024"
+description = "Floppa Calculator: a fast, exact calculator for Linux and Windows"
+license = "MIT"
+repository = "https://github.com/KianFloppa/floppa-calculator"
+
+[[bin]]
+name = "floppa-calculator"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+floppa-window = { path = "window", features = ["eframe"] }
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+num-integer = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.release.package.floppa-window]
+opt-level = 3
+[profile.dev.package."*"]
+opt-level = 1
+
+[build-dependencies]
+embed-resource = "3"

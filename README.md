@@ -1,0 +1,18 @@
+# Floppa Calculator
+
+A fast, exact calculator for Linux and Windows, written in Rust.
+
+- **Exact:** 0.1 + 0.2 is 0.3 and 1/3 × 3 is 1. It calculates with fractions of any size and only rounds roots, sines and the like
+- **Standard:** type the whole line, the result appears while you type
+- **Scientific:** trigonometry in degrees, radians and gradians, logarithms, roots, factorials, combinations, averages, deviation, constants
+- **Programmer:** hexadecimal, decimal, octal and binary at once, 8 to 64 bits, every bit can be clicked
+- **History:** click a result to use it again
+- **In a terminal:** `floppa-calculator "2+3*4"`
+
+## Building
+
+`cargo build --release`, tests with `cargo test`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The window is [egui](https://github.com/emilk/egui) (MIT or Apache-2.0), large numbers come from [num](https://github.com/rust-num/num) (MIT or Apache-2.0).
