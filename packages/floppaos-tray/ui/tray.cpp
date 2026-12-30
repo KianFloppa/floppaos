@@ -28,6 +28,10 @@ Tray::Tray(QObject *parent)
         shut();
         m_items.clear();
         Q_EMIT itemsChanged();
+        // it has not said a word five times in a row: the taskbar gets KDE's tray back at its next start (desktop-switch looks for this line)
+        if (++m_failed == 5) {
+            qWarning("floppaos-part-broken: tray");
+        }
         m_again.start();
     };
     connect(&m_core, &QProcess::finished, this, ended);
@@ -111,6 +115,7 @@ void Tray::read()
         }
     }
     if (!state.isEmpty()) {
+        m_failed = 0;
         m_items = state["items"_L1].toArray().toVariantList();
         Q_EMIT itemsChanged();
     }

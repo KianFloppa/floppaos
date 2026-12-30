@@ -104,6 +104,8 @@ void Applets::setTray(QQuickItem *tray)
     }
     m_tray = tray;
     m_home = home;
+    // panels leave out their own title and gear, the window of the tray has them
+    home->setContainmentDisplayHints(home->containmentDisplayHints() | Plasma::Types::ContainmentDrawsPlasmoidHeading | Plasma::Types::ContainmentForcesSquarePlasmoids);
     // Plasma has brought back what was there the last time
     const auto l = home->applets();
     for (Plasma::Applet *a : l) {

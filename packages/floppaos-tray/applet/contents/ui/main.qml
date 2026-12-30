@@ -16,7 +16,6 @@ ContainmentItem {
     readonly property bool upright: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     // where there is room for a menu or a window
     readonly property int side: Plasmoid.location === PlasmaCore.Types.TopEdge ? Qt.BottomEdge : Plasmoid.location === PlasmaCore.Types.LeftEdge ? Qt.RightEdge : Plasmoid.location === PlasmaCore.Types.RightEdge ? Qt.LeftEdge : Qt.TopEdge
-    Plasmoid.containmentDisplayHints: PlasmaCore.Types.ContainmentDrawsPlasmoidHeading | PlasmaCore.Types.ContainmentForcesSquarePlasmoids
     // a taskbar that hides stays while the window is open
     Plasmoid.status: open ? PlasmaCore.Types.RequiresAttentionStatus : PlasmaCore.Types.PassiveStatus
 

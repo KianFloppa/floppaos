@@ -53,6 +53,7 @@ private:
     void shut();
     QProcess m_core;
     QTimer m_again;
+    int m_failed = 0;       // starts in a row that came to nothing
     QVariantList m_items, m_applets;
     QVariantMap m_wishes;
     bool m_still = false;
