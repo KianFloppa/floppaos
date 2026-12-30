@@ -100,9 +100,11 @@ fn watch(g: &Path, pid: u32, split: bool) {
     if fs::create_dir(&watcher).is_err() || !put(watcher.join("cgroup.procs"), &std::process::id().to_string()) { return }
     let main = g.join("main");
     let mut seen: Vec<u32> = vec![];
+    let mut quiet = 0u32;
     for round in 0u32.. {
-        // often at the start, when the app sorts itself; later only new tabs come
-        thread::sleep(Duration::from_millis(if round < 80 { 100 } else { 700 }));
+        // often at the start, when the app sorts itself; later only new tabs come. When none came for half a minute, less often:
+        // during a game this would only wake a core
+        thread::sleep(Duration::from_millis(if round < 80 { 100 } else if quiet < 40 { 700 } else { 2000 }));
         if round < 300 { bring_back(g, pid); }
         let now = pids(&main);
         if now.is_empty() { return }        // the app was closed
@@ -116,7 +118,9 @@ fn watch(g: &Path, pid: u32, split: bool) {
                 put(tab.join("cgroup.procs"), &p.to_string());
             }
         }
-        for t in tabs(g) { if pids(&t).is_empty() { let _ = fs::remove_dir(t); } }
+        // the kernel only lets a group go that has nobody in it, so there is no need to look first
+        if round % 5 == 0 { for t in tabs(g) { let _ = fs::remove_dir(t); } }
+        quiet = if now.iter().all(|p| seen.contains(p)) { quiet.saturating_add(1) } else { 0 };
         let before = std::mem::take(&mut seen);
         for p in now { if before.contains(&p) { seen.push(p); } seen.push(p); }
     }

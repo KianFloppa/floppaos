@@ -243,6 +243,9 @@ fn daemon() {
         n = n.wrapping_add(1).max(1);
         let cpu = processor();
         let gpu = card().and_then(|c| card_heat(&c.0));
+        // Any question to the mainboard's chip makes its driver read all of the chip, over a slow line, while the core waits. The heat
+        // comes from the processor itself, so the chip is only asked every third time
+        let ask = fresh || n % 3 == 0;
         let looked_for = read(FIND).unwrap_or_default();
         for o in &mut ours {
             if looked_for.trim() == o.id { continue }
@@ -252,12 +255,11 @@ fn daemon() {
             if cpu.is_none_or(|h| h >= TOO_HOT) { want = 100 }
             // it stands still although it should turn: this fan needs more
             let file = &o.file;
-            let rpm = num(&file.replace("/pwm", "/fan").add("_input"));
-            o.still = if rpm == Some(0) { o.still + 1 } else { 0 };
-            if o.still > 3 { o.floor = (o.now + 10).min(100); o.still = 0 }
+            if ask { o.still = if num(&file.replace("/pwm", "/fan").add("_input")) == Some(0) { o.still + 1 } else { 0 } }
+            if o.still > 1 { o.floor = (o.now + 10).min(100); o.still = 0 }
             let next = step(o.now, want.max(o.floor));
             // the BIOS or Game Mode may have taken it back, for example after sleep
-            let hand = num(&format!("{file}_enable")) == Some(1);
+            let hand = !ask || num(&format!("{file}_enable")) == Some(1);
             if !hand { put(&format!("{file}_enable"), "1"); }
             if next != o.now || !hand || n % 15 == 0 { put(file, &(next * 255 / 100).to_string()); }
             o.now = next;

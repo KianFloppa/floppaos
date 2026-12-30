@@ -20,6 +20,8 @@ mkdir "$C$O/tab-24" "$C$V/main/x"; mkdir "$R/proc/24" "$R/proc/25"; echo 24 > "$
 for x in 21:0 24:300 25:300; do echo "${x#*:}" > "$R/proc/${x%:*}/oom_score_adj"; done; : > "$C$O/memory.reclaim"; : > "$C$V/memory.reclaim"
 first() { echo "$(cat "$R/proc/21/oom_score_adj") $(cat "$R/proc/24/oom_score_adj") $(cat "$R/proc/25/oom_score_adj")"; }
 idle() { echo "$(cat "$C$O/cpu.idle") $(cat "$C$V/cpu.idle") $(cat "$C$BG/cpu.idle")"; }; mkdir -p "$R/proc/sys/vm" "$R/sys/kernel/mm/transparent_hugepage"; echo 20 > "$R/proc/sys/vm/compaction_proactiveness"; echo 15000 > "$R/proc/sys/vm/watermark_boost_factor"; echo 1 > "$R/proc/sys/kernel/nmi_watchdog"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"; echo "MemTotal: 32000000 kB" > "$R/proc/meminfo"
+mkdir -p "$C/system.slice"; echo 100 > "$C/system.slice/cpu.weight"
+rest() { cat "$C/system.slice/cpu.weight"; }
 mem() { echo "$(cat "$R/proc/sys/vm/compaction_proactiveness") $(cat "$R/proc/sys/vm/watermark_boost_factor") $(cat "$R/proc/sys/kernel/nmi_watchdog") $(cat "$R/sys/kernel/mm/transparent_hugepage/enabled")"; }
 B="$R/sys/class/hwmon/hwmon4"; mkdir -p "$B"; echo nct6799 > "$B/name"; for n in 1 2 3; do echo 900 > "$B/fan${n}_input"; echo 9$n > "$B/pwm$n"; echo 5 > "$B/pwm${n}_enable"; done; echo 0 > "$B/fan3_input"
 fans() { local f; for f in pwm1 pwm1_enable pwm2 pwm2_enable pwm3; do echo -n "$(cat "$B/$f") "; done; }
@@ -56,7 +58,9 @@ is "game: with enough memory nothing is packed away" "$(cat "$C$O/memory.reclaim
 printf 'MemTotal: 32000000 kB\nMemAvailable: 900000 kB\nSwapFree: 8000000 kB\n' > "$R/proc/meminfo"; sleep 0.7
 is "game: with little memory left the browser makes room, voice does not" "$(cat "$C$O/memory.reclaim") $(cat "$C$V/memory.reclaim")" "128M "
 is "a weekly job waits while the game runs" "$(timeout 1 "$T/gm" wait; echo $?)" 124
+mkdir "$C$O/tab-26" "$R/proc/26"; echo chrome > "$R/proc/26/comm"; echo 300 > "$R/proc/26/oom_score_adj"; echo 26 > "$C$O/tab-26/cgroup.procs"; sleep 1.2; is "game: a tab opened during it goes first as well" "$(cat "$R/proc/26/oom_score_adj")" 900
 is "game: memory is left alone" "$(mem)" "0 0 0 always"
+is "game: services of the system get a tenth" "$(rest)" 10
 is "game: power profile held" "$(grep hold "$T/ppd")" "hold performance THE FINALS floppaos-gamemode"
 python3 -c "import json,sys; d=json.loads(sys.argv[1]); assert d['game']=='THE FINALS' and d['power'] and d['split_lock'] and d['vram'] and d['x3d'],d" "$("$T/gm" status)"; echo "ok status"
 sleep 6.5
@@ -65,6 +69,7 @@ rm -r "$R/proc/77"; sleep 1
 is "game over: all back" "$(split) $(x3d) $(low) $(grep -c released "$T/ppd") $(cat "$C$S/cpu.weight")" "1 frequency $card 0 1 100"
 is "game over: the tab is like any other again" "$(first)" "0 300 300"
 is "a weekly job starts after the game" "$(timeout 1 "$T/gm" wait; echo $?)" 0
+is "game over: services as before" "$(rest)" 100
 is "game over: nobody steps back any more" "$(idle)" "0 0 0"; is "game over: memory as before" "$(mem)" "20 15000 1 madvise"; echo "always [madvise] never" > "$R/sys/kernel/mm/transparent_hugepage/enabled"
 is "game over: the fans are the BIOS's again" "$(fans)" "91 5 92 5 93 "; echo 60000 > "$R/sys/class/hwmon/hwmon1/temp1_input"
 "$T/gm" fans full; game 79 5900; sleep 1.2; is "always full" "$(fans)" "255 1 255 1 93 "; "$T/gm" fans bios; sleep 0.6; is "left to the BIOS" "$(fans)" "91 5 92 5 93 "; "$T/gm" fans hot; sleep 0.6

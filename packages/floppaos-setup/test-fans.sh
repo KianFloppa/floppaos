@@ -23,7 +23,7 @@ sleep 1; is "by hand" "$(r hwmon0/pwm1_enable)" 1; is "the other one stays with 
 sleep 6; is "cool: down to 30 %, slowly" "$(q "30 <= d['fans'][0]['percent'] <= 34")" True
 w hwmon2/temp1_input 75000; sleep 2.5; is "75 degrees: 70 % at once" "$(r hwmon0/pwm1)" 178
 w hwmon2/temp1_input 95000; sleep 2.5; is "too hot: the top" "$(r hwmon0/pwm1)" 255
-w hwmon0/pwm1_enable 5; w hwmon2/temp1_input 75000; sleep 2.5; is "taken back after sleep" "$(r hwmon0/pwm1_enable)" 1
+w hwmon0/pwm1_enable 5; w hwmon2/temp1_input 75000; sleep 6.5; is "taken back after sleep" "$(r hwmon0/pwm1_enable)" 1
 rm "$H/hwmon2/temp1_input"; sleep 2.5; is "no heat to read: the top" "$(r hwmon0/pwm1)" 255; w hwmon2/temp1_input 40000
 "$T/fans" --set gpu quiet >/dev/null; sleep 2.5; is "the card takes the curve" "$(cat "$OD/fan_curve")" c
 "$T/fans" --set nct6799-pwm1 bios >/dev/null; "$T/fans" --set gpu bios >/dev/null; sleep 2.5

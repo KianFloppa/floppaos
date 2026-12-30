@@ -10,14 +10,14 @@
 //!
 //! How: the line's speed is measured once. During a game "cake" (a part of Linux) sends and receives a little below it, so packets
 //! never wait in the router, where nobody can put them in order. Which app a packet belongs to is known by its port: the open
-//! ports of each app are read from /proc every 2 seconds, like "ss -p" does. Nothing of the game itself is touched.
+//! ports of each app are read from /proc every 2 seconds, like "ss -p" does, but only what may have changed. Nothing of the game itself is touched.
 //! Cable or Wi-Fi is found out here: Wi-Fi gets its power saving switched off, a network card stops collecting packets before it
 //! reports them, and neither may fall asleep between two packets. The game's packets are marked, so they also go first in the air.
 //! A line is not equally fast all day. While something fills it and the ping rises, the queue moves below what really gets through,
 //! and carefully up again later (Side).
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
@@ -90,10 +90,13 @@ fn classes(c: &Conf) -> Vec<(String, u8)> {
 struct Who { names: Vec<String>, reaper: bool }
 struct Proc { pid: u32, parent: u32, who: Arc<Who> }
 
-/// What is known already: number -> (when it started, its name back then, who it is). A program that turns into another one
-/// (a script that starts the real app) gets another name, so it is looked at anew
+/// What is known already about a process. A program that turns into another one (a script that starts the real app) gets another name,
+/// so it is looked at anew
+struct Seen { born: u64, name: String, who: Arc<Who>, parent: u32, looks: u8 }
+/// New ones are looked at every time, four times. After that a process hardly changes: every fourth time is enough, for the kernel's own
+/// every 16th. The numbers of ended ones are not used again for hours
 #[derive(Default)]
-struct Known(HashMap<u32, (u64, String, Arc<Who>)>);
+struct Known { all: HashMap<u32, Seen>, round: u32 }
 
 fn base(p: &str) -> String { p.rsplit(['/', '\\']).next().unwrap_or(p).trim_end_matches(" (deleted)").to_lowercase().trim_end_matches(".exe").to_string() }
 
@@ -122,18 +125,31 @@ fn who(pid: u32, comm: &str) -> Who {
 impl Known {
     fn look(&mut self) -> Vec<Proc> {
         let Ok(d) = fs::read_dir("/proc") else { return vec![] };
-        let mut old = std::mem::take(&mut self.0);
-        d.flatten().filter_map(|e| {
-            let pid: u32 = e.file_name().to_str()?.parse().ok()?;
-            let t = fs::read(format!("/proc/{pid}/stat")).ok()?;
-            let t = String::from_utf8_lossy(&t);
-            let (comm, parent, born) = stat(&t)?;
-            if parent == 2 || pid == 2 { return None } // the kernel's own
-            let known = old.remove(&pid).filter(|k| k.0 == born && k.1 == comm).unwrap_or_else(|| (born, comm.to_string(), Arc::new(who(pid, comm))));
-            let who = known.2.clone();
-            self.0.insert(pid, known);
-            Some(Proc { pid, parent, who })
-        }).collect()
+        let mut old = std::mem::take(&mut self.all);
+        self.round = self.round.wrapping_add(1);
+        for pid in d.flatten().filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok()) {
+            let before = old.remove(&pid);
+            let every = if before.as_ref().is_some_and(|k| k.parent == 2) { 16 } else { 4 };
+            match before {
+                Some(k) if k.looks >= 4 && (pid.wrapping_add(self.round)) % every != 0 => { self.all.insert(pid, k); }
+                k => self.read(pid, k),
+            }
+        }
+        // whose parent has ended has another one now
+        let moved: Vec<u32> = self.all.iter().filter(|(_, k)| k.parent > 2 && !self.all.contains_key(&k.parent)).map(|x| *x.0).collect();
+        for pid in moved { let k = self.all.remove(&pid); self.read(pid, k); }
+        self.all.iter().filter(|(p, k)| k.parent != 2 && **p != 2).map(|(pid, k)| Proc { pid: *pid, parent: k.parent, who: k.who.clone() }).collect()
+    }
+    fn read(&mut self, pid: u32, before: Option<Seen>) {
+        // one read is enough: the kernel writes this file in one piece
+        let mut b = [0u8; 1024];
+        let Some(n) = fs::File::open(format!("/proc/{pid}/stat")).ok().and_then(|mut f| f.read(&mut b).ok()) else { return };
+        let t = String::from_utf8_lossy(&b[..n]);
+        let Some((comm, parent, born)) = stat(&t) else { return };
+        let same = before.filter(|k| k.born == born && k.name == comm);
+        let looks = same.as_ref().map_or(0, |k| k.looks).saturating_add(1);
+        let who = same.map(|k| k.who).unwrap_or_else(|| Arc::new(if parent == 2 || pid == 2 { Who { names: vec![], reaper: false } } else { who(pid, comm) }));
+        self.all.insert(pid, Seen { born, name: comm.into(), who, parent, looks });
     }
 }
 
@@ -159,9 +175,12 @@ fn game_pids(all: &[Proc]) -> HashSet<u32> {
 }
 
 /// inode of a socket -> (udp, own port), for everything that talks to the internet
-fn sockets() -> HashMap<u64, (bool, u16)> {
+type Socks = HashMap<u64, (bool, u16)>;
+const UDP: [(&str, bool); 2] = [("udp", true), ("udp6", true)];
+const TCP: [(&str, bool); 2] = [("tcp", false), ("tcp6", false)];
+fn sockets(files: &[(&str, bool)]) -> Socks {
     let mut m = HashMap::new();
-    for (f, udp) in [("udp", true), ("udp6", true), ("tcp", false), ("tcp6", false)] {
+    for &(f, udp) in files {
         for l in read(&format!("/proc/net/{f}")).unwrap_or_default().lines().skip(1) {
             let w: Vec<&str> = l.split_whitespace().collect();
             let (Some(local), Some(state), Some(inode)) = (w.get(1), w.get(3), w.get(9)) else { continue };
@@ -172,33 +191,41 @@ fn sockets() -> HashMap<u64, (bool, u16)> {
     }
     m
 }
-fn ports(pids: &HashSet<u32>, socks: &HashMap<u64, (bool, u16)>) -> BTreeSet<(bool, u16)> {
-    let mut out = BTreeSet::new();
-    for pid in pids {
-        let Ok(d) = fs::read_dir(format!("/proc/{pid}/fd")) else { continue };
-        for e in d.flatten() {
-            let Ok(l) = fs::read_link(e.path()) else { continue };
-            let inode = l.to_str().and_then(|l| l.strip_prefix("socket:[")).and_then(|l| l.strip_suffix(']')).and_then(|l| l.parse().ok());
-            if let Some(s) = inode.and_then(|i: u64| socks.get(&i)) { out.insert(*s); }
-        }
+/// The sockets a process has open, by their inodes
+fn open_sockets(pid: u32) -> Vec<u64> {
+    fs::read_dir(format!("/proc/{pid}/fd")).into_iter().flatten().flatten().filter_map(|e| fs::read_link(e.path()).ok()?.to_str()?.strip_prefix("socket:[")?.strip_suffix(']')?.parse().ok()).collect()
+}
+
+/// Which process has which socket. To know it, every open file of a process has to be looked at, and a game has hundreds. So that is only
+/// done when there is a socket that was not there before (and once more after it), when an app started or ended, and every half minute
+#[derive(Default)]
+struct Sockets { round: u32, tcp: Socks, all: Socks, of: HashMap<u32, Vec<u64>>, again: bool }
+impl Sockets {
+    fn look(&mut self, pids: &HashSet<u32>) {
+        // the kernel goes through a table of some megabytes for TCP, however few connections there are: every second time
+        if self.round < 2 || self.round % 2 == 0 { self.tcp = sockets(&TCP) }
+        let mut now = sockets(&UDP);
+        now.extend(self.tcp.iter().map(|(i, s)| (*i, *s)));
+        let fresh = now.keys().any(|i| !self.all.contains_key(i));
+        let others = pids.len() != self.of.len() || pids.iter().any(|p| !self.of.contains_key(p));
+        if fresh || others || self.again || self.round % 15 == 0 { self.of = pids.iter().map(|p| (*p, open_sockets(*p))).collect() }
+        (self.again, self.all, self.round) = (fresh || others, now, self.round.wrapping_add(1));
     }
-    out
+    fn ports(&self, pids: &HashSet<u32>) -> BTreeSet<(bool, u16)> { pids.iter().filter_map(|p| self.of.get(p)).flatten().filter_map(|i| self.all.get(i)).copied().collect() }
 }
 
 /// (udp, port) -> class. 0: held back
 type Plan = BTreeMap<(bool, u16), u8>;
-fn plan(c: &Conf, known: &mut Known) -> Plan {
-    let (all, socks) = (known.look(), sockets());
+fn plan(c: &Conf, known: &mut Known, socks: &mut Sockets) -> Plan {
+    let all = known.look();
     let game = game_pids(&all);
-    let mut p = Plan::new();
-    if c.hold {
-        let load = all.iter().filter(|x| !game.contains(&x.pid) && x.who.names.iter().any(|n| LOADERS.contains(&n.as_str()))).map(|x| x.pid).collect();
-        p.extend(ports(&load, &socks).into_iter().filter(|s| !s.0).map(|s| (s, 0)));
-    }
-    for (app, class) in classes(c).into_iter().rev() { // who stands higher wins
-        let pids = if app == "game" { game.clone() } else { all.iter().filter(|x| !game.contains(&x.pid) && called(x, &app)).map(|x| x.pid).collect() };
-        p.extend(ports(&pids, &socks).into_iter().map(|s| (s, class)));
-    }
+    let of = |is: &dyn Fn(&Proc) -> bool| all.iter().filter(|x| !game.contains(&x.pid) && is(x)).map(|x| x.pid).collect::<HashSet<u32>>();
+    let load = if c.hold { of(&|x| x.who.names.iter().any(|n| LOADERS.contains(&n.as_str()))) } else { HashSet::new() };
+    let apps: Vec<_> = classes(c).into_iter().map(|(app, class)| (if app == "game" { game.clone() } else { of(&|x| called(x, &app)) }, class)).collect();
+    socks.look(&apps.iter().flat_map(|a| &a.0).chain(&load).copied().collect());
+    let mut p: Plan = socks.ports(&load).into_iter().filter(|s| !s.0).map(|s| (s, 0)).collect();
+    // who stands higher wins
+    for (pids, class) in apps.iter().rev() { p.extend(socks.ports(pids).into_iter().map(|s| (s, *class))) }
     p
 }
 
@@ -634,10 +661,11 @@ fn daemon() {
             let (mut ping, seen) = pinging(best(&l.id));
             let mut vain = 0u8;
             let (mut before, mut at, mut known, mut streams) = (count(&l.dev), Instant::now(), Known::default(), 0u8);
+            let (mut socks, mut look, mut up, mut down, mut waiting) = (Sockets::default(), 0u32, [0.0; 4], [0.0; 4], false);
             while game().is_some() {
                 let fresh = conf();
                 if fresh != c && fresh.mode == "off" || link().is_some_and(|x| x != a.link) { break } // another network: start anew
-                follow(&mut a, plan(&fresh, &mut known));
+                follow(&mut a, plan(&fresh, &mut known, &mut socks));
                 for _ in 0..2 {
                     let (t, up, down) = (Instant::now(), bytes(&l.dev, true), bytes(&l.dev, false));
                     sleep(Duration::from_secs(1));
@@ -655,18 +683,22 @@ fn daemon() {
                     let new = [(a.up.step(kbit(up, bytes(&l.dev, true)), late), l.dev.as_str()), (a.dn.step(kbit(down, bytes(&l.dev, false)), late), IFB)];
                     tc(&new.iter().filter_map(|(n, dev)| n.map(|n| format!("qdisc change dev {dev} root cake bandwidth {n}kbit"))).collect::<Vec<_>>());
                 }
-                let next = count(&l.dev);
-                let s = at.elapsed().as_secs_f64();
-                let rate = |new: &[u64; 4], old: &[u64; 4]| -> [f64; 4] { std::array::from_fn(|i| new[i].saturating_sub(old[i]) as f64 * 8.0 / 1e6 / s) };
-                let (up, down) = (rate(&next.up, &before.up), rate(&next.down, &before.down));
-                // a stream is what the streaming app sends for longer than a moment. Only in "Game and stream" it has a class of its own
-                streams = if fresh.mode == "both" && up[2] > 0.5 { streams.saturating_add(1) } else { 0 };
+                // these numbers are only for people to look at and cost the start of a program (tc): every second time
+                look = look.wrapping_add(1);
+                if look % 2 == 1 {
+                    let next = count(&l.dev);
+                    let s = at.elapsed().as_secs_f64();
+                    let rate = |new: &[u64; 4], old: &[u64; 4]| -> [f64; 4] { std::array::from_fn(|i| new[i].saturating_sub(old[i]) as f64 * 8.0 / 1e6 / s) };
+                    (up, down, waiting) = (rate(&next.up, &before.up), rate(&next.down, &before.down), next.waited > before.waited);
+                    // a stream is what the streaming app sends for longer than a moment. Only in "Game and stream" it has a class of its own
+                    streams = if fresh.mode == "both" && up[2] > 0.5 { streams.saturating_add(1) } else { 0 };
+                    (before, at) = (next, Instant::now());
+                }
                 let list = |r: [f64; 4]| r.map(|x| format!("{x:.1}")).join(",");
                 let null = || "null".to_string();
                 let t = format!("{{\"game\":{},\"mode\":{},\"shaped\":{},\"wifi_awake\":{},\"card\":{},\"held\":{},\"waiting\":{},\"live\":{},\"up\":[{}],\"down\":[{}],\"awake\":{},\"fit\":[{},{}],\"ping\":{}}}\n", quoted(&name), quoted(&fresh.mode), a.shaped, a.ps.map_or_else(null, |b| b.to_string()),
-                    a.card.map_or_else(null, |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), next.waited > before.waited, if streams > 2 { format!("{:.1}", up[2]) } else { null() }, list(up), list(down), a.awake, a.dn.percent(), a.up.percent(), seen.lock().map_or_else(|_| null(), |p| p.text()));
+                    a.card.map_or_else(null, |n| n.to_string()), a.plan.values().filter(|v| **v == 0).count(), waiting, if streams > 1 { format!("{:.1}", up[2]) } else { null() }, list(up), list(down), a.awake, a.dn.percent(), a.up.percent(), seen.lock().map_or_else(|_| null(), |p| p.text()));
                 tell(&t);
-                (before, at) = (next, Instant::now());
             }
             if let Some(p) = ping.as_mut() { let _ = p.kill(); let _ = p.wait(); }
             learned(&l.id, a.dn.full * 100 / 90, a.up.full * 100 / 92);
@@ -699,10 +731,12 @@ fn facts() -> String {
     let l = link();
     let line = l.as_ref().and_then(|l| speed(&l.id)).map_or("null".into(), |(d, u, t)| format!("{{\"down\":{},\"up\":{},\"when\":{t}}}", (d + 500) / 1000, (u + 500) / 1000));
     // programs that could be added: what runs now as this user and talks to the internet
-    let (all, socks) = (Known::default().look(), sockets());
+    let all = Known::default().look();
+    let mut socks = sockets(&UDP);
+    socks.extend(sockets(&TCP));
     let game = game_pids(&all);
     let hide = |n: &str| n.is_empty() || !key_ok(n) || ["systemd", "kwin_wayland", "plasmashell", "steamwebhelper", "ping", "curl", "bash", "sh", "kdeconnectd", "ssh"].contains(&n);
-    let apps: BTreeSet<String> = all.iter().filter(|p| !game.contains(&p.pid) && !KNOWN.iter().any(|k| called(p, k.0)) && !ports(&HashSet::from([p.pid]), &socks).is_empty())
+    let apps: BTreeSet<String> = all.iter().filter(|p| !game.contains(&p.pid) && !KNOWN.iter().any(|k| called(p, k.0)) && open_sockets(p.pid).iter().any(|i| socks.contains_key(i)))
         .filter_map(|p| p.who.names.last().or(p.who.names.first()).cloned()).filter(|n| !hide(n)).collect();
     let row = |a: &str| format!("[{},{}]", quoted(a), quoted(KNOWN.iter().find(|k| k.0 == a).map_or(a, |k| k.1)));
     let list = |v: Vec<String>| format!("[{}]", v.iter().map(|a| row(a)).collect::<Vec<_>>().join(","));
@@ -772,6 +806,50 @@ mod tests {
         let find = |v: Vec<Proc>| v.into_iter().find(|p| p.pid == me).unwrap().who;
         let (a, b) = (find(k.look()), find(k.look()));
         assert!(Arc::ptr_eq(&a, &b));
+    }
+    #[test]
+    fn a_long_known_process_that_ends_or_loses_its_parent() {
+        let mut k = Known::default();
+        // a shell that starts a program and ends: it gets another parent
+        let mut sh = Command::new("/bin/sh").args(["-c", "sleep 30 & echo $!; read x"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(sh.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        let (pid, shell) = (line.trim().parse::<u32>().unwrap(), sh.id());
+        let parent = |v: &[Proc]| v.iter().find(|p| p.pid == pid).map(|p| p.parent);
+        for _ in 0..8 { assert_eq!(parent(&k.look()), Some(shell)) }
+        drop(sh.stdin.take());
+        let _ = sh.wait();
+        let now = parent(&k.look());
+        assert!(now.is_some_and(|p| p != shell), "{now:?}");
+        run("kill", &[&pid.to_string()]);
+        for _ in 0..200 { if !fs::exists(format!("/proc/{pid}")).unwrap() { break } sleep(Duration::from_millis(10)) }
+        if !fs::exists(format!("/proc/{pid}")).unwrap() { assert_eq!(parent(&k.look()), None) }
+    }
+    #[test]
+    fn a_new_connection_is_found_at_once() {
+        use std::net::{TcpListener, TcpStream, UdpSocket};
+        let me = HashSet::from([std::process::id()]);
+        let mut s = Sockets::default();
+        for _ in 0..3 { s.look(&me) }
+        let u = UdpSocket::bind("0.0.0.0:0").unwrap();
+        let udp = (true, u.local_addr().unwrap().port());
+        s.look(&me);
+        assert!(s.ports(&me).contains(&udp));
+        // nothing new: what is known stays, without looking at the files again
+        s.look(&me); s.look(&me);
+        assert!(s.ports(&me).contains(&udp));
+        // TCP a look later at most. Connections inside the PC don't count, so it needs an address of its own
+        let own = UdpSocket::bind("0.0.0.0:0").and_then(|x| { x.connect("192.0.2.1:9")?; x.local_addr() }).map(|a| a.ip());
+        if let Ok(ip) = own && let Ok(l) = TcpListener::bind((ip, 0)) {
+            let c = TcpStream::connect(l.local_addr().unwrap()).unwrap();
+            let tcp = (false, c.local_addr().unwrap().port());
+            s.look(&me); s.look(&me);
+            assert!(s.ports(&me).contains(&tcp));
+        }
+        drop(u);
+        s.look(&me);
+        assert!(!s.ports(&me).contains(&udp));
+        assert!(s.ports(&HashSet::from([1])).is_empty());
     }
     fn pings(v: &[Option<f32>]) -> Pings { let mut p = Pings::default(); v.iter().for_each(|x| p.add(*x)); p }
     #[test]

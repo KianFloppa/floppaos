@@ -19,6 +19,7 @@
 //!      (the kernel's dmem cgroup controller).
 //!   4. Ryzen X3D processors with two halves: the half with the big cache first.
 //!   5. All other apps only get the processor time the game leaves (voice, stream and music excepted).
+//!      Services of the system (a package that is built, a crash that is packed) get a tenth of the usual share.
 //!   6. Memory: no tidying up in the middle of a game, big pages.
 //!   7. Steam's own windows (friends, store, the overlay) only get a small share next to the game they started.
 //!   8. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
@@ -274,6 +275,10 @@ fn members(group: &str) -> Vec<String> {
     }
     out
 }
+/// An app that was a live one stays one for this game: its processes are not looked at again
+fn stays_live(group: &str, live: &mut std::collections::HashSet<String>) -> bool {
+    live.contains(group) || live_group(group) && live.insert(group.into())
+}
 fn live_group(group: &str) -> bool {
     members(group).iter().any(|p| {
         let exe = fs::read_link(at(&format!("/proc/{p}/exe"))).map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
@@ -284,22 +289,27 @@ fn live_group(group: &str) -> bool {
 /// When the memory runs full, Linux ends one program: the biggest, so the game. Tabs of a browser and the like say about themselves
 /// that they can go first (oom_score_adj 200 to 300), but that is too little against a game. During one it is 900, so they do go first.
 /// And before it comes to that, the other apps' memory that was not used for long is packed away.
-fn room_for_the_game(g: &Game, first: &mut std::collections::HashSet<String>) {
+/// looked: how often each process was looked at. A new one says a moment after its start what it is, so twice is enough
+/// back: apps that step back already, so they are not live ones. Without news every third look is enough, as long as there is memory
+fn room_for_the_game(g: &Game, round: u32, looked: &mut HashMap<String, u8>, back: &std::collections::HashSet<String>, live: &mut std::collections::HashSet<String>) {
     let own = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from)));
     let Some((above, own)) = own.as_deref().and_then(|c| c.rsplit_once('/')).filter(|(a, _)| a.ends_with("/app.slice")) else { return };
     let meminfo = read("/proc/meminfo").unwrap_or_default();
     let kb = |what: &str| meminfo.lines().find_map(|l| l.strip_prefix(what)?.trim_start_matches(':').split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);
     let low = kb("MemAvailable") < kb("MemTotal") / 10;
+    if !low && round % 3 != 0 { return }
     for e in fs::read_dir(at(&format!("{CG}{above}"))).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
         let name = e.file_name().to_string_lossy().into_owned();
         let group = format!("{above}/{name}");
-        if name == own || live_group(&group) {
+        if name == own || !back.contains(&group) && stays_live(&group, live) {
             continue;
         }
         for p in members(&group) {
             let f = format!("/proc/{p}/oom_score_adj");
-            if !first.contains(&p) && let Some(old) = read(&f).and_then(|t| t.trim().parse::<i32>().ok()).filter(|n| (100..900).contains(n)) && change(&f, "900", &old.to_string()) {
-                first.insert(p);
+            if looked.get(&p).is_some_and(|n| *n > 1) { continue }
+            *looked.entry(p).or_default() += 1;
+            if let Some(old) = read(&f).and_then(|t| t.trim().parse::<i32>().ok()).filter(|n| (100..900).contains(n)) {
+                change(&f, "900", &old.to_string());
             }
         }
         if low && kb("SwapFree") > 400_000 {
@@ -312,7 +322,7 @@ fn room_for_the_game(g: &Game, first: &mut std::collections::HashSet<String>) {
 /// All other open apps step back: the kernel gives them only the processor time that the game leaves (cpu.idle, a class of its
 /// own below everybody else). They go on working, a video on the second screen too, but the game never waits for them.
 /// Called again and again, for apps that are opened during the game. Returns how many step back.
-fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -> usize {
+fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>, live: &mut std::collections::HashSet<String>) -> usize {
     let own = read(&format!("/proc/{}/cgroup", g.pid)).and_then(|c| c.lines().find_map(|l| l.strip_prefix("0::").map(String::from)));
     let Some((above, own)) = own.as_deref().and_then(|c| c.rsplit_once('/')).filter(|(a, _)| a.ends_with("/app.slice")) else { return 0 };
     let mut groups: Vec<String> = fs::read_dir(at(&format!("{CG}{above}"))).into_iter().flatten().flatten().filter(|e| e.path().join("cpu.idle").exists())
@@ -321,16 +331,24 @@ fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>) -
     if let Some((user, _)) = above.rsplit_once('/') {
         groups.push(format!("{user}/background.slice"));
     }
-    groups.retain(|p| !already.contains(p));
+    groups.retain(|p| !already.contains(p) && !live.contains(p));
     for group in groups {
         let file = format!("{CG}{group}/cpu.idle");
         // somebody who gave it a share of its own wanted that
         let usual = read(&format!("{CG}{group}/cpu.weight")).is_some_and(|w| w.trim() == "100") && read(&file).is_some_and(|i| i.trim() == "0");
-        if usual && !live_group(&group) && change(&file, "1", "0") {
+        if usual && !stays_live(&group, live) && change(&file, "1", "0") {
             already.insert(group);
         }
     }
     already.len()
+}
+
+/// The services of the system are one group next to everything the user started, with the same share: one that is busy (a package being
+/// built, a crash being packed, a container) could take half of the processor. During a game they get a tenth of the game's share
+/// when all cores are busy. Not only what is left: the network and Bluetooth are in there too
+fn system_waits() -> bool {
+    let file = format!("{CG}/system.slice/cpu.weight");
+    read(&file).is_some_and(|w| w.trim() == "100") && change(&file, "10", "100")
 }
 
 /// Floppa Studio or OBS is open: maybe live, so nothing big starts by itself either
@@ -1600,10 +1618,11 @@ fn daemon() {
         if let Some(g) = watch.look() {
             let hold = power(&g.name);
             let mut back = std::collections::HashSet::new();
-            let mut first = std::collections::HashSet::new();
-            room_for_the_game(&g, &mut first);
+            let (mut looked, mut live) = (HashMap::new(), std::collections::HashSet::new());
+            room_for_the_game(&g, 0, &mut looked, &back, &mut live);
+            system_waits();
             let mut done = Done { power: hold.is_some(), split_lock: split_lock(), memory: calm_memory(), vram: protect_memory(&g), x3d: x3d(), first: processor_first(&g), quiet: 0 };
-            done.quiet = others_step_back(&g, &mut back);
+            done.quiet = others_step_back(&g, &mut back, &mut live);
             println!("Steam's windows: {} threads step back", steam_steps_back(&g));
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {}, memory {}, {} apps step back)", g.name, done.power, done.split_lock, done.vram, done.x3d, done.first, done.memory, done.quiet);
             let mut load = Load::new();
@@ -1612,6 +1631,7 @@ fn daemon() {
             let mut hung = false;
             let mut fans = Fans::default();
             let mut full = FullCard::default();
+            let mut round = 0u32;
             let since = std::time::SystemTime::now();
             let began = started(&g).unwrap_or_else(|| since.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
             tell(Some((&g.name, began)), done, &ram, &last, tuned);
@@ -1620,10 +1640,11 @@ fn daemon() {
                 load.look();
                 hung |= !already && card_hung();
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
-                let quiet = others_step_back(&g, &mut back);
-                room_for_the_game(&g, &mut first);
+                let quiet = others_step_back(&g, &mut back, &mut live);
+                round += 1;
+                room_for_the_game(&g, round, &mut looked, &back, &mut live);
                 full.look(&g.name);
-                if load.n % 5 == 0 {
+                if round % 5 == 0 {
                     steam_steps_back(&g); // Steam opens new ones: the overlay, a chat
                 }
                 if quiet != done.quiet {

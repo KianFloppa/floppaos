@@ -48,6 +48,14 @@ fn main() {
     let mut steam = Command::new("/bin/sh").args(["-c", &format!("echo $$ > {root}/game/cgroup.procs; exec nice -n 10 \"$@\""), "x", &a[0], "app"]).spawn().unwrap();
     print!("Steam's windows step back (nice 10):      "); play();
     let _ = steam.kill(); let _ = steam.wait();
+    // a busy service of the system: one level higher, next to everything the user started (system.slice)
+    let system = "/sys/fs/cgroup/cpulab-system";
+    let _ = fs::create_dir(system);
+    let mut service = Command::new("/bin/sh").args(["-c", &format!("echo $$ > {system}/cgroup.procs; exec \"$@\""), "x", &a[0], "app"]).spawn().unwrap();
+    print!("a system service busy too, same share:    "); play();
+    fs::write(format!("{system}/cpu.weight"), "10").unwrap();
+    print!("system services get a tenth:              "); play();
+    let _ = service.kill(); let _ = service.wait();
     // another scheduler (sched_ext), when one is given: bench <program> [arguments]
     if let Some(program) = a.get(1) {
         let mut other = Command::new(program).args(&a[2..]).spawn().unwrap();

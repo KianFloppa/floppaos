@@ -257,6 +257,8 @@ struct State {
     nvidia: Option<Nvidia>,
     nvidia_tried: bool,
     before: HashMap<Key, u64>,
+    game_ports: HashSet<u16>,
+    asked_ports: HashSet<u32>,
     at: Option<Instant>,
     asked: String,
     answer: String,
@@ -306,7 +308,9 @@ impl State {
                 self.whose(pid, name, &mut p);
             }
             p.parent = parent;
-            let io = if disk { read(&format!("/proc/{pid}/io")).map_or(p.disk, |t| t.lines().filter_map(|l| l.strip_prefix("read_bytes: ").or(l.strip_prefix("write_bytes: "))).filter_map(|n| n.parse::<u64>().ok()).sum()) } else { 0 };
+            // who did nothing since the last time has read and written nothing: every eighth time is enough
+            let still = !fresh && cpu == p.cpu && (pid + self.rounds) % 8 != 0;
+            let io = if disk && still { p.disk } else if disk { read(&format!("/proc/{pid}/io")).map_or(p.disk, |t| t.lines().filter_map(|l| l.strip_prefix("read_bytes: ").or(l.strip_prefix("write_bytes: "))).filter_map(|n| n.parse::<u64>().ok()).sum()) } else { 0 };
             // memory changes slowly: each process every fourth time is enough, new ones at once
             if ram && (fresh || p.ram == 0.0 || (pid + self.rounds) % 4 == 0) {
                 // what only this process has; memory shared between processes would be counted several times
@@ -431,7 +435,16 @@ impl State {
                 let now = n.counts();
                 let new: Vec<(Key, u64)> = now.iter().map(|(k, v)| (*k, v.saturating_sub(self.before.get(k).copied().unwrap_or(0)))).filter(|x| x.1 > 0).collect();
                 let (mut down, mut up) = (Sum::new(), Sum::new());
-                let ports = if new.is_empty() { HashSet::new() } else { game_ports(&game) };
+                // Which connections are the game's is looked up when there is one of Steam's group that was not there before, and now and
+                // then: every open file of the game has to be read for that, and it has hundreds
+                let groups: HashSet<u64> = game.iter().filter_map(|p| self.known.get(p)).map(|p| p.group).collect();
+                let unknown = new.iter().any(|(k, _)| groups.contains(&k.group) && !self.asked_ports.contains(&k.port));
+                if unknown || self.rounds % 12 == 0 {
+                    self.game_ports = if game.is_empty() { HashSet::new() } else { game_ports(&game) };
+                    self.asked_ports.clear();
+                }
+                self.asked_ports.extend(new.iter().filter(|x| groups.contains(&x.0.group)).map(|x| x.0.port));
+                let ports = &self.game_ports;
                 // a group belongs to the app of its oldest process that is not the game
                 let mut owner: HashMap<u64, (u64, &str)> = HashMap::new();
                 for (pid, p) in &self.known {
