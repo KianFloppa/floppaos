@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.6.69 (2026-12-30)
+
+- Solaar, which 0.6.68 replaced, is removed with this update, and one that is running is closed, so its icon leaves the tray. Coming from 0.6.67 or older it goes with the update after this one. Who installed it on purpose keeps it.
+
 ## 0.6.68 (2026-12-30)
 
 - System Settings, Mouse: DPI and polling rate of Logitech mice come from a small Rust program of our own (floppaos-mouse 8) in place of Solaar, a Python program that stayed in memory with 76 MB for this; ours stays with about 1 MB, and only when something was chosen. Values chosen before are taken over. Solaar itself goes away with the update after this one, unless you installed it yourself or another program needs it. Tested with a pretend Logitech receiver and mouse, not yet with every real model.

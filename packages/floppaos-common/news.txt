@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.6.69
+Mouse: the old program Solaar is removed now and disappears from the tray
 0.6.68
 Mouse: DPI and polling rate of Logitech mice work without the extra program Solaar now. Your values stay. If the Mouse page cannot reach the mouse, restart the PC once
 0.6.67
