@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
       - run: |
-          mkdir -p /tmp/out; docker run -d --name s --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/boot.sh s >/dev/null; sleep 6
-          docker exec s loginctl enable-linger b; sleep 2; docker exec s /repo/tools/desktoplab/shell.sh
+          mkdir -p /tmp/out; docker run -d --name shellab --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/boot.sh shellab >/dev/null; sleep 6
+          docker exec shellab loginctl enable-linger b; sleep 2; docker exec shellab /repo/tools/desktoplab/shell.sh
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
