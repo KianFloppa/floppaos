@@ -26,6 +26,9 @@ const HIGH: f32 = 54.0;
 const START: f32 = 62.0;
 const ITEM: f32 = 30.0;
 const CARD: (f32, f32) = (226.0, 166.0);
+/// Cards that would be smaller than this become a list with rows of this size
+const NARROW: f32 = 130.0;
+const ROW: (f32, f32) = (340.0, 32.0);
 const LEFT_BUTTON: u32 = 272;
 const RIGHT_BUTTON: u32 = 273;
 const MIDDLE_BUTTON: u32 = 274;
@@ -34,7 +37,7 @@ const MIDDLE_BUTTON: u32 = 274;
 enum Spot { Start, App(String), Arrow, Item(String), Clock }
 struct Bar { key: u32, monitor: u32, name: String, spots: Vec<(f32, f32, Spot)>, stale: [bool; 2] }
 
-enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String }, Hidden, Tip(String) }
+enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String, top: f32 }, Hidden, Tip(String) }
 /// What is open above the bar. x: the middle of what it belongs to
 struct Pop { key: u32, glass: Vec<u32>, bar: u32, x: f32, size: (f32, f32), what: What, over: Option<usize>, spot: Spot }
 
@@ -249,10 +252,11 @@ impl Shell {
                 let wide = l.iter().map(|e| self.fonts.wide(&short(&e.text), 13.5) + if e.sub.is_empty() { 62.0 } else { 86.0 }).fold(170.0, f32::max).ceil();
                 (wide, (l.iter().map(tall).sum::<f32>() + 12.0).min(self.room(monitor)))
             }
-            What::Films { app } => {
+            What::Films { app, .. } => {
                 let n = self.film_windows(app).len();
                 if n == 0 { let t = self.app(app).map(|a| s(a, "name").to_string()).unwrap_or_default(); return ((self.fonts.wide(&t, 13.0) + 24.0).ceil(), 32.0) }
                 let most = self.bars.iter().find(|b| b.monitor == monitor).map_or(1200.0, |b| self.ui.size(b.key).0 as f32 - 12.0);
+                if (most - 12.0) / (n as f32) < NARROW { return (ROW.0, (n as f32 * ROW.1 + 12.0).min(self.room(monitor))) }
                 (((n as f32) * CARD.0 + 12.0).min(most), CARD.1 + 12.0)
             }
             What::Hidden => { let n = self.behind().len().max(1); let c = n.min(5); (c as f32 * 44.0 + 12.0, n.div_ceil(c) as f32 * 44.0 + 12.0) }
@@ -265,9 +269,9 @@ impl Shell {
     fn draw_pop(&mut self) -> std::io::Result<()> {
         let Some(p) = self.pop.take() else { return Ok(()) };
         let (px, scale, (w, h)) = (self.ui.pixels(p.key), self.ui.scale(p.key), p.size);
-        let windows = if let What::Films { app } = &p.what { self.film_windows(app) } else { vec![] };
-        let (behind, name, accent) = (self.behind(), if let What::Films { app } = &p.what { self.app(app).map(|a| s(a, "name").to_string()).unwrap_or_default() } else { String::new() }, self.set.accent);
-        let icon = if let What::Films { app } = &p.what { self.app(app).map(|a| s(a, "icon").to_string()).unwrap_or_default() } else { String::new() };
+        let windows = if let What::Films { app, .. } = &p.what { self.film_windows(app) } else { vec![] };
+        let (behind, name, accent) = (self.behind(), if let What::Films { app, .. } = &p.what { self.app(app).map(|a| s(a, "name").to_string()).unwrap_or_default() } else { String::new() }, self.set.accent);
+        let icon = if let What::Films { app, .. } = &p.what { self.app(app).map(|a| s(a, "icon").to_string()).unwrap_or_default() } else { String::new() };
         let Some(map) = Pixmap::new(px.0, px.1) else { self.pop = Some(p); return Ok(()) };
         let mut c = Canvas { p: map, s: scale, fonts: &mut self.fonts, theme: &mut self.theme };
         c.panel(w, h);
@@ -292,6 +296,20 @@ impl Shell {
                 if *top > 0.0 { c.shape(1.0, 1.0, w - 2.0, 5.0, 4.0, [12, 12, 12, 255]) }
             }
             What::Films { .. } if windows.is_empty() => c.text(&name, 13.0, w / 2.0, 21.0, 0.5, INK),
+            // too many for pictures: a list
+            What::Films { top, .. } if listed(p.size, windows.len()) => {
+                for (i, v) in windows.iter().enumerate() {
+                    let y = 6.0 + ROW.1 * i as f32 - top;
+                    if y + ROW.1 < 0.0 || y > h { continue }
+                    let here = p.over == Some(i);
+                    if here || v["active"] == true { c.shape(5.0, y, w - 10.0, ROW.1, 6.0, [255, 255, 255, if here { 30 } else { 16 }]) }
+                    c.icon(&icon, 12.0, y + (ROW.1 - 16.0) / 2.0, 16.0, if v["minimized"] == true { 0.5 } else { 1.0 });
+                    let t = c.fonts.cut(s(v, "title"), 13.0, w - 76.0);
+                    c.text(&t, 13.0, 38.0, y + ROW.1 / 2.0 + 4.6, 0.0, if v["minimized"] == true { DIM } else { INK });
+                    if here { c.icon("window-close-symbolic", w - 28.0, y + (ROW.1 - 16.0) / 2.0, 16.0, 1.0); }
+                }
+                if *top > 0.0 { c.shape(1.0, 1.0, w - 2.0, 5.0, 4.0, [12, 12, 12, 255]) }
+            }
             What::Films { .. } => {
                 let one = (w - 12.0) / windows.len() as f32;
                 for (i, v) in windows.iter().enumerate() {
@@ -322,7 +340,8 @@ impl Shell {
         let p = self.pop.as_ref()?;
         match &p.what {
             What::Menu { stack, top, .. } => { let mut at = 6.0 - top; stack.last()?.iter().position(|e| { at += tall(e); y < at }).filter(|_| y >= 6.0) }
-            What::Films { app } => { let n = self.film_windows(app).len(); (n > 0 && x >= 6.0).then(|| ((x - 6.0) / ((p.size.0 - 12.0) / n as f32)) as usize).filter(|i| *i < n) }
+            What::Films { app, top } if listed(p.size, self.film_windows(app).len()) => (y >= 6.0).then(|| ((y - 6.0 + top) / ROW.1) as usize).filter(|i| *i < self.film_windows(app).len()),
+            What::Films { app, .. } => { let n = self.film_windows(app).len(); (n > 0 && x >= 6.0).then(|| ((x - 6.0) / ((p.size.0 - 12.0) / n as f32)) as usize).filter(|i| *i < n) }
             What::Hidden => { let n = (((p.size.0 - 12.0) / 44.0) as usize).max(1); let (c, r) = (((x - 6.0) / 44.0) as usize, ((y - 6.0) / 44.0) as usize); (x >= 6.0 && y >= 6.0 && c < n).then_some(r * n + c).filter(|i| *i < self.behind().len()) }
             What::Tip(_) => None,
         }
@@ -375,7 +394,7 @@ impl Shell {
             let new = self.spot_at(on, x).map(|z| (on, z));
             if new != self.spot { self.spot = new; self.since = Instant::now(); self.stale() }
             // from one app to the next the preview goes along at once
-            if let (Some((bar, Spot::App(k))), Some(Pop { what: What::Films { app }, .. })) = (self.spot.clone(), &self.pop) && *app != k { self.film(bar, Spot::App(k.clone()), k) }
+            if let (Some((bar, Spot::App(k))), Some(Pop { what: What::Films { app, .. }, .. })) = (self.spot.clone(), &self.pop) && *app != k { self.film(bar, Spot::App(k.clone()), k) }
         } else if self.pop.as_ref().is_some_and(|p| p.key == on) {
             if self.spot.take().is_some() { self.stale() }
             let o = self.under(x, y);
@@ -386,11 +405,12 @@ impl Shell {
     }
     fn film(&mut self, bar: u32, spot: Spot, app: String) {
         let x = self.middle_of(bar, &spot);
-        self.open(bar, x, spot, What::Films { app });
+        self.open(bar, x, spot, What::Films { app, top: 0.0 });
         self.ask_films();
     }
     fn ask_films(&mut self) {
-        let Some(What::Films { app }) = self.pop.as_ref().map(|p| &p.what) else { return };
+        let Some(What::Films { app, .. }) = self.pop.as_ref().map(|p| &p.what) else { return };
+        if self.pop.as_ref().is_some_and(|p| listed(p.size, self.film_windows(app).len())) { self.film_next = None; return }
         let l: Vec<String> = self.film_windows(app).iter().filter(|w| w["minimized"] != true).map(|w| s(w, "id").to_string()).collect();
         for w in self.film_windows(app).iter().filter(|w| w["minimized"] == true) { self.films.entry(s(w, "id").into()).or_insert(None); }
         if !l.is_empty() { self.shots.ask(l) }
@@ -457,13 +477,14 @@ impl Shell {
         let Some(p) = &mut self.pop else { return };
         match &mut p.what {
             What::Menu { .. } => self.choose(i),
-            What::Films { app } => {
+            What::Films { app, .. } => {
                 let app = app.clone();
                 let ws = self.film_windows(&app);
                 let (Some(w), Some(size)) = (ws.get(i), self.pop.as_ref().map(|p| p.size.0)) else { return };
                 let id = s(w, "id").to_string();
                 let one = (size - 12.0) / ws.len() as f32;
-                if b == MIDDLE_BUTTON || x > 6.0 + one * (i + 1) as f32 - 30.0 && y < 32.0 { return self.tasks.tell(&json!(["close", id])) }
+                let cross = if self.pop.as_ref().is_some_and(|p| listed(p.size, ws.len())) { x > size - 36.0 } else { x > 6.0 + one * (i + 1) as f32 - 30.0 && y < 32.0 };
+                if b == MIDDLE_BUTTON || cross { return self.tasks.tell(&json!(["close", id])) }
                 if b == RIGHT_BUTTON { if let Some(a) = self.app(&app) { let l = menu::of_app(a, &self.state, &id, self.set.kill); let (bar, at, spot) = self.pop.as_ref().map(|p| (p.bar, p.x, p.spot.clone())).expect("it is open"); self.open(bar, at, spot, What::Menu { stack: vec![l], top: 0.0, tray: None }) } return }
                 self.close();
                 self.tasks.tell(&json!(["activate", id]));
@@ -491,7 +512,15 @@ impl Shell {
     fn wheel(&mut self, n: i32) {
         let (on, x) = (self.ui.over(), self.ui.at.0);
         if let Some(p) = &mut self.pop && p.key == on {
-            if let What::Menu { stack, top, .. } = &mut p.what { let all = stack.last().map_or(0.0, |l| l.iter().map(tall).sum::<f32>()) + 12.0; *top = (*top - n as f32 * 60.0).clamp(0.0, (all - p.size.1).max(0.0)); let _ = self.draw_pop(); }
+            if let What::Menu { stack, top, .. } = &mut p.what { let all = stack.last().map_or(0.0, |l| l.iter().map(tall).sum::<f32>()) + 12.0; *top = (*top - n as f32 * 60.0).clamp(0.0, (all - p.size.1).max(0.0)); }
+            else if let What::Films { app, .. } = &p.what {
+                let len = { let app = app.clone(); self.film_windows(&app).len() };
+                if let Some(Pop { what: What::Films { top, .. }, size, .. }) = &mut self.pop && listed(*size, len) { *top = (*top - n as f32 * 60.0).clamp(0.0, (len as f32 * ROW.1 + 12.0 - size.1).max(0.0)) }
+            }
+            let y = self.ui.at.1;
+            let o = self.under(x, y);
+            if let Some(p) = &mut self.pop { p.over = o }
+            let _ = self.draw_pop();
             return;
         }
         match self.spot_at(on, x).filter(|_| self.bar(on).is_some()) {
@@ -537,7 +566,7 @@ impl Shell {
         self.starting.retain(|x| !open.contains(&x.0));
         for a in self.state["apps"].as_array().into_iter().flatten() { for w in a["windows"].as_array().into_iter().flatten().filter(|w| w["active"] == true) { self.last.insert(s(a, "key").into(), s(w, "id").into()); } }
         self.stale();
-        if let Some(Pop { what: What::Films { app }, .. }) = &self.pop {
+        if let Some(Pop { what: What::Films { app, .. }, .. }) = &self.pop {
             if self.film_windows(&app.clone()).is_empty() && self.app(app).is_none() { self.close() } else { self.again() }
         }
     }
@@ -640,6 +669,8 @@ impl Shell {
 }
 
 const BACK: &str = "Back";
+/// A preview that is a list, by its size
+fn listed(size: (f32, f32), windows: usize) -> bool { windows > 1 && size.0 == ROW.0 }
 fn tall(e: &Entry) -> f32 { if e.line { 9.0 } else if e.head { 24.0 } else { 30.0 } }
 fn short(t: &str) -> String { let t = t.split_whitespace().collect::<Vec<_>>().join(" "); if t.chars().count() > 60 { t.chars().take(58).collect::<String>() + "..." } else { t } }
 /// An icon of the tray in a box of ITEM
