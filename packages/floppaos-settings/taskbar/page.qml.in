@@ -65,24 +65,32 @@
             RowLayout { Layout.fillWidth: true; Fine { text: "Letters, own formats, time zones, calendar" } Pick { text: "More"; onClicked: page.service.start("systemsettings", ["kcm_floppaos_clock"]) } }
         }
         Box {
-            title: "Microphone"
-            Layout.columnSpan: parent.columns
-            say: "The sign is there while a program listens to your microphone"
-            Ask { text: "Show how loud you are"; key: "mic"; now: page.f.mic || ""; list: [["small", "Small, in the sign"], ["wide", "Wide, with a bar"], ["off", "Off"]] }
-        }
-        Box {
             title: "Monitors and desktops"
-            Layout.columnSpan: parent.columns
             say: page.known ? (page.f.screens > 1 ? page.f.screens + " monitors" : "One monitor") : ""
             Switch2 { text: "The taskbar is on"; words: v => ["--every", v]; can: (page.f.screens || 1) > 1 || on; on: page.f.every === true; no: "Main one only"; yes: "Every monitor" }
             Switch2 { text: "It shows the windows of"; key: "here"; can: (page.f.screens || 1) > 1; on: page.f.here === true; no: "All monitors"; yes: "The same monitor" }
             Switch2 { text: "And of"; key: "desk"; on: page.f.desk === true; no: "All desktops"; yes: "This desktop" }
         }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            spacing: page.u * 0.7
+            Box {
+                title: "Microphone"
+                say: "The sign is there while a program listens to your microphone"
+                Ask { text: "Show how loud you are"; key: "mic"; now: page.f.mic || ""; list: [["small", "Small, in the sign"], ["wide", "Wide, with a bar"], ["off", "Off"]] }
+            }
+            Box {
+                title: "Repair"
+                say: page.f.whole === false || page.f.missing ? "Something is missing" : ""
+                sayColor: page.wait
+                RowLayout {
+                    Layout.fillWidth: true
+                    Fine { text: "Brings back the start button, apps, tray and clock. Pins and settings stay" }
+                    Pick { text: "Put everything back"; main: page.f.whole === false || !!page.f.missing; enabled: !page.f.busy && (page.known || !!page.f.missing); onClicked: page.service.tell(["--set", "parts", "back"], "") }
+                }
+            }
+        }
     }
     Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "No taskbar was found."; color: page.bad } }
-    RowLayout {
-        Layout.fillWidth: true
-        Fine { text: page.f.whole === false || page.f.missing ? "Something is missing on the taskbar" : "Something is missing or twice? This brings back the start button, apps, tray and clock. Pins and settings stay" }
-        Pick { text: "Put everything back"; main: page.f.whole === false || !!page.f.missing; enabled: !page.f.busy && (page.known || !!page.f.missing); onClicked: page.service.tell(["--set", "parts", "back"], "") }
-    }
     Item { Layout.fillHeight: true }

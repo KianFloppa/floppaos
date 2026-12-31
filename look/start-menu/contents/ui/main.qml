@@ -254,7 +254,7 @@ PlasmoidItem {
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
             text: "Task Manager"
-            icon.name: "utilities-system-monitor"
+            icon.name: "floppa-task-manager"
             onTriggered: executable.connectSource("floppa-task-manager #" + Date.now())
         },
         PlasmaCore.Action {
