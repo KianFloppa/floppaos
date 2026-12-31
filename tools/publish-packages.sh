@@ -76,7 +76,7 @@ if ! gh release view "${TAG}" -R "${REPO}" >/dev/null 2>&1; then
      --title "FloppaOS packages (for pacman, not a download)" --notes "${notes}"
 fi
 # GitHub sometimes answers with an error 500 in the middle (0.6.70, 0.7.1, 0.7.3). So each file by itself, up to six times, and a package that is
-# there already with the same content stays, with its signature: a second run goes on where the first one stopped.
+# there already with the same content stays, when its signature fits: a second run goes on where the first one stopped.
 release="$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq .id)"
 there() { gh api --paginate "repos/${REPO}/releases/${release}/assets?per_page=100" --jq '.[] | select(.state == "uploaded") | "\(.name) \(.digest)"'; }
 upload() {
@@ -92,7 +92,9 @@ online="$(there)"
 # Packages first, the database last: a PC that updates in between never sees a list with missing files.
 for f in ./*.pkg.tar.zst; do
   f="${f#./}"
-  if grep -qxF "${f} sha256:$(sha256sum "${f}" | cut -d' ' -f1)" <<< "${online}" && grep -qF "${f}.sig " <<< "${online}"; then echo "${f} is there"; continue; fi
+  # the signature that is online has to fit too: a run that broke off can leave a new package with the signature of an older build
+  if grep -qxF "${f} sha256:$(sha256sum "${f}" | cut -d' ' -f1)" <<< "${online}" && gh release download "${TAG}" -R "${REPO}" -p "${f}.sig" -O "${WORK}/online.sig" --clobber 2>/dev/null \
+     && gpg --homedir "${check}" --batch --quiet --verify "${WORK}/online.sig" "${f}" 2>/dev/null; then echo "${f} is there"; continue; fi
   upload "${f}"
   upload "${f}.sig"
 done
