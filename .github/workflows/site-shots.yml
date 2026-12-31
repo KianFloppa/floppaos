@@ -37,14 +37,14 @@ jobs:
           rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso; echo "${IMAGE}"
       - name: Run it
         env:
-          SECONDS_TO_WATCH: '290'
-          CLICKS: '206=1255,782 218=16,782'
-          RCLICK: '244=600,782'
-          KEYS: '214=esc 226=esc 230=meta_l-v 236=esc 238=meta_l-dot 242=esc 248=esc'
+          SECONDS_TO_WATCH: '240'
+          CLICKS: '172=1255,782 185=16,782'
+          RCLICK: '216=600,782'
+          KEYS: '132=meta_l-left 143=meta_l-right 152=meta_l-pgup 178=esc 191=esc 195=meta_l-v 201=esc 205=meta_l-dot 211=esc 221=esc'
         run: |
           sudo chmod 666 /dev/kvm || true
           sudo --preserve-env=CLICKS,RCLICK,KEYS,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test | tee /tmp/said
-          sudo chmod -R a+rX /mnt/test/shots; mkdir -p /tmp/out; cp /mnt/test/shots/*.png /tmp/out/ || true; rm -f /tmp/out/0*.png /tmp/out/1[0-4]*.png; ls /tmp/out | wc -l; mkdir /tmp/small; for f in /tmp/out/*.png; do convert "$f" -resize 960x /tmp/small/$(basename "$f"); done; MOST=90 bash tools/desktoplab/pictures.sh /tmp/small
+          sudo chmod -R a+rX /mnt/test/shots; mkdir -p /tmp/out; cp /mnt/test/shots/*.png /tmp/out/ || true; rm -f /tmp/out/0*.png /tmp/out/1[0-3]*.png; ls /tmp/out | wc -l; mkdir /tmp/small; for f in /tmp/out/*.png; do convert "$f" -resize 960x /tmp/small/$(basename "$f"); done; MOST=110 bash tools/desktoplab/pictures.sh /tmp/small
       - if: always()
         uses: actions/upload-artifact@v6
         with: {name: site-shots, path: /tmp/out, if-no-files-found: ignore}

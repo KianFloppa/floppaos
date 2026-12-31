@@ -8,9 +8,9 @@ pkill calamares; cd /tmp; d=$(xdg-user-dir DESKTOP); mkdir -p /tmp/away; mv "$d"
 sudo pacman -Sy >/dev/null 2>&1; sudo pacman -S --noconfirm --needed wl-clipboard $(pacman -Qq | grep '^floppaos-' | grep -vE 'theme-parts|fortnite|nvidia') 2>&1 | tail -3
 sudo pacman -U --noconfirm --overwrite '*' /mnt/*.pkg.tar.zst 2>&1 | tail -4; systemctl --user daemon-reload; systemctl --user restart plasma-plasmashell
 echo "READY after $((SECONDS - begin)) s"; pacman -Q | grep '^floppaos-' | tr '\n' ' '
-at 150; mkdir -p ~/Videos/Clips ~/Pictures/Screenshots; floppa-files >/dev/null 2>&1 & at 156; systemsettings >/dev/null 2>&1 &
-at 172; systemsettings kcm_floppaos_taskbar >/dev/null 2>&1 &
-at 186; systemsettings kcm_floppaos_sound >/dev/null 2>&1 &
-at 200; pkill -f systemsettings; pkill -x floppa-files; wl-copy "https://floppaos.pages.dev"; wl-copy "GG, that was close"; wl-copy "Stream starts at 20:00"
-at 250; floppa-task-manager >/dev/null 2>&1 & at 262; pkill -x floppa-task-manager
-floppa-terminal >/dev/null 2>&1 & floppa-calculator >/dev/null 2>&1 & floppa-notepad >/dev/null 2>&1 & at 285; echo "== done"; sync
+# a picture takes about 1.15 seconds: picture 140 is second 161. Keys and clicks are in site-shots.yml, counted in pictures
+mkdir -p ~/Videos/Clips ~/Pictures/Screenshots; wl-copy "https://floppaos.pages.dev"; wl-copy "GG, that was close"; wl-copy "Stream starts at 20:00"
+at 145; floppa-files >/dev/null 2>&1 & at 156; systemsettings >/dev/null 2>&1 &
+at 170; systemsettings kcm_floppaos_taskbar >/dev/null 2>&1 &
+at 190; pkill -f systemsettings; pkill -x floppa-files
+at 258; floppa-task-manager >/dev/null 2>&1 & at 285; echo "== done"; sync
