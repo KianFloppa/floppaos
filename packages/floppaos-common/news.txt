@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.1
+PC check: about three times as fast, with the same report. It is written in Rust now
+A little less memory after the login: two background helpers that FloppaOS does not need no longer start
 0.7.0
 Floppa Desktop: the apps on the taskbar, the tray, the desktop icons, clipboard, USB drives, battery, brightness and keyboard layout are our own now, in Rust. Your settings and pins stay. If a part ever fails, the old one comes back by itself
 Clipboard: Win+V shows what you copied, with search and pictures

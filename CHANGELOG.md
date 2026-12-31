@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.1 (2026-12-31)
+
+- PC check: written new in Rust, asks everything at the same time (0.09 instead of 0.29 seconds in a test PC), with the same report. With it `floppaos-setup` no longer needs Python. The Python version stays only for the Setup Pack on other systems.
+- Two helpers of KDE no longer start with the login, 8 MB less memory: `kaccess` (since Plasma 6.8 only the beep of old X11 programs, sticky keys and the like are KWin's) and `gmenudbusmenuproxy` (for a menu bar at the top of the screen, which FloppaOS does not have). Back: `sudo ln -sf /usr/lib/systemd/user/plasma-kaccess.service /etc/systemd/user/`.
+
 ## 0.7.0 (2026-12-31)
 
 - **Floppa Desktop**: seven parts of KDE's desktop are replaced by our own, written new, each with a small program in Rust and what is seen in QML: apps on the taskbar (`floppaos-tasks`), tray (`floppaos-tray`), clipboard, drives, power with brightness, keyboard layout (`floppaos-power`), and the desktop with its icons (`floppaos-desktop`). Settings, pins and places of icons are taken over.

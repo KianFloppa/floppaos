@@ -1,6 +1,6 @@
 # For the next chat (30 December 2026, about 10:30)
 
-**31 December, 01:05: 0.7.0 (Floppa Desktop) is online.** Branch `rust-next`, tested, not released: PC check in Rust (no Python of ours is left on an installed PC), kaccess and gmenudbusmenuproxy off (8 MB). It goes out with the next update. Waits for Kian: does 0.7.0 work on his PC (Steam icons, Discord, OBS, two monitors, mouse battery, USB sticks), and the result of `sudo floppaos-fps-test`. Reports: docs/parts/.
+**31 December, 01:05: 0.7.0 (Floppa Desktop) is online.** 0.7.1 has: PC check in Rust (no Python of ours is left on an installed PC), kaccess and gmenudbusmenuproxy off (8 MB). Waits for Kian: does 0.7.0 work on his PC (Steam icons, Discord, OBS, two monitors, mouse battery, USB sticks), and the result of `sudo floppaos-fps-test`. Reports: docs/parts/.
 
 **Main work now: `docs/floppa-shell.md`, branch `fd-shell`** (the taskbar without Plasma; the trial needs 12 MB instead of 300). Next is step 1 there.
 
