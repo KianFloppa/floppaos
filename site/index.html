@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FloppaOS – free gaming Linux in a Windows 11 style</title>
-<meta name="description" content="FloppaOS is a free, open-source gaming Linux with a Windows 11-style desktop on pure black. Install it next to Windows without a USB stick, or download the ISO.">
+<meta name="description" content="FloppaOS is a free, open-source gaming Linux with its own desktop in Rust: Windows 11-style, on pure black. Install it next to Windows without a USB stick, or download the ISO.">
 <meta name="msvalidate.01" content="9A0A752A0233CA00ADC194C65C154B3F">
 <link rel="canonical" href="https://floppaos.pages.dev/">
 <meta property="og:type" content="website">
@@ -23,7 +23,7 @@
 <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/assets/bricolage.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=ba5cde5f">
+<link rel="stylesheet" href="/assets/site.css?v=d1cf9e42">
 <script type="application/ld+json">[{"@context":"https://schema.org","@type":"WebSite","@id":"https://floppaos.pages.dev/#website","url":"https://floppaos.pages.dev/","name":"FloppaOS","inLanguage":"en","publisher":{"@id":"https://kianfloppa.pages.dev/#kian"}},{"@context":"https://schema.org","@type":"Person","@id":"https://kianfloppa.pages.dev/#kian","name":"KianFloppa","url":"https://kianfloppa.pages.dev/home/"},{"@context":"https://schema.org","@type":"SoftwareApplication","name":"FloppaOS","url":"https://floppaos.pages.dev/","description":"A free, open-source gaming Linux based on Arch Linux, with a Windows 11-style desktop on pure black.","applicationCategory":"Operating system","operatingSystem":"Linux","isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","image":"https://floppaos.pages.dev/assets/start-menu.jpg","author":{"@id":"https://kianfloppa.pages.dev/#kian"}}]</script>
 </head>
 <body id="top">
@@ -37,7 +37,7 @@
   <a href="#download">Download</a>
   <a href="/changelog/">Patch notes</a>
   <a href="https://github.com/KianFloppa/floppaos">Source</a>
-  <a class="version" href="/changelog/#v0.7.2" title="Newest version: what is new"><span>Version&nbsp;</span>0.7.2</a>
+  <a class="version" href="/changelog/#v0.7.3" title="Newest version: what is new"><span>Version&nbsp;</span>0.7.3</a>
 </nav>
 <!--/gen-->
 
@@ -55,7 +55,7 @@
     <p class="status"><strong>For AMD graphics cards, and NVIDIA from GTX 16 and RTX 20 on (new).</strong></p>
   </header>
 
-  <div class="below"><p class="hint">No USB stick needed. Back up your files first. <a href="#download">How it works</a> &middot; <a href="#try">Already on CachyOS? Try the Setup Pack</a></p><p class="ver"><!--gen newest-->Newest version: <a href="/changelog/#v0.7.2">0.7.2</a>, 31 December 2026<!--/gen--></p></div>
+  <div class="below"><p class="hint">No USB stick needed. Back up your files first. <a href="#download">How it works</a> &middot; <a href="#try">Already on CachyOS? Try the Setup Pack</a></p><p class="ver"><!--gen newest-->Newest version: <a href="/changelog/#v0.7.3">0.7.3</a>, 31 December 2026<!--/gen--></p></div>
 
   <ul class="trust">
     <li><b>Open source</b><span>All FloppaOS code is public. Check it, build it yourself or send fixes.</span></li>
@@ -63,31 +63,74 @@
     <li><b>Next to Windows</b><span>Keep Windows and pick at every start.</span></li>
   </ul>
 
-  <aside class="news"><h2>What's new</h2><!--gen news--><ul><li><b>Taskbar:</b> A right click has &quot;Taskbar settings&quot;, our own page, in place of KDE&#x27;s two windows for panels and widgets</li><li>System Settings, Taskbar: &quot;Put everything back&quot; repairs a taskbar when something is missing. The clock can be switched off and on</li><li><b>Taskbar:</b> A clear, round sign on apps with sound, red when the sound is off. A click switches it</li></ul><a href="/changelog/">All patch notes</a><!--/gen--></aside>
+  <aside class="news"><h2>What's new</h2><!--gen news--><ul><li>New start menu of our own, in Rust. Your pins stay, and Konsole and KCalc become Floppa Terminal and Floppa Calculator there</li><li><b>Start menu:</b> The search also finds settings, your files, web pages and does sums, even with a wrong letter. Drag your pins where you want them</li></ul><a href="/changelog/">All patch notes</a><!--/gen--></aside>
+
+  <figure class="screen wide"><img src="/assets/shots/desktop.png" alt="FloppaOS with System Settings and Floppa Files open on a pure black desktop" width="1920" height="1080"><figcaption>System Settings and Floppa Files on FloppaOS.</figcaption></figure>
 
   <section id="features" aria-labelledby="features-h">
-    <h2 id="features-h">What you get</h2>
+    <h2 id="features-h">Built for games, down to the network</h2>
     <dl class="features">
-      <div>
-        <dt>The desktop you know</dt>
-        <dd>The start button sits on the far left. FloppaOS Start has search and pinned apps, the taskbar has a small clock, and Windows shortcuts like Win+E, Win+D, Win+L and Win+Tab work.</dd>
-      </div>
-      <div>
-        <dt>Pure black</dt>
-        <dd>The desktop, the start menu and the lock screen are pure black, so OLED pixels stay off. No night-light tint, no splash screen.</dd>
-      </div>
-      <div>
-        <dt>Ready for games</dt>
-        <dd>Vulkan graphics, 32-bit support, GameMode and gamescope come installed.</dd>
-      </div>
-      <div>
-        <dt>Next to Windows</dt>
-        <dd>FloppaOS installs next to Windows, right from Windows and without a USB stick. Tick Secure Boot in the installer and FloppaOS starts with Secure Boot on, so Windows games that need it keep working.</dd>
-      </div>
-      <div>
-        <dt>Free and open source</dt>
-        <dd>The code is GPL-3.0 and on GitHub. FloppaOS is based on Arch Linux, so the system and the drivers stay up to date.</dd>
-      </div>
+      <div><dt>Game Mode</dt><dd>Starts by itself with your game. Other apps only get the processor time your game leaves, while voice and stream keep theirs.</dd></div>
+      <div><dt>Your game goes first online</dt><dd>Game Mode puts your game first on the internet line and keeps a share for your stream. Steam, Epic and update downloads wait until you are done.</dd></div>
+      <div><dt>Graphics card in your hands</dt><dd>Five overclock levels, fan curves, live graphs of load, heat and power, and one switch for the newest DLSS on RTX cards.</dd></div>
+      <div><dt>Nothing updates while you play</dt><dd>No check, download or restart during a game or a stream. By hand it always works.</dd></div>
+      <div><dt>Living desktop</dt><dd>FPS, ping, clocks, heat and what is playing, live on your second monitor. The FPS are counted outside the game.</dd></div>
+      <div><dt>Every app up to 200 %</dt><dd>Make Discord louder than the game, right from the taskbar. The microphone sign fills up while you talk and turns red when you are too loud.</dd></div>
+    </dl>
+  </section>
+
+  <section id="own" aria-labelledby="own-h">
+    <h2 id="own-h">Our own desktop, written in Rust</h2>
+    <p>28 parts of the desktop are made for FloppaOS, with 75,000 lines of Rust. Each one is a small program that sleeps until something happens.</p>
+    <div class="shots">
+      <figure><img loading="lazy" src="/assets/shots/start.png" alt="FloppaOS Start with search and pinned apps" width="662" height="650"><figcaption><b>Start</b> Finds apps, settings and files, and does sums.</figcaption></figure>
+      <figure><img loading="lazy" src="/assets/shots/calendar.png" alt="The FloppaOS clock with its calendar" width="560" height="412"><figcaption><b>Clock</b> A calendar that opens at once.</figcaption></figure>
+      <figure><img loading="lazy" src="/assets/shots/emoji.png" alt="The FloppaOS emoji picker" width="428" height="446"><figcaption><b>Emoji</b> Win+. with search in English and German.</figcaption></figure>
+    </div>
+    <ul class="chips">
+      <li>Taskbar</li><li>Tray</li><li>Clipboard</li><li>Desktop icons</li><li>Notifications</li><li>Sound</li><li>Wi-Fi</li><li>Bluetooth</li><li>Media player</li><li>USB drives</li><li>Power</li><li>Floppa Files</li><li>Task Manager</li><li>Notepad</li><li>Terminal</li><li>Calculator</li><li>Screenshots</li><li>Photos and videos</li>
+    </ul>
+    <p>Settings and pins stay with every update, and a part that ever stops is replaced by itself.</p>
+  </section>
+
+  <figure class="screen wide"><img loading="lazy" src="/assets/shots/taskbar.png" alt="The Taskbar page in System Settings: size, position, names, clock and monitors" width="1920" height="1080"><figcaption>One page for the whole taskbar: size, centered or left, clock, monitors.</figcaption></figure>
+
+  <section id="compare" aria-labelledby="compare-h">
+    <h2 id="compare-h">What is different from a normal KDE Linux</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="compare-h"><table class="compare">
+      <thead><tr><th scope="col"></th><th scope="col">FloppaOS</th><th scope="col">Normal KDE Linux</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Install next to Windows</th><td>From Windows, no USB stick</td><td>USB stick</td></tr>
+        <tr><th scope="row">Desktop like Windows 11</th><td>From the first start</td><td>Themes and widgets by hand</td></tr>
+        <tr><th scope="row">Game first on the internet line</th><td>By itself with every game</td><td>Set up by hand</td></tr>
+        <tr><th scope="row">Mouse DPI and polling rate</th><td>In System Settings</td><td>Extra program</td></tr>
+        <tr><th scope="row">Fan curves and RGB lights</th><td>In System Settings</td><td>Extra programs</td></tr>
+        <tr><th scope="row">Graphics card overclock</th><td>Five levels in System Settings</td><td>Extra program</td></tr>
+        <tr><th scope="row">Limits for browser tabs and apps</th><td>In System Settings</td><td>By hand</td></tr>
+        <tr><th scope="row">FPS and ping on the desktop</th><td>Living desktop</td><td>Extra program</td></tr>
+        <tr><th scope="row">Updates during a game</th><td>Always wait</td><td>Depends on the system</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="speed" aria-labelledby="speed-h">
+    <h2 id="speed-h">Faster with every rewrite</h2>
+    <dl class="numbers">
+      <div><dt>13×</dt><dd>faster start of the drive check</dd></div>
+      <div><dt>6×</dt><dd>faster settings pages for apps and numbers</dd></div>
+      <div><dt>3×</dt><dd>faster PC check</dd></div>
+      <div><dt>−20 %</dt><dd>processor time for the start of the desktop, against KDE’s own parts</dd></div>
+    </dl>
+    <p class="hint">Measured on the same test PC, before and after our own version in Rust.</p>
+  </section>
+
+  <section id="more" aria-labelledby="more-h">
+    <h2 id="more-h">And the basics are right</h2>
+    <dl class="features">
+      <div><dt>The desktop you know</dt><dd>Start button, taskbar and tray sit where they do on Windows. Win+E, Win+D, Win+L and Win+Tab work.</dd></div>
+      <div><dt>Pure black</dt><dd>Desktop, start menu and lock screen are pure black, so OLED pixels stay off.</dd></div>
+      <div><dt>Next to Windows</dt><dd>Installs right from Windows without a USB stick. With Secure Boot set up, Windows games that need it keep working.</dd></div>
+      <div><dt>Free and open source</dt><dd>GPL-3.0 and on GitHub. Built on Arch Linux and KDE Plasma, so system and drivers stay up to date.</dd></div>
     </dl>
   </section>
 
@@ -128,7 +171,7 @@ cd floppaos
     <h2 id="iso-h">Or download the ISO for a USB stick</h2>
     <p>FloppaOS has been tested in virtual machines and on one real PC, not yet on many.</p>
     <!--gen iso-->
-    <p>Version 0.6.44, December 2026. Update FloppaOS brings it to 0.7.2 after the installation. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.6.44">release notes</a>.</p>
+    <p>Version 0.6.44, December 2026. Update FloppaOS brings it to 0.7.3 after the installation. What is in it: <a href="https://github.com/KianFloppa/floppaos/releases/tag/v0.6.44">release notes</a>.</p>
     <p class="actions"><a class="button" href="/download/floppaos-0.6.44-x86_64.iso" download>Download the ISO (2.5 GB)</a></p>
     <p>Check the download: its <span class="nowrap">SHA-256</span> checksum must be<br><code class="sum">f59705e247a321c05b03ed93d4a5170f5909ce032d9d336a8a1c564d1b94dea9</code><br>On Windows type <code>Get-FileHash floppaos-0.6.44-x86_64.iso</code> in PowerShell, on Linux <code>sha256sum floppaos-0.6.44-x86_64.iso</code>.</p>
     <!--/gen-->
