@@ -1,0 +1,50 @@
+# Pictures of the newest FloppaOS for the website (dualboot/test/site-shots-run.sh), lossless, in the run's files
+name: site-shots
+on:
+  workflow_dispatch:
+  push: {branches-ignore: [main], paths: ['.github/workflows/site-shots.yml', 'dualboot/test/site-shots-run.sh']}
+permissions: {contents: read}
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
+      - name: Build the packages
+        run: |
+          mkdir -p /tmp/files && cp -r . /tmp/src
+          docker run --rm -v /tmp/src:/src -v /tmp/files:/out fdlab bash -c '
+            set -e; chown -R b /src; git config --system --add safe.directory "*"; pacman -Syu --noconfirm --needed zstd plasma-desktop systemsettings kcmutils >/dev/null 2>&1
+            for p in tasks setup settings; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
+          sudo cp dualboot/test/site-shots-run.sh /tmp/files/run.sh; ls -la /tmp/files
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
+      - name: Test image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso; echo "${IMAGE}"
+      - name: Run it
+        env:
+          SECONDS_TO_WATCH: '290'
+          CLICKS: '206=1255,782 218=16,782'
+          RCLICK: '244=600,782'
+          KEYS: '214=esc 226=esc 230=meta_l-v 236=esc 238=meta_l-dot 242=esc 248=esc'
+        run: |
+          sudo chmod 666 /dev/kvm || true
+          sudo --preserve-env=CLICKS,RCLICK,KEYS,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test | tee /tmp/said
+          sudo chmod -R a+rX /mnt/test/shots; mkdir -p /tmp/out; cp /mnt/test/shots/*.png /tmp/out/ || true; rm -f /tmp/out/0*.png /tmp/out/1[0-4]*.png; ls /tmp/out | wc -l; mkdir /tmp/small; for f in /tmp/out/*.png; do convert "$f" -resize 960x /tmp/small/$(basename "$f"); done; MOST=90 bash tools/desktoplab/pictures.sh /tmp/small
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: site-shots, path: /tmp/out, if-no-files-found: ignore}
