@@ -9,9 +9,12 @@
 #include <KNotificationJobUiDelegate>
 #include <KService>
 #include <KSharedConfig>
+#include <QAction>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QIcon>
+#include <QProcess>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QStandardPaths>
@@ -645,6 +648,30 @@ QUrl Tasks::file(int row) const
 void Tasks::settings() const
 {
     QProcess::startDetached(u"systemsettings"_s, {u"kcm_floppaos_taskbar"_s});
+}
+
+void Tasks::ownMenu(QObject *configure, QObject *add, const QList<QObject *> &others) const
+{
+    if (auto *a = qobject_cast<QAction *>(configure)) {
+        if (!a->property("floppaos").toBool()) {
+            a->setProperty("floppaos", true);
+            disconnect(a, &QAction::triggered, nullptr, nullptr);
+            // it belongs to the taskbar, which can live longer than this list
+            connect(a, &QAction::triggered, a, [] { QProcess::startDetached(u"systemsettings"_s, {u"kcm_floppaos_taskbar"_s}); });
+        }
+        // Plasma writes its own words again now and then
+        a->setText(u"Taskbar settings"_s);
+        a->setIcon(QIcon::fromTheme(u"floppaos-taskbar"_s, QIcon::fromTheme(u"configure"_s)));
+    }
+    if (auto *a = qobject_cast<QAction *>(add)) {
+        a->setVisible(false);
+    }
+    // "Show Alternatives" of each part: KDE's parts in the place of ours
+    for (QObject *o : others) {
+        if (auto *a = qobject_cast<QAction *>(o)) {
+            a->setEnabled(false);
+        }
+    }
 }
 
 void Tasks::useOld() const

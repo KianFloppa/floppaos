@@ -108,20 +108,30 @@ Item {
             font.pixelSize: tile.look.u * 0.74
         }
 
-        // it can be heard. A click turns the sound of this app off and on
+        // it can be heard: a round sign like the number, on the other corner. A click turns the sound of this app off and on
         MouseArea {
             id: ear
+            readonly property bool quiet: tile.sound === 2
             visible: tile.sound > 0 && tile.bar.showSound
             enabled: visible && tile.bar.earWorks
-            width: Math.max(14, Math.round(tile.named ? tile.look.u * 1.1 : pic.side * 0.5)); height: width
-            x: tile.named ? parent.width - width - tile.bar.inset - 2 : Math.max(1, pic.x - width * 0.45)
-            y: tile.named ? Math.round((parent.height - height) / 2) : Math.max(1, pic.y - height * 0.3)
+            width: Math.max(14, Math.round(tile.named ? tile.look.u * 1.1 : pic.side * 0.54)); height: width
+            x: tile.named ? parent.width - width - tile.bar.inset - 2 : Math.max(-pic.x, -Math.round(width * 0.4)) + pic.x
+            y: tile.named ? Math.round((parent.height - height) / 2) : pic.y + Math.max(-Math.round(height * 0.3), -pic.y)
             hoverEnabled: true
             onClicked: tile.bar.mute(tile)
             Accessible.role: Accessible.Button
-            Accessible.name: tile.sound === 2 ? "Turn the sound of this app on" : "Turn the sound of this app off"
-            Rectangle { anchors.fill: parent; radius: width / 2; color: ear.containsMouse ? Qt.tint(tile.look.back, Qt.alpha(tile.look.ink, 0.3)) : tile.named ? "transparent" : tile.look.back }
-            Loader { active: ear.visible; anchors.fill: parent; anchors.margins: 1; sourceComponent: tile.look.picture; onLoaded: item.source = Qt.binding(() => tile.sound === 2 ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic") }
+            Accessible.name: quiet ? "Turn the sound of this app on" : "Turn the sound of this app off"
+            Rectangle {
+                anchors.fill: parent; radius: width / 2
+                color: ear.quiet ? Qt.tint("#45454c", Qt.alpha(tile.look.hot, ear.containsMouse ? 0.75 : 0.55)) : ear.containsMouse ? "#6a6a72" : "#45454c"
+                border.width: 1; border.color: tile.look.back
+            }
+            // our own small speaker: the icons of a theme are drawn for 16 dots and more
+            Image {
+                anchors { fill: parent; margins: Math.round(parent.width * 0.14) }
+                sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                source: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M0.6 3.4H2.4L5.2 1V9L2.4 6.6H0.6Z' fill='%23fff'/><path d='" + (ear.quiet ? "M6.6 3.6L9.4 6.4M9.4 3.6L6.6 6.4" : "M6.8 3.2Q8.4 5 6.8 6.8") + "' fill='none' stroke='%23fff' stroke-width='1.2' stroke-linecap='round'/></svg>"
+            }
         }
 
         // The marks: long for the app in front, short for an open one, a second one for more windows. A download fills the whole length

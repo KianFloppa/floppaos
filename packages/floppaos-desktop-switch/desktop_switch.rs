@@ -28,6 +28,7 @@ const PARTS: &[Part] = &[
     Part { id: "keyboard", ours: "org.floppaos.keyboard", kdes: &["org.kde.plasma.keyboardlayout"], needs: &["usr/lib/floppaos/power"] },
     Part { id: "clipboard", ours: "org.floppaos.clipboard", kdes: &["org.kde.plasma.clipboard"], needs: &["usr/lib/floppaos/clipboard"] },
     Part { id: "drives", ours: "org.floppaos.drives", kdes: &["org.kde.plasma.devicenotifier"], needs: &["usr/lib/floppaos/drives"] },
+    Part { id: "startmenu", ours: "org.floppaos.startmenu", kdes: &["org.kde.plasma.kickoff"], needs: &["usr/lib/floppaos/startmenu", "usr/lib/qt6/qml/org/floppaos/startmenu/qmldir"] },
     Part { id: "desktop", ours: "org.floppaos.desktop", kdes: &["org.kde.plasma.folder", "org.kde.desktopcontainment"], needs: &["usr/lib/floppaos/desktop"] },
 ];
 /// Lists of the tray in which its parts are named

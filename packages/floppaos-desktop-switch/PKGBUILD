@@ -1,6 +1,6 @@
 # Floppa Desktop takes the place of KDE's taskbar, tray and so on in the layout a user already has, and gives it back when something is wrong.
 pkgname=floppaos-desktop-switch
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="Floppa Desktop: from KDE's parts of the desktop to ours and back"
 arch=('x86_64')

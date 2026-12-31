@@ -1,5 +1,12 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.3
+New start menu of our own, in Rust. Your pins stay, and Konsole and KCalc become Floppa Terminal and Floppa Calculator there
+Start menu: the search also finds settings, your files, web pages and does sums, even with a wrong letter. Drag your pins where you want them
+0.7.2
+Taskbar: a right click has "Taskbar settings", our own page, in place of KDE's two windows for panels and widgets
+System Settings, Taskbar: "Put everything back" repairs a taskbar when something is missing. The clock can be switched off and on
+Taskbar: a clear, round sign on apps with sound, red when the sound is off. A click switches it
 0.7.1
 PC check: about three times as fast, with the same report. It is written in Rust now
 A little less memory after the login: two background helpers that FloppaOS does not need no longer start

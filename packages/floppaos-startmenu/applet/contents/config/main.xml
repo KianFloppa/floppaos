@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. "icon", "numberColumns", "showRecentDocuments" and "favoriteApps" are called as in the menu before, so that what somebody chose stays -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="icon" type="String"><default>floppaos</default></entry>
+    <entry name="numberColumns" type="Int"><default>6</default></entry>
+    <entry name="showRecentDocuments" type="Bool"><default>true</default></entry>
+    <entry name="favoriteApps" type="StringList"><default></default></entry>
+  </group>
+</kcfg>

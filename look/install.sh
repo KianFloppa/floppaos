@@ -17,9 +17,7 @@ cp -f "${DIR}/color-schemes/FloppaOSBlack.colors" "${S}/color-schemes/"
 cp -f "${DIR}/assets/floppaos-start.svg" "${S}/icons/hicolor/scalable/apps/floppaos.svg"
 rm -rf "${S}/plasma/look-and-feel/${THEME}"
 cp -a "${DIR}/global-theme/${THEME}" "${S}/plasma/look-and-feel/${THEME}"
-# The FloppaOS start menu widget (the taskbar layout uses it when it is installed).
-kpackagetool6 --type=Plasma/Applet --upgrade "${DIR}/start-menu" >/dev/null 2>&1 \
-  || kpackagetool6 --type=Plasma/Applet --install "${DIR}/start-menu" >/dev/null
+# The start menu is a package of FloppaOS (floppaos-startmenu). On other systems the taskbar has KDE's.
 kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 # 3. Apply it.

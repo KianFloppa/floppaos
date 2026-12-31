@@ -25,18 +25,40 @@ const sorted = p => p.widgets().slice().sort((a, b) => (a.index < 0 ? 999 : a.in
 const before = p => p.widgets(GAP[0]).filter(w => w.index >= 0 && w.index < apps(p).index);
 const added = p => { p.currentConfigGroup = ["FloppaOS"]; return String(p.readConfig("second", false)) === "true"; };
 // Plasma cannot put a widget last, so the last one is not set: the others push it there
-const place = list => list.slice(0, -1).forEach((w, i) => { w.index = i; });
+// Plasma still counts a part that was taken away just now, then all others are one off: look, and once more
+const place = list => {
+    const right = () => { const n = list.map(w => w.index); return n.every((x, i) => x >= 0 && (!i || x > n[i - 1])); };
+    for (let n = 0; n < 5 && !right(); n++) list.slice(0, -1).forEach((w, i) => { w.index = i; });
+};
 const get = (w, group, key, plain) => { w.currentConfigGroup = [group]; return String(w.readConfig(key, plain)); };
 const put = (w, group, key, v) => { w.currentConfigGroup = [group]; w.writeConfig(key, v); w.reloadConfig(); };
 const tasks = (key, v) => bars().forEach(p => put(apps(p), "General", key, v));
 const clocks = (key, v) => bars().forEach(p => p.widgets().filter(w => CLOCKS.includes(w.type)).forEach(w => put(w, "Appearance", key, v)));
+// what belongs on a taskbar, from left to right. Each with our name first and KDE's for a PC without ours
+const START = ["org.floppaos.startmenu", "org.kde.plasma.kickoff"];
+const KINDS = [["start", START], ["tasks", APPS], ["gap", GAP], ["mic", [MIC]], ["tray", TRAYS], ["clock", CLOCKS]];
+const rank = w => KINDS.findIndex(k => k[1].includes(w.type));
+const has = (p, kind) => p.widgets().some(w => { const r = rank(w); return r >= 0 && KINDS[r][0] === kind; });
+const bring = (p, kind) => {
+    if (has(p, kind)) return;
+    const r = KINDS.findIndex(k => k[0] === kind), type = KINDS[r][1].find(t => knownWidgetTypes.includes(t)), old = sorted(p), n = type && p.addWidget(type);
+    if (!n) return;
+    const at = old.findIndex(w => rank(w) > r);
+    if (kind === "start") put(n, "General", "icon", "floppaos");
+    if (kind === "tasks") { put(n, "General", "iconSpacing", 1); put(n, "General", "fill", false); put(n, "General", "launchers", ["applications:floppa-files.desktop", "applications:floppa-browser.desktop", "applications:floppa-terminal.desktop", "applications:systemsettings.desktop"]); }
+    if (kind === "clock") for (const [k, v] of [["showDate", true], ["autoFontAndSize", false], ["fontSize", 11], ["fontFamily", "Noto Sans"], ["fontWeight", 400], ["fontStyleName", "Regular"], ["dateFormat", "custom"], ["customDateFormat", "d MMM yyyy"], ["dateDisplayFormat", "BelowTime"], ["showSeconds", "Always"]]) put(n, "Appearance", k, v);
+    // a new part is the last one by itself. On a new taskbar nothing can be moved yet
+    if (at < 0) return;
+    old.splice(at, 0, n);
+    place(old);
+};
 const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; return String(t.readConfig("showKill", false)) === "true"; };
 "#;
 
 const FACTS: &str = r#"
 const m = main();
 // Plasma's scripts know no {...a}
-print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m), mic: m.widgets(MIC).length > 0 }, more(m)) : { missing: true }));
+print(JSON.stringify(m ? Object.assign({ center: before(m).length > 0, every: screenCount > 1 && bars().length >= screenCount, screens: screenCount, kill: kill(m), mic: m.widgets(MIC).length > 0, whole: ["start", "tasks", "gap", "tray", "clock"].every(k => has(m, k)) }, more(m)) : { missing: true }));
 "#;
 
 // KDE keeps some choices as a number and, once they were changed, as a word
@@ -84,6 +106,14 @@ if (m && !m.widgets(MIC).length) {
 "#;
 
 const NO_WIDE: &str = "panels().forEach(p => p.widgets(MIC).forEach(w => w.remove()));";
+
+// Only what is missing comes back, and KDE's part next to ours goes. Without any taskbar there is a new one
+const BACK: &str = r#"
+let p = main() || panels().find(q => ["tray", "clock", "start"].some(k => has(q, k)));
+if (!p) { p = new Panel; p.location = "bottom"; p.height = 54; try { p.lengthMode = "fill"; p.floating = false; } catch (e) {} }
+for (const [kind, names] of KINDS) if (kind !== "mic" && p.widgets(names[0]).length) names.slice(1).forEach(n => p.widgets(n).forEach(w => w.remove()));
+for (const kind of ["start", "tasks", "gap", "tray", "clock"]) bring(p, kind);
+"#;
 
 /// Key, value, what Plasma is told. Nothing else ever gets into a script
 const SETS: &[(&str, &str, &str)] = &[
@@ -133,6 +163,9 @@ const SETS: &[(&str, &str, &str)] = &[
     ("mic", "small", NO_WIDE),
     ("mic", "off", NO_WIDE),
     ("mic", "wide", WIDE),
+    ("clock", "on", "bars().forEach(p => bring(p, \"clock\"));"),
+    ("clock", "off", "bars().forEach(p => p.widgets().filter(w => CLOCKS.includes(w.type)).forEach(w => w.remove()));"),
+    ("parts", "back", BACK),
 ];
 
 const CENTER: &str = r#"

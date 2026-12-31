@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "FloppaOS" }],
+        "Category": "Application Launchers",
+        "Description": "Start menu: search, pinned apps, all apps and recent files",
+        "EnabledByDefault": true,
+        "Icon": "floppaos",
+        "Id": "org.floppaos.startmenu",
+        "License": "GPL-3.0+",
+        "Name": "Start",
+        "Version": "1.0",
+        "Website": "https://floppaos.pages.dev"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

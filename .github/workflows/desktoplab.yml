@@ -10,7 +10,7 @@ jobs:
   part:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: {fail-fast: false, matrix: {part: [tasks, tray, clipboard, drives, power, desktop]}}
+    strategy: {fail-fast: false, matrix: {part: [tasks, tray, clipboard, drives, power, desktop, startmenu]}}
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
-      - run: bash tools/desktoplab/lab.sh /tmp/out floppaos-tasks=. floppaos-tray=. floppaos-clipboard=. floppaos-drives=. floppaos-power=. floppaos-desktop=.
+      - run: bash tools/desktoplab/lab.sh /tmp/out floppaos-tasks=. floppaos-tray=. floppaos-clipboard=. floppaos-drives=. floppaos-power=. floppaos-desktop=. floppaos-startmenu=.
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
       - if: always()
@@ -43,7 +43,7 @@ jobs:
           mkdir -p /tmp/files && cp -r . /tmp/src
           docker run --rm -v /tmp/src:/src -v /tmp/files:/out fdlab bash -c '
             set -e; chown -R b /src; git config --system --add safe.directory "*"; pacman -S --noconfirm --needed zstd >/dev/null 2>&1
-            for p in desktop-switch tasks tray clipboard drives power desktop setup look; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
+            for p in desktop-switch tasks tray clipboard drives power desktop startmenu setup look; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
           sudo cp dualboot/test/fd-test-run.sh /tmp/files/run.sh; ls -la /tmp/files
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null

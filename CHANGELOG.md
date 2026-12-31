@@ -12,6 +12,20 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.3 (2026-12-31)
+
+- Start menu written new (`floppaos-startmenu`), in place of the one made from Menu 11 and KDE's Kicker: a small program in Rust knows the apps, searches, and keeps the pins; what is seen is QML. About 2 MB of memory with 300 apps, and it sleeps until something changes.
+- The search finds apps, pages of System Settings, files in your folders, sums ("15% of 80"), commands and web pages, also with one wrong letter. Apps that you start often come first.
+- Pins are taken over. Konsole, KCalc and other apps of KDE become ours there when ours are installed. Pins can be dragged; apps can be hidden from "All apps", which is sorted into groups.
+- The menu of the taskbar's parts: when the start menu cannot start, KDE's launcher takes its place by itself, like with the other parts (`floppaos-desktop-switch`).
+
+## 0.7.2 (2026-12-31)
+
+- Taskbar menu: "Taskbar settings" opens our page in place of KDE's "Show Panel Configuration". "Add or Manage Widgets" and "Show Alternatives", which could take our parts off the taskbar, are gone from the taskbar's menus (they are switched off by `floppaos-tasks`; without it KDE's come back).
+- System Settings, Taskbar: "Put everything back" brings the start button, apps, room, tray and clock back in their order, takes KDE's parts next to ours away, and makes a new taskbar when there is none. The clock can be switched off and on. Parts also get their right place when another one was taken away just before.
+- Apps with sound: a round sign like the number of messages, red when it is off, with a speaker of our own that is clear when small.
+- Start menu: the icon of our Task Manager.
+
 ## 0.7.1 (2026-12-31)
 
 - PC check: written new in Rust, asks everything at the same time (0.09 instead of 0.29 seconds in a test PC), with the same report. With it `floppaos-setup` no longer needs Python. The Python version stays only for the Setup Pack on other systems.

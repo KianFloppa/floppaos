@@ -17,6 +17,7 @@ for p in "$@"; do
     clipboard) check "$p: core" "cd $d && PRELOAD=/tmp/udmabuf.so python3 test.py $c --measure" ;;
     desktop) check "$p: core" "cd $d && python3 test.py $c --measure"; check "$p: work on files" "cd $d && $off dbus-run-session python3 test-work.py /usr/lib/qt6/qml"
       mkdir -p /mnt/small; mount -t tmpfs -o size=4m,mode=777 none /mnt/small && check "$p: a full disk" "cd $d && DESK=/mnt/small $off dbus-run-session python3 test-work.py /usr/lib/qt6/qml" ;;
+    startmenu) ;; # its core is tried together with what is seen
     *) check "$p: core" "cd $d && python3 test.py $c --measure" ;;
   esac
   [ ! -f $d/test-panel.py ] || check "$p: what is seen" "mkdir -p /out/$p && cd $d && $off dbus-run-session python3 test-panel.py /out/$p$([ $p != power ] || echo ' /usr/share/icons/breeze-dark')"
