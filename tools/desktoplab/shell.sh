@@ -11,7 +11,7 @@ cost() { # NAME PID
   echo "$1: memory $((pss / 1024)) MB ($((own / 1024)) MB its own alone), start $start ms of processor, 30 s of nothing $(($(cpu "$p") - t)) ms and $(($(awk '/ctxt/{s+=$2} END{print s}' /proc/$p/task/*/status) - w)) wake-ups" | tee -a /out/shell.txt
 }
 picture() { "$in" timeout 25 spectacle -b -n -f -o "/tmp/$1.png" >/dev/null 2>&1; sleep 1; cp "/tmp/$1.png" /out/ || echo "no picture $1"; }
-cp -r /repo/packages /home/b/p; chown -R b /home/b/p; runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-shell/Cargo.toml || exit 1
+cp -r /repo/packages /home/b/p; chown -R b /home/b/p; runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-shell/core/Cargo.toml || exit 1
 install -Dm755 /home/b/t/release/shell /usr/lib/floppaos/shell; install -Dm644 /repo/packages/floppaos-shell/org.floppaos.shell.desktop -t /usr/share/applications; "$in" kbuildsycoca6 >/dev/null 2>&1
 runuser -u b -- "$here/session.sh" || exit 1; sleep 20
 "$in" konsole >/dev/null 2>&1 & sleep 6
