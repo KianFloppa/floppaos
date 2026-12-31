@@ -75,11 +75,31 @@ if ! gh release view "${TAG}" -R "${REPO}" >/dev/null 2>&1; then
   gh release create "${TAG}" -R "${REPO}" --prerelease --latest=false \
      --title "FloppaOS packages (for pacman, not a download)" --notes "${notes}"
 fi
+# GitHub sometimes answers with an error 500 in the middle (0.6.70, 0.7.1, 0.7.3). So each file by itself, up to six times, and a package that is
+# there already with the same content stays, with its signature: a second run goes on where the first one stopped.
+release="$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq .id)"
+there() { gh api --paginate "repos/${REPO}/releases/${release}/assets?per_page=100" --jq '.[] | select(.state == "uploaded") | "\(.name) \(.digest)"'; }
+upload() {
+  local n
+  for n in 1 2 3 4 5 6; do
+    gh release upload "${TAG}" -R "${REPO}" --clobber "$1" && return
+    echo "$1: try ${n} of 6 failed"
+    sleep $((n * 5))
+  done
+  return 1
+}
+online="$(there)"
 # Packages first, the database last: a PC that updates in between never sees a list with missing files.
-gh release upload "${TAG}" -R "${REPO}" --clobber "${pkgs[@]}"
-gh release upload "${TAG}" -R "${REPO}" --clobber "${dbs[@]}"
+for f in ./*.pkg.tar.zst; do
+  f="${f#./}"
+  if grep -qxF "${f} sha256:$(sha256sum "${f}" | cut -d' ' -f1)" <<< "${online}" && grep -qF "${f}.sig " <<< "${online}"; then echo "${f} is there"; continue; fi
+  upload "${f}"
+  upload "${f}.sig"
+done
+for f in "${dbs[@]}"; do upload "${f}"; done
 # Remove files of versions that are no longer in the repository.
 gh release view "${TAG}" -R "${REPO}" --json assets --jq '.assets[].name' | while read -r a; do
-  [ -e "${a}" ] || gh release delete-asset "${TAG}" "${a}" -R "${REPO}" --yes
+  # an old file that stays harms nobody: the next run takes it
+  [ -e "${a}" ] || gh release delete-asset "${TAG}" "${a}" -R "${REPO}" --yes || echo "${a} could not be removed"
 done
 echo "Published: https://github.com/${REPO}/releases/tag/${TAG}" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

@@ -1,5 +1,9 @@
 # For the next chat (30 December 2026, about 10:30)
 
+**31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
+Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.
+What is ours, counted on 31 December (audit.yml, lines "PKG"): 28 of 45 parts that can be seen, 28 of 924 packages plus 8 changed ones, 103 MB of 5 GB. Kian was asked: a line "Everything else" under RAM and VRAM of the living desktop?
+
 **31 December, 01:05: 0.7.0 (Floppa Desktop) is online.** 0.7.1 has: PC check in Rust (no Python of ours is left on an installed PC), kaccess and gmenudbusmenuproxy off (8 MB). Waits for Kian: does 0.7.0 work on his PC (Steam icons, Discord, OBS, two monitors, mouse battery, USB sticks), and the result of `sudo floppaos-fps-test`. Reports: docs/parts/.
 
 Read this first, then docs/HANDOFF.md. Kian switches between accounts; everything is on GitHub.
