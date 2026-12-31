@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.2
+Taskbar: a right click has "Taskbar settings", our own page, in place of KDE's two windows for panels and widgets
+System Settings, Taskbar: "Put everything back" repairs a taskbar when something is missing. The clock can be switched off and on
+Taskbar: a clear, round sign on apps with sound, red when the sound is off. A click switches it
 0.7.1
 PC check: about three times as fast, with the same report. It is written in Rust now
 A little less memory after the login: two background helpers that FloppaOS does not need no longer start
