@@ -88,9 +88,11 @@ impl Wire {
         self.out.extend(body);
     }
 
-    pub fn send_file(&mut self, to: u32, what: u16, file: OwnedFd) {
+    pub fn send_file(&mut self, to: u32, what: u16, file: OwnedFd) { self.send_with(to, what, &[], file) }
+    /// The file does not stand among the words, Wayland carries it next to them
+    pub fn send_with(&mut self, to: u32, what: u16, words: &[A], file: OwnedFd) {
         self.files.push_back((self.out.len(), file));
-        self.send(to, what, &[]);
+        self.send(to, what, words);
     }
 
     /// Sends what goes. An error: the connection is over

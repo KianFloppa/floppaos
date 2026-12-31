@@ -1,0 +1,21 @@
+[package]
+name = "floppaos-shell"
+version = "0.0.1"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "shell"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+fontdue = { version = "0.9", default-features = false, features = ["simd"] }
+resvg = { version = "0.45", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

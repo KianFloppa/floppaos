@@ -1,0 +1,19 @@
+# The trial of a taskbar without Plasma, measured against Plasma's (tools/desktoplab/shell.sh)
+name: shell-trial
+on:
+  workflow_dispatch:
+  push: {branches: [fd-shell], paths: ['.github/workflows/shell-trial.yml', 'tools/desktoplab/shell.sh', 'packages/floppaos-shell/**']}
+permissions: {contents: read}
+concurrency: {group: "shell-trial-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
+      - run: |
+          mkdir -p /tmp/out; docker run -d --name s --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/boot.sh s >/dev/null; sleep 6
+          docker exec s loginctl enable-linger b; sleep 2; docker exec s /repo/tools/desktoplab/shell.sh
+      - if: always()
+        run: bash tools/desktoplab/pictures.sh /tmp/out
