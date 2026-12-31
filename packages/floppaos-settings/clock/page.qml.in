@@ -274,7 +274,7 @@
             }
         }
     }
-    Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "There is no clock in the taskbar. A right click on the taskbar, Add or Manage Widgets, brings it back."; color: page.bad } }
+    Drawer { shows: !!page.f.wrong || !!page.f.missing; Say { text: page.f.wrong || "There is no clock in the taskbar. The page Taskbar brings it back."; color: page.bad } }
     Item { Layout.fillHeight: true }
 
     property bool fonts: false          // the list of fonts is open

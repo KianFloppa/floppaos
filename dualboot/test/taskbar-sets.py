@@ -44,6 +44,35 @@ for key in ("locked", "previews", "tips"):
     for n in (1, 0):
         ask(ICONS, "--set", key, str(n))
         check(f"icons {key} {n}", ask(ICONS, "--facts").get(key), n == 1)
+# the clock off and on, and a taskbar that somebody took apart. Order as it was, pins stay, nothing twice
+def plasma(js):
+    return subprocess.run(["gdbus", "call", "--session", "--timeout", "20", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell", "--method", "org.kde.PlasmaShell.evaluateScript", js], capture_output=True, text=True, timeout=60).stdout.strip()
+
+
+KIND = 'const kind = t => /startmenu|kickoff/.test(t) ? "start" : /tasks|taskmanager/.test(t) ? "apps" : /spacer/.test(t) ? "gap" : /tray/.test(t) ? "tray" : /clock/.test(t) ? "clock" : t;'
+ORDER = KIND + 'print(panels().map(p => p.widgets().slice().sort((a, b) => a.index - b.index).map(w => kind(w.type)).join(" ")).join(" / "))'
+WHOLE = "('start apps gap tray clock',)"
+check("whole", ask(BAR, "--facts").get("whole"), True)
+for value, want in (("off", False), ("on", True)):
+    check(f"clock {value} answer", ask(BAR, "--set", "clock", value).get("wrong"), "")
+    time.sleep(1)
+    f = ask(BAR, "--facts")
+    check(f"clock {value}", [f.get("clock"), f.get("whole")], [want, want])
+check("order after the clock", plasma(ORDER), WHOLE)
+for gone in ("start", "gap", "tray", "clock", "start tray clock", "apps", "start apps gap tray clock"):
+    plasma(KIND + f'panels().forEach(p => p.widgets().filter(w => "{gone}".split(" ").includes(kind(w.type))).forEach(w => w.remove()))')
+    time.sleep(1)
+    check(f"without {gone}: answer", ask(BAR, "--set", "parts", "back").get("wrong"), "")
+    time.sleep(2)
+    print("back after", gone, plasma(ORDER), flush=True)
+    if gone != "start apps gap tray clock":     # then there is an empty taskbar and a new one next to it
+        check(f"without {gone}", plasma(ORDER), WHOLE)
+plasma("panels().forEach(p => p.remove())")
+time.sleep(1)
+check("without a taskbar", ask(BAR, "--facts").get("missing"), True)
+ask(BAR, "--set", "parts", "back")
+time.sleep(3)
+check("a new taskbar", [plasma(ORDER), ask(BAR, "--facts").get("whole")], [WHOLE, True])
 # what stays after the next login
 for a in ((BAR, "--set", "size", "large"), (BAR, "--set", "names", "on"), (BAR, "--set", "seconds", "on"), (BAR, "--center", "on"), (ICONS, "--set", "size", "5")):
     ask(*a)
