@@ -1,4 +1,4 @@
-# Pictures of the newest FloppaOS for the website (dualboot/test/site-shots-run.sh), lossless, in the run's files
+# Pictures of the newest FloppaOS for the website (again: plain power icons) (dualboot/test/site-shots-run.sh), lossless, in the run's files
 name: site-shots
 on:
   workflow_dispatch:

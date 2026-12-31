@@ -14,7 +14,7 @@ Item {
     readonly property real u: look.u
     signal opened()
     signal menu()
-    signal over()
+    signal over(point at)              // the mouse, in the window: things also appear under a mouse that lies still
     signal dragged(real x, real y)
     signal dropped()
 
@@ -80,7 +80,7 @@ Item {
         preventStealing: one.moves
         // the mouse that lies there when the menu opens chooses nothing
         onPositionChanged: m => {
-            if (!pressed) { one.over(); return }
+            if (!pressed) { one.over(mapToItem(null, m.x, m.y)); return }
             if (one.moves && (m.buttons & Qt.LeftButton) && (one.lifted || Math.abs(m.x - hold.x) + Math.abs(m.y - hold.y) > one.u * 0.6)) { const p = mapToItem(one.parent, m.x, m.y); one.dragged(p.x - hold.x, p.y - hold.y) }
         }
         onPressed: m => { hold = Qt.point(m.x, m.y); if (m.button === Qt.RightButton) one.menu() }

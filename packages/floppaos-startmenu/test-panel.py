@@ -97,6 +97,7 @@ click("Floppa Browser"); ok("a click starts it, the menu closes", start.did == [
 click("Floppa Browser", Qt.MouseButton.RightButton); texts = [e.get("text", "-") for e in menus[-1]]; ok("right click", texts == ["Open", "-", "Unpin from Start", "-", "Show its file", "Hide from All apps", "Uninstall"], texts)
 type_("ter"); ok("typing searches", wait(lambda: hits()[:2] == [("app", "Floppa Terminal"), ("app", "Konsole")]), hits()); shot("search"); key(Qt.Key.Key_Return)
 ok("Enter starts the best one", start.did == [("launch", "floppa-terminal.desktop", "")], start.did); start.did.clear(); key(Qt.Key.Key_Escape)
+QTest.mouseMove(v, QPoint(200, 190)); QTest.qWait(50); type_("ter"); wait(lambda: hits()); QTest.mouseMove(v, QPoint(200, 190)); QTest.qWait(80); key(Qt.Key.Key_Return); ok("a mouse that lies still chooses nothing", start.did == [("launch", "floppa-terminal.desktop", "")], start.did); start.did.clear(); key(Qt.Key.Key_Escape)
 type_("clock"); ok("a page of the settings", wait(lambda: ("page", "Taskbar") in hits()), hits()); key(Qt.Key.Key_Escape)
 type_("finals"); ok("files by their name", wait(lambda: ("file", "Finals clip 3.mp4") in hits()), hits()); shot("files"); key(Qt.Key.Key_Escape)
 type_("12*(3+4)"); ok("a sum", wait(lambda: hits()[:1] == [("sum", "84")]), hits()); shot("sum"); key(Qt.Key.Key_Return); ok("Enter copies it", start.did == [("launch", "84", "")], start.did); start.did.clear(); key(Qt.Key.Key_Escape)

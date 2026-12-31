@@ -16,6 +16,7 @@ Flickable {
     signal opened(var what)
     signal menuWanted(Item item, var what)
     signal moved(string id, int place)
+    signal over(point at)
     contentHeight: Math.ceil(list.length / columns) * cellHeight
     clip: contentHeight > height
     boundsBehavior: Flickable.StopAtBounds
@@ -44,7 +45,7 @@ Flickable {
             Behavior on y { enabled: pins.from >= 0 && !app.lifted; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             onOpened: pins.opened(what)
             onMenu: pins.menuWanted(app, what)
-            onOver: pins.current = -1
+            onOver: at => pins.over(at)
             onDragged: (px, py) => {
                 pins.from = index
                 x = px; y = py

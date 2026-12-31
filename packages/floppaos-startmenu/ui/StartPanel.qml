@@ -66,6 +66,9 @@ FocusScope {
         return l
     }
 
+    // the mouse only chooses when it really moves
+    property point mouse: Qt.point(-1, -1)
+    function moves(at) { const m = mouse.x >= 0 && Math.abs(at.x - mouse.x) + Math.abs(at.y - mouse.y) > 1; if (m || mouse.x < 0) mouse = at; return m }
     // typing anywhere goes into the search
     Keys.onPressed: e => {
         if (e.text.length === 1 && e.text >= " " && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) { search.forceActiveFocus(); search.insert(search.length, e.text); e.accepted = true }
@@ -134,6 +137,7 @@ FocusScope {
                 columns: panel.columns
                 onOpened: w => panel.run(w)
                 onMenuWanted: (i, w) => panel.menuWanted(i, panel.entries(w))
+                onOver: at => { if (panel.moves(at)) current = -1 }
                 onMoved: (id, to) => panel.start.tell(["move", id, to])
                 QQC2.Label { visible: !!panel.s.pins && !pins.list.length; anchors.centerIn: parent; text: "Right-click an app and choose Pin to Start"; color: panel.look.dim; font.pixelSize: panel.u * 0.74 }
             }
@@ -195,7 +199,7 @@ FocusScope {
                 onModelChanged: currentIndex = -1
                 model: panel.page === "recent" ? panel.s.recent ?? [] : panel.page === "all" ? (panel.s.apps ?? []).filter(a => !panel.group || a.group === panel.group) : []
                 QQC2.ScrollBar.vertical: QQC2.ScrollBar { }
-                delegate: App { id: row; required property int index; required property var modelData; width: all.cellWidth - 4; height: all.cellHeight; look: panel.look; what: modelData; current: all.currentIndex === index; onOpened: panel.run(what); onMenu: panel.menuWanted(row, panel.entries(what)); onOver: all.currentIndex = -1 }
+                delegate: App { id: row; required property int index; required property var modelData; width: all.cellWidth - 4; height: all.cellHeight; look: panel.look; what: modelData; current: all.currentIndex === index; onOpened: panel.run(what); onMenu: panel.menuWanted(row, panel.entries(what)); onOver: at => { if (panel.moves(at)) all.currentIndex = -1 } }
             }
         }
 
@@ -217,7 +221,7 @@ FocusScope {
                 readonly property bool first: index === 0 || panel.hits[index - 1]?.kind !== modelData.kind
                 width: results.width - panel.u * 0.6
                 Title { visible: hit.first; topPadding: hit.index ? panel.u * 0.5 : 0; bottomPadding: panel.u * 0.2; text: hit.head; color: panel.look.dim; font.pixelSize: panel.u * 0.7 }
-                App { id: line; width: parent.width; height: Math.round(panel.u * (hit.index ? 2.4 : 3)); look: panel.look; what: hit.modelData; current: results.currentIndex === hit.index; onOpened: panel.run(what); onMenu: panel.menuWanted(line, panel.entries(what)); onOver: results.currentIndex = hit.index }
+                App { id: line; width: parent.width; height: Math.round(panel.u * (hit.index ? 2.4 : 3)); look: panel.look; what: hit.modelData; current: results.currentIndex === hit.index; onOpened: panel.run(what); onMenu: panel.menuWanted(line, panel.entries(what)); onOver: at => { if (panel.moves(at)) results.currentIndex = hit.index } }
             }
         }
     }
@@ -248,9 +252,9 @@ FocusScope {
         Do { text: "Your files"; icon_: "user-home-symbolic"; onClicked: { panel.startmenu.home(); panel.used() } }
         Do { text: "System Settings"; icon_: "configure"; onClicked: { panel.start.settings(""); panel.used() } }
         Item { Layout.fillWidth: true }
-        Do { text: "Lock"; icon_: "system-lock-screen"; onClicked: { panel.used(); panel.start.tell(["do", "lock"]) } }
-        Do { text: "Sleep"; icon_: "system-suspend"; onClicked: { panel.used(); panel.start.tell(["do", "sleep"]) } }
-        Do { text: "Restart"; icon_: "system-reboot"; onClicked: { panel.used(); panel.start.tell(["do", "restart"]) } }
-        Do { text: "Shut down"; icon_: "system-shutdown"; onClicked: { panel.used(); panel.start.tell(["do", "off"]) } }
+        Do { text: "Lock"; icon_: "system-lock-screen-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "lock"]) } }
+        Do { text: "Sleep"; icon_: "system-suspend-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "sleep"]) } }
+        Do { text: "Restart"; icon_: "system-reboot-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "restart"]) } }
+        Do { text: "Shut down"; icon_: "system-shutdown-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "off"]) } }
     }
 }
