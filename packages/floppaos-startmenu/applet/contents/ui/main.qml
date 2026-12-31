@@ -50,7 +50,7 @@ PlasmoidItem {
         onPressed: was = root.expanded
         onClicked: root.expanded = !was
         Rectangle { anchors { fill: parent; margins: 4 } radius: Kirigami.Units.cornerRadius; color: Qt.alpha(Kirigami.Theme.textColor, button.pressed ? 0.06 : root.expanded ? 0.14 : button.containsMouse ? 0.1 : 0) }
-        Kirigami.Icon { anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.62); height: width; source: Plasmoid.icon; fallback: "start-here"; roundToIconSize: false; scale: button.pressed ? 0.9 : 1 }
+        Kirigami.Icon { anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.62); height: width; source: Plasmoid.icon; fallback: "start-here-kde"; roundToIconSize: false; scale: button.pressed ? 0.9 : 1 }
         // something is dragged over it: the menu opens
         DropArea { anchors.fill: parent; onEntered: open.restart(); onExited: open.stop(); Timer { id: open; interval: 500; onTriggered: root.expanded = true } }
     }
@@ -58,10 +58,11 @@ PlasmoidItem {
     fullRepresentation: Item {
         id: full
         property QtObject menu: null
-        Layout.preferredWidth: panel.implicitWidth
-        Layout.preferredHeight: panel.implicitHeight
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 24
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 24
+        // Plasma opens it in the smallest size that is allowed. On a small screen it leaves the taskbar and a little more free
+        Layout.minimumWidth: Math.min(panel.implicitWidth, Screen.width * 0.95)
+        Layout.minimumHeight: Math.min(panel.implicitHeight, Screen.height - Kirigami.Units.gridUnit * 6)
+        Layout.preferredWidth: Layout.minimumWidth
+        Layout.preferredHeight: Layout.minimumHeight
         StartPanel {
             id: panel
             anchors.fill: parent

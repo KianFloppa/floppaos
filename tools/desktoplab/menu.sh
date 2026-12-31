@@ -26,7 +26,7 @@ sleep 8; hand "move 25 1053" "sleep 0.3" "right" "sleep 5" "key 1" & sleep 3; pi
 hand "move 25 1053" "sleep 0.3" "click" "sleep 4" & sleep 3; picture start-open; wait %%
 hand "key 37" "key 17" "key 23" "key 20" "sleep 4" & sleep 3; picture start-search; wait %%   # "kwrit" without its r: k w i t
 hand "key 1" "sleep 0.5" "key 1" "sleep 1"; hand "key 125" "sleep 5" & sleep 3; picture start-key; wait %%
-hand "move 100 560" "sleep 0.3" "right" "sleep 5" "key 1" "sleep 0.3" "key 1" & sleep 3; picture start-right; wait %%
+hand "move 75 545" "sleep 0.3" "right" "sleep 5" "key 1" "sleep 0.3" "key 1" & sleep 3; picture start-right; wait %%
 hand "key 125" "sleep 1" "key 37" "key 17" "key 19" "sleep 1.5" "key 28" "sleep 3"; check "the search starts an app" "pgrep -x kwrite"; picture start-started
 check "its program runs once" '[ "$(pgrep -xc startmenu)" = 1 ]'
 "$in" journalctl --user -u plasma-plasmashell -o cat --no-pager | grep -aE 'org.floppaos.*(TypeError|ReferenceError|Error:)' | sort | uniq -c | head; chmod -R a+rX /out; echo "$bad failed"; exit $bad

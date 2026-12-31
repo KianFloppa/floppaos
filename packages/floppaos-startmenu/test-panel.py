@@ -119,4 +119,4 @@ kept = json.loads((home / ".config/floppaos/start.json").read_text()); ok("it is
 many = [f"many{n}" for n in range(300)]; t = time.time(); [write(m, f"Many {m}", "x", "Office;", "x", "") for m in many]; ok("300 apps come at once", wait(lambda: len(start.s["apps"]) == 309), len(start.s["apps"])); t = time.time(); type_("many29"); ok("the search is quick", wait(lambda: ("app", "Many many29") in hits()) and time.time() - t < 0.8, time.time() - t); key(Qt.Key.Key_Escape)
 pid = start.p.processId(); mem = next(l.split()[1] for l in open(f"/proc/{pid}/smaps_rollup") if l.startswith("Pss:")); n = lambda: next(int(l.split()[1]) for l in open(f"/proc/{pid}/status") if l.startswith("volun")); start.tell(["close"]); QTest.qWait(200); a = n(); time.sleep(3); print(f"memory {int(mem) // 1024} MB with 309 apps, {n() - a} wake-ups in 3 s")
 start.p.closeWriteChannel(); ok("ends with the taskbar", start.p.waitForFinished(1000))
-print(len(bad), "failed", bad[:5]); os._exit(bool(bad))
+print(len(bad), "failed", bad[:5]); sys.stdout.flush(); os._exit(bool(bad))

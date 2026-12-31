@@ -16,7 +16,7 @@ jobs:
           mkdir -p /tmp/files && cp -r . /tmp/src
           docker run --rm -v /tmp/src:/src -v /tmp/files:/out fdlab bash -c '
             set -e; chown -R b /src; git config --system --add safe.directory "*"; pacman -Syu --noconfirm --needed zstd plasma-desktop systemsettings kcmutils >/dev/null 2>&1
-            for p in tasks setup settings; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
+            for p in desktop-switch tasks startmenu setup settings look; do cd /src/packages/floppaos-$p; runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 || { tail -40 /tmp/a; exit 1; }; cp *.pkg.tar.zst /out/; done; rm -f /out/*-debug-*'
           sudo cp dualboot/test/site-shots-run.sh /tmp/files/run.sh; ls -la /tmp/files
       - name: Tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone qemu-system-x86 ovmf imagemagick fdupes >/dev/null
@@ -40,11 +40,11 @@ jobs:
           SECONDS_TO_WATCH: '240'
           CLICKS: '172=1255,782 185=16,782'
           RCLICK: '216=600,782'
-          KEYS: '132=meta_l-left 143=meta_l-right 152=meta_l-pgup 178=esc 191=esc 195=meta_l-v 201=esc 205=meta_l-dot 211=esc 221=esc'
+          KEYS: '126=meta_l-left 135=meta_l-right 152=meta_l-pgup 178=esc 191=esc 195=meta_l-v 201=esc 205=meta_l-dot 211=esc 221=esc'
         run: |
           sudo chmod 666 /dev/kvm || true
           sudo --preserve-env=CLICKS,RCLICK,KEYS,SECONDS_TO_WATCH bash dualboot/test/app-test.sh /tmp/floppaos.iso /tmp/files /mnt/test | tee /tmp/said
-          sudo chmod -R a+rX /mnt/test/shots; mkdir -p /tmp/out; cp /mnt/test/shots/*.png /tmp/out/ || true; rm -f /tmp/out/0*.png /tmp/out/1[0-3]*.png; ls /tmp/out | wc -l; mkdir /tmp/small; for f in /tmp/out/*.png; do convert "$f" -resize 960x /tmp/small/$(basename "$f"); done; MOST=110 bash tools/desktoplab/pictures.sh /tmp/small
+          sudo chmod -R a+rX /mnt/test/shots; mkdir -p /tmp/out; cp /mnt/test/shots/*.png /tmp/out/ || true; rm -f /tmp/out/0*.png /tmp/out/1[0-3]*.png; ls /tmp/out | wc -l; for p in 140=desktop 156=taskbar 175=calendar 189=start 199=clipboard 209=emoji; do echo "PNG ${p#*=} $(base64 -w0 "/tmp/out/${p%=*}.png")"; done; mkdir /tmp/small; for f in /tmp/out/*.png; do convert "$f" -resize 960x /tmp/small/$(basename "$f"); done; MOST=110 bash tools/desktoplab/pictures.sh /tmp/small
       - if: always()
         uses: actions/upload-artifact@v6
         with: {name: site-shots, path: /tmp/out, if-no-files-found: ignore}
