@@ -97,7 +97,7 @@ PlasmoidItem {
     Component.onCompleted: { list.showIn(bar); Qt.callLater(ownMenu) }
 
     // a right click anywhere on the taskbar: "Taskbar settings" in place of KDE's two windows (panel configuration, widgets)
-    function ownMenu() { const p = Plasmoid.containment; if (p) list.ownMenu(p.internalAction("configure"), p.internalAction("add widgets")) }
+    function ownMenu() { const p = Plasmoid.containment; if (p) list.ownMenu(p.internalAction("configure"), p.internalAction("add widgets"), Array.from(p.applets).map(a => a.internalAction("alternatives")).filter(a => a)) }
     Connections { target: Plasmoid.containment; function onContextualActionsAboutToShow() { root.ownMenu() } }
 
     function isApart(app) { return Array.from(c.groupingAppIdBlacklist).some(a => a === app || a + ".desktop" === app) }

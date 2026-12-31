@@ -81,7 +81,7 @@ public:
     Q_INVOKABLE QUrl file(int row) const; // the .desktop file, for dragging it somewhere
     Q_INVOKABLE void settings() const;
     // the menu of the whole taskbar: our page of the settings, and no window of KDE that can take the taskbar apart
-    Q_INVOKABLE void ownMenu(QObject *configure, QObject *add) const;
+    Q_INVOKABLE void ownMenu(QObject *configure, QObject *add, const QList<QObject *> &others) const;
     Q_INVOKABLE void useOld() const; // KDE's taskbar, when the core does not start
 
 Q_SIGNALS:

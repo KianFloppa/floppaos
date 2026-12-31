@@ -650,7 +650,7 @@ void Tasks::settings() const
     QProcess::startDetached(u"systemsettings"_s, {u"kcm_floppaos_taskbar"_s});
 }
 
-void Tasks::ownMenu(QObject *configure, QObject *add) const
+void Tasks::ownMenu(QObject *configure, QObject *add, const QList<QObject *> &others) const
 {
     if (auto *a = qobject_cast<QAction *>(configure)) {
         if (!a->property("floppaos").toBool()) {
@@ -665,6 +665,12 @@ void Tasks::ownMenu(QObject *configure, QObject *add) const
     }
     if (auto *a = qobject_cast<QAction *>(add)) {
         a->setVisible(false);
+    }
+    // "Show Alternatives" of each part: KDE's parts in the place of ours
+    for (QObject *o : others) {
+        if (auto *a = qobject_cast<QAction *>(o)) {
+            a->setEnabled(false);
+        }
     }
 }
 
