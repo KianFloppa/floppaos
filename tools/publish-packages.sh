@@ -75,9 +75,11 @@ if ! gh release view "${TAG}" -R "${REPO}" >/dev/null 2>&1; then
   gh release create "${TAG}" -R "${REPO}" --prerelease --latest=false \
      --title "FloppaOS packages (for pacman, not a download)" --notes "${notes}"
 fi
+# GitHub sometimes answers with an error 500 in the middle (0.6.70 and 0.7.1): once more, up to four times.
+upload() { local n; for n in 1 2 3 4; do gh release upload "${TAG}" -R "${REPO}" --clobber "$@" && return; echo "Upload failed, try ${n} of 4"; sleep $((n * 15)); done; return 1; }
 # Packages first, the database last: a PC that updates in between never sees a list with missing files.
-gh release upload "${TAG}" -R "${REPO}" --clobber "${pkgs[@]}"
-gh release upload "${TAG}" -R "${REPO}" --clobber "${dbs[@]}"
+upload "${pkgs[@]}"
+upload "${dbs[@]}"
 # Remove files of versions that are no longer in the repository.
 gh release view "${TAG}" -R "${REPO}" --json assets --jq '.assets[].name' | while read -r a; do
   [ -e "${a}" ] || gh release delete-asset "${TAG}" "${a}" -R "${REPO}" --yes
