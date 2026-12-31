@@ -23,7 +23,7 @@ pub struct Wire {
 pub enum A<'a> { U(u32), S(&'a str) }
 
 /// The words of a message from KWin. A message that is shorter than it should be gives zeros and empty texts
-pub struct Words<'a>(&'a [u8]);
+pub struct Words<'a>(pub &'a [u8]);
 
 impl<'a> Words<'a> {
     pub fn u(&mut self) -> u32 {

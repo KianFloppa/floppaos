@@ -22,7 +22,7 @@ impl Theme {
                 if let Some(l) = head.get("Inherits") { todo.extend(files::list(l, ',')) }
                 for sub in head.get("Directories").map(|l| files::list(l, ',')).unwrap_or_default() {
                     let Some(g) = i.get(&sub) else { continue };
-                    if g.get("Context").is_some_and(|c| !["Applications", "Apps", "Categories", "Places", "Devices", "Preferences"].contains(&c.as_str())) || g.get("Scale").is_some_and(|s| s != "1") { continue }
+                    if g.get("Scale").is_some_and(|s| s != "1") { continue }
                     let size = g.get("Size").and_then(|s| s.parse().ok()).unwrap_or(48);
                     places.push((dir.join(&sub), size, g.get("Type").is_some_and(|t| t == "Scalable")));
                 }

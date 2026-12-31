@@ -1,6 +1,6 @@
 [package]
 name = "floppaos-shell"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
@@ -10,7 +10,9 @@ path = "src/main.rs"
 
 [dependencies]
 libc = "0.2"
-fontdue = { version = "0.9", default-features = false, features = ["simd"] }
+dbus = "0.9"
+serde_json = "1"
+ab_glyph = "0.2"
 resvg = { version = "0.45", default-features = false }
 
 [profile.release]

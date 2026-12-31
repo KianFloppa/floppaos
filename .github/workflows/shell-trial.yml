@@ -2,7 +2,7 @@
 name: shell-trial
 on:
   workflow_dispatch:
-  push: {branches: [fd-shell], paths: ['.github/workflows/shell-trial.yml', 'tools/desktoplab/shell.sh', 'packages/floppaos-shell/**']}
+  push: {branches: [fd-shell], paths: ['.github/workflows/shell-trial.yml', 'tools/desktoplab/shell.sh', 'packages/floppaos-shell/**', 'packages/floppaos-tasks/core/**']}
 permissions: {contents: read}
 concurrency: {group: "shell-trial-${{ github.ref }}", cancel-in-progress: true}
 jobs:
