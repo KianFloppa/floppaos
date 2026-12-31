@@ -52,7 +52,9 @@ def plasma(js):
 KIND = 'const kind = t => /startmenu|kickoff/.test(t) ? "start" : /tasks|taskmanager/.test(t) ? "apps" : /spacer/.test(t) ? "gap" : /tray/.test(t) ? "tray" : /clock/.test(t) ? "clock" : t;'
 ORDER = KIND + 'print(panels().map(p => p.widgets().slice().sort((a, b) => a.index - b.index).map(w => kind(w.type)).join(" ")).join(" / "))'
 WHOLE = "('start apps gap tray clock',)"
-check("whole", ask(BAR, "--facts").get("whole"), True)
+ask(BAR, "--center", "off")
+time.sleep(1)
+check("whole", [ask(BAR, "--facts").get("whole"), plasma(ORDER)], [True, WHOLE])
 for value, want in (("off", False), ("on", True)):
     check(f"clock {value} answer", ask(BAR, "--set", "clock", value).get("wrong"), "")
     time.sleep(1)

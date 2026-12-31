@@ -25,7 +25,11 @@ const sorted = p => p.widgets().slice().sort((a, b) => (a.index < 0 ? 999 : a.in
 const before = p => p.widgets(GAP[0]).filter(w => w.index >= 0 && w.index < apps(p).index);
 const added = p => { p.currentConfigGroup = ["FloppaOS"]; return String(p.readConfig("second", false)) === "true"; };
 // Plasma cannot put a widget last, so the last one is not set: the others push it there
-const place = list => list.slice(0, -1).forEach((w, i) => { w.index = i; });
+// Plasma still counts a part that was taken away just now, then all others are one off: look, and once more
+const place = list => {
+    const right = () => { const n = list.map(w => w.index); return n.every((x, i) => x >= 0 && (!i || x > n[i - 1])); };
+    for (let n = 0; n < 5 && !right(); n++) list.slice(0, -1).forEach((w, i) => { w.index = i; });
+};
 const get = (w, group, key, plain) => { w.currentConfigGroup = [group]; return String(w.readConfig(key, plain)); };
 const put = (w, group, key, v) => { w.currentConfigGroup = [group]; w.writeConfig(key, v); w.reloadConfig(); };
 const tasks = (key, v) => bars().forEach(p => put(apps(p), "General", key, v));
@@ -43,7 +47,9 @@ const bring = (p, kind) => {
     if (kind === "start") put(n, "General", "icon", "floppaos");
     if (kind === "tasks") { put(n, "General", "iconSpacing", 1); put(n, "General", "fill", false); put(n, "General", "launchers", ["applications:floppa-files.desktop", "applications:floppa-browser.desktop", "applications:floppa-terminal.desktop", "applications:systemsettings.desktop"]); }
     if (kind === "clock") for (const [k, v] of [["showDate", true], ["autoFontAndSize", false], ["fontSize", 11], ["fontFamily", "Noto Sans"], ["fontWeight", 400], ["fontStyleName", "Regular"], ["dateFormat", "custom"], ["customDateFormat", "d MMM yyyy"], ["dateDisplayFormat", "BelowTime"], ["showSeconds", "Always"]]) put(n, "Appearance", k, v);
-    old.splice(at < 0 ? old.length : at, 0, n);
+    // a new part is the last one by itself. On a new taskbar nothing can be moved yet
+    if (at < 0) return;
+    old.splice(at, 0, n);
     place(old);
 };
 const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; return String(t.readConfig("showKill", false)) === "true"; };
