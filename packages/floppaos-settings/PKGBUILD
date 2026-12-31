@@ -4,7 +4,7 @@
 pkgname=floppaos-settings
 # Keep this the current Plasma version: makepkg sets pkgrel back to 1 whenever the version changes, and PCs then skip the update.
 pkgver=6.8.4
-pkgrel=41
+pkgrel=42
 pkgdesc="System Settings of FloppaOS"
 arch=(x86_64)
 url="https://github.com/KianFloppa/floppaos"
@@ -79,5 +79,8 @@ package() {
     install -Dm644 /dev/stdin "${pkgdir}/usr/local/share/applications/kdesystemsettings.desktop"
   local page
   for page in "${_pages[@]}"; do DESTDIR="${pkgdir}" cmake --install "build-${page}"; done
+  # what the search of the start menu finds
+  install -d "${pkgdir}/usr/share/floppaos/pages"
+  for page in "${_pages[@]}"; do [ "${page}" = home ] || install -Dm644 -t "${pkgdir}/usr/share/floppaos/pages" "${startdir}/${page}/kcm_floppaos_${page}.json"; done
   install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps" floppaos-{settings,power,fortnite}.svg
 }

@@ -49,7 +49,7 @@ kept > /tmp/kept-new; check "every setting is still there" 'missing=$(grep -vxFf
 check "what was there is kept in a file" 'cmp -s /out/old /home/b/.local/state/floppaos/desktop-switch/before'
 "$in" journalctl --user -u plasma-plasmashell --since -20s -o cat --no-pager | grep -aE 'floppaos|TypeError|ReferenceError|error when' | sort | uniq -c | cut -c1-300 | head -30
 check "nothing of ours complains" '! "$in" journalctl --user -u plasma-plasmashell --since -40s -o cat --no-pager | grep -aE "org.floppaos.*(TypeError|ReferenceError|Error:)"'
-check "one program of each part" '[ "$(tree "$(pid)" | wc -l)" = 7 ]'
+check "one program of each part" '[ "$(tree "$(pid)" | wc -l)" = $((${#parts[@]} + 1 - $([[ " ${parts[*]} " = *" keyboard "* ]] && echo 1 || echo 0))) ]'
 picture after
 if [ -z "${QUICK:-}" ]; then for i in 1 2 3; do cost "ours, $i"; done; fi
 
@@ -71,11 +71,11 @@ for p in "${parts[@]}"; do
 done
 say "the taskbar crashes again and again"
 for _ in 1 2; do p=$(pid); kill -SEGV "$p"; for _ in $(seq 40); do sleep 0.5; n=$(pid); [ "$n" != 0 ] && [ "$n" != "$p" ] && break; done; sleep 4; done
-check "KDE's parts are back after two crashes" "returned ${parts[0]} && fine"; check "none of ours is left" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives)'"
+check "KDE's parts are back after two crashes" "returned ${parts[0]} && fine"; check "none of ours is left" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives|startmenu)'"
 "$in" "$sw" facts
 ours "${parts[0]}"
 say "back"
 "$in" "$sw" back; sleep 3; shell stop; sleep 1
 check "exactly the layout from before (Plasma's own notes left out)" 'kept | diff /tmp/kept-old - && names | diff /tmp/names-old -'
-again; picture back; check "it stays KDE's at the next login" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives)'"
+again; picture back; check "it stays KDE's at the next login" "! grep -v '^knownItems=' $cfg | grep -qE 'org[.]floppaos[.](tasks|tray|power|keyboard|desktop|clipboard|drives|startmenu)'"
 chmod -R a+rX /out; echo "$bad failed"; exit "$bad"

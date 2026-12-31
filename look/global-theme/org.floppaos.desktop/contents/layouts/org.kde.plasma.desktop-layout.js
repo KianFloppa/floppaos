@@ -13,7 +13,7 @@ p.height = 54;
 try { p.lengthMode = "fill"; } catch (e) {}
 try { p.floating = false; } catch (e) {}
 
-// Start menu: "FloppaOS Start" (look/start-menu, Windows 11 style) when it is installed, otherwise KDE's own
+// Start menu: "FloppaOS Start" (floppaos-startmenu) when it is installed, otherwise KDE's own
 // launcher (Kickoff). Both get the FloppaOS mark. See docs/research.md section 10.
 var menuWidget = "org.kde.plasma.kickoff";
 try {

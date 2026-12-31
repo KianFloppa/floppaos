@@ -2,7 +2,7 @@
 name: menu-test
 on:
   workflow_dispatch:
-  push: {branches-ignore: [main], paths: ['.github/workflows/menu-test.yml', 'tools/desktoplab/menu.sh', 'packages/floppaos-tasks/ui/**', 'packages/floppaos-tasks/applet/**', 'look/spacer/**']}
+  push: {branches-ignore: [main], paths: ['.github/workflows/menu-test.yml', 'tools/desktoplab/menu.sh', 'packages/floppaos-tasks/ui/**', 'packages/floppaos-tasks/applet/**', 'look/spacer/**', 'packages/floppaos-startmenu/**']}
 permissions: {contents: read}
 concurrency: {group: "menu-${{ github.ref }}", cancel-in-progress: true}
 jobs:
@@ -18,4 +18,4 @@ jobs:
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
       - if: always()
-        run: docker run --rm --privileged -v "$PWD:/repo:ro" -v /tmp/out2:/out fdlab /repo/tools/desktoplab/part.sh tasks; bash tools/desktoplab/pictures.sh /tmp/out2
+        run: docker run --rm --privileged -v "$PWD:/repo:ro" -v /tmp/out2:/out fdlab /repo/tools/desktoplab/part.sh tasks startmenu; bash tools/desktoplab/pictures.sh /tmp/out2

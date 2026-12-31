@@ -3,7 +3,7 @@
 | Part | State |
 |---|---|
 | Network, sound, Bluetooth, media player, clock and calendar, notifications, emoji | Ours (Rust core, own QML). `plasma-nm`, `plasma-pa` and `bluedevil` stay installed: passwords of VPNs and company networks, KDE's own sound page, files that come in over Bluetooth |
-| Start menu | Ours (made from Menu 11). The list of apps and the search are KDE's engine (`org.kde.plasma.private.kicker`) |
+| Start menu | Ours, written new (`packages/floppaos-startmenu`): list of apps, search and pins in Rust. KDE only starts the apps (KIO) |
 | Taskbar | KDE's `taskmanager`, patched: "Kill" (`packages/floppaos-taskbar`) |
 | Tray itself, clipboard, USB drives, battery, brightness, keyboard layout | KDE's |
 | Desktop icons | KDE's folder view; page "Desktop icons" is ours |
