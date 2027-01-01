@@ -1,7 +1,7 @@
 // Which app uses the most of the PC, for the living desktop: processor, graphics card, memory, graphics memory, internet, disk.
 //   usage serve     answers on /run/floppaos-usage.sock (floppaos-usage.socket starts it when somebody asks) and ends by itself after
 //                   half a minute without a question, so it costs nothing while nobody wants to know
-//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card. One line of JSON:
+//   usage cgnd      asks: c processor, g graphics card, r memory, v graphics memory, n internet, d disk, w watts of the card, a the card as a whole. One line of JSON:
 //                   {"cpu":[["THE FINALS",31.2],...],"down":[["Steam",3100000],...]}, the three biggest of each
 //                   For the living desktop also, each on lines of its own: s what Game Mode and its network part have written down, f the
 //                   pictures per second of the game (fps.rs, listens for a second)
@@ -137,6 +137,23 @@ impl Nvidia {
         (init() == 0 && get(0, &mut n.card) == 0).then_some(n)
     }
     fn find(&self, name: &CStr) -> Option<*mut c_void> { let f = unsafe { dlsym(self.lib, name.as_ptr()) }; (!f.is_null()).then_some(f) }
+    /// One number of the card, asked with a kind before it where the library wants one
+    fn one(&self, name: &CStr, kind: Option<u32>) -> Option<u32> {
+        let (f, mut v) = (self.find(name)?, 0u32);
+        // the same two shapes for all that are asked below
+        let r = match kind {
+            Some(k) => { let f: extern "C" fn(*mut c_void, u32, *mut u32) -> c_int = unsafe { std::mem::transmute(f) }; f(self.card, k, &mut v) }
+            None => { let f: extern "C" fn(*mut c_void, *mut u32) -> c_int = unsafe { std::mem::transmute(f) }; f(self.card, &mut v) }
+        };
+        (r == 0).then_some(v)
+    }
+    fn whole(&self) -> Whole {
+        let (mut busy, mut memory) = ([0u32; 2], [0u64; 3]);
+        let b = self.find(c"nvmlDeviceGetUtilizationRates").is_some_and(|f| { let f: extern "C" fn(*mut c_void, *mut u32) -> c_int = unsafe { std::mem::transmute(f) }; f(self.card, busy.as_mut_ptr()) == 0 });
+        // all, free, used
+        let m = self.find(c"nvmlDeviceGetMemoryInfo").is_some_and(|f| { let f: extern "C" fn(*mut c_void, *mut u64) -> c_int = unsafe { std::mem::transmute(f) }; f(self.card, memory.as_mut_ptr()) == 0 });
+        Whole { busy: b.then_some(busy[0].into()), used: m.then_some(memory[2]), total: m.then_some(memory[0]), temp: self.one(c"nvmlDeviceGetTemperature", Some(0)).map(u64::from), mhz: self.one(c"nvmlDeviceGetClockInfo", Some(0)).map(u64::from), watts: self.watts() }
+    }
     fn watts(&self) -> Option<u64> {
         let f: extern "C" fn(*mut c_void, *mut u32) -> c_int = unsafe { std::mem::transmute(self.find(c"nvmlDeviceGetPowerUsage")?) };
         let mut mw = 0u32;
@@ -169,6 +186,23 @@ impl Nvidia {
         let (mut u, mut n) = ([Used::default(); 256], 256u32);
         if f(self.card, &mut n, u.as_mut_ptr()) != 0 { return HashMap::new() }
         u[..(n as usize).min(256)].iter().filter(|x| x.bytes < 1 << 40).map(|x| (x.pid, x.bytes)).collect()
+    }
+}
+
+/// The card as a whole
+#[derive(Default, PartialEq, Debug)]
+struct Whole { busy: Option<u64>, used: Option<u64>, total: Option<u64>, temp: Option<u64>, mhz: Option<u64>, watts: Option<u64> }
+impl Whole {
+    fn json(&self) -> String {
+        let l: Vec<String> = [("busy", self.busy), ("used", self.used), ("total", self.total), ("temp", self.temp), ("mhz", self.mhz), ("watts", self.watts)].iter().filter_map(|(k, v)| v.map(|v| format!("\"{k}\":{v}"))).collect();
+        format!("\"card\":{{{}}}", l.join(","))
+    }
+    /// An AMD card: the one with the most memory. Intel's say less, what is missing is left out
+    fn of(drm: &str) -> Whole {
+        let number = |p: std::path::PathBuf| fs::read_to_string(p).ok()?.trim().parse::<u64>().ok();
+        let Some((_, d)) = fs::read_dir(drm).into_iter().flatten().flatten().map(|e| e.path().join("device")).filter_map(|d| Some((number(d.join("mem_info_vram_total"))?, d))).max() else { return Whole::default() };
+        let sensor = |f: &str| fs::read_dir(d.join("hwmon")).ok()?.flatten().find_map(|h| number(h.path().join(f)));
+        Whole { busy: number(d.join("gpu_busy_percent")), used: number(d.join("mem_info_vram_used")), total: number(d.join("mem_info_vram_total")), temp: sensor("temp1_input").map(|t| t / 1000), mhz: sensor("freq1_input").map(|f| f / 1_000_000), watts: watts(drm) }
     }
 }
 
@@ -384,7 +418,7 @@ impl State {
     fn ask(&mut self, what: &str) -> String {
         if self.at.is_some_and(|t| t.elapsed() < FRESH) && self.asked == what { return self.answer.clone() }
         // the first question: nothing to compare with yet, so the second look comes a moment later
-        if self.at.is_none() && what != "w" {
+        if self.at.is_none() && !what.chars().all(|c| "aw".contains(c)) {
             self.round(what);
             std::thread::sleep(Duration::from_millis(700));
         }
@@ -397,14 +431,15 @@ impl State {
         let want = |c: char| what.contains(c);
         let secs = self.at.replace(Instant::now()).map_or(1.0, |t| t.elapsed().as_secs_f64()).max(0.1);
         self.rounds = self.rounds.wrapping_add(1);
-        if what.chars().any(|c| "gvw".contains(c)) && !std::mem::replace(&mut self.nvidia_tried, true) { self.nvidia = Nvidia::start() }
+        if what.chars().any(|c| "gvwa".contains(c)) && !std::mem::replace(&mut self.nvidia_tried, true) { self.nvidia = Nvidia::start() }
         let watts = if want('w') { self.nvidia.as_ref().and_then(Nvidia::watts).or_else(|| watts("/sys/class/drm")).map(|w| format!("\"watts\":{w}")) } else { None };
-        if what == "w" { return format!("{{{}}}\n", watts.unwrap_or_default()) }
+        let whole = want('a').then(|| self.nvidia.as_ref().map_or_else(|| Whole::of("/sys/class/drm"), Nvidia::whole).json());
+        if what.chars().all(|c| "aw".contains(c)) { return format!("{{{}}}\n", watts.into_iter().chain(whole).collect::<Vec<_>>().join(",")) }
         let used = self.look(want('d'), want('r'));
         let game = self.game();
         let title = if game.is_empty() { String::new() } else { game_name(&read("/run/floppaos-gamemode/status").unwrap_or_default()).unwrap_or("The game".into()) };
         let app = |s: &State, pid: u32| if game.contains(&pid) { title.clone() } else { s.known.get(&pid).map_or(String::new(), |p| p.app.clone()) };
-        let mut out: Vec<String> = watts.into_iter().collect();
+        let mut out: Vec<String> = watts.into_iter().chain(whole).collect();
         let sum = |f: &dyn Fn(&Used) -> f64| { let mut m = Sum::new(); for u in &used { *m.entry(app(self, u.pid)).or_default() += f(u) } m };
         if want('c') {
             let cores = std::thread::available_parallelism().map_or(1.0, |n| n.get() as f64);
@@ -526,7 +561,7 @@ fn serve() {
         let mut b = [0u8; 16];
         let n = s.read(&mut b).unwrap_or(0);
         // only the known letters, each once, always in the same order
-        let what: String = "cgrvndw".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
+        let what: String = "cgrvndwa".chars().filter(|c| b[..n].contains(&(*c as u8))).collect();
         if !what.is_empty() { let _ = s.write_all(state.ask(&what).as_bytes()); }
     }
 }
@@ -548,7 +583,7 @@ fn main() {
             if what.contains('s') { for f in ["/run/floppaos-gamemode/status", "/run/floppaos-gamenet/status"] { if let Some(t) = read(f) { println!("{}", t.trim_end()) } } }
             if let Some(n) = frames.and_then(|f| f.join().ok()) { println!("{{\"fps\":{}}}", n.map_or("null".into(), |n| format!("{n:.0}"))) }
         }
-        None => println!("usage serve | usage cgrvndwsf"),
+        None => println!("usage serve | usage cgrvndwasf"),
     }
 }
 
@@ -598,6 +633,10 @@ mod tests {
             if !memory.is_empty() { fs::write(d.join(card).join("device/mem_info_vram_total"), memory).unwrap(); fs::write(h.join(file), if card == "card1" { "181000000\n" } else { "9000000\n" }).unwrap() }
         }
         assert_eq!(watts(d.to_str().unwrap()), Some(181));
+        fs::write(d.join("card1/device/gpu_busy_percent"), "37\n").unwrap();
+        fs::write(d.join("card1/device/hwmon/hwmon3/temp1_input"), "54000\n").unwrap();
+        assert_eq!(Whole::of(d.to_str().unwrap()).json(), "\"card\":{\"busy\":37,\"total\":17163091968,\"temp\":54,\"watts\":181}");
+        assert_eq!(Whole::of("/nowhere").json(), "\"card\":{}");
         assert_eq!(watts("/nowhere"), None);
         fs::remove_dir_all(d).unwrap();
     }

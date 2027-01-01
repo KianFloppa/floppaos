@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The desktop: the wallpaper and the icons on it, one for each monitor. Which files there are and where they lie says our core (floppaos-desktop).
 //! The wallpaper is drawn once and then lies with the window manager; the icons are a surface of their own on top of it, only as big as the part where there are some.
-use crate::{HIGH, LEFT_BUTTON, RIGHT_BUTTON, Shell, Spot, What, child::Core, files, keys::Keys, kinds, launch, menu::{self, Do, Entry}, paint::{Canvas, INK, Rgba}, picture, s, ui::{BOTTOM, CLICK_KEYS, LEFT, Look, RIGHT, TOP}, work::{self, How}};
+use crate::{HIGH, LEFT_BUTTON, RIGHT_BUTTON, Shell, Spot, What, child::Core, files, keys::Keys, kinds, launch, menu::{self, Do, Entry}, paint::{Canvas, INK, Rgba}, picture, s, living::Want, ui::{BOTTOM, CLICK_KEYS, LEFT, Look, RIGHT, TOP}, work::{self, How}};
 use resvg::tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 type Conf = HashMap<String, String>;
 #[derive(Clone, PartialEq, Debug)]
-enum Wall { Color([u8; 3]), Picture(PathBuf, i64, [u8; 3]) }
+enum Wall { Color([u8; 3]), Living(Want), Picture(PathBuf, i64, [u8; 3]) }
 struct Label { p: Pixmap, wide: f32, high: f32, cut: bool }
 struct Item { key: String, name: String, title: String, odd: bool, dir: bool, link: bool, broken: bool, icon: String, kind: String, url: String, path: PathBuf, size: i64, time: i64, col: i32, row: i32, label: Option<Label>, icons: Vec<String>, small: Option<Option<Pixmap>> }
 /// A name that is being written: the letters, where the mark is, where the chosen part begins
@@ -40,7 +40,7 @@ const FIELD: (f32, f32) = (186.0, 28.0);
 const ORDERS: [i64; 5] = [-1, 0, 1, 6, 2];
 const SIZES: [f32; 7] = [22.0, 32.0, 48.0, 64.0, 96.0, 128.0, 256.0];
 fn own_file() -> PathBuf { files::config().join("floppaos/desktop.json") }
-fn rgb(t: &str) -> Option<[u8; 3]> {
+pub fn rgb(t: &str) -> Option<[u8; 3]> {
     if let Some(h) = t.strip_prefix('#') { let n = u32::from_str_radix(h.get(h.len().checked_sub(6)?..)?, 16).ok()?; return Some([(n >> 16) as u8, (n >> 8) as u8, n as u8]) }
     let l: Vec<u8> = t.split(',').filter_map(|n| n.trim().parse().ok()).collect();
     (l.len() >= 3).then(|| [l[0], l[1], l[2]])
@@ -59,6 +59,7 @@ fn plasma(screen: i64) -> (Conf, Wall, Value) {
     let wall = match w.as_str() {
         "org.kde.color" => Wall::Color(color),
         "org.kde.image" | "org.kde.slideshow" => c.get("Image").and_then(|u| files::from_url(u).or_else(|| u.starts_with('/').then(|| u.clone()))).and_then(|p| best(Path::new(&p))).map_or(black, |p| Wall::Picture(p, c.get("FillMode").and_then(|f| f.parse().ok()).unwrap_or(2), color)),
+        "org.floppaos.living" => Wall::Living(Want::new(c)),
         _ => black,
     };
     let m = i.get("ScreenMapping").cloned().unwrap_or_default();
@@ -85,6 +86,12 @@ impl Desk {
             twice: of("KDE", "DoubleClickInterval").and_then(|n| n.parse().ok()).unwrap_or(400), single: files::yes(of("KDE", "SingleClick").as_ref(), false), last: None, slow: None, held: None, cut: HashSet::new(), clip: (0, vec![], false), carried: None, reading: vec![], walls: vec![], small: None, tried: HashSet::new(), wish: None, rest: None, cell: (0, (0, 0)), here: None,
         }
     }
+    /// Which desktops are living ones
+    pub fn living(&self) -> Vec<(usize, Want)> { self.views.iter().enumerate().filter_map(|(n, v)| if let Wall::Living(w) = &v.wall { Some((n, w.clone())) } else { None }).collect() }
+    pub fn monitor(&self, n: usize) -> u32 { self.views[n].monitor }
+    pub fn screen(&self, n: usize) -> i64 { self.views[n].screen }
+    /// Its number, its surface, how much room there is above the taskbar, its scale
+    pub fn place(&self, n: usize) -> (i64, u32, (f32, f32), f32) { let v = &self.views[n]; (v.screen, v.base, v.size, v.scale) }
     pub fn field(&self) -> Option<&Field> { self.views.iter().find_map(|v| v.field.as_ref()) }
     fn view(&self, id: i64) -> Option<usize> { self.views.iter().position(|v| v.screen == id) }
     pub fn of(&self, key: u32) -> Option<usize> { self.views.iter().position(|v| v.base == key && key != 0) }
@@ -213,6 +220,7 @@ impl Shell {
         (v.size, v.scale) = (size, scale);
         for i in &mut v.items { (i.label, i.small) = (None, None) }
         match v.wall.clone() {
+            Wall::Living(_) => { let _ = self.ui.plain(key, [0, 0, 0, 255]); }
             Wall::Color(c) => { let _ = self.ui.plain(key, [c[0], c[1], c[2], 255]); }
             Wall::Picture(f, fill, c) => {
                 let _ = self.ui.plain(key, [c[0], c[1], c[2], 255]);

@@ -10,6 +10,7 @@ mod desk;
 mod keys;
 mod kinds;
 mod launch;
+mod living;
 mod menu;
 mod paint;
 mod parts;
@@ -56,7 +57,7 @@ struct Shell {
     state: Value, raw: Vec<Value>, items: Vec<Value>, applets: Value, bars: Vec<Bar>, pop: Option<Pop>, films: HashMap<String, Option<Pixmap>>,
     spot: Option<(u32, Spot)>, since: Instant, away: Option<Instant>, film_next: Option<Instant>,
     /// pressed, where, and whether it is a drag already
-    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64, desk: desk::Desk,
+    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64, desk: desk::Desk, alive: living::Living,
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or_default() }
@@ -544,7 +545,7 @@ impl Shell {
                 News::Popups(on) => if self.popups != on { self.popups = on; if on && !self.panels.runs() { self.warm() } else { self.panels.tell(&json!({"popups": on})) } },
             }
         }
-        if signs { self.signs() }
+        if signs { self.signs(); self.live_song() }
     }
     fn signs(&mut self) {
         let a = self.parts.applets();
@@ -698,6 +699,8 @@ impl Shell {
         if tray { self.tray.start(); let v = self.set.tray.clone(); self.tray.tell(&v); let a = self.applets.clone(); self.tray.tell(&a) }
         if parts { self.parts.restart() }
         if desk { self.desk_again(t) }
+        self.live(t);
+        if let Some(a) = self.alive.again() { next = next.min(a.saturating_duration_since(t)) }
         if hover && let Some((bar, spot)) = self.spot.clone() {
             // not again until the mouse has moved to something else
             self.since = t + Duration::from_secs(86_400);
@@ -726,7 +729,7 @@ impl Shell {
             let wait = self.due();
             self.draw_desks()?;
             if self.bars.iter().any(|b| b.stale == [true; 2]) { for n in 0..self.bars.len() { if self.bars[n].stale == [true; 2] { self.draw(n, false)? } } }
-            let mut fds = vec![(self.ui.fd(), self.ui.waits()), (self.tasks.fd(), false), (self.tray.fd(), false), (self.shots.fd(), false), (self.panels.fd(), false)];
+            let mut fds = vec![(self.ui.fd(), self.ui.waits()), (self.tasks.fd(), false), (self.tray.fd(), false), (self.shots.fd(), false), (self.panels.fd(), false), (self.alive.fd(), false)];
             self.parts.fds(&mut fds);
             let desk = fds.len();
             self.desk.fds(&mut fds);
@@ -735,9 +738,10 @@ impl Shell {
             unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, wait) };
             if p[1].revents != 0 { self.heard_tasks() }
             if p[2].revents != 0 { self.heard_tray() }
+            if p[5].revents != 0 { self.heard_usage() }
             if p[4].revents != 0 { self.heard_panels() }
             if p[desk..].iter().any(|p| p.revents != 0) { self.heard_desk() }
-            if p[5..desk].iter().any(|p| p.revents != 0) { self.heard_parts() }
+            if p[6..desk].iter().any(|p| p.revents != 0) { self.heard_parts() }
             if p[3].revents != 0 {
                 for (w, f) in self.shots.take() { if f.is_some() || !self.films.contains_key(&w) { self.films.insert(w, f); } }
                 if matches!(&self.pop, Some(Pop { what: What::Films { .. }, .. })) { self.draw_pop()?; self.film_next = Some(Instant::now() + Duration::from_millis(500)) } else { self.films.clear() }
@@ -809,7 +813,7 @@ fn main() -> std::io::Result<()> {
     let family = files::read("kdeglobals").get("General").and_then(|g| g.get("font")).and_then(|f| f.split(',').next().map(String::from)).unwrap_or("Noto Sans".into());
     let mut s = Shell {
         ui: Ui::open()?, fonts: Fonts::new(&family).ok_or_else(|| std::io::Error::other("no font"))?, theme: theme::Theme::load(), tasks: Core::new("/usr/lib/floppaos/tasks", "FLOPPAOS_TASKS"), tray: Core::new("/usr/lib/floppaos/tray", "FLOPPAOS_TRAY"), parts: Parts::new(set.which, set.plugged), panels: Core::idle("/usr/lib/floppaos/panels", "FLOPPAOS_PANELS", env), popups: false, shots: shot::Shots::new(), set,
-        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0, desk: desk::Desk::new(),
+        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0, desk: desk::Desk::new(), alive: living::Living::new(),
     };
     s.run()
 }

@@ -239,7 +239,7 @@ impl Parts {
     }
 
     fn owner(name: &str) -> &str { MORE.iter().find(|m| m.0 == name).map_or(name, |m| m.2) }
-    fn state_of(&self, name: &str) -> &Value { let name = Parts::owner(name); self.all.iter().find(|p| p.name == name).map_or(&self.bell_state, |p| &p.state) }
+    pub fn state_of(&self, name: &str) -> &Value { let name = Parts::owner(name); self.all.iter().find(|p| p.name == name).map_or(&self.bell_state, |p| &p.state) }
     fn tell(&mut self, name: &str, v: &Value) {
         let name = Parts::owner(name);
         if name == "power" && v[0] == "awake" { self.awake = v[1] == true }

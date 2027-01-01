@@ -13,10 +13,11 @@ impl Core {
     /// One that only runs while it is needed: start() begins it, and it may end whenever it wants
     pub fn idle(program: &str, var: &str, env: Vec<(String, String)>) -> Core { Core { program: std::env::var(var).unwrap_or(program.into()), child: None, rest: vec![], again: None, failed: 0, lazy: true, env } }
     pub fn runs(&self) -> bool { self.child.is_some() }
-    pub fn start(&mut self) {
+    pub fn start(&mut self) { self.start_with(&[]) }
+    pub fn start_with(&mut self, args: &[&str]) {
         self.again = None;
         self.rest.clear();
-        match Command::new(&self.program).envs(self.env.iter().map(|(k, v)| (k, v))).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() {
+        match Command::new(&self.program).args(args).envs(self.env.iter().map(|(k, v)| (k, v))).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() {
             Ok(c) => {
                 // SAFETY: only a flag of our own end
                 unsafe { let fd = c.stdout.as_ref().map_or(-1, |o| o.as_raw_fd()); libc::fcntl(fd, libc::F_SETFL, libc::fcntl(fd, libc::F_GETFL) | libc::O_NONBLOCK); }

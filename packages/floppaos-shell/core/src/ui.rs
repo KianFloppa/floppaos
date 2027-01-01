@@ -203,6 +203,11 @@ impl Ui {
         self.surfaces.insert(key, Surface { object, role, view, exact: 0, monitor: 0, size: (1, 1), scale, ready: true, pixels: (0, 0), room: std::ptr::null_mut(), bytes: 0, buffers: [(0, false); 2], under, shift });
         key
     }
+    /// Below everything else that lies on the same one
+    pub fn lowest(&mut self, key: u32) {
+        let Some((under, role)) = self.surfaces.get(&key).map(|s| (s.under, s.role)) else { return };
+        for o in self.surfaces.iter().filter(|s| s.1.under == under && *s.0 != key).map(|s| s.1.object).collect::<Vec<_>>() { self.wire.send(role, 3, &[A::U(o)]) }
+    }
     /// Surfaces on others need both of these
     pub fn can_lie(&self) -> bool { self.has("wp_viewporter").is_some() && self.has("wl_subcompositor").is_some() }
     /// Where it lies and how big it is, in the units of the desktop. Seen after the next "show" or "plain" and "settle"
