@@ -245,7 +245,7 @@ impl Shell {
     }
     pub fn desk_again(&mut self, t: Instant) {
         if self.desk.core.again.is_some_and(|a| a <= t) { self.desk.core.start(); for v in self.desk.views.iter().filter(|v| v.size.0 > 0.0) { let t = json!(["view", v.screen, v.want()]); self.desk.core.tell(&t) } }
-        if let Some((k, a)) = self.desk.held && a <= t { self.desk.held = Some((k, t + Duration::from_millis(1000 / u64::from(self.ui.repeat.0.max(1))))); self.desk_key(k) }
+        if let Some((k, a)) = self.desk.held && a <= t { self.desk.held = Some((k, t + Duration::from_millis(1000 / u64::from(self.ui.repeat.0.max(1))))); if self.starts() { self.start_key(k) } else { self.desk_key(k) } }
         // the mouse rests on a name that is not seen in full
         if self.desk.rest.take_if(|r| *r <= t).is_some() && self.pop.is_none() && let Some(v) = self.desk.views.iter().find(|v| v.over.is_some()) && let Some(i) = v.over.and_then(|i| v.items.get(i)) {
             let (base, tip, at) = (v.base, i.title.chars().take(200).collect::<String>(), self.ui.at);
@@ -509,24 +509,19 @@ impl Shell {
     fn desk_type(&mut self, n: usize, k: u32, ctrl: bool, shift: bool) {
         let v = &mut self.desk.views[n];
         v.stale = true;
-        let Some(f) = &mut v.field else { return };
-        let word = |f: &Field, left: bool| { let mut i = f.at; if left { while i > 0 && !f.text[i - 1].is_alphanumeric() { i -= 1 } while i > 0 && f.text[i - 1].is_alphanumeric() { i -= 1 } } else { while i < f.text.len() && !f.text[i].is_alphanumeric() { i += 1 } while i < f.text.len() && f.text[i].is_alphanumeric() { i += 1 } } i };
-        let to = match k { 105 => Some(if ctrl { word(f, true) } else if f.at != f.from && !shift { f.at.min(f.from) } else { f.at.saturating_sub(1) }), 106 => Some(if ctrl { word(f, false) } else if f.at != f.from && !shift { f.at.max(f.from) } else { (f.at + 1).min(f.text.len()) }), 102 => Some(0), 107 => Some(f.text.len()), _ => None };
-        if let Some(t) = to { f.at = t; if !shift { f.from = t } return }
+        if v.field.is_none() { return }
         match k {
             1 => { v.field = None; self.close() }
             28 | 96 => self.close(),
-            14 => { if f.at == f.from { f.from = if ctrl { word(f, true) } else { f.at.saturating_sub(1) } } f.put("") }
-            111 => { if f.at == f.from { f.from = if ctrl { word(f, false) } else { (f.at + 1).min(f.text.len()) } } f.put("") }
             _ => {
                 let t = self.desk.keys.text(k);
                 let Some(f) = &mut self.desk.views[n].field else { return };
-                if !ctrl { if !t.contains('/') { f.put(&t) } }
-                else if t.eq_ignore_ascii_case("a") { (f.from, f.at) = (0, f.text.len()) }
-                else if t.eq_ignore_ascii_case("v") { let kind = self.ui.kinds(false).iter().find(|k| k.starts_with("text/plain") || *k == "UTF8_STRING").cloned(); if let Some(k) = kind && let Some(from) = self.ui.want(false, &k) { self.desk.reading.push(Reading { from, got: vec![], what: For::Name, cut: false }) } }
+                if ctrl && t.eq_ignore_ascii_case("v") { self.start_paste() } else { f.key(k, if t.contains('/') { "" } else { &t }, ctrl, shift) }
             }
         }
     }
+    /// Words from the clipboard, for the field that is open
+    pub fn start_paste(&mut self) { let kind = self.ui.kinds(false).iter().find(|k| k.starts_with("text/plain") || *k == "UTF8_STRING").cloned(); if let Some(k) = kind && let Some(from) = self.ui.want(false, &k) { self.desk.reading.push(Reading { from, got: vec![], what: For::Name, cut: false }) } }
     fn desk_rename(&mut self, n: usize, key: &str) {
         let v = &mut self.desk.views[n];
         let Some(i) = v.item(key) else { return };
@@ -544,7 +539,7 @@ impl Shell {
     pub fn desk_field_size(&self) -> (f32, f32) { FIELD }
     pub fn desk_field_click(&mut self, x: f32) {
         let shift = self.desk.keys.shift();
-        if let Some(f) = self.desk.views.iter_mut().find_map(|v| v.field.as_mut()) { let at = f.near(&mut self.fonts, FIELD.0 - 16.0, x - 8.0); (f.at, f.from) = (at, if shift { f.from } else { at }) }
+        if let Some(f) = self.desk.views.iter_mut().find_map(|v| v.field.as_mut()) { let at = f.near(&mut self.fonts, FIELD.0 - 16.0, 13.0, x - 8.0); (f.at, f.from) = (at, if shift { f.from } else { at }) }
         let _ = self.draw_pop();
     }
     pub fn desk_written(&mut self) { if let Some(n) = self.desk.views.iter().position(|v| v.field.is_some()) { self.desk_named(n) } }
@@ -710,6 +705,7 @@ impl Shell {
     // ---- clipboard and dragging
 
     pub fn desk_send(&mut self, id: u32, kind: &str, to: OwnedFd) {
+        if self.start.copied.0 == id && id != 0 { let t = self.start.copied.1.clone(); std::thread::spawn(move || { let _ = std::io::Write::write_all(&mut std::fs::File::from(to), t.as_bytes()); }); return }
         let (l, cut) = match &self.desk.carried { Some(c) if c.source == id => (&c.files, false), _ if self.desk.clip.0 == id => (&self.desk.clip.1, self.desk.clip.2), _ => return };
         let t = work::say(l, kind, cut);
         // the other side may be slow
@@ -798,6 +794,7 @@ impl Shell {
         let t = String::from_utf8_lossy(&r.got).into_owned();
         let (l, cut) = work::read(&t);
         match r.what {
+            For::Name if self.starts() => self.start_written(&t),
             For::Name => if let Some(v) = self.desk.views.iter_mut().find(|v| v.field.is_some()) && let Some(f) = &mut v.field { f.put(&t.lines().next().unwrap_or_default().replace('/', "")); let _ = self.draw_pop(); },
             For::Drop(id, cell, into) => { self.ui.finish(); if let Some(n) = self.desk.view(id) { self.desk_into(n, into, cell, l, true) } }
             For::Paste(id, cell) => {
@@ -839,30 +836,49 @@ impl View {
     }
 }
 impl Field {
-    fn put(&mut self, t: &str) { let (a, b) = (self.at.min(self.from), self.at.max(self.from)); let new: Vec<char> = t.chars().collect(); self.at = a + new.len(); self.from = self.at; self.text.splice(a..b, new); }
+    pub fn empty() -> Field { Field { key: String::new(), text: vec![], at: 0, from: 0 } }
+    pub fn text(&self) -> String { self.text.iter().collect() }
+    pub fn mark(&mut self, at: usize) { (self.at, self.from) = (at, at) }
+    /// The keys that every field knows. t: what the key writes
+    pub fn key(&mut self, k: u32, t: &str, ctrl: bool, shift: bool) {
+        let word = |f: &Field, left: bool| { let mut i = f.at; if left { while i > 0 && !f.text[i - 1].is_alphanumeric() { i -= 1 } while i > 0 && f.text[i - 1].is_alphanumeric() { i -= 1 } } else { while i < f.text.len() && !f.text[i].is_alphanumeric() { i += 1 } while i < f.text.len() && f.text[i].is_alphanumeric() { i += 1 } } i };
+        let chosen = self.at != self.from && !shift;
+        let to = match k { 105 => Some(if ctrl { word(self, true) } else if chosen { self.at.min(self.from) } else { self.at.saturating_sub(1) }), 106 => Some(if ctrl { word(self, false) } else if chosen { self.at.max(self.from) } else { (self.at + 1).min(self.text.len()) }), 102 => Some(0), 107 => Some(self.text.len()), _ => None };
+        if let Some(t) = to { self.at = t; if !shift { self.from = t } return }
+        match k {
+            14 => { if self.at == self.from { self.from = if ctrl { word(self, true) } else { self.at.saturating_sub(1) } } self.put("") }
+            111 => { if self.at == self.from { self.from = if ctrl { word(self, false) } else { (self.at + 1).min(self.text.len()) } } self.put("") }
+            _ if !ctrl => if !t.is_empty() { self.put(t) },
+            _ => if t.eq_ignore_ascii_case("a") { (self.from, self.at) = (0, self.text.len()) },
+        }
+    }
+    pub fn put(&mut self, t: &str) { let (a, b) = (self.at.min(self.from), self.at.max(self.from)); let new: Vec<char> = t.chars().collect(); self.at = a + new.len(); self.from = self.at; self.text.splice(a..b, new); }
     pub fn draw(&self, c: &mut Canvas, (w, h): (f32, f32), accent: Rgba) {
         c.shape(0.0, 0.0, w, h, 7.0, accent);
         c.shape(1.0, 1.0, w - 2.0, h - 2.0, 6.0, [12, 12, 12, 255]);
-        let room = w - 16.0;
-        let (skip, at) = self.seen(c.fonts, room);
+        self.write(c, (8.0, 0.0, w - 16.0, h), 13.0, accent);
+    }
+    /// Only the words, the mark and what is chosen, in this place
+    pub fn write(&self, c: &mut Canvas, (x0, y0, room, h): (f32, f32, f32, f32), z: f32, accent: Rgba) {
+        let (skip, at) = self.seen(c.fonts, room, z);
         // as many letters as fit
         let (mut end, mut wide) = (skip, 0.0);
-        while end < self.text.len() { wide += c.fonts.wide(&self.text[end].to_string(), 13.0); if wide > room { break } end += 1 }
+        while end < self.text.len() { wide += c.fonts.wide(&self.text[end].to_string(), z); if wide > room { break } end += 1 }
         let text = |a: usize, b: usize| self.text[a..b].iter().collect::<String>();
         let (a, b) = (self.at.min(self.from).max(skip), self.at.max(self.from).min(end));
-        if b > a { let (x, w) = (c.fonts.wide(&text(skip, a), 13.0), c.fonts.wide(&text(a, b), 13.0)); c.shape(8.0 + x, 5.0, w, h - 10.0, 2.0, [accent[0], accent[1], accent[2], 120]) }
-        c.text(&text(skip, end), 13.0, 8.0, h / 2.0 + 4.6, 0.0, INK);
-        c.shape(8.0 + at, 6.0, 1.0, h - 12.0, 0.0, INK);
+        if b > a { let (x, w) = (c.fonts.wide(&text(skip, a), z), c.fonts.wide(&text(a, b), z)); c.shape(x0 + x, y0 + h / 2.0 - 9.0, w, 18.0, 2.0, [accent[0], accent[1], accent[2], 120]) }
+        c.text(&text(skip, end), z, x0, y0 + h / 2.0 + z * 0.355, 0.0, INK);
+        c.shape(x0 + at, y0 + h / 2.0 - 8.0, 1.0, 16.0, 0.0, INK);
     }
     /// The first letter that is seen, so that the mark is too, and where the mark is
-    fn seen(&self, f: &mut crate::paint::Fonts, room: f32) -> (usize, f32) {
+    fn seen(&self, f: &mut crate::paint::Fonts, room: f32, z: f32) -> (usize, f32) {
         let mut skip = 0;
-        loop { let w = f.wide(&self.text[skip..self.at].iter().collect::<String>(), 13.0); if w <= room || skip == self.at { return (skip, w) } skip += 1 }
+        loop { let w = f.wide(&self.text[skip..self.at].iter().collect::<String>(), z); if w <= room || skip == self.at { return (skip, w) } skip += 1 }
     }
-    fn near(&self, f: &mut crate::paint::Fonts, room: f32, x: f32) -> usize {
-        let skip = self.seen(f, room).0;
+    pub fn near(&self, f: &mut crate::paint::Fonts, room: f32, z: f32, x: f32) -> usize {
+        let skip = self.seen(f, room, z).0;
         let mut w = 0.0;
-        for (i, c) in self.text.iter().enumerate().skip(skip) { let one = f.wide(&c.to_string(), 13.0); if x < w + one / 2.0 { return i } w += one }
+        for (i, c) in self.text.iter().enumerate().skip(skip) { let one = f.wide(&c.to_string(), z); if x < w + one / 2.0 { return i } w += one }
         self.text.len()
     }
 }

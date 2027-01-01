@@ -16,6 +16,7 @@ mod paint;
 mod parts;
 mod picture;
 mod shot;
+mod start;
 mod theme;
 mod ui;
 mod work;
@@ -45,9 +46,9 @@ const MIDDLE_BUTTON: u32 = 274;
 enum Spot { Start, App(String), Arrow, Item(String), Clock, Desk }
 struct Bar { key: u32, monitor: u32, name: String, spots: Vec<(f32, f32, Spot)>, stale: [bool; 2] }
 
-enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String, top: f32 }, Hidden, Tip(String), Panel(&'static str), Name }
+enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String, top: f32 }, Hidden, Tip(String), Panel(&'static str), Name, Start }
 /// What is open above the bar. x: the middle of what it belongs to
-struct Pop { key: u32, glass: Vec<u32>, bar: u32, x: f32, size: (f32, f32), what: What, over: Option<usize>, spot: Spot, place: Option<(f32, f32)> }
+struct Pop { key: u32, glass: Vec<u32>, bar: u32, x: f32, size: (f32, f32), what: What, over: Option<usize>, spot: Spot, place: Option<(f32, f32)>, late: bool }
 
 struct Set { pins: Vec<String>, screen_only: bool, desk_only: bool, group: bool, tips: bool, wheel: i64, middle: i64, minimize: bool, sound: bool, kill: bool, room: f32, seconds: bool, day24: bool, accent: Rgba, tray: Value, clock: Value, which: &'static str, plugged: bool }
 enum Later { Launch(String, String, Vec<String>), Tray(Vec<Value>), Front(u32) }
@@ -57,7 +58,7 @@ struct Shell {
     state: Value, raw: Vec<Value>, items: Vec<Value>, applets: Value, bars: Vec<Bar>, pop: Option<Pop>, films: HashMap<String, Option<Pixmap>>,
     spot: Option<(u32, Spot)>, since: Instant, away: Option<Instant>, film_next: Option<Instant>,
     /// pressed, where, and whether it is a drag already
-    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64, desk: desk::Desk, alive: living::Living,
+    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64, desk: desk::Desk, alive: living::Living, start: start::Start,
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or_default() }
@@ -230,7 +231,7 @@ impl Shell {
         if p.spot == Spot::Desk && !matches!(p.what, What::Tip(_)) { self.later.push_back(Later::Front(p.bar)); if !self.ui.token(p.key) { self.later.pop_back(); } }
         for g in &p.glass { self.ui.close(*g) }
         self.ui.close(p.key);
-        match &p.what { What::Menu { tray: Some(k), .. } => self.tray.tell(&json!(["shut", k])), What::Hidden => self.tray.tell(&json!(["close"])), What::Panel(_) => self.panels.tell(&json!({"shut": true})), _ => {} }
+        match &p.what { What::Menu { tray: Some(k), .. } => self.tray.tell(&json!(["shut", k])), What::Hidden => self.tray.tell(&json!(["close"])), What::Panel(_) => self.panels.tell(&json!({"shut": true})), What::Start => self.start_closed(), _ => {} }
         self.films.clear();
         self.stale();
         let _ = self.ui.flush();
@@ -240,7 +241,7 @@ impl Shell {
     fn open(&mut self, bar: u32, x: f32, spot: Spot, what: What) {
         self.close();
         let monitor = self.ui.monitor(bar);
-        let caught = matches!(what, What::Menu { .. } | What::Hidden | What::Panel(_) | What::Name);
+        let caught = matches!(what, What::Menu { .. } | What::Hidden | What::Panel(_) | What::Name | What::Start);
         let panel = matches!(what, What::Panel(_));
         // a click anywhere else closes it
         let glass = if caught { self.ui.monitors.iter().map(|m| m.0).collect::<Vec<_>>().into_iter().map(|m| self.ui.add(&Look { monitor: m, layer: 2, anchor: TOP | BOTTOM | LEFT | RIGHT, size: (0, 0), margin: [0; 4], zone: -1, keys: NO_KEYS, name: "floppaos-glass" })).collect() } else { vec![] };
@@ -248,7 +249,7 @@ impl Shell {
         let place = self.desk.here.take();
         // a panel has a window of its own
         let key = if panel { 0 } else { self.ui.add(&Look { monitor, layer: 3, anchor: LEFT | if place.is_some() { TOP } else { BOTTOM }, size: (size.0 as u32, size.1 as u32), margin: self.margin(bar, x, size, place), zone: 0, keys: if caught { ALL_KEYS } else { NO_KEYS }, name: "floppaos-popup" }) };
-        self.pop = Some(Pop { key, glass, bar, x, size, what, over: None, spot, place });
+        self.pop = Some(Pop { key, glass, bar, x, size, what, over: None, spot, place, late: false });
         self.stale();
         let _ = self.ui.flush();
     }
@@ -282,6 +283,7 @@ impl Shell {
             What::Hidden => { let n = self.behind().len().max(1); let c = n.min(5); (c as f32 * 44.0 + 12.0, n.div_ceil(c) as f32 * 44.0 + 12.0) }
             What::Panel(_) => (1.0, 1.0),
             What::Name => self.desk_field_size(),
+            What::Start => start::SIZE,
             What::Tip(t) => (t.lines().map(|l| self.fonts.wide(l, 13.0)).fold(0.0, f32::max).ceil() + 24.0, t.lines().count() as f32 * 18.0 + 14.0),
         }
     }
@@ -350,13 +352,15 @@ impl Shell {
                 if behind.is_empty() { c.text("-", 13.0, w / 2.0, h / 2.0 + 4.0, 0.5, DIM) }
             }
             What::Tip(t) => for (i, l) in t.lines().enumerate() { c.text(l, 13.0, 12.0, 20.0 + 18.0 * i as f32, 0.0, if i == 0 { INK } else { DIM }) },
+            What::Start => self.start.draw(&mut c, accent),
             What::Name => if let Some(f) = self.desk.field() { f.draw(&mut c, (w, h), accent) },
             What::Panel(_) => {}
         }
         let map = c.p;
-        let r = self.ui.show(p.key, map.data(), 0, map.width(), true);
-        self.pop = Some(p);
-        r.map(|_| ())
+        // both pictures are in use: once more when one is free
+        let r = self.ui.show(p.key, map.data(), 0, map.width(), true)?;
+        self.pop = Some(Pop { late: r.is_none(), ..p });
+        Ok(())
     }
 
     /// The entry, card or icon under the mouse
@@ -367,7 +371,7 @@ impl Shell {
             What::Films { app, top } if listed(p.size, self.film_windows(app).len()) => (y >= 6.0).then(|| ((y - 6.0 + top) / ROW.1) as usize).filter(|i| *i < self.film_windows(app).len()),
             What::Films { app, .. } => { let n = self.film_windows(app).len(); (n > 0 && x >= 6.0).then(|| ((x - 6.0) / ((p.size.0 - 12.0) / n as f32)) as usize).filter(|i| *i < n) }
             What::Hidden => { let n = (((p.size.0 - 12.0) / 44.0) as usize).max(1); let (c, r) = (((x - 6.0) / 44.0) as usize, ((y - 6.0) / 44.0) as usize); (x >= 6.0 && y >= 6.0 && c < n).then_some(r * n + c).filter(|i| *i < self.behind().len()) }
-            What::Tip(_) | What::Panel(_) | What::Name => None,
+            What::Tip(_) | What::Panel(_) | What::Name | What::Start => None,
         }
     }
 
@@ -384,6 +388,7 @@ impl Shell {
             Do::Settings(page) => { let _ = std::process::Command::new("systemsettings").arg(page).stdout(std::process::Stdio::null()).spawn().map(|mut p| std::thread::spawn(move || p.wait())); }
             Do::Part(n, v) => self.parts.act(n, &v),
             Do::Desk(w, v) => self.desk_do(w, v),
+            Do::Start(w, v) => self.start_do(w, v),
             Do::Pick(key, id) => self.with_token(Later::Tray(vec![json!("pick"), json!(key), json!(id)])),
         }
     }
@@ -424,6 +429,7 @@ impl Shell {
             if let (Some((bar, Spot::App(k))), Some(Pop { what: What::Films { app, .. }, .. })) = (self.spot.clone(), &self.pop) && *app != k { self.film(bar, Spot::App(k.clone()), k) }
         } else if self.pop.as_ref().is_some_and(|p| p.key == on) {
             if self.spot.take().is_some() { self.stale() }
+            if self.starts() { return self.start_moved(x, y) }
             let o = self.under(x, y);
             if let Some(p) = &mut self.pop && p.over != o { p.over = o; let _ = self.draw_pop(); }
         } else if self.spot.take().is_some() { self.stale() }
@@ -448,6 +454,7 @@ impl Shell {
     fn button(&mut self, b: u32, down: bool) {
         let (on, (x, y)) = (self.ui.over(), self.ui.at);
         if let Some(n) = self.desk.of(on) { if down { self.close() } return self.desk_button(n, b, down, x, y) }
+        if self.starts() && self.pop.as_ref().is_some_and(|p| p.key == on) { return self.start_button(b, down, x, y) }
         if !down {
             if let Some((k, _, drag)) = self.held.take() {
                 if drag { return self.dropped() }
@@ -473,6 +480,7 @@ impl Shell {
             (Spot::App(k), MIDDLE_BUTTON) => self.middle_app(on, &k.clone()),
             (Spot::Item(k), _) => self.click_item(b, &k.clone(), x),
             (Spot::Clock, LEFT_BUTTON) => self.panel("clock"),
+            (Spot::Start, LEFT_BUTTON) => self.open_start(on),
             (Spot::Arrow, LEFT_BUTTON) => { self.tray.tell(&json!(["open"])); let at = self.middle_of(on, &spot); self.open(on, at, spot, What::Hidden) }
             (Spot::Clock | Spot::Start, RIGHT_BUTTON) => { let at = self.middle_of(on, &spot); let l = vec![menu::say("Task Manager", "utilities-system-monitor", Do::Launch { id: "floppa-task-manager.desktop".into(), action: String::new(), urls: vec![] }), menu::say("Taskbar settings", "configure", Do::Settings("kcm_floppaos_taskbar"))]; self.open(on, at, spot, What::Menu { stack: vec![l], top: 0.0, tray: None }) }
             _ => {}
@@ -571,7 +579,7 @@ impl Shell {
                 self.tasks.tell(&json!(["activate", id]));
             }
             What::Hidden => { let l = self.behind(); if let Some(k) = l.get(i).map(|i| s(i, "key").to_string()) { let at = self.pop.as_ref().map_or(0.0, |p| p.x); if b != RIGHT_BUTTON { self.close() } self.click_item(b, &k, at) } }
-            What::Tip(_) | What::Panel(_) | What::Name => {}
+            What::Tip(_) | What::Panel(_) | What::Name | What::Start => {}
         }
     }
     /// An entry of the menu: a menu in it opens in the same place
@@ -592,6 +600,7 @@ impl Shell {
     }
     fn wheel(&mut self, n: i32) {
         let (on, x, steps) = (self.ui.over(), self.ui.at.0, n);
+        if self.starts() && self.pop.as_ref().is_some_and(|p| p.key == on) { return self.start_wheel(n) }
         if let Some(p) = &mut self.pop && p.key == on {
             if let What::Menu { stack, top, .. } = &mut p.what { let all = stack.last().map_or(0.0, |l| l.iter().map(tall).sum::<f32>()) + 12.0; *top = (*top - n as f32 * 60.0).clamp(0.0, (all - p.size.1).max(0.0)); }
             else if let What::Films { app, .. } = &p.what {
@@ -685,6 +694,7 @@ impl Shell {
         let film = self.film_next.is_some_and(&mut at);
         let tasks = self.tasks.again.is_some_and(&mut at);
         let tray = self.tray.again.is_some_and(&mut at);
+        let start = self.start.core.again.is_some_and(&mut at);
         let mut parts = false;
         for a in self.parts.again() { parts |= at(a) }
         let mut desk = false;
@@ -697,6 +707,7 @@ impl Shell {
         if film { self.ask_films() }
         if tasks { self.tasks.start(); self.set_tasks() }
         if tray { self.tray.start(); let v = self.set.tray.clone(); self.tray.tell(&v); let a = self.applets.clone(); self.tray.tell(&a) }
+        if start { self.start.core.start() }
         if parts { self.parts.restart() }
         if desk { self.desk_again(t) }
         self.live(t);
@@ -714,7 +725,7 @@ impl Shell {
                 _ => {}
             }
         }
-        if tasks || tray || parts || desk || film || gone || hover { 0 } else { next.as_micros().div_ceil(1000) as i32 }
+        if tasks || tray || start || parts || desk || film || gone || hover { 0 } else { next.as_micros().div_ceil(1000) as i32 }
     }
 
     fn run(&mut self) -> std::io::Result<()> {
@@ -729,7 +740,7 @@ impl Shell {
             let wait = self.due();
             self.draw_desks()?;
             if self.bars.iter().any(|b| b.stale == [true; 2]) { for n in 0..self.bars.len() { if self.bars[n].stale == [true; 2] { self.draw(n, false)? } } }
-            let mut fds = vec![(self.ui.fd(), self.ui.waits()), (self.tasks.fd(), false), (self.tray.fd(), false), (self.shots.fd(), false), (self.panels.fd(), false), (self.alive.fd(), false)];
+            let mut fds = vec![(self.ui.fd(), self.ui.waits()), (self.tasks.fd(), false), (self.tray.fd(), false), (self.shots.fd(), false), (self.panels.fd(), false), (self.alive.fd(), false), (self.start.core.fd(), false)];
             self.parts.fds(&mut fds);
             let desk = fds.len();
             self.desk.fds(&mut fds);
@@ -739,9 +750,10 @@ impl Shell {
             if p[1].revents != 0 { self.heard_tasks() }
             if p[2].revents != 0 { self.heard_tray() }
             if p[5].revents != 0 { self.heard_usage() }
+            if p[6].revents != 0 { self.heard_start() }
             if p[4].revents != 0 { self.heard_panels() }
             if p[desk..].iter().any(|p| p.revents != 0) { self.heard_desk() }
-            if p[6..desk].iter().any(|p| p.revents != 0) { self.heard_parts() }
+            if p[7..desk].iter().any(|p| p.revents != 0) { self.heard_parts() }
             if p[3].revents != 0 {
                 for (w, f) in self.shots.take() { if f.is_some() || !self.films.contains_key(&w) { self.films.insert(w, f); } }
                 if matches!(&self.pop, Some(Pop { what: What::Films { .. }, .. })) { self.draw_pop()?; self.film_next = Some(Instant::now() + Duration::from_millis(500)) } else { self.films.clear() }
@@ -754,14 +766,14 @@ impl Shell {
                         if let Some(n) = self.bars.iter().position(|b| b.key == k) { if matches!(e, Said::Ready(_)) { self.bars[n].stale = [true; 2] } else if self.bars[n].stale.contains(&true) { self.draw(n, false)? } }
                         else if self.pop.as_ref().is_some_and(|p| p.glass.contains(&k)) { if matches!(e, Said::Ready(_)) { self.ui.glass(k)? } }
                         else if let Some(n) = self.desk.of(k) { self.desk_ready(n) }
-                        else if matches!(e, Said::Ready(_)) { self.draw_pop()? }
+                        else if matches!(e, Said::Ready(_)) || self.pop.as_ref().is_some_and(|p| p.late && p.key == k) { self.draw_pop()? }
                     }
                     Said::Gone(k) => { if self.pop.as_ref().is_some_and(|p| p.key == k) { self.close() } else if self.bar(k).is_some() { self.bars.retain(|b| b.key != k); self.ui.close(k); self.monitors() } else if self.desk.of(k).is_some() { self.desk_gone(k) } }
                     Said::Move(k, x, y) => self.moved(k, x, y),
                     Said::Leave => self.moved(0, -1.0, -1.0),
                     Said::Button(b, down) => self.button(b, down),
                     Said::Wheel(n) => self.wheel(n),
-                    Said::Key(k) => if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Menu { .. } | What::Hidden)) { self.key(k) } else if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Name)) || self.desk.of(self.ui.focus).is_some() { self.desk.held = Some((k, Instant::now() + Duration::from_millis(self.ui.repeat.1.into()))); self.desk_key(k) },
+                    Said::Key(k) => if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Menu { .. } | What::Hidden)) { self.key(k) } else if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Name | What::Start)) || self.desk.of(self.ui.focus).is_some() { self.desk.held = Some((k, Instant::now() + Duration::from_millis(self.ui.repeat.1.into()))); if self.starts() { self.start_key(k) } else { self.desk_key(k) } },
                     Said::KeyUp(k) => { self.desk.held.take_if(|h| h.0 == k); }
                     Said::Map(f, n) => self.desk.keys.map(f, n),
                     Said::Mods(m) => self.desk.keys.mods(m),
@@ -813,7 +825,7 @@ fn main() -> std::io::Result<()> {
     let family = files::read("kdeglobals").get("General").and_then(|g| g.get("font")).and_then(|f| f.split(',').next().map(String::from)).unwrap_or("Noto Sans".into());
     let mut s = Shell {
         ui: Ui::open()?, fonts: Fonts::new(&family).ok_or_else(|| std::io::Error::other("no font"))?, theme: theme::Theme::load(), tasks: Core::new("/usr/lib/floppaos/tasks", "FLOPPAOS_TASKS"), tray: Core::new("/usr/lib/floppaos/tray", "FLOPPAOS_TRAY"), parts: Parts::new(set.which, set.plugged), panels: Core::idle("/usr/lib/floppaos/panels", "FLOPPAOS_PANELS", env), popups: false, shots: shot::Shots::new(), set,
-        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0, desk: desk::Desk::new(), alive: living::Living::new(),
+        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0, desk: desk::Desk::new(), alive: living::Living::new(), start: start::Start::new(),
     };
     s.run()
 }

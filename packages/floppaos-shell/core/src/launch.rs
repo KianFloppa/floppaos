@@ -62,6 +62,15 @@ pub fn start(id: &str, action: &str, urls: &[String], token: &str) -> bool {
     ok
 }
 
+/// A program of the system with these words
+pub fn with(p: &str, w: &[&str]) { run(p, std::iter::once(p).chain(w.iter().copied()).map(String::from).collect(), "", ""); }
+/// A file in its folder, chosen, in the file manager
+pub fn show(p: &str) {
+    let u = files::to_url(p);
+    let c = Command::new("busctl").args(["--user", "call", "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems", "ass", "1", &u, ""]).stdin(Stdio::null()).stdout(Stdio::null()).spawn();
+    if let Ok(mut p) = c { std::thread::spawn(move || p.wait()); }
+}
+
 /// A program itself, in its own folder
 pub fn program(p: &str) -> bool { run(p, vec![p.into()], "", &Path::new(p).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()) }
 

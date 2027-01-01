@@ -53,13 +53,17 @@ the frame of the mouse is five surfaces of one colour, so nothing is drawn for i
 
 Missing in step 4: widgets of Plasma on the desktop (there will be none), slide show of wallpapers (shows the first), AVIF and JPEG XL as wallpaper, KDE's extra entries in the menu of files (compress and so on), texts and pictures dropped from a browser (only files), typing to find an icon, screen readers. The digits of the living desktop change without rolling, "wander" jumps without fading. Changing the wallpaper in System Settings is only seen after a restart (belongs to step 6, D-Bus names of plasmashell). Not seen here: a real graphics card's numbers, `kioclient` at work.
 
+### The start menu (step 5), 1 January 2027
+Drawn by the shell (`start.rs`), with the core of `floppaos-startmenu` as it is: search, pins (also dragged), all apps in groups, recent files, right click, keys, the buttons of the session. Opens at once, no Qt. Pins and what was used are the same as in the menu under Plasma (`start.json`).
+Missing: the Windows key (step 6, a shortcut of KWin), screen readers, names in full as a hint. Lock, sleep and the questions before restart and shut down are still KDE's (step 6).
+
 ## Order
 Never on a PC as the only taskbar before step 6. Each step is measured again; one that brings nothing is not built.
 1. The bar in full: all of `floppaos-tasks` (badges, sound, groups, previews, menu, drag, keys), several monitors, scaling, hiding, all settings of the page Taskbar. The cores stay as they are.
 2. Tray icons and their menus (core of `floppaos-tray` is there).
 3. The panels (network, sound, Bluetooth, power, clock, clipboard, drives, notifications): their cores stay. First step: the QML that exists, in a program that starts when one is opened and ends some time after; so Qt costs nothing while nothing is open. Then drawn by us, the most used first.
 4. Wallpaper, desktop icons, living desktop (done, see above).
-5. Start menu and its search (KDE's `kicker` and Menu 11 today).
+5. Start menu and its search (done, see above).
 6. Lock screen, shortcuts and D-Bus names that others expect from plasmashell; change-over and way back with `floppaos-desktop-switch`.
 
 Credits: Rust libraries (MIT, Apache) need their licence texts in the package, nothing in the desktop itself.

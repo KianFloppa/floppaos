@@ -49,7 +49,8 @@ impl Theme {
     }
     pub fn icon(&mut self, name: &str, size: u32) -> Option<&Pixmap> {
         let key = (name.to_string(), size);
-        if !self.drawn.contains_key(&key) { let p = self.find(name, size).and_then(|f| draw(&f, size)); self.drawn.insert(key.clone(), p); }
+        if !self.drawn.contains_key(&key) { // the theme may only have the coloured one
+            let p = self.find(name, size).or_else(|| self.find(name.strip_suffix("-symbolic")?, size)).and_then(|f| draw(&f, size)); self.drawn.insert(key.clone(), p); }
         self.drawn[&key].as_ref()
     }
 }

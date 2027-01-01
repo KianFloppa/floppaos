@@ -12,7 +12,7 @@ cost() { # NAME PID
 }
 picture() { "$in" timeout 25 spectacle -b -n -f -o "/tmp/$1.png" >/dev/null 2>&1; sleep 1; cp "/tmp/$1.png" /out/ || echo "no picture $1"; }
 cp -r /repo/packages /home/b/p; chown -R b /home/b/p
-for p in shell desktop tasks tray network sound bluetooth power drives player clipboard; do runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-$p/core/Cargo.toml || exit 1; install -Dm755 /home/b/t/release/$p /usr/lib/floppaos/$p; done
+for p in shell desktop startmenu tasks tray network sound bluetooth power drives player clipboard; do runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-$p/core/Cargo.toml || exit 1; install -Dm755 /home/b/t/release/$p /usr/lib/floppaos/$p; done
 install -Dm644 /repo/packages/floppaos-shell/org.floppaos.shell.desktop /repo/packages/floppaos-tasks/core/org.floppaos.tasks.desktop -t /usr/share/applications; "$in" kbuildsycoca6 >/dev/null 2>&1
 # the lab's hand may move the mouse
 "$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
@@ -36,4 +36,8 @@ hand "move 168 36" "click" "key 111"; [ ! -e "$d/notes (1).txt" ] && echo "ok tr
 hand "hold 29" "key 44" "let 29"; is "undo" "notes (1).txt"
 hand "move 168 36" "click" "key 60" "sleep 0.4" "key 30" "key 48" "key 28"; is "new name" ab.txt
 ls "$d"; "$in" python3 $here/hand.py "move 620 700" "right" "sleep 4" >/dev/null 2>&1 & sleep 1.6; picture frame-desktop; hand "key 1"; cost "ours with the desktop used" "$(pgrep -x shell | tail -1)"
+# the start menu: open, search, start with Enter
+"$in" python3 $here/hand.py "move 31 1055" "click" "sleep 4" >/dev/null 2>&1 & sleep 2; picture frame-start
+"$in" python3 $here/hand.py "key 37" "key 17" "key 19" "key 23" "sleep 4" >/dev/null 2>&1 & sleep 2; picture frame-search; hand "key 28"; sleep 4
+pgrep -u b kwrite >/dev/null && echo "ok started from the start menu" || { echo "FAIL started from the start menu"; bad=1; }; cost "ours with the start menu used" "$(pgrep -x shell | tail -1)"
 cat /tmp/shell.log; chmod -R a+rX /out; exit $bad
