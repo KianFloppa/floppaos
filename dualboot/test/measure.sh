@@ -20,6 +20,15 @@ ticks() { awk '{split($0, a, ") "); split(a[2], f, " "); t += f[12] + f[13]} END
   echo; echo "--- switched on"; systemctl list-unit-files --state=enabled --no-legend | cut -d' ' -f1 | tr '\n' ' '
   echo; echo "--- timers"; systemctl list-timers --all --no-legend --no-pager | awk '{print $(NF - 1)}' | tr '\n' ' '
   echo; echo "--- failed"; systemctl --failed --no-legend --plain
+  echo "--- own parts of the desktop"; U=$(id -nu 1000); H=/home/$U
+  systemd-run --quiet --wait --pipe --user --machine="$U@.host" /usr/lib/floppaos/desktop-switch facts; echo
+  echo "widgets: $(grep -h '^plugin=' $H/.config/plasma-org.kde.plasma.desktop-appletsrc | cut -d= -f2 | sort | uniq -c | awk '{printf "%s x%s  ", $2, $1}')"
+  for x in /usr/lib/floppaos/* /usr/bin/floppa*; do for q in $(pgrep -f "^$x( |$)"); do echo "runs: $x $(awk '/^Pss:/{print $2}' /proc/$q/smaps_rollup) kB, $(ps -o user=,etimes= -p $q | tr -s ' ') s"; done; done
+  echo "user services failed: $(systemctl --user --machine="$U@.host" --failed --no-legend --plain | tr '\n' ' ')"
+  echo "user start: $(systemctl --user --machine="$U@.host" show plasma-plasmashell.service -p NRestarts -p ActiveEnterTimestamp | tr '\n' ' ')"
+  echo "crashes: $(coredumpctl list --no-legend --no-pager 2>/dev/null)"
+  journalctl -b --no-pager -o short-monotonic | grep -iE 'floppaos|plasmashell' | grep -iE 'error|fail|panic|not installed|unavailable' | tail -25
+  echo "--- package sizes"; LC_ALL=C pacman -Qi | awk -F' : ' '/^Name/{n=$2} /^Installed Size/{print $2, n}' | grep MiB | sort -rn | head -25
   echo "--- disk"; df -m / | tail -1
   echo "--- Game Mode"; systemctl is-active floppaos-gamemode; systemctl show floppaos-gamemode -p MemoryCurrent -p CPUUsageNSec -p NRestarts | tr '\n' ' '; echo
   /usr/lib/floppaos/gamemode status; grep -o 'dmem' /sys/fs/cgroup/cgroup.controllers; cat /sys/fs/cgroup/dmem.capacity
