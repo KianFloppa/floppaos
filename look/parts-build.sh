@@ -34,17 +34,20 @@ willow() {  # willow <button folder> <theme> <base theme> <shown name> <plugin i
   sed -e "s|^Name=.*|Name=$4|" -e "s|^X-KDE-PluginInfo-Name=.*|X-KDE-PluginInfo-Name=$5|" \
     "${WILLOW}/$3/metadata.desktop" > "${d}/metadata.desktop"
 }
-willow icons     WillowDarkBlur    WillowDark    "Willow Dark Blur"     willow-dark-blur-aurorae
-willow icons-alt WillowDarkBlurAlt WillowDarkAlt "Willow Dark Blur Alt" willow-dark-blur-alt-aurorae
+willow icons     WillowDarkBlur    WillowDark    "Floppa"               willow-dark-blur-aurorae
+willow icons-alt WillowDarkBlurAlt WillowDarkAlt "Floppa, other buttons" willow-dark-blur-alt-aurorae
 
 # Cursors: WinSur Dark, as built by its author (dist/).
 rm -rf "${ICONS}/WinSur-dark-cursors"
 cp -a "${WINSUR}" "${ICONS}/WinSur-dark-cursors"
+sed -i "s/^Name=.*/Name=Floppa/; /^Comment/d" "${ICONS}/WinSur-dark-cursors/index.theme"   # what System Settings calls it; its author: CREDITS.md
 
 # Plasma style: Utterly-Round, its see-through version (desktoptheme/translucent, Plasma id "Utterly-Round").
 # FloppaOS adds a colours file so the taskbar and its pop-ups stay pure black: our FloppaOS Black scheme.
 rm -rf "${PLASMA}/Utterly-Round"
 cp -a "${UTTERLY}" "${PLASMA}/Utterly-Round"
+sed -i 's/"Name": "Utterly-Round"/"Name": "Floppa"/' "${PLASMA}/Utterly-Round/metadata.json"
+[ ! -f "${PLASMA}/Utterly-Round/metadata.desktop" ] || sed -i "s/^Name=.*/Name=Floppa/" "${PLASMA}/Utterly-Round/metadata.desktop"
 install -m644 "${DIR}/color-schemes/FloppaOSBlack.colors" "${PLASMA}/Utterly-Round/colors"
 # What is open on the taskbar gets a calm grey box instead of one in the accent color.
 python3 "${DIR}/calm-box.py" "${PLASMA}/Utterly-Round/widgets/tabbar.svgz"

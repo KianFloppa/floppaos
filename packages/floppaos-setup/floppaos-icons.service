@@ -1,0 +1,6 @@
+[Unit]
+Description=FloppaOS: icons in the color of the system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/floppaos/icon-color --apply

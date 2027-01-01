@@ -1,0 +1,94 @@
+
+    // ---- Icon colors (packages/floppaos-setup/icon-color.rs)
+    readonly property real rows: 34
+    readonly property bool known: f.color !== undefined
+    readonly property bool free: known && !f.busy
+    readonly property var swatches: [["E06C4C", "Orange"], ["FFC23F", "Yellow"], ["3FD98B", "Green"], ["2FC9C0", "Teal"], ["4AA8FF", "Blue"], ["A97BFF", "Purple"], ["FF6FAE", "Pink"], ["FF4D5E", "Red"], ["E8E8EC", "White"]]
+    Component.onCompleted: service.look("--facts")
+    Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts") } }
+    function set(key, value) { if (free) service.tell(["--set", key, value], "") }
+
+    Box {
+        title: "How they look now"
+        Layout.fillHeight: false
+        Flow {
+            Layout.fillWidth: true
+            spacing: page.u * 0.7
+            Repeater {
+                model: ["floppa-files", "floppa-terminal", "floppa-calculator", "floppa-media", "floppa-notepad", "floppa-shot", "floppa-task-manager", "floppaos-settings", "floppaos-gamemode", "floppaos-fans", "floppaos-internet", "folder", "folder-download", "user-home"]
+                Loader { required property string modelData; sourceComponent: page.picture; width: page.u * 3.2; height: width; onLoaded: item.source = modelData }
+            }
+        }
+    }
+    Box {
+        title: "Color"
+        Layout.fillHeight: false
+        say: !page.known ? "" : page.f.auto ? "As the system" : (page.swatches.find(s => s[0] === page.f.color) || ["", "#" + page.f.color])[1]
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater {
+                model: page.swatches
+                QQC2.AbstractButton {
+                    id: dot
+                    required property var modelData
+                    readonly property bool now: page.known && !page.f.auto && page.f.color === modelData[0]
+                    Layout.fillWidth: true
+                    implicitHeight: page.u * 2.6
+                    text: modelData[1]
+                    Accessible.name: text
+                    enabled: page.free
+                    onClicked: page.set("color", modelData[0])
+                    background: Rectangle { radius: 8; color: "#" + dot.modelData[0]; border.width: dot.now || dot.visualFocus ? 3 : 1; border.color: dot.now || dot.visualFocus ? page.ink : Qt.alpha(page.ink, 0.25) }
+                    contentItem: Words { text: dot.text; color: "#101012"; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Words { text: "Own color  #"; color: page.ink }
+            QQC2.TextField {
+                implicitWidth: page.u * 6
+                font.pixelSize: page.u * 0.78
+                text: page.known ? page.f.color : ""
+                enabled: page.free
+                maximumLength: 6
+                validator: RegularExpressionValidator { regularExpression: /[0-9A-Fa-f]{6}/ }
+                onAccepted: page.set("color", text.toUpperCase())
+            }
+            Item { Layout.fillWidth: true }
+            Pick { text: "Same as the system color"; main: page.known && page.f.auto === true; enabled: page.free; onClicked: page.set("auto", page.f.auto ? "off" : "on") }
+        }
+        Fine { text: "The system color is chosen under Colors & Themes, Colors. Then the icons change along with it." }
+    }
+    Box {
+        title: "Background and folders"
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Fine { text: "Behind the icons"; color: page.ink }
+            Pick { text: "Dark tile"; main: page.known && page.f.tile === true; enabled: page.free; onClicked: page.set("tile", "on") }
+            Pick { text: "See-through"; main: page.known && page.f.tile === false; enabled: page.free; onClicked: page.set("tile", "off") }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Fine { text: "Folders"; color: page.ink }
+            Pick { text: "Blue"; main: page.known && page.f.folders === false; enabled: page.free; onClicked: page.set("folders", "off") }
+            Pick { text: "Same color as the icons"; main: page.known && page.f.folders === true; enabled: page.free; onClicked: page.set("folders", "on") }
+        }
+    }
+    Box {
+        title: "Other icon packs"
+        Layout.fillHeight: false
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Fine { text: "Install or choose another pack for all other apps. The colors above only change our own icons and folders." }
+            Pick { text: "Choose a pack"; onClicked: page.service.start("kcmshell6", ["kcm_icons"]) }
+        }
+    }
+    Drawer { shows: !!page.f.wrong; Say { text: page.f.wrong || ""; color: page.bad } }
+    Item { Layout.fillHeight: true }

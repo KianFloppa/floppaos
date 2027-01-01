@@ -36,7 +36,8 @@ for d in 16 22 24 32 256 scalable symbolic; do
   cp -a "${src}/src/${d}/." "${std}/${d}/"
   if [ -d "${src}/links/${d}" ]; then cp -a "${src}/links/${d}/." "${std}/${d}/"; fi
 done
-sed -e 's/%NAME%/Fluent/' -e 's/^Inherits=hicolor$/Inherits=breeze,hicolor/' "${src}/src/index.theme" > "${std}/index.theme"
+# what System Settings calls them. Where they come from: CREDITS.md and /usr/share/licenses/floppaos-theme-parts
+sed -e 's/%NAME%/Floppa light/' -e 's/^Comment=.*/Comment=The icons of FloppaOS, for bright windows/' -e 's/^Inherits=hicolor$/Inherits=breeze,hicolor/' "${src}/src/index.theme" > "${std}/index.theme"
 
 # Fluent-dark
 for d in ${dark_dirs}; do
@@ -52,7 +53,7 @@ for d in ${shared_dirs}; do
   mkdir -p "${parent}"
   ln -s "$(realpath --relative-to="${parent}" "${std}/${d}")" "${dark}/${d}"
 done
-sed -e 's/%NAME%/Fluent dark/' -e 's/^Inherits=hicolor$/Inherits=breeze-dark,hicolor/' "${src}/src/index.theme" \
+sed -e 's/%NAME%/Floppa/' -e 's/^Comment=.*/Comment=The icons of FloppaOS/' -e 's/^Inherits=hicolor$/Inherits=breeze-dark,hicolor/' "${src}/src/index.theme" \
   > "${dark}/index.theme"
 
 # The index also lists @2x and @3x folders for high-resolution screens: the same (vector) icons.

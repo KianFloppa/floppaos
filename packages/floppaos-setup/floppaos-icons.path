@@ -1,0 +1,9 @@
+# The system's color was changed: the icons follow (icon-color.rs). Only on with "Same as the system color"
+[Unit]
+Description=FloppaOS: icons in the color of the system
+
+[Path]
+PathChanged=%h/.config/kdeglobals
+
+[Install]
+WantedBy=default.target

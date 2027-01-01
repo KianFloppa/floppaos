@@ -13,6 +13,7 @@ Target = usr/share/applications/org.kde.plasma.emojier.desktop
 Target = usr/lib/floppaos/emoji
 Target = usr/share/icons/*/index.theme
 Target = usr/share/sounds/freedesktop/index.theme
+Target = usr/share/sounds/ocean/index.theme
 Target = usr/share/color-schemes/Breeze*
 Target = usr/share/plasma/desktoptheme/*/metadata.json
 Target = usr/share/plasma/look-and-feel/*/metadata.json

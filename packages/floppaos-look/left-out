@@ -25,6 +25,9 @@ for t in breeze breeze-dark Fluent Adwaita AdwaitaLegacy breeze_cursors Breeze_L
 done
 f=$root/usr/share/sounds/freedesktop/index.theme
 [ ! -f "$f" ] || grep -q '^Hidden=true' "$f" || sed -i '/^Hidden=/d; 0,/^\[Sound Theme\]/s//[Sound Theme]\nHidden=true/' "$f"
+# The system sounds are called what they are here: FloppaOS's. Who made them: CREDITS.md, and their license stays in place
+f=$root/usr/share/sounds/ocean/index.theme
+[ ! -f "$f" ] || grep -qx 'Name=Floppa' "$f" || sed -i -e '/^Name\[/d; /^Comment\[/d' -e 's/^Name=.*/Name=Floppa/; s/^Comment=.*/Comment=The sounds of FloppaOS/' "$f"
 # used NAME: does a user of this PC have it chosen?
 used() { grep -qsx -e "name=$1" -e "Theme=$1" -e "LookAndFeelPackage=$1" "$root"/home/*/.config/plasmarc "$root"/home/*/.config/kdeglobals "$root"/home/*/.config/ksplashrc; }
 rm -f "$root"/usr/share/color-schemes/Breeze*.colors   # chosen colors are copied to the user's settings, so they stay

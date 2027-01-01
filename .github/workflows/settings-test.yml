@@ -1,0 +1,21 @@
+# System Settings in a real Plasma: pages, names, colors of the icons (tools/desktoplab/settings.sh)
+name: settings-test
+on:
+  workflow_dispatch:
+  push: {branches-ignore: [main], paths: ['.github/workflows/settings-test.yml', 'tools/desktoplab/settings.sh', 'packages/floppaos-settings/**', 'packages/floppaos-setup/icon-color.rs']}
+permissions: {contents: read}
+concurrency: {group: "settings-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fdlab tools/desktoplab 2>&1 | tail -5; docker image inspect fdlab >/dev/null
+      - run: mkdir -p /tmp/out; docker run --rm -e QT_QPA_PLATFORM=offscreen -e QT_QUICK_CONTROLS_STYLE=Fusion -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab bash -c 'cp -r /repo /r; python3 /r/packages/floppaos-settings/tool/test.py /out icons'
+      - if: always()
+        run: |
+          docker run -d --name lab --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp:exec -e container=docker -v "$PWD:/repo:ro" -v /tmp/out:/out fdlab /repo/tools/desktoplab/boot.sh lab >/dev/null; sleep 6
+          docker exec lab loginctl enable-linger b; sleep 2; docker exec lab /repo/tools/desktoplab/settings.sh
+      - if: always()
+        run: bash tools/desktoplab/pictures.sh /tmp/out

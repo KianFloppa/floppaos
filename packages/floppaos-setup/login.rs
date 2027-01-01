@@ -69,6 +69,8 @@ fn main() {
     if env::args().nth(1).as_deref() == Some("--small") { for n in small(&said(&["kscreen-doctor", "-j"]).unwrap_or_default()) { println!("{n}") } return }
     let state = folder("XDG_STATE_HOME", ".local/state").join("floppaos");
     let _ = fs::create_dir_all(&state);
+    // an update can have brought new icons: they get the chosen color too
+    if folder("XDG_CONFIG_HOME", ".config").join("floppaos-icons").exists() { let _ = Command::new("/usr/lib/floppaos/icon-color").arg("--apply").status(); }
     if state.join("taskbar-every").exists() { let _ = Command::new("/usr/lib/floppaos/taskbar-look").arg("--login").status(); }
     if Path::new("/usr/bin/kwriteconfig6").exists() || env::var_os("FLOPPAOS_UDEV").is_some() { pages() }
     if let Some(o) = said(&["kscreen-doctor", "-j"]) {

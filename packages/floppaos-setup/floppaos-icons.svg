@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Icon colors: three small icons and a drop of color. GPL-3.0-or-later -->
+  <rect width="64" height="64" rx="14.5" fill="#24262b"/>
+  <g fill="#767882"><rect x="12" y="12" width="17" height="17" rx="5"/><rect x="35" y="12" width="17" height="17" rx="5"/><rect x="12" y="35" width="17" height="17" rx="5"/></g>
+  <path d="M44 32.500C47.500 37 52.500 41 52.500 45.500a8.500 8.500 0 0 1-17 0C35.500 41 40.500 37 44 32.500z" fill="#e06c4c"/>
+</svg>

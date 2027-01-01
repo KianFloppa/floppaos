@@ -7,12 +7,14 @@ from pathlib import Path
 app = Path(sys.argv[1]) / "app"
 # KDE's page: ours
 OWN = {"kcm_powerdevilprofilesconfig": "kcm_floppaos_power", "kcm_landingpage": "kcm_floppaos_home", "kcm_about-distro": "kcm_floppaos_about",
-       "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode",
+       "kcm_icons": "kcm_floppaos_icons", "floppaos-fortnite": "kcm_floppaos_fortnite", "floppaos-gamemode": "kcm_floppaos_gamemode",
        "floppaos-update": "kcm_floppaos_update", "floppaos-apps": "kcm_floppaos_apps", "floppaos-amd": "kcm_floppaos_amd", "floppaos-numbers": "kcm_floppaos_numbers", "floppaos-living": "kcm_floppaos_living", "floppaos-space": "kcm_floppaos_space",
        "kcm_networkmanagement": "kcm_floppaos_internet", "kcm_pulseaudio": "kcm_floppaos_sound", "kcm_mouse": "kcm_floppaos_mouse"}  # KDE's own is a button there: VPN and special settings
 # Pages hardly anybody needs; "kcmshell6 NAME" in a terminal still opens each of them: what to do with cameras and media players
-# (Device Actions), Device Auto-Mount, old cameras, KDE's background services, web search keywords, the proxy (a button on Wi-Fi & Internet)
-HIDDEN = ["kcm_solid_actions", "kcm_device_automounter", "kcm_kamera", "kcm_kded", "kcm_webshortcuts", "kcm_proxy"]
+# (Device Actions), Device Auto-Mount, old cameras, KDE's background services, web search keywords, the proxy (a button on Wi-Fi & Internet).
+# And KDE's search: the start menu has its own, KRunner is not used any more and the index of all files is off. "Plasma Style" has one entry, ours
+HIDDEN = ["kcm_solid_actions", "kcm_device_automounter", "kcm_kamera", "kcm_kded", "kcm_webshortcuts", "kcm_proxy",
+          "kcm_plasmasearch", "kcm_krunnersettings", "kcm_baloofile", "kcm_desktoptheme"]
 
 
 def swap(name, *pairs):
@@ -44,8 +46,8 @@ swap("SidebarMode.cpp",
       "                                 QStringLiteral(\"floppaos_problem\"),\n                                 QStringLiteral(\"help_about_app\")};"))
 swap("main.cpp",
      ("i18n(\"Central configuration center by KDE.\"),\n                               KAboutLicense::GPL,\n                               i18n(\"(c) 2009, Ben Cooksley\"));",
-      "QStringLiteral(\"The settings of FloppaOS\"),\n                               KAboutLicense::GPL,\n                               i18n(\"(c) 2009, Ben Cooksley\"),\n"
-      "                               QStringLiteral(\"Made from KDE's System Settings, changed for FloppaOS by KianFloppa (2026).\"),\n"
+      "QStringLiteral(\"The settings of FloppaOS\"),\n                               KAboutLicense::GPL,\n                               QStringLiteral(\"(c) 2026 KianFloppa, (c) 2005-2026 the authors of KDE's System Settings\"),\n"
+      "                               QStringLiteral(\"Made from KDE's System Settings (GPL). Everybody who wrote it: /usr/share/licenses/floppaos-settings/AUTHORS\"),\n"
       "                               QStringLiteral(\"https://floppaos.pages.dev\"));"),
      ("QIcon::fromTheme(QStringLiteral(\"preferences-system\"))", "QIcon::fromTheme(QStringLiteral(\"floppaos-settings\"))"),
      ("int main(int argc, char *argv[])\n", "// KDE's pages that FloppaOS has its own for: other programs still ask for them by their old name\n"
@@ -57,15 +59,14 @@ swap("main.cpp",
      ("            startupModule = parser.positionalArguments().constFirst();\n        }\n\n        if (!startupModule",
       "            startupModule = parser.positionalArguments().constFirst();\n        }\n        startupModule = ours(startupModule);\n\n        if (!startupModule"))
 # the name other programs reach it by stays the same, whatever the address of our website
-# the About window: our bug page and version. The people whose program this was made from stay named (its license, the GPL, asks for
-# that), as credits and without their mail addresses: they have nothing to do with our problems.
+# the About window: our bug page and version, and no list of people: they have nothing to do with our problems. The license, the GPL, asks for a
+# fitting copyright line and its text, so both stay. All names are in the file AUTHORS (PKGBUILD) and untouched in the source.
 AUTHORS = [("Ben Cooksley", "Maintainer", "bcooksley@kde.org"), ("Marco Martin", "Author", "mart@kde.org"),
            ("Mathias Soeken", "Developer", "msoeken@informatik.uni-bremen.de"),
            ("Will Stephenson", "Internal module representation, internal module model", "wstephenson@kde.org")]
 BUGS = "https://github.com/KianFloppa/floppaos/issues"
 swap("main.cpp", ("".join(f'    aboutData.addAuthor(i18n("{n}"), i18n("{w}"), QStringLiteral("{m}"));\n' for n, w, m in AUTHORS),
                   "    aboutData.addAuthor(QStringLiteral(\"KianFloppa\"), QStringLiteral(\"FloppaOS, its own pages and all changes\"));\n"
-                  + f'    aboutData.addCredit(QStringLiteral("{", ".join(n for n, _, _ in AUTHORS)}"), QStringLiteral("Wrote the program this was made from"));\n'
                   + f'    aboutData.setBugAddress(QByteArrayLiteral("{BUGS}"));\n'
                   f'    aboutData.setCustomAuthorText(QStringLiteral("Something is wrong? {BUGS}"), QStringLiteral("Something is wrong? <a href=\\"{BUGS}\\">Tell us here</a>."));\n'
                   '    if (QFile version(QStringLiteral("/usr/share/floppaos/version")); version.open(QIODevice::ReadOnly)) {\n'

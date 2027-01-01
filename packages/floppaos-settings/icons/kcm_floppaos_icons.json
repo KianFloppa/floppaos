@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Description": "The color of all app icons and folders",
+        "Icon": "floppaos-icons",
+        "Name": "Icon colors"
+    },
+    "X-KDE-Keywords": "icon,icons,color,colour,accent,theme,pack,folder,folders,tile,transparent,dynamic,symbole,farbe,farben,ordner,icon pack,papirus",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 3
+}
