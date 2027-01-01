@@ -2,6 +2,8 @@
 //! Does it bring FPS on THIS PC? Switches one idea on and off while a game runs and compares the pictures of the game.
 //!   sudo floppaos-fps-test            all ideas, about 9 minutes
 //!   sudo floppaos-fps-test cores      only one: "cores" or "awake"
+//!   floppaos-fps-test --auto         for the button on the page Game Mode (floppaos-fps-test.service): waits for a game, says how far it is in
+//!                                    /var/lib/floppaos-gamemode/fps-test.json, and what is better stays on in Game Mode (/etc/floppaos/gamemode-extra)
 //! Nothing gets into the game: pictures are counted at the X server (fps.rs), everything else is a setting of the system, put back at the
 //! end, also after Ctrl+C. Off and on take turns (off on, on off, ...), so a scene that slowly gets heavier does not decide.
 use std::fs;
@@ -15,6 +17,9 @@ const CG: &str = "/sys/fs/cgroup";
 const PAIRS: usize = 8;
 const SETTLE: Duration = Duration::from_secs(2);
 const RESULT: &str = "/var/log/floppaos-fps-test";
+const STATE: &str = "/var/lib/floppaos-gamemode/fps-test.json";
+/// What Game Mode switches on in every game: gamemode.rs looks at it every 4 seconds
+const EXTRA: &str = "/etc/floppaos/gamemode-extra";
 /// How long one look takes; shorter only for its own test (tools/fpslab)
 fn long() -> Duration { Duration::from_secs(std::env::var("FLOPPAOS_LOOK").ok().and_then(|t| t.parse().ok()).unwrap_or(14)) }
 static STOP: AtomicBool = AtomicBool::new(false);
@@ -87,6 +92,69 @@ fn verdict((m, e): (f64, f64)) -> &'static str {
     if m.abs() < 1.0 || m.abs() < 2.4 * e { "no difference that counts" } else if m > 0.0 { "BETTER" } else { "WORSE" }
 }
 
+/// Stays on in Game Mode: more FPS or faster slowest pictures, and the other one not worse
+fn keeps(fps: &str, low: &str) -> bool { (fps == "BETTER" && low != "WORSE") || (low == "BETTER" && fps != "WORSE") }
+
+/// For the page. state: wait (for a game), run, done, stopped
+fn tell(state: &str, step: usize, of: usize, found: &[String], why: &str) {
+    let t = format!("{{\"state\":\"{state}\",\"step\":{step},\"of\":{of},\"why\":\"{why}\",\"found\":[{}]}}\n", found.join(","));
+    let new = format!("{STATE}.new");
+    if fs::write(&new, t).and_then(|()| fs::rename(&new, STATE)).is_err() { eprintln!("{STATE} could not be written") }
+}
+fn keep(on: &[&str]) {
+    let _ = fs::create_dir_all("/etc/floppaos");
+    if let Err(e) = if on.is_empty() { fs::remove_file(EXTRA).or(Ok(())) } else { fs::write(EXTRA, on.join("\n") + "\n") } { eprintln!("{EXTRA}: {e}") }
+}
+fn playing() -> bool { read("/run/floppaos-gamemode/status").is_some_and(|t| t.starts_with("{\"game\":\"")) }
+/// Seconds, or until it is told to stop
+fn rest(secs: u64) { let b = Instant::now(); while b.elapsed().as_secs() < secs && !STOP.load(Ordering::Relaxed) { std::thread::sleep(Duration::from_millis(200)) } }
+
+/// Waits for a game that runs for a while, then tries one idea after the other. What was better before stays on while the next one is tried
+fn auto() {
+    let ideas = ["cores", "awake"];
+    let (of, mut found, mut on, mut report) = (ideas.len() * PAIRS, vec![], vec![], String::new());
+    // everything from an earlier test is off, or "off" would not be off
+    keep(&[]);
+    let begin = Instant::now();
+    tell("wait", 0, of, &found, "");
+    while !playing() {
+        rest(5);
+        if STOP.load(Ordering::Relaxed) { return tell("stopped", 0, of, &found, "") }
+        if begin.elapsed().as_secs() > 30 * 60 { return tell("stopped", 0, of, &found, "No Steam game was started.") }
+        tell("wait", 0, of, &found, "");
+    }
+    // menus and the way into the game
+    for _ in 0..long().as_secs().min(9) { tell("wait", 0, of, &found, "game"); rest(10); }
+    find_screen();
+    for (i, idea) in ideas.iter().enumerate() {
+        let (mut fps, mut low, mut why) = (vec![], vec![], String::new());
+        let mut empty = 0;
+        for n in 0..PAIRS {
+            tell("run", i * PAIRS + n, of, &found, "");
+            let mut pair = [None, None];
+            for side in if n % 2 == 0 { [false, true] } else { [true, false] } {
+                if STOP.load(Ordering::Relaxed) || !playing() { keep(&on); return tell("stopped", i * PAIRS + n, of, &found, if STOP.load(Ordering::Relaxed) { "" } else { "The game was closed too early." }) }
+                let kept = if side { match switch_on(idea) { Ok(k) => Some(k), Err(e) => { why = e; break } } } else { None };
+                pair[usize::from(side)] = look();
+                drop(kept);
+            }
+            if !why.is_empty() { break }
+            // the game was not in front, or loads: this pair says nothing
+            let (Some(a), Some(b)) = (pair[0], pair[1]) else { empty += 1; if empty > 3 { why = "The game was not in front.".into(); break } continue };
+            fps.push((a.0, b.0)); low.push((a.1, b.1));
+        }
+        if fps.len() < 4 { eprintln!("{idea}: {why}"); found.push(format!("{{\"idea\":\"{idea}\",\"word\":\"none\",\"kept\":false}}")); continue }
+        let (f, l) = (change(&fps), change(&low));
+        let stays = keeps(verdict(f), verdict(l));
+        if stays { on.push(*idea); keep(&on) }
+        report += &format!("{idea}: FPS {:+.1} % (+-{:.1}) {}, 1% low {:+.1} % (+-{:.1}) {}{}\n", f.0, f.1, verdict(f), l.0, l.1, verdict(l), if stays { ", stays on" } else { "" });
+        found.push(format!("{{\"idea\":\"{idea}\",\"fps\":{:.1},\"low\":{:.1},\"word\":\"{}\",\"kept\":{stays}}}", f.0, l.0, if stays { "better" } else { "same" }));
+    }
+    let _ = fs::write(RESULT, &report);
+    print!("{report}");
+    tell("done", of, of, &found, "");
+}
+
 /// The X server and its key: sudo may have taken them away, the desktop's panel has them
 fn find_screen() {
     for d in fs::read_dir("/proc").into_iter().flatten().flatten() {
@@ -100,6 +168,11 @@ fn find_screen() {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--auto") {
+        if unsafe { geteuid() } != 0 { std::process::exit(1) }
+        unsafe { signal(15, stop as *const () as usize); }
+        return auto();
+    }
     let ideas: Vec<String> = std::env::args().skip(1).collect();
     let ideas: Vec<&str> = if ideas.is_empty() { vec!["cores", "awake"] } else { ideas.iter().map(String::as_str).collect() };
     if ideas.iter().any(|i| !["cores", "awake"].contains(i)) { println!("sudo floppaos-fps-test [cores] [awake]"); return }
@@ -142,6 +215,12 @@ mod tests {
         let six: Vec<Vec<u32>> = (0..12).map(|n| vec![n % 6, n % 6 + 6]).collect();
         assert_eq!(last_two(six), Some("4,10,5,11".into()));
         assert_eq!(last_two((0..4).map(|n| vec![n]).collect()), None);
+    }
+    #[test]
+    fn what_stays() {
+        let n = "no difference that counts";
+        assert!(keeps("BETTER", n) && keeps(n, "BETTER") && keeps("BETTER", "BETTER"));
+        assert!(!keeps(n, n) && !keeps("BETTER", "WORSE") && !keeps("WORSE", "BETTER"));
     }
     #[test]
     fn numbers() {

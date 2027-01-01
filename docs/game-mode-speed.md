@@ -66,3 +66,5 @@ Only what is BETTER there goes into Game Mode. `memory.low` and Proton's Wayland
 
 Streaming, read in the source on 30 December 2026 (Floppa Studio 0.8.9, OBS 33.0.3, Aitum 1.2.6): nothing to gain in the code. The four outputs use the encoders that take the picture straight from the
 card (`*_vaapi_tex`), smaller sizes are scaled on the card, the scene is drawn once and used again (`can_reuse_mix_texture`). What is left is the number of encodes itself.
+
+Since 0.7.5 the page Game Mode has a button for it (`floppaos-fps-test.service`, `--auto`): what is BETTER goes into `/etc/floppaos/gamemode-extra`, and `gamemode.rs` (`Extra`) switches it on in every game. Nobody has run it in a real game yet.

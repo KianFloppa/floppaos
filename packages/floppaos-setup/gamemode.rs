@@ -7,6 +7,7 @@
 //!   gamemode restore    puts everything back (the service's ExecStopPost, also after a crash)
 //!   gamemode on | off   the switch (as root, through polkit)
 //!   gamemode wait       comes back when no game runs and nobody streams: weekly jobs of the system ask this before they start
+//!   gamemode extra test | stop | off   looks for more FPS in the next game, stops looking, forgets what it found (as root, through polkit)
 //!   gamemode net ...    the network part's choices, see gamenet.rs
 //!   gamemode tune off | power | back   graphics card tuning (as root, through polkit)
 //!
@@ -23,6 +24,7 @@
 //!   6. Memory: no tidying up in the middle of a game, big pages.
 //!   7. Steam's own windows (friends, store, the overlay) only get a small share next to the game they started.
 //!   8. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
+//!   9. What "More FPS for this PC" (fps-test.rs) has measured to be better here: other apps on two cores, cores that don't sleep deeply.
 //! It never touches the game: it reads the process list and writes settings of the system.
 use std::collections::HashMap;
 use std::fs;
@@ -148,7 +150,7 @@ fn restore() {
     // backwards, so the oldest value wins should a path be in there twice
     for (path, old) in kept().into_iter().rev() {
         if at(&path).exists()
-            && let Err(e) = fs::write(at(&path), &old)
+            && let Err(e) = fs::write(at(&path), if old.is_empty() { "\n" } else { &old }) // an empty value has to be written too
         {
             eprintln!("{path}: {e}");
         }
@@ -341,6 +343,54 @@ fn others_step_back(g: &Game, already: &mut std::collections::HashSet<String>, l
         }
     }
     already.len()
+}
+
+// ---------------------------------------------------------------- what was measured to be better on this PC
+
+/// One word in each line, written by fps-test.rs and only when it was better in a real game on this PC
+const EXTRA: &str = "/etc/floppaos/gamemode-extra";
+const TEST: &str = "floppaos-fps-test.service";
+fn extras() -> Vec<String> { read(EXTRA).unwrap_or_default().lines().map(str::trim).filter(|l| ["cores", "awake"].contains(l)).map(String::from).collect() }
+
+/// The last two real cores with all their threads, where the other apps go. None with fewer than six cores
+fn two_cores() -> Option<String> {
+    let mut all: Vec<Vec<u32>> = (0..512).filter_map(|n| read(&format!("/sys/devices/system/cpu/cpu{n}/topology/thread_siblings_list"))).map(|t| {
+        t.trim().split(',').filter_map(|p| { let (a, b) = p.split_once('-').unwrap_or((p, p)); Some(a.parse::<u32>().ok()?..=b.parse().ok()?) }).flatten().collect()
+    }).collect();
+    all.sort();
+    all.dedup();
+    (all.len() >= 6).then(|| all[all.len() - 2..].concat().iter().map(u32::to_string).collect::<Vec<_>>().join(","))
+}
+
+#[derive(Default)]
+struct Extra { awake: Option<fs::File>, cores: std::collections::HashSet<String> }
+impl Extra {
+    /// Looked at every round: the test switches these on and off while a game runs. back: the groups of the apps that step back
+    fn look(&mut self, back: &std::collections::HashSet<String>) {
+        let want = extras();
+        let on = |k: &str| want.iter().any(|w| w == k);
+        if !on("awake") { self.awake = None } else if self.awake.is_none() {
+            // no sleep from which a core needs longer than 50 millionths of a second to wake. The kernel forgets it when the file is closed
+            self.awake = fs::OpenOptions::new().write(true).open(at("/dev/cpu_dma_latency")).ok().and_then(|mut f| f.write_all(&50i32.to_ne_bytes()).ok().map(|()| f));
+        }
+        if !on("cores") {
+            for g in self.cores.drain() { let _ = fs::write(at(&format!("{CG}{g}/cpuset.cpus")), "\n"); }
+            return;
+        }
+        let new: Vec<&String> = back.iter().filter(|g| !self.cores.contains(*g)).collect();
+        if new.is_empty() { return }
+        let Some(two) = two_cores() else { return };
+        let new: Vec<String> = new.into_iter().cloned().collect();
+        for g in new {
+            // handed down from the top before a group has the file
+            let mut here = CG.to_string();
+            for part in g.split('/').filter(|p| !p.is_empty()) { let _ = fs::write(at(&format!("{here}/cgroup.subtree_control")), "+cpuset"); here = format!("{here}/{part}"); }
+            let file = format!("{CG}{g}/cpuset.cpus");
+            // one with cores of its own: somebody wanted that
+            if read(&file).is_some_and(|t| t.trim().is_empty()) { change(&file, &two, ""); }
+            self.cores.insert(g);
+        }
+    }
 }
 
 /// The services of the system are one group next to everything the user started, with the same share: one that is busy (a package being
@@ -1560,11 +1610,15 @@ fn page() -> String {
     }
     let slot = slot().map_or("null".into(), |(all, now, most)| format!("{{\"bar\":{all},\"lanes\":{now},\"most\":{most}}}"));
     let crash = last_crash().map_or("null".into(), |(game, time, card)| format!("{{\"game\":{},\"time\":{time},\"card\":{card}}}", quoted(&game)));
+    // the test writes at least every 20 seconds while it looks: an older "run" was cut off
+    let found = "/var/lib/floppaos-gamemode/fps-test.json";
+    let busy = fs::metadata(at(found)).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e.as_secs() < 60));
+    let extra = format!("{{\"on\":[{}],\"fresh\":{busy},\"test\":{}}}", extras().iter().map(|e| quoted(e)).collect::<Vec<_>>().join(","), read(found).filter(|t| t.trim().starts_with('{') && t.trim().ends_with('}')).unwrap_or("null".into()).trim());
     let (maker, name) = maker();
     // the network part is a program of its own
     let net = if std::env::var_os("FLOPPAOS_GAMEMODE_ROOT").is_some() { None } else { std::process::Command::new(NET).arg("--facts").output().ok() };
     let net = net.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|t| t.starts_with('{') && t.ends_with('}')).unwrap_or("null".into());
-    format!("{{\"net\":{net},\"maker\":\"{maker}\",\"name\":{},\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash}}}",
+    format!("{{\"net\":{net},\"maker\":\"{maker}\",\"name\":{},\"on\":{},\"amd\":{},\"status\":{},\"tuning\":{},\"fans\":{},\"cpu\":{},\"card\":{card},\"slot\":{slot},\"ntsync\":{},\"crash\":{crash},\"extra\":{extra}}}",
         quoted(&name), !at(OFF).exists(), at("/sys/module/amdgpu").exists(), status.trim(), tuning_text(Tuned::default()), fans_text(), cpu_heat(), at("/dev/ntsync").exists())
 }
 
@@ -1623,6 +1677,8 @@ fn daemon() {
             system_waits();
             let mut done = Done { power: hold.is_some(), split_lock: split_lock(), memory: calm_memory(), vram: protect_memory(&g), x3d: x3d(), first: processor_first(&g), quiet: 0 };
             done.quiet = others_step_back(&g, &mut back, &mut live);
+            let mut extra = Extra::default();
+            extra.look(&back);
             println!("Steam's windows: {} threads step back", steam_steps_back(&g));
             println!("on: {} (power {}, split lock {}, video memory {}, x3d {}, first {}, memory {}, {} apps step back)", g.name, done.power, done.split_lock, done.vram, done.x3d, done.first, done.memory, done.quiet);
             let mut load = Load::new();
@@ -1641,6 +1697,7 @@ fn daemon() {
                 hung |= !already && card_hung();
                 fans.look(load.cpu_temp.as_deref().and_then(num).unwrap_or(0) / 1000);
                 let quiet = others_step_back(&g, &mut back, &mut live);
+                extra.look(&back);
                 round += 1;
                 room_for_the_game(&g, round, &mut looked, &back, &mut live);
                 full.look(&g.name);
@@ -1669,6 +1726,7 @@ fn daemon() {
                 last = t;
             }
             drop(hold);
+            drop(extra);
             restore();
             learn(tuned, hung || blamed(&g, since));
             tell(None, Done::default(), &ram, &last, idle);
@@ -1711,6 +1769,16 @@ fn main() {
             let done = fs::create_dir_all(at("/etc/floppaos")).and_then(|_| fs::write(at(FANS), format!("{what}\n")));
             std::process::exit(if done.is_ok() { 0 } else { 1 });
         }
+        "extra" => {
+            let run = |w: &[&str]| std::process::Command::new("/usr/bin/systemctl").args(w).status().is_ok_and(|s| s.success());
+            let ok = match std::env::args().nth(2).as_deref() {
+                Some("test") => run(&["restart", "--no-block", TEST]),
+                Some("stop") => run(&["stop", TEST]),
+                Some("off") => { let a = fs::remove_file(at(EXTRA)).is_ok() || !at(EXTRA).exists(); let _ = fs::remove_file(at("/var/lib/floppaos-gamemode/fps-test.json")); a }
+                _ => std::process::exit(2),
+            };
+            std::process::exit(if ok { 0 } else { 1 });
+        }
         // net mode both|game|own|off, net order A,B, net hold on|off, net test
         "net" => {
             let mut a = std::env::args().skip(2);
@@ -1736,7 +1804,7 @@ fn main() {
             std::process::exit(if ok { 0 } else { 1 });
         }
         _ => {
-            eprintln!("gamemode daemon | status | page | restore | wait | on | off");
+            eprintln!("gamemode daemon | status | page | extra | restore | wait | on | off");
             std::process::exit(2);
         }
     }
