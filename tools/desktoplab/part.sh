@@ -21,6 +21,7 @@ for p in "$@"; do
     *) check "$p: core" "cd $d && python3 test.py $c --measure" ;;
   esac
   [ ! -f $d/test-panel.py ] || check "$p: what is seen" "mkdir -p /out/$p && cd $d && $off dbus-run-session python3 test-panel.py /out/$p$([ $p != power ] || echo ' /usr/share/icons/breeze-dark')"
+  [ ! -f $d/test-move.py ] || for s in 1 1.25; do check "$p: moving apps, $s" "mkdir -p /out/$p-$s && cd $d && $off QT_SCALE_FACTOR=$s dbus-run-session python3 test-move.py /out/$p-$s"; done
   [ $p != power ] || check "$p: says when it is broken" "bash $d/test-broken.sh"
   [ $p != tasks ] || { check "$p: a real KWin" "cd $d && $kwin python3 test-kwin.py $c"; check "$p: sound" "cd $d && python3 test-sound.py $c"; }
 done

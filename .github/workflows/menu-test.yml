@@ -2,7 +2,7 @@
 name: menu-test
 on:
   workflow_dispatch:
-  push: {branches-ignore: [main], paths: ['.github/workflows/menu-test.yml', 'tools/desktoplab/menu.sh', 'packages/floppaos-tasks/ui/**', 'packages/floppaos-tasks/applet/**', 'look/spacer/**', 'packages/floppaos-startmenu/**']}
+  push: {branches-ignore: [main], paths: ['.github/workflows/menu-test.yml', 'tools/desktoplab/menu.sh', 'tools/desktoplab/part.sh', 'packages/floppaos-tasks/**', 'look/spacer/**', 'packages/floppaos-startmenu/**']}
 permissions: {contents: read}
 concurrency: {group: "menu-${{ github.ref }}", cancel-in-progress: true}
 jobs:

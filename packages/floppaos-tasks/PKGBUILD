@@ -2,7 +2,7 @@
 # applet/: the part for Plasma. floppaos-desktop-switch puts it in the place of KDE's list of apps; that one (also with "Kill", floppaos-taskbar) stays
 # installed and comes back when ours fails.
 pkgname=floppaos-tasks
-pkgver=1.1
+pkgver=1.2
 pkgrel=1
 pkgdesc="FloppaOS taskbar: pinned apps and open windows"
 arch=('x86_64')
