@@ -7,6 +7,7 @@
 #include <QAbstractListModel>
 #include <QPointer>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
@@ -77,7 +78,7 @@ public:
     Q_INVOKABLE void unpinUrl(const QUrl &url);
     // One is dragged: hold, move as often as needed, then moved (dropped) or unmoved (not wanted after all). Meanwhile no app comes, goes or
     // changes its place, only what is on the icons
-    Q_INVOKABLE void hold() { m_held = true; }
+    Q_INVOKABLE void hold();
     Q_INVOKABLE void move(int from, int to);
     Q_INVOKABLE void moved();
     Q_INVOKABLE void unmoved();
@@ -99,6 +100,9 @@ Q_SIGNALS:
     void stateChanged();
     void pressed(int row); // Meta and a number
 
+protected:
+    bool eventFilter(QObject *o, QEvent *e) override;
+
 private:
     struct Row {
         QString key, app;
@@ -111,6 +115,7 @@ private:
     void build();
     void settle(const QList<Row> &rows, const QStringList &pinned, const QSet<QString> &known);
     void look();
+    void letGo();
     // each monitor can show another desktop
     QString desktopOf(const QString &screen) const;
     // the app of this row is meant by this pin
@@ -130,6 +135,8 @@ private:
     QStringList m_launchers, m_pins, m_apart;
     QString m_screen;
     QPointer<QQuickItem> m_item;
+    QPointer<QQuickWindow> m_grip; // the window of the taskbar while a tile is in somebody's hand
+    bool m_left = false; // it lost the keyboard meanwhile
     QTimer m_later;
     bool m_first = true, m_onlyScreen = false, m_onlyDesktop = true, m_onlyMinimized = false, m_group = true, m_toFront = false, m_still = false, m_attention = false, m_held = false, m_moved = false;
     int m_room = 0, m_sorting = 1;

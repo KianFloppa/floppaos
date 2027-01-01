@@ -10,6 +10,7 @@
 #include <KService>
 #include <KSharedConfig>
 #include <QAction>
+#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -615,6 +616,42 @@ void Tasks::unpinUrl(const QUrl &url)
     }
 }
 
+// A window that opens takes the keyboard from the taskbar, and then Qt Quick takes the mouse from whatever is being dragged: the tile would fall out of
+// the hand. So the taskbar hears of it only after the drop
+void Tasks::hold()
+{
+    m_held = true;
+    if (!m_grip && m_item && m_item->window()) {
+        m_grip = m_item->window();
+        m_left = false;
+        m_grip->installEventFilter(this);
+    }
+}
+
+bool Tasks::eventFilter(QObject *o, QEvent *e)
+{
+    if (o == m_grip && (e->type() == QEvent::WindowDeactivate || e->type() == QEvent::WindowActivate)) {
+        const bool left = e->type() == QEvent::WindowDeactivate;
+        if (left || m_left) {
+            m_left = left;
+            return true;
+        }
+    }
+    return QAbstractListModel::eventFilter(o, e);
+}
+
+void Tasks::letGo()
+{
+    if (m_grip) {
+        m_grip->removeEventFilter(this);
+        if (m_left) {
+            QCoreApplication::postEvent(m_grip, new QEvent(QEvent::WindowDeactivate));
+        }
+    }
+    m_grip = nullptr;
+    m_left = false;
+}
+
 void Tasks::move(int from, int to)
 {
     if (!movable() || from < 0 || to < 0 || from >= m_rows.size() || to >= m_rows.size()) {
@@ -635,6 +672,7 @@ void Tasks::move(int from, int to)
 
 void Tasks::moved()
 {
+    letGo();
     if (!m_held) {
         return;
     }
@@ -686,6 +724,7 @@ void Tasks::moved()
 
 void Tasks::unmoved()
 {
+    letGo();
     m_held = m_moved = false;
     build();
 }
