@@ -1,7 +1,33 @@
 # FloppaOS
 
-A Windows 11-style gaming Linux: KDE Plasma 6 with a Windows-like taskbar and start menu, pure-black colours for OLED
-screens, and its own apps and settings.
+**Arch Linux with KDE Plasma, set up for gaming and laid out like Windows 11.** The taskbar, the start menu, the file manager and most
+other everyday apps are our own small programs in Rust. Free, and it installs next to Windows.
+
+![FloppaOS with Floppa Files and System Settings open](site/assets/shots/desktop.png)
+
+| Start menu | Calendar | Emoji |
+|---|---|---|
+| ![Start menu with search, pinned apps and recent files](site/assets/shots/start.png) | ![The clock's calendar](site/assets/shots/calendar.png) | ![The emoji picker](site/assets/shots/emoji.png) |
+
+## What is ours and what is not
+
+| | |
+|---|---|
+| **Made for FloppaOS** (a core in Rust, what you see in QML) | Taskbar, start menu, tray, clock, notifications, clipboard, emoji, desktop icons, sound, Wi-Fi, Bluetooth, media player, USB drives, power |
+| **Own apps** (Rust) | Floppa Files, Task Manager, Terminal, Floppad, Calculator, Floppa Shot, Floppa Media, Floppa Fetch |
+| **Own system parts** | Game Mode, updates, 21 pages in System Settings (fans, lights, mouse, graphics card and more), the Windows app that installs FloppaOS without a USB stick |
+| **From KDE** | The window manager (KWin), Plasma underneath our taskbar, System Settings itself and its other pages, login and lock screen |
+| **From others, adapted** | Floppa Browser (Chromium), the installer (Calamares) |
+| **From Arch Linux** | Kernel, graphics drivers and every other package |
+
+Every part from another project is listed in [CREDITS.md](CREDITS.md).
+
+## What it does for games
+
+Game Mode starts by itself with a game: the game gets processor time and the internet line first, and updates wait. What it changes and what
+we measured, also where it brought nothing: [docs/game-mode-speed.md](docs/game-mode-speed.md). There is no FPS comparison with other systems yet.
+
+## Status and download
 
 <!--gen status-->**Newest version: 0.7.12** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
 Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `f59705e247a321c05b03ed93d4a5170f5909ce032d9d336a8a1c564d1b94dea9`<!--/gen-->); release notes:
