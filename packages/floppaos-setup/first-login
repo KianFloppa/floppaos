@@ -124,6 +124,32 @@ if [ ! -e "$files_done" ] && [ -f /usr/share/applications/floppa-files.desktop ]
   done
 fi
 
+# Floppa Terminal and Floppa Calculator take the places of Konsole and KCalc on the taskbar and on Ctrl+Alt+T, once.
+term_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/terminal-1"
+if [ ! -e "$term_done" ] && [ -f /usr/share/applications/floppa-terminal.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  keys=$(kreadconfig6 --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch --default Ctrl+Alt+T)
+  if [ "$keys" != none ] && [ -z "$(kreadconfig6 --file kglobalshortcutsrc --group services --group floppa-terminal.desktop --key _launch)" ]; then
+    kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch none
+    kwriteconfig6 --file kglobalshortcutsrc --group services --group floppa-terminal.desktop --key _launch "$keys"
+  fi
+  script='panels().forEach(function (p) {
+    p.widgets("org.floppaos.tasks").concat(p.widgets("org.kde.plasma.icontasks")).forEach(function (tasks) {
+      tasks.currentConfigGroup = ["General"];
+      var pins = String(tasks.readConfig("launchers", "")).split(",");
+      var now = pins.map(function (x) { return x.indexOf("org.kde.konsole.desktop") >= 0 ? "applications:floppa-terminal.desktop" : x.indexOf("org.kde.kcalc.desktop") >= 0 ? "applications:floppa-calculator.desktop" : x; })
+        .filter(function (x, i, all) { return all.indexOf(x) === i; });
+      if (now.join() !== pins.join()) { tasks.writeConfig("launchers", now); }
+    });
+  });
+  print("floppaos-ok")'
+  for _ in 1 2 3 4 5 6; do   # at login the desktop may still be starting
+    out="$(gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+      --method org.kde.PlasmaShell.evaluateScript "$script" 2>/dev/null)"
+    if [[ $out == *floppaos-ok* ]]; then mkdir -p "$(dirname "$term_done")" && : > "$term_done"; break; fi
+    sleep 5
+  done
+fi
+
 # Alt+Tab is FloppaOS's own (look/switcher), once, for whoever still has the one FloppaOS came with before.
 tab_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/alt-tab-1"
 if [ ! -e "$tab_done" ] && [ -d /usr/share/kwin/tabbox/floppaos ] && [ -x /usr/bin/kwriteconfig6 ]; then

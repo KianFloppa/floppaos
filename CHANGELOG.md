@@ -12,6 +12,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.7 (2027-01-01)
+
+- System Settings, Apps: the installed apps come first, "Get apps" is below them. Each app shows its version. "Update" on an app and "Update 3 apps" at the top update only these apps, on the page itself; before, "Update everything" only opened the page Update. An app that depends on system parts says that its update comes with the system update. When new versions need a newer system library than the PC has, the page says so instead of installing something that would not start.
+- Konsole and KCalc are uninstalled once, on every PC that has Floppa Terminal and Floppa Calculator. New installs came without them since 30 December, but updates never removed them. Pins on the taskbar and the keys for the terminal go over to ours at the next login. Whoever installs them again keeps them.
+- Solaar is uninstalled now. 0.6.68 should have done that, but it shared its "already done" mark with the removal of System Monitor, so it was skipped on most PCs. Who installed it on purpose keeps it.
+
 ## 0.7.6 (2027-01-01)
 
 - Only one program looks after the network now. Arch's presets had switched `systemd-networkd` on next to NetworkManager on every installed PC: both asked the router for an address, and the start of the PC waited for both (1.1 to 2 seconds in the test PC). It is switched off with this update, from the next start on. Who has written own rules for it in `/etc/systemd/network` keeps it.
