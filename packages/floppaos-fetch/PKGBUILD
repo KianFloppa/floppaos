@@ -1,6 +1,6 @@
 # Floppa Fetch: "floppafetch" in the terminal shows what is in this PC, next to the Floppa cat (docs/parts/fetch.md). Only Rust's standard library.
 pkgname=floppaos-fetch
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Floppa Fetch: what is in this PC, in the terminal, with the Floppa cat"
 arch=('x86_64')

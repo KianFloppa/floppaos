@@ -1,4 +1,14 @@
-# For the next chat (30 December 2026, about 10:30)
+# For the next chat (1 January 2027)
+
+**1 January, 19:00: 0.7.12 is online**, and every version since 0.7.7 (CHANGELOG.md). No branch of them waits.
+- 0.7.11 brought `floppaos-radv`, an optional faster build of AMD's driver (docs/graphics-driver.md). Kian has not tried it in a game yet.
+- 0.7.12: Floppa Fetch (docs/parts/fetch.md), Win+R opens the start menu, tools for the terminal removed (docs/removed-packages.md).
+- 0.7.13 is in work: moving apps on the taskbar and one style for all icons (branch `taskbar-0.7.13`), Floppa Fetch 0.2.0 with own pictures (`front-0.7.13`), the comparison with plain Arch and KDE (`compare-0.7.13`, tools/compare).
+- Floppa Fetch is to get its own public repo `KianFloppa/floppa-fetch`. A chat cannot make repos: Kian makes the empty one, then the code is pushed and its workflow makes the release.
+- The public page (README.md) says plainly what is ours and what is KDE's. Keep it true when a part changes, and claim no FPS that were not measured.
+- His internet was gone for half a minute to two minutes on 30 December 04:26, 31 December 07:21 and 1 January 17:05. Wi-Fi and router answered all the time: the cause is behind the PC (FRITZ!Box, System, Events).
+- FloppaStreamChat, branch `gpu-quiet`: less drawing during a game, pushed, not released and not tried on a real desktop.
+- A test that passes can still be wrong: menu.sh "proved" Win+R while Spectacle took the key. Look at the pictures too.
 
 **1 January 2027, 20:30: 0.7.13 is in work, not released.** Written by a chat on another account than the one that stopped at 19:00.
 - Branch `taskbar-0.7.13` (moving apps, icons of four of our apps). Its real-Plasma test clicked beside the taskbar; now it asks for the size of the monitors. With that it found a bug: a window that opened while an app was moved took it out of the hand (Qt Quick drops the mouse when the window loses the keyboard). `Tasks::hold` holds that back until the drop.
