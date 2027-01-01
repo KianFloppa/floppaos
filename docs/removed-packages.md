@@ -64,7 +64,7 @@ offline handbooks are part of this; their Help menu can still open the online ha
   bar on Win+R and Alt+Space finds files only with it. Plasma needs the package; the index can be switched off in System Settings, File Search.
 - `iwd` (3 MB), a second program for Wi-Fi that does not run: it also keeps the name `wlan0`. Without it the Wi-Fi card gets another name, and
   saved connections that are tied to the old one would stop working.
-- Firmware only for the parts of this PC (up to 200 MB less): after a new Wi-Fi card or mainboard there would be no internet to get it with.
+- Firmware only for the parts of this PC (all of it is about 300 MB with the sound firmware; each PC needs a part): after a new Wi-Fi card or mainboard there would be no internet to get it with.
 - Files for building programs (`/usr/include`, static libraries; up to 290 MB): programs from the AUR need them.
 
 ## What stays on purpose
