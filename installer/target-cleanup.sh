@@ -78,6 +78,9 @@ done < <(find /etc/systemd/system -type l \( -name 'pacman-init.service' -o -nam
   -o -name 'livecd-*.service' -o -name 'sshd.service' -o -name 'systemd-time-wait-sync.service' \
   -o -name 'etc-pacman.d-gnupg.mount' \))
 
+# Services that Arch's presets switch on for everybody and a desktop PC does not need, above all a second program for the network.
+[ ! -x /usr/lib/floppaos/quiet-services ] || /usr/lib/floppaos/quiet-services | while IFS= read -r line; do log "${line}"; done
+
 # 3. Live user. The installer's removeuser step deletes it; if that failed, the passwordless live account
 #    would stay, so delete it here. "floppa" cannot be the new account's name (users.conf).
 if id floppa >/dev/null 2>&1; then

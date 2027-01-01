@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.6
+Faster start: only one program looks after the network now, and services that nobody used are off (counts from the next restart on)
 0.7.5
 Game Mode can search for more FPS: one button measures in your game what helps on your PC and keeps only that (System Settings, Game Mode)
 0.7.4

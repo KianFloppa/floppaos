@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=3.99
+pkgver=4.00
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -49,6 +49,8 @@ package() {
   install -Dm644 -t "${pkgdir}/usr/share/applications" "${startdir}/floppaos-taskbar.desktop"
   # which app uses the most, for the living desktop (usage.rs)
   install -Dm755 "${srcdir}/usage" "${pkgdir}/usr/lib/floppaos/usage"
+  # services that a desktop PC does not need, switched off once
+  install -Dm755 "${startdir}/quiet-services" "${pkgdir}/usr/lib/floppaos/quiet-services"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-usage.{socket,service}
   install -d "${pkgdir}/usr/lib/systemd/system/sockets.target.wants"
   ln -s ../floppaos-usage.socket "${pkgdir}/usr/lib/systemd/system/sockets.target.wants/floppaos-usage.socket"
