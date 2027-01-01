@@ -9,11 +9,12 @@
 - FloppaStreamChat, branch `gpu-quiet`: less drawing during a game, pushed, not released and not tried on a real desktop.
 - A test that passes can still be wrong: menu.sh "proved" Win+R while Spectacle took the key. Look at the pictures too.
 
-**1 January 2027, 20:30: 0.7.13 is in work, not released.** Written by a chat on another account than the one that stopped at 19:00.
-- Branch `taskbar-0.7.13` (moving apps, icons of four of our apps). Its real-Plasma test clicked beside the taskbar; now it asks for the size of the monitors. With that it found a bug: a window that opened while an app was moved took it out of the hand (Qt Quick drops the mouse when the window loses the keyboard). `Tasks::hold` holds that back until the drop.
-- Spectacle only took Win+R in the lab; `menu.sh` takes its shortcuts away.
+**1 January 2027, 21:30: 0.7.13 is online**, all 52 packages checked against the list. Nothing waits on `taskbar-0.7.13`, `release-0.7.13`, `front-0.7.13`, `save/wt-front` or `save/wt-taskbar`; `move-lab` and the `keys-` branches were only for tests.
+- The bug that held it up: an app that starts takes the keyboard from Plasma, and then Qt Quick cancels the mouse in all of Plasma's windows (`QGuiApplication::applicationStateChanged`, not only the window's own event). `Tasks::holdOn` goes by the window's mouse events from there on. Only `move.sh` in a real Plasma shows it, `test-move.py` alone did not.
+- Trial builds of all packages take about 25 minutes (floppaos-radv), the publishing one 5.
 - Measured on `compare-0.7.13` (runs 53175667975 and 53175785315, virtual PC, 5 starts each, twice), Arch with KDE and FloppaOS: switched on until the desktop 15.4 and 11.7 s (slower runner 19.6 and 14.1), memory at rest 701 and 643 MB, files open in 0.76 and 0.29 s, terminal 0.58 and 0.28 s. Worse: 257 to 261 wake-ups a second against 102. That is the clock's seconds: without them 105 and 96, with them 265 and 260. 0.36 s of processor time a minute with them, 0.11 without.
-- Everything for 0.7.13 is together on `release-0.7.13`, also Floppa Fetch 0.2.0 from `save/wt-front`. `save/wt-fetch-src` is for the own repo of Floppa Fetch. `compare-0.7.13` (tools only) stays a branch.
+- Waits for Kian: a colour picker for our icons. 18 drawings use one orange (#e06c4c) on one tile (#24262b), so a small Rust program can write coloured copies into the user's own hicolor folder. He has seen a preview; not built.
+- Next ideas: the clock's seconds (see above), `fd-shell`, the repo `floppa-fetch` (`save/wt-fetch-src` is ready for it).
 
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
 Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.
