@@ -1,9 +1,11 @@
 [package]
 name = "floppafetch"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "What is in this PC, with the Floppa cat. Small and fast"
+rust-version = "1.88"
+description = "Shows what is in this PC next to a picture, in the terminal. Small and fast"
+repository = "https://github.com/KianFloppa/floppa-fetch"
 
 [profile.release]
 opt-level = "s"
