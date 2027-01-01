@@ -127,7 +127,9 @@ Item {
 
     // ---- what happens
 
-    function entered(t) { byKey = false; if (!dragging) previewWanted(t, false) }
+    function entered(t) { byKey = false; if (!dragging && !calm.running) previewWanted(t, false) }
+    // one was just let go: the tiles glide along under the mouse, nobody asked for a preview
+    Timer { id: calm; interval: 400 }
     function exited(t) { previewUnwanted(t) }
     function touched(t) { byKey = false; previewOver() }
 
@@ -216,6 +218,7 @@ Item {
         t.off = Qt.point(0, 0); t.x = x; t.y = y
         t.dragged = false
         dragging = false
+        calm.restart()
     }
     function carry(t, url) {
         t.grabToImage(r => {

@@ -9,7 +9,7 @@ ask() { "$in" busctl --user --timeout=20 --json=short call org.kde.plasmashell /
 # the order in the settings of the taskbar on monitor $1, short
 order() { ask 'panels().forEach(p => p.widgets().forEach(w => { if (w.type === "org.floppaos.tasks") { w.currentConfigGroup = ["General"]; print("[" + p.screen + ":" + String(w.readConfig("launchers")).replace(/applications:|org\.kde\.|\.desktop/g, "") + "]") } }))' | grep -o "\[$1:[^]]*\]" | sed 's/^\[.://; s/\]$//'; }
 is() { local now; now="$(order "$2")"; if [ "$now" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: $now, not $3"; bad=$((bad + 1)); fi; }
-"$in" systemctl --user stop plasma-plasmashell lab-kwin; pkill -x kwrite; sleep 3
+"$in" systemctl --user stop plasma-plasmashell lab-kwin; pkill -x kwrite; sleep 3; "$in" systemctl --user reset-failed
 runuser -u b -- env KWINARGS="--output-count 2 --scale 1.25" "$here/session.sh" || exit 1; sleep 14
 ask 'panels().forEach(p => p.remove()); for (const n of [0, 1]) { const p = new Panel; p.screen = n; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; p.addWidget("org.kde.plasma.panelspacer"); const t = p.addWidget("org.floppaos.tasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", ["org.kde.kwrite", "org.kde.konsole", "org.kde.spectacle", "systemsettings"].map(a => "applications:" + a + ".desktop")); t.writeConfig("fill", false); t.reloadConfig(); p.addWidget("org.kde.plasma.panelspacer") }' >/dev/null
 sleep 8; ask 'print(screenCount + " " + [0, 1].map(n => JSON.stringify(screenGeometry(n))))'; picture move-start

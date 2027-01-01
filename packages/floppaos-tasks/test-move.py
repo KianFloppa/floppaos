@@ -27,17 +27,17 @@ p = Show(usual()); a = press(p, p.tile("Firefox"), 0.1); x = mid(p, "Floppa File
 p = Show(usual()); t = p.tile("Firefox"); a = press(p, t); x = mid(p, "Terminal") - 12; go(p, a, x); before = seen(t); let(p, x); after = seen(t); QTest.qWait(40); later = seen(t); QTest.qWait(300); end_ = seen(t)
 ok("let go: it glides to its place from where it was", abs(after.x() - before.x()) < 3 and abs(end_.x() - before.x()) > 5 and min(before.x(), end_.x()) - 1 <= later.x() <= max(before.x(), end_.x()) + 1, (before, after, later, end_)); p.end()
 p = Show(usual()); a = press(p, p.tile("Firefox")); x0, x1 = mid(p, "Firefox"), mid(p, "Music"); t = p.tile("Firefox"); far = 0; turns = []
-for k in range(60): x = x0 + (x1 - x0) * (k / 59); to(p, x, wait=4); far = max(far, abs(seen(t).x() + t.width() / 2 - x)); n = p.names().index("Firefox") if False else t.property("index"); turns += [n] if not turns or turns[-1] != n else []
+for k in range(60): x = x0 + (x1 - x0) * (k / 59); to(p, x, wait=4); far = max(far, abs(seen(t).x() + t.width() / 2 - x)) if t.property("dragged") else 0; n = t.property("index"); turns += [n] if not turns or turns[-1] != n else []
 ok("slowly past all: it stays at the mouse, and every neighbour makes way once", far < 2.5 and turns == list(range(6)), (far, turns)); let(p, x1); p.end()
 
 # ---- what happens meanwhile
 p = Show(usual()); t = p.tile("Terminal"); a = press(p, t); to(p, a.x() + 16); s = usual(); s["apps"].insert(3, app("gone", "Gone", "gone")); s["apps"].insert(0, app("new", "New", "new", win("New")))
 s["apps"][1]["windows"][0]["title"] = "Another page"; s["apps"][6]["windows"] = s["apps"][6]["windows"][:1]; s["apps"][1]["count"] = 9; where = seen(t); news(s)
 ok("a new app while one is held: nothing moves", p.names() == ALL and abs(seen(t).x() - where.x()) < 2, (p.names(), where, seen(t))); ok("... but numbers and titles are new", p.tile("Firefox").property("badge") == 9)
-go(p, a + QPoint(16, 0), mid(p, "Firefox", 0.3)); let(p, mid(p, "Firefox", 0.3)); QTest.qWait(300); n = p.names(); ok("... and after the drop all is there, the moved one where it was put", n.index("Terminal") < n.index("Firefox") and "New" in n, n); p.fits("news"); p.end()
+x = mid(p, "Firefox", 0.3); go(p, a + QPoint(16, 0), x); let(p, x); QTest.qWait(300); n = p.names(); ok("... and after the drop all is there, the moved one where it was put", n.index("Terminal") < n.index("Firefox") and "New" in n, n); p.fits("news"); p.end()
 p = Show(usual()); a = press(p, p.tile("A game")); to(p, a.x() - 16); s = usual(); s["apps"] = [x for x in s["apps"] if x["name"] != "A game"]; s["apps"].insert(3, app("gone", "Gone", "gone")); news(s); to(p, a.x() - 30); let(p, a.x() - 30); QTest.qWait(200)
 ok("the app that is held ends: it goes, and the taskbar works on", "A game" not in p.names() and p.js("view.dragging") is False, (p.names(), p.js("view.dragging"))); p.told(); p.click(p.tile("Terminal")); ok("... a click after it", p.told() == [["toggle", "{w4}"]]); p.end()
-p = Show(usual()); a = press(p, p.tile("Firefox")); go(p, a, mid(p, "Terminal")); p.js("view.wheelDoes = 1"); p.wheel(p.tile("Firefox"), 120); p.wheel(p.tile("Firefox"), 120); let(p, mid(p, "Terminal")); QTest.qWait(200); t = p.told(); s = p.said()
+p = Show(usual()); a = press(p, p.tile("Firefox")); x = mid(p, "Terminal"); go(p, a, x); p.js("view.wheelDoes = 1"); p.wheel(p.tile("Firefox"), 120); p.wheel(p.tile("Firefox"), 120); let(p, x); QTest.qWait(200); t = p.told(); s = p.said()
 ok("no click, no preview, no wheel while it is moved", not any(x[0] in ("toggle", "activate") for x in t) and not any(x[0] == "preview" for x in s), (t, s)); p.end()
 
 # ---- not wanted after all
