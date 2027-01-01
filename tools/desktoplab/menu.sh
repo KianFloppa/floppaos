@@ -11,6 +11,8 @@ for p in desktop-switch tasks startmenu; do ( cd /home/b/packages/floppaos-$p &&
 mkdir -p /usr/share/plasma/plasmoids/org.floppaos.spacer; cp -r /repo/look/spacer/* /usr/share/plasma/plasmoids/org.floppaos.spacer/
 printf '#!/bin/sh\necho "$@" >> /tmp/asked\n' > /tmp/s; install -m755 /tmp/s /usr/bin/systemsettings
 "$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
+# Spectacle only takes the pictures here. FloppaOS does not have it, and it wants Win+R for itself
+sed -i '/^X-KDE-Shortcuts=/d' /usr/share/applications/org.kde.spectacle.desktop
 runuser -u b -- "$here/session.sh" || exit 1; sleep 14
 ask 'panels().forEach(p => p.remove()); const p = new Panel; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; for (const w of ["org.floppaos.startmenu", "org.floppaos.tasks", "org.floppaos.spacer", "org.kde.plasma.digitalclock"]) p.addWidget(w)' >/dev/null
 sleep 6; "$in" systemctl --user restart plasma-plasmashell; sleep 10
@@ -21,7 +23,7 @@ sed -n '/^keys_done=/,/^fi/p' /repo/packages/floppaos-setup/first-login > /tmp/k
 journal() { "$in" journalctl --user -o short-monotonic --no-pager --since "-8s" | grep -aiE "krunner|search|gdbus|kglobalaccel|PlasmaShell" | tail -8; }
 n=0; for keys in 125:19:Win+R 125:19:Win+R 56:57:Alt+Space 125:19:Win+R 125:18:Win+E; do
   n=$((n+1)); IFS=: read -r a b name <<<"$keys"
-  ( "$in" timeout 7 busctl --user monitor org.kde.plasmashell org.kde.krunner 2>/dev/null | grep -aE "Member=|Interface=" | head -20 > /tmp/bus-$n ) &
+  ( "$in" timeout 7 busctl --user monitor org.kde.plasmashell org.kde.krunner 2>/dev/null | grep -aE "Member=(activateLauncherMenu|ActivateAction|display|query)" | head -5 > /tmp/bus-$n ) &
   hand "hold $a" "key $b" "let $a"; sleep 1; picture "k$n-$name-1"; sleep 3; picture "k$n-$name-4"; echo "== $n $name krunner: $(pgrep -ax krunner)"; cat /tmp/bus-$n; journal
   hand "key 1" "sleep 0.5" "key 1" "sleep 1.5"
 done
