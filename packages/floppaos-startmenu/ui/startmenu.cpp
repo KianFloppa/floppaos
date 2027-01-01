@@ -7,6 +7,7 @@
 #include <KNotificationJobUiDelegate>
 #include <KService>
 #include <QClipboard>
+#include <QDBusConnection>
 #include <QDir>
 #include <QGuiApplication>
 #include <QJsonArray>
@@ -84,6 +85,14 @@ void StartCore::tell(const QVariantList &what)
     }
 }
 
+// KDE's own loader forgets its drawings with the same message; only after that it is worth asking for them again
+void Start::newIcons(int group)
+{
+    if (group == 0) {
+        QTimer::singleShot(200, this, &Start::iconsNew);
+    }
+}
+
 Start::Start(QObject *parent)
     : QObject(parent)
 {
@@ -95,6 +104,7 @@ Start::Start(QObject *parent)
     }
     connect(m_core.get(), &StartCore::changed, this, &Start::stateChanged);
     connect(m_core.get(), &StartCore::said, this, &Start::said);
+    QDBusConnection::sessionBus().connect(QString(), u"/KIconLoader"_s, u"org.kde.KIconLoader"_s, u"iconChanged"_s, this, SLOT(newIcons(int)));
 }
 
 void Start::tell(const QVariantList &what)

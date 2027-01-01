@@ -100,12 +100,16 @@ Q_SIGNALS:
     void countChanged();
     void stateChanged();
     void pressed(int row); // Meta and a number
+    void iconsNew(); // other drawings under the same names (Icon colors in System Settings, another icon pack)
     void handMoved(QPointF at); // in the window
     void handOpened();
     void handShaken(); // another button: not wanted after all
 
 protected:
     bool eventFilter(QObject *o, QEvent *e) override;
+
+private Q_SLOTS:
+    void newIcons(int group);
 
 private:
     struct Row {

@@ -80,13 +80,18 @@ PlasmoidItem {
                 full.menu = Menus.build(full, item, entries, "top")
                 full.menu.openRelative()
             }
+            Connections { target: core; function onIconsNew() { looks.fresh = false; looks.fresh = true } }
             look: Look {
+                id: looks
                 u: Kirigami.Units.gridUnit * 1.05
                 accent: Kirigami.Theme.highlightColor
                 ink: Kirigami.Theme.textColor
                 dim: Kirigami.Theme.disabledTextColor
                 hot: Kirigami.Theme.negativeTextColor
-                picture: Component { Kirigami.Icon { roundToIconSize: false; fallback: "application-x-executable" } }
+                // gone for a moment when there are new drawings: everybody who shows one makes it anew
+                property bool fresh: true
+                picture: fresh ? drawn : null
+                readonly property Component drawn: Component { Kirigami.Icon { roundToIconSize: false; fallback: "application-x-executable" } }
             }
         }
     }

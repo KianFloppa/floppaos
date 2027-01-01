@@ -61,9 +61,14 @@ PlasmoidItem {
         dim: Kirigami.Theme.disabledTextColor
         hot: Kirigami.Theme.negativeTextColor
         back: Kirigami.Theme.backgroundColor
-        picture: Component { Kirigami.Icon { roundToIconSize: false; fallback: "application-x-executable" } }
+        // gone for a moment: everybody who shows one makes it anew
+        property bool fresh: true
+        picture: fresh ? drawn : null
+        readonly property Component drawn: Component { Kirigami.Icon { roundToIconSize: false; fallback: "application-x-executable" } }
         film: Component { Loader { property string window; readonly property bool there: item?.there ?? false; source: "Film.qml"; onLoaded: item.window = Qt.binding(() => window) } }
     }
+
+    Connections { target: list; function onIconsNew() { colors.fresh = false; colors.fresh = true } }
 
     Bar {
         id: bar

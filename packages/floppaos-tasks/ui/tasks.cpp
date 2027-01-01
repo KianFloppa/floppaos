@@ -33,6 +33,15 @@ Tasks::Tasks(QObject *parent)
     connect(m_core.get(), &Core::changed, this, &Tasks::build);
     connect(this, &Tasks::rulesChanged, this, [this] { m_later.start(); });
     m_later.start();
+    QDBusConnection::sessionBus().connect(QString(), u"/KIconLoader"_s, u"org.kde.KIconLoader"_s, u"iconChanged"_s, this, SLOT(newIcons(int)));
+}
+
+// KDE's own loader forgets its drawings with the same message; only after that it is worth asking for them again
+void Tasks::newIcons(int group)
+{
+    if (group == 0) {
+        QTimer::singleShot(200, this, &Tasks::iconsNew);
+    }
 }
 
 Tasks::~Tasks()

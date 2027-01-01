@@ -5,7 +5,10 @@
     readonly property bool free: known && !f.busy
     readonly property var swatches: [["E06C4C", "Orange"], ["FFC23F", "Yellow"], ["3FD98B", "Green"], ["2FC9C0", "Teal"], ["4AA8FF", "Blue"], ["A97BFF", "Purple"], ["FF6FAE", "Pink"], ["FF4D5E", "Red"], ["E8E8EC", "White"]]
     Component.onCompleted: service.look("--facts")
-    Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts") } }
+    Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts"); soon.restart() } }
+    // KDE's own loader has to forget its drawings first
+    property bool fresh: true
+    Timer { id: soon; interval: 300; onTriggered: { page.fresh = false; page.fresh = true } }
     function set(key, value) { if (free) service.tell(["--set", key, value], "") }
 
     Box {
@@ -15,7 +18,7 @@
             Layout.fillWidth: true
             spacing: page.u * 0.7
             Repeater {
-                model: ["floppa-files", "floppa-terminal", "floppa-calculator", "floppa-media", "floppa-notepad", "floppa-shot", "floppa-task-manager", "floppaos-settings", "floppaos-gamemode", "floppaos-fans", "floppaos-internet", "folder", "folder-download", "user-home"]
+                model: !page.fresh ? [] : ["floppa-files", "floppa-terminal", "floppa-calculator", "floppa-media", "floppa-notepad", "floppa-shot", "floppa-task-manager", "floppaos-settings", "floppaos-gamemode", "floppaos-fans", "floppaos-internet", "folder", "folder-download", "user-home"]
                 Loader { required property string modelData; sourceComponent: page.picture; width: page.u * 3.2; height: width; onLoaded: item.source = modelData }
             }
         }
@@ -60,7 +63,7 @@
             Item { Layout.fillWidth: true }
             Pick { text: "Same as the system color"; main: page.known && page.f.auto === true; enabled: page.free; onClicked: page.set("auto", page.f.auto ? "off" : "on") }
         }
-        Fine { text: "The system color is chosen under Colors & Themes, Colors. Then the icons change along with it." }
+        Fine { text: "Taskbar and start menu change at once, other open windows when they are opened again. The system color is chosen under Colors & Themes, Colors." }
     }
     Box {
         title: "Background and folders"

@@ -47,6 +47,10 @@ public:
 Q_SIGNALS:
     void stateChanged();
     void said(const QVariantMap &what);
+    void iconsNew(); // other drawings under the same names
+
+private Q_SLOTS:
+    void newIcons(int group);
 
 private:
     std::shared_ptr<StartCore> m_core;
