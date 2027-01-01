@@ -14,7 +14,7 @@ Item {
     height: unit * 1.1
     clip: true
     opacity: busy || still ? 1 : 0.35
-    Behavior on opacity { NumberAnimation { duration: 400 } }
+    Behavior on opacity { enabled: !arrow.still; NumberAnimation { duration: 400 } }
     onTextChanged: if (busy && !still) go.restart()
 
     component Shape: Item {

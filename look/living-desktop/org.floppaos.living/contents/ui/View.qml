@@ -20,7 +20,7 @@ Rectangle {
     property bool center: true          // clock and outline: a last row that isn't full stands in the middle
     property bool running: true         // false: covered by a window
     property bool still: false          // a preview
-    property bool quiet: gameOn         // numbers just change instead of rolling: each second of that is 60 or more pictures the graphics card has to draw
+    property bool quiet: gameOn         // everything just changes instead of rolling, gliding or fading: each second of that is 60 or more pictures the graphics card has to draw
     property rect free: Qt.rect(0, 0, width, height)   // without the taskbar
     property date now: new Date()
     property bool gameOn: false          // Game Mode is at work
@@ -58,7 +58,7 @@ Rectangle {
         color: view.ink
         font.family: view.family
         font.features: ({ "tnum": 1 })
-        still: view.still
+        still: view.still || view.quiet
     }
     component Day: Text {
         text: view.day
@@ -139,8 +139,8 @@ Rectangle {
         y: Math.round(view.free.y + (view.move ? view.off.y : 0))
         width: view.free.width
         height: view.free.height
-        Behavior on x { NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
-        Behavior on y { NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
+        Behavior on x { enabled: !view.quiet; NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
+        Behavior on y { enabled: !view.quiet; NumberAnimation { duration: 4000; easing.type: Easing.InOutSine } }
 
         Loader {
             active: view.look === "clock"
@@ -228,7 +228,7 @@ Rectangle {
                 running: wander.active && view.move && view.running && !view.still
                 interval: 60000
                 repeat: true
-                onTriggered: goElsewhere.start()
+                onTriggered: if (view.quiet) wander.spot = Qt.point(Math.random(), Math.random()); else goElsewhere.start()
             }
             SequentialAnimation {
                 id: goElsewhere
