@@ -1,7 +1,7 @@
 # FloppaOS: the start menu. core/: a small program in Rust that knows the apps, searches and remembers the pins; ui/: what is seen (QML, and C++ that
 # starts apps); applet/: the part of the taskbar.
 pkgname=floppaos-startmenu
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="FloppaOS Start: the start menu with search, pinned and all apps, recent files"
 arch=('x86_64')

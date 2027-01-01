@@ -15,6 +15,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 ## 0.7.10 (2027-01-01)
 
 - System Settings, Apps, for AMD cards: "Faster AMD driver (trial)" (`floppaos-radv`). Mesa's RADV in exactly the version of the system, built for processors with AVX2 and with a profile of what games ask for. Every build is measured against the normal driver and is only published when it is faster. Steam's containers take it by themselves. When the system gets a newer driver, that one is used until ours is there for it. Uninstalling it brings the normal one back at once. Not tried with a real card yet: docs/graphics-driver.md.
+- Start menu: as high as its content. With no pinned apps and no recent files it was a large empty box. It gets tall for the search and the long lists, and stays so until it closes.
+- Start menu: the button with the house ("Your files") did nothing since 0.7.3.
 - Living desktop: during a game nothing glides, fades or rolls any more, it changes in one step. In our test 2 pictures a minute instead of 308. The place still changes every minute, for OLED screens.
 
 ## 0.7.9 (2027-01-01)

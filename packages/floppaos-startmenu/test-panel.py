@@ -71,6 +71,8 @@ Look { u: 19; picture: Component { Item { property string source; readonly prope
 c = QQmlComponent(v.engine()); c.setData(LOOK.encode(), QUrl.fromLocalFile(str(ui / "x.qml"))); look = c.create(); assert look, c.errorString(); look.setParent(v)
 v.setInitialProperties({"start": start, "look": look}); v.setSource(QUrl.fromLocalFile(str(ui / "StartPanel.qml"))); assert not v.errors(), [e.toString() for e in v.errors()]
 root = v.rootObject(); v.resize(int(root.implicitWidth()), int(root.implicitHeight())); v.show(); v.requestActivate()
+root.implicitHeightChanged.connect(lambda: v.resize(int(root.implicitWidth()), int(root.implicitHeight())))   # as the applet does it
+def again(): root.setProperty("open", False); QTest.qWait(40); root.setProperty("open", True); QTest.qWait(150)
 menus, left = [], []; root.menuWanted.connect(lambda i, e: menus.append([x.toVariant() if hasattr(x, "toVariant") else x for x in (e.toVariant() if hasattr(e, "toVariant") else e)])); root.used.connect(lambda: left.append(1))
 def wait(f, ms=3000):
     for _ in range(ms // 20):
@@ -119,5 +121,10 @@ click("System Settings") if False else None
 kept = json.loads((home / ".config/floppaos/start.json").read_text()); ok("it is kept", kept["pins"][0] == "steam.desktop" and kept["hidden"] == ["very.desktop"] and kept["used"]["floppa-browser.desktop"] == 2, kept)
 many = [f"many{n}" for n in range(300)]; t = time.time(); [write(m, f"Many {m}", "x", "Office;", "x", "") for m in many]; ok("300 apps come at once", wait(lambda: len(start.s["apps"]) == 309), len(start.s["apps"])); t = time.time(); type_("many29"); ok("the search is quick", wait(lambda: ("app", "Many many29") in hits()) and time.time() - t < 0.8, time.time() - t); key(Qt.Key.Key_Escape)
 pid = start.p.processId(); mem = next(l.split()[1] for l in open(f"/proc/{pid}/smaps_rollup") if l.startswith("Pss:")); n = lambda: next(int(l.split()[1]) for l in open(f"/proc/{pid}/status") if l.startswith("volun")); start.tell(["close"]); QTest.qWait(200); a = n(); time.sleep(3); print(f"memory {int(mem) // 1024} MB with 309 apps, {n() - a} wake-ups in 3 s")
+again(); click("Your files"); ok("the house opens your files", start.did[-1:] == [("home",)], start.did)
+full = 34 * 19; few = v.height(); ok("a few pins: only as high as they need", few < full * 0.75, few)
+[start.tell(["pin", p["id"], False]) for p in list(start.s["pins"])]; wait(lambda: not pins()); again(); none = v.height(); ok("no pins: smaller still", none < few and none < full * 0.6, (none, few)); shot("empty")
+root.setProperty("recents", False); QTest.qWait(80); ok("and without recent files", v.height() < none, v.height()); shot("empty-small")
+type_("calc"); ok("searching makes it tall", wait(lambda: abs(v.height() - full) < 2), v.height()); key(Qt.Key.Key_Escape); ok("it stays tall until it closes", abs(v.height() - full) < 2, v.height()); again(); ok("then it is small again", v.height() < none, v.height())
 start.p.closeWriteChannel(); ok("ends with the taskbar", start.p.waitForFinished(1000))
 print(len(bad), "failed", bad[:5]); sys.stdout.flush(); os._exit(bool(bad))
