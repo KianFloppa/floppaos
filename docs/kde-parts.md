@@ -1,12 +1,12 @@
-# What is still KDE's (30 December 2026, read from the code and KDE's source 6.8.4)
+# What is still KDE's (30 December 2026, table corrected on 1 January 2027, read from the code and KDE's source 6.8.4)
 
 | Part | State |
 |---|---|
 | Network, sound, Bluetooth, media player, clock and calendar, notifications, emoji | Ours (Rust core, own QML). `plasma-nm`, `plasma-pa` and `bluedevil` stay installed: passwords of VPNs and company networks, KDE's own sound page, files that come in over Bluetooth |
 | Start menu | Ours, written new (`packages/floppaos-startmenu`): list of apps, search and pins in Rust. KDE only starts the apps (KIO) |
-| Taskbar | KDE's `taskmanager`, patched: "Kill" (`packages/floppaos-taskbar`) |
-| Tray itself, clipboard, USB drives, battery, brightness, keyboard layout | KDE's |
-| Desktop icons | KDE's folder view; page "Desktop icons" is ours |
+| Apps on the taskbar | Ours since 0.7.0 (`packages/floppaos-tasks`). KDE's `taskmanager`, patched (`packages/floppaos-taskbar`), stays installed as what comes back |
+| Tray, clipboard, USB drives, battery, brightness, keyboard layout | Ours since 0.7.0. The frame that holds them (plasmashell) is KDE's: docs/floppa-shell.md |
+| Desktop icons | Ours since 0.7.0 (`packages/floppaos-desktop`) |
 | Window manager | KDE's KWin, unchanged. Ours: the Alt+Tab look (`look/switcher`) and its settings. Decision: stays, games depend on it |
 | Login screen, lock screen | KDE's, only black and with our pictures (`look/login-screen.sh`, `floppaos-defaults`) |
 | "Open file" window of other programs, admin password window | KDE's (`xdg-desktop-portal-kde`, `polkit-kde-agent`). Floppa Files is not offered there yet |

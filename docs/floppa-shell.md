@@ -23,6 +23,24 @@ plasmashell also does the start menu, panels, wallpaper and desktop icons in thi
 Tried in the small lab (`tools/desktoplab/small`, KWin 5.27): two monitors at 150 %, 47 apps, a group of 20 windows (a list instead of pictures), badge and progress, menus with keys and mouse, tray clicks and menus, dragging, middle click, minimize, cores that are killed (come back within 2 s).
 Still open: hiding the bar, sound sign and wheel settings are written or planned but not tried; the token for a tray app was "not-granted" with KWin 5.27 and the pretend mouse, look at it on a real PC; KWin that ends takes the shell with it, so it needs a systemd service that starts it again (step 6). Click on clock and start button do nothing before steps 3 and 5.
 
+### The panels (step 3, first half), 1 January 2027, `tools/desktoplab/small/panels.sh`, KWin 6.8.4 without a graphics card
+How: the bar runs the cores of network, sound, Bluetooth, power, drives, media player and clipboard itself (`parts.rs`), draws their signs, and has their menus, middle clicks and wheel. What opens is the QML
+that exists, in `panels/` (C++, LayerShellQt), a program that the bar starts at the first click and that ends after a minute with nothing open. Its bridges start `relay/NAME` as their core: that is the bar's
+program again, which only passes lines on over a socket in `$XDG_RUNTIME_DIR/floppaos-shell`. So each core runs once. Calendar, list of notifications and the messages on the screen are there as well.
+| | |
+|---|---|
+| bar and all its cores, nothing open, before and after all panels were used | 13 MB, the bar alone 3 MB (PSS) |
+| wake-ups of the bar with seconds in the clock | 2 each second |
+| first panel opened | 144 MB; 381 MB after all nine were opened one after the other. All of it is free again when the program ends. Mesa's software renderer is in it, a real PC needs less |
+| from the click until the panel's program asks for its data, when it was not running | 153 and 186 ms (not until it is drawn) |
+Tried: every panel opens, Esc and a click beside it close it, middle click and wheel, a menu, a killed panel program (the bar stays, the next click works), a killed core (the open panel has data again), a message on the screen.
+No numbers against plasmashell yet: wallpaper, desktop icons and start menu are not ours here (steps 4 and 5).
+Also fixed: one notch of a mouse wheel counted as one and a half.
+
+Missing in step 3: sign of the microphone and of the keyboard layout; Meta+V and the other keys of the clipboard (were registered by the panel: belongs to the bar, step 6); options of the signs in their menus (percent of the battery, number of
+Bluetooth devices, which drives); "Keep open" of the calendar does not survive a click beside it; the volume bar on the screen after the wheel (Plasma drew it, step 6); messages next to the bell on the chosen monitor (now: first monitor, lower right, or the corner from the settings);
+"Do not disturb in full screen" (needs the windows; the core of the taskbar knows them). Not seen here, no such hardware: real Wi-Fi, Bluetooth, drives, batteries. No package yet: nobody gets this with an update.
+
 ## Order
 Never on a PC as the only taskbar before step 6. Each step is measured again; one that brings nothing is not built.
 1. The bar in full: all of `floppaos-tasks` (badges, sound, groups, previews, menu, drag, keys), several monitors, scaling, hiding, all settings of the page Taskbar. The cores stay as they are.

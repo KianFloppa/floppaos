@@ -12,7 +12,7 @@ cost() { # NAME PID
 }
 picture() { "$in" timeout 25 spectacle -b -n -f -o "/tmp/$1.png" >/dev/null 2>&1; sleep 1; cp "/tmp/$1.png" /out/ || echo "no picture $1"; }
 cp -r /repo/packages /home/b/p; chown -R b /home/b/p
-for p in shell tasks tray; do runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-$p/core/Cargo.toml || exit 1; install -Dm755 /home/b/t/release/$p /usr/lib/floppaos/$p; done
+for p in shell tasks tray network sound bluetooth power drives player clipboard; do runuser -u b -- env HOME=/home/b CARGO_TARGET_DIR=/home/b/t cargo build -q --release --locked --manifest-path /home/b/p/floppaos-$p/core/Cargo.toml || exit 1; install -Dm755 /home/b/t/release/$p /usr/lib/floppaos/$p; done
 install -Dm644 /repo/packages/floppaos-shell/org.floppaos.shell.desktop /repo/packages/floppaos-tasks/core/org.floppaos.tasks.desktop -t /usr/share/applications; "$in" kbuildsycoca6 >/dev/null 2>&1
 # the lab's hand may move the mouse
 "$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1

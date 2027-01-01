@@ -1,5 +1,10 @@
 # For the next chat (30 December 2026, about 10:30)
 
+**1 January 2027: branch `fd-shell`, step 3 of docs/floppa-shell.md, first half done:** signs and panels run without plasmashell. Next: what is listed there under "Missing in step 3", then step 4 (wallpaper and desktop icons). Nothing of it is on `main`.
+Try it: image `fdlab` (behind a proxy: put its certificate into the image), `docker run -d --name sh --network host --privileged -v REPO:/repo -v /somewhere:/t fdlab sleep infinity`, in it as root `rm -f /dev/udmabuf; setcap -r /usr/bin/kwin_wayland; mkdir -m 777 /out; dbus-daemon --system --fork`,
+`tools/desktoplab/small/build.sh all`, then as `b` `tools/desktoplab/small/panels.sh`.
+Kian's PC, looked at on 1 January: 0.7.3 is installed, all eight parts of Floppa Desktop are "proven" there (ran a minute without a failure), none was switched back. He has not run `sudo floppaos-fps-test` yet.
+
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
 Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.
 What is ours, counted on 31 December (audit.yml, lines "PKG"): 28 of 45 parts that can be seen, 28 of 924 packages plus 8 changed ones, 103 MB of 5 GB. Kian was asked: a line "Everything else" under RAM and VRAM of the living desktop?

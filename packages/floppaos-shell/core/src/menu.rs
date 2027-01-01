@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Do { Nothing, Tell(Vec<Value>), Launch { id: String, action: String, urls: Vec<String> }, Pin(String, bool), Settings(&'static str), Pick(String, i64) }
+pub enum Do { Nothing, Tell(Vec<Value>), Launch { id: String, action: String, urls: Vec<String> }, Pin(String, bool), Settings(&'static str), Pick(String, i64), Part(&'static str, Value) }
 #[derive(Clone, Debug)]
 pub struct Entry { pub text: String, pub icon: String, pub act: Do, pub sub: Vec<Entry>, pub line: bool, pub head: bool, pub on: bool, pub off: bool }
 

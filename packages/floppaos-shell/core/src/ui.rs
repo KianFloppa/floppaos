@@ -25,7 +25,7 @@ struct Surface { object: u32, role: u32, view: u32, exact: u32, monitor: u32, si
 pub struct Ui {
     wire: Wire, objects: HashMap<u32, Is>, globals: HashMap<&'static str, u32>,
     pub monitors: Vec<(u32, Monitor)>, surfaces: HashMap<u32, Surface>, next: u32,
-    seat: (u32, u32), over: u32, pub at: (f32, f32), serial: u32, wheel: i32, ready: bool,
+    seat: (u32, u32), over: u32, pub at: (f32, f32), serial: u32, wheel: i32, notch: bool, ready: bool,
 }
 const WANT: [(&str, u32); 7] = [("wl_shm", 1), ("wl_compositor", 4), ("zwlr_layer_shell_v1", 3), ("wl_seat", 5), ("wp_viewporter", 1), ("wp_fractional_scale_manager_v1", 1), ("xdg_activation_v1", 1)];
 fn fixed(n: i32) -> f32 { n as f32 / 256.0 }
@@ -37,7 +37,7 @@ impl Ui {
         wire.send(1, 1, &[A::U(r)]);
         wire.send(1, 0, &[A::U(s)]);
         wire.flush()?;
-        Ok(Ui { wire, objects: HashMap::from([(r, Is::Registry), (s, Is::Other)]), globals: HashMap::new(), monitors: vec![], surfaces: HashMap::new(), next: 0, seat: (0, 0), over: 0, at: (0.0, 0.0), serial: 0, wheel: 0, ready: false })
+        Ok(Ui { wire, objects: HashMap::from([(r, Is::Registry), (s, Is::Other)]), globals: HashMap::new(), monitors: vec![], surfaces: HashMap::new(), next: 0, seat: (0, 0), over: 0, at: (0.0, 0.0), serial: 0, wheel: 0, notch: false, ready: false })
     }
     pub fn fd(&self) -> i32 { self.wire.fd() }
     pub fn waits(&self) -> bool { self.wire.waits() }
@@ -106,7 +106,9 @@ impl Ui {
             (Some(Is::Pointer), 2) => { w.u(); self.at = (fixed(w.i()), fixed(w.i())); out.push(Said::Move(self.over, self.at.0, self.at.1)) }
             (Some(Is::Pointer), 3) => { self.serial = w.u(); w.u(); let b = w.u(); out.push(Said::Button(b, w.u() == 1)) }
             // whole steps of a wheel, also from a touchpad that says it in small ones
-            (Some(Is::Pointer), 4) => { w.u(); if w.u() == 0 { self.wheel += w.i(); let n = self.wheel / (10 * 256); if n != 0 { self.wheel -= n * 10 * 256; out.push(Said::Wheel(-n)) } } }
+            // (a notch of a wheel is 15, and it is said as a whole step before that)
+            (Some(Is::Pointer), 4) => { w.u(); if w.u() == 0 && !std::mem::take(&mut self.notch) { self.wheel += w.i(); let n = self.wheel / (15 * 256); if n != 0 { self.wheel -= n * 15 * 256; out.push(Said::Wheel(-n)) } } }
+            (Some(Is::Pointer), 8) => if w.u() == 0 { let n = w.i(); self.notch = true; self.wheel = 0; if n != 0 { out.push(Said::Wheel(-n)) } },
             (Some(Is::Keyboard), 3) => { self.serial = w.u(); w.u(); let k = w.u(); if w.u() == 1 { out.push(Said::Key(k)) } }
             (Some(Is::Token), 0) => { let t = w.s(); self.wire.send(who, 4, &[]); self.objects.insert(who, Is::Dead); out.push(Said::Token(t)) }
             _ => {}
