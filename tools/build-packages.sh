@@ -92,7 +92,7 @@ for dir in "${ROOT}"/packages/*/; do
     else
       echo "::warning::${name} did not build"
     fi
-  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop && "${name}" != floppaos-fortnite* ]]; then
+  elif [[ "${name}" == floppaos-* && "${name}" != floppaos-theme-parts && "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop && "${name}" != floppaos-startmenu && "${name}" != floppaos-fortnite* ]]; then
     sources
     (cd "${dir}" && sudo -u builder SRCDEST="${SRCDEST}" makepkg --force --nodeps --noconfirm)
     copy_packages "${dir}" "${OUT}"
@@ -109,9 +109,9 @@ for dir in "${ROOT}"/packages/*/; do
       [ "${name}" != floppaos-clock ] || pacman -S --needed --noconfirm rust cmake extra-cmake-modules qt6-declarative kdeclarative kio kservice kcoreaddons >/dev/null
       [ "${name}" != floppaos-notifications ] || pacman -S --needed --noconfirm rust cmake qt6-declarative dbus extra-cmake-modules kwindowsystem kglobalaccel kio >/dev/null
       # Floppa Desktop
-      [[ "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop ]] ||
+      [[ "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop && "${name}" != floppaos-startmenu ]] ||
         pacman -S --needed --noconfirm rust cmake extra-cmake-modules dbus qt6-declarative kirigami kio kservice kconfig kcoreaddons kcmutils kglobalaccel knotifications kwindowsystem kdeclarative libplasma plasma-workspace kpipewire wayland plasma-wayland-protocols >/dev/null
-      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
+      deps=--syncdeps; [[ "${name}" != floppaos-sound && "${name}" != floppaos-network && "${name}" != floppaos-bluetooth && "${name}" != floppaos-player && "${name}" != floppaos-clock && "${name}" != floppaos-notifications && "${name}" != floppaos-tasks && "${name}" != floppaos-tray && "${name}" != floppaos-clipboard && "${name}" != floppaos-drives && "${name}" != floppaos-power && "${name}" != floppaos-desktop && "${name}" != floppaos-startmenu && "${name}" != floppaos-theme-parts && "${name}" != floppaos-fortnite* ]] || deps=--nodeps
       (cd "${dir}" && sudo -u builder makepkg --force "${deps}" --noconfirm)
       copy_packages "${dir}" "${OUT}"
       kept="${cached}"

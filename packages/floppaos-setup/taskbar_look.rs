@@ -21,15 +21,21 @@ const GAP = ["org.floppaos.spacer", "org.kde.plasma.panelspacer"];
 const apps = p => APPS.map(n => p.widgets(n)[0]).find(w => w);
 const bars = () => panels().filter(p => apps(p));
 const main = () => bars().find(p => TRAYS.some(n => p.widgets(n).length)) || bars()[0];
-const sorted = p => p.widgets().slice().sort((a, b) => (a.index < 0 ? 999 : a.index) - (b.index < 0 ? 999 : b.index));
+// Without a place yet (-1, a taskbar that is just made or a busy PC) they stay as they were added: Qt's sort mixes what is equal
+const sorted = p => p.widgets().map((w, i) => [w.index < 0 ? 999 + i : w.index, w]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
 const before = p => p.widgets(GAP[0]).filter(w => w.index >= 0 && w.index < apps(p).index);
 const added = p => { p.currentConfigGroup = ["FloppaOS"]; return String(p.readConfig("second", false)) === "true"; };
 // Plasma cannot put a widget last, so the last one is not set: the others push it there
 // Plasma still counts a part that was taken away just now, then all others are one off: look, and once more
-const place = list => {
+const order = list => {
     const right = () => { const n = list.map(w => w.index); return n.every((x, i) => x >= 0 && (!i || x > n[i - 1])); };
+    const was = right();
     for (let n = 0; n < 5 && !right(); n++) list.slice(0, -1).forEach((w, i) => { w.index = i; });
+    return was;
 };
+// A busy PC puts a part in its place, or takes one away, only after this script has ended: the order that is meant is kept, and AGAIN looks later
+const mean = (p, list) => { p.currentConfigGroup = ["FloppaOS"]; p.writeConfig("order", list.map(w => w.id).join(" ")); };
+const place = (p, list) => { order(list); mean(p, list); };
 const get = (w, group, key, plain) => { w.currentConfigGroup = [group]; return String(w.readConfig(key, plain)); };
 const put = (w, group, key, v) => { w.currentConfigGroup = [group]; w.writeConfig(key, v); w.reloadConfig(); };
 const tasks = (key, v) => bars().forEach(p => put(apps(p), "General", key, v));
@@ -48,9 +54,9 @@ const bring = (p, kind) => {
     if (kind === "tasks") { put(n, "General", "iconSpacing", 1); put(n, "General", "fill", false); put(n, "General", "launchers", ["applications:floppa-files.desktop", "applications:floppa-browser.desktop", "applications:floppa-terminal.desktop", "applications:systemsettings.desktop"]); }
     if (kind === "clock") for (const [k, v] of [["showDate", true], ["autoFontAndSize", false], ["fontSize", 11], ["fontFamily", "Noto Sans"], ["fontWeight", 400], ["fontStyleName", "Regular"], ["dateFormat", "custom"], ["customDateFormat", "d MMM yyyy"], ["dateDisplayFormat", "BelowTime"], ["showSeconds", "Always"]]) put(n, "Appearance", k, v);
     // a new part is the last one by itself. On a new taskbar nothing can be moved yet
-    if (at < 0) return;
+    if (at < 0) return mean(p, [...old, n]);
     old.splice(at, 0, n);
-    place(old);
+    place(p, old);
 };
 const kill = p => { const t = apps(p); t.currentConfigGroup = ["General"]; return String(t.readConfig("showKill", false)) === "true"; };
 "#;
@@ -92,7 +98,7 @@ bars().forEach(p => {
     n.reloadConfig();
     old[at] = n;
     t.remove();
-    place(old);
+    place(p, old);
 });
 "#;
 
@@ -101,7 +107,7 @@ const WIDE: &str = r#"
 const m = main();
 if (m && !m.widgets(MIC).length) {
     const old = sorted(m), at = old.findIndex(w => TRAYS.includes(w.type)), n = m.addWidget(MIC);
-    if (n) { old.splice(at < 0 ? old.length : at, 0, n); place(old); }
+    if (n) { old.splice(at < 0 ? old.length : at, 0, n); place(m, old); }
 }
 "#;
 
@@ -175,7 +181,7 @@ bars().forEach(p => {
     t.currentConfigGroup = ["General"];
     t.writeConfig("fill", false);
     if (!old.slice(at + 1).some(w => GAP.includes(w.type))) old.splice(at + 1, 0, p.addWidget(GAP[0]));
-    place([p.addWidget(GAP[0]), ...old]);
+    place(p, [p.addWidget(GAP[0]), ...old]);
 });
 "#;
 
@@ -208,6 +214,19 @@ for (let s = 0; m && s < screenCount; s++) {
         n.reloadConfig();
     }
 }
+"#;
+
+/// After a change of the order: is it still so? Says "moved" when it was not. With END the order is forgotten, somebody may move things by hand
+const AGAIN: &str = r#"
+let moved = false;
+panels().forEach(p => {
+    p.currentConfigGroup = ["FloppaOS"];
+    const ids = String(p.readConfig("order", "")).split(" ").filter(x => x);
+    if (END) p.writeConfig("order", "");
+    const list = ids.map(i => p.widgets().find(w => String(w.id) === i)).filter(w => w);
+    if (list.length > 1 && !order(list)) moved = true;
+});
+if (moved) print("moved");
 "#;
 
 const ONE: &str = "panels().filter(added).forEach(p => p.remove());";
@@ -247,6 +266,18 @@ fn keep(file: &PathBuf, text: &str) -> std::io::Result<()> {
     std::fs::rename(&part, file)
 }
 
+/// Looks until the order has held twice, at most about three seconds
+fn settle() {
+    let look = |end: bool| plasma::run(&format!("(() => {{{TOOLS}const END = {end};{AGAIN}}})();")).is_some_and(|t| t.trim().is_empty());
+    let mut held = 0;
+    for _ in 0..12 {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        held = if look(false) { held + 1 } else { 0 };
+        if held == 2 { break }
+    }
+    look(true);
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let show = args.first().is_some_and(|a| a == "--script");
@@ -279,6 +310,7 @@ fn main() {
     }
     if well && what == "set" && how == "mic" && let Some(f) = kept("mic-sign") { let _ = keep(&f, &args[2]); }
     if !well { eprintln!("{}", said.unwrap_or_default()) }
+    if well && (matches!(what, "center" | "every") || what == "set" && matches!(how, "parts" | "clock" | "mic" | "names")) { settle() }
     println!("{{\"wrong\":\"{}\"}}", if well { "" } else { "The taskbar did not answer. Try again in a moment." });
 }
 
