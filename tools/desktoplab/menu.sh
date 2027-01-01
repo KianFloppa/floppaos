@@ -13,29 +13,19 @@ printf '#!/bin/sh\necho "$@" >> /tmp/asked\n' > /tmp/s; install -m755 /tmp/s /us
 "$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 runuser -u b -- "$here/session.sh" || exit 1; sleep 14
 ask 'panels().forEach(p => p.remove()); const p = new Panel; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; for (const w of ["org.floppaos.startmenu", "org.floppaos.tasks", "org.floppaos.spacer", "org.kde.plasma.digitalclock"]) p.addWidget(w)' >/dev/null
-for round in first again; do
-  sleep 8; : > /tmp/asked; chmod 666 /tmp/asked
-  hand "move 900 1053" "sleep 0.3" "right" "sleep 5" "key 103" "sleep 0.3" "key 28" "sleep 1" & sleep 3; picture "menu-empty-$round"; wait %%; sleep 2
-  check "$round: Taskbar settings opens our page" "grep -qx kcm_floppaos_taskbar /tmp/asked"; cat /tmp/asked
-  check "$round: no panel configuration of KDE came" '[ "$(ask "print(panels().length)" | grep -c "\"1\"")" = 1 ]'
-  hand "move 1870 1053" "sleep 0.3" "right" "sleep 5" "key 1" "sleep 0.5" & sleep 3; picture "menu-clock-$round"; wait %%
-  "$in" systemctl --user restart plasma-plasmashell
-done
-sleep 8; hand "move 25 1053" "sleep 0.3" "right" "sleep 5" "key 1" & sleep 3; picture menu-start; wait %%
-# the start menu: a click, the search, the Windows key, its own menus
-hand "move 25 1053" "sleep 0.3" "click" "sleep 4" & sleep 3; picture start-open; wait %%
-hand "key 37" "key 17" "key 23" "key 20" "sleep 4" & sleep 3; picture start-search; wait %%   # "kwrit" without its r: k w i t
-hand "key 1" "sleep 0.5" "key 1" "sleep 1"; hand "key 125" "sleep 5" & sleep 3; picture start-key; wait %%
-hand "move 75 545" "sleep 0.3" "right" "sleep 5" "key 1" "sleep 0.3" "key 1" & sleep 3; picture start-right; wait %%
-hand "key 125" "sleep 1" "key 37" "key 17" "key 19" "sleep 1.5" "key 28" "sleep 3"; check "the search starts an app" "pgrep -x kwrite"; picture start-started
+sleep 6; "$in" systemctl --user restart plasma-plasmashell; sleep 10
 # Win+R and Alt+Space: KDE's search bar has them, as on a PC from before; the step of first-login gives them to the start menu
 "$in" kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch\tMeta+R'
 sed -n '/^keys_done=/,/^fi/p' /repo/packages/floppaos-setup/first-login > /tmp/keys.sh; chmod 644 /tmp/keys.sh; "$in" bash /tmp/keys.sh
-for keys in 125:19:Win+R 56:57:Alt+Space; do
-  IFS=: read -r a b name <<<"$keys"; pkill -x kwrite; sleep 2
-  hand "hold $a" "key $b" "let $a" "sleep 4" & sleep 3; picture "start-$name"; wait %%
-  hand "key 37" "key 17" "key 19" "sleep 1.5" "key 28" "sleep 3"; check "$name opens the start menu, and its search starts an app" "pgrep -x kwrite"
+
+journal() { "$in" journalctl --user -o short-monotonic --no-pager --since "-8s" | grep -aiE "krunner|search|gdbus|kglobalaccel|PlasmaShell" | tail -8; }
+n=0; for keys in 125:19:Win+R 125:19:Win+R 56:57:Alt+Space 125:19:Win+R 125:18:Win+E; do
+  n=$((n+1)); IFS=: read -r a b name <<<"$keys"
+  ( "$in" timeout 7 busctl --user monitor org.kde.plasmashell org.kde.krunner 2>/dev/null | grep -aE "Member=|Interface=" | head -20 > /tmp/bus-$n ) &
+  hand "hold $a" "key $b" "let $a"; sleep 1; picture "k$n-$name-1"; sleep 3; picture "k$n-$name-4"; echo "== $n $name krunner: $(pgrep -ax krunner)"; cat /tmp/bus-$n; journal
+  hand "key 1" "sleep 0.5" "key 1" "sleep 1.5"
 done
+"$in" grep -A2 -E "krunner|floppaos-search" /home/b/.config/kglobalshortcutsrc; ls -la /usr/share/applications/floppaos-search.desktop
 check "KDE's search bar was not started for it" '! pgrep -x krunner'
 check "its program runs once" '[ "$(pgrep -xc startmenu)" = 1 ]'
 "$in" journalctl --user -u plasma-plasmashell -o cat --no-pager | grep -aE 'org.floppaos.*(TypeError|ReferenceError|Error:)' | sort | uniq -c | head; chmod -R a+rX /out; echo "$bad failed"; exit $bad

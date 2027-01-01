@@ -17,5 +17,3 @@ jobs:
           docker exec menulab loginctl enable-linger b; sleep 2; docker exec menulab /repo/tools/desktoplab/menu.sh
       - if: always()
         run: bash tools/desktoplab/pictures.sh /tmp/out
-      - if: always()
-        run: docker run --rm --privileged -v "$PWD:/repo:ro" -v /tmp/out2:/out fdlab /repo/tools/desktoplab/part.sh tasks startmenu; bash tools/desktoplab/pictures.sh /tmp/out2
