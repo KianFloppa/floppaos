@@ -1,5 +1,11 @@
 # For the next chat (30 December 2026, about 10:30)
 
+**1 January 2027, 20:30: 0.7.13 is in work, not released.** Written by a chat on another account than the one that stopped at 19:00.
+- Branch `taskbar-0.7.13` (moving apps, icons of four of our apps). Its real-Plasma test clicked beside the taskbar; now it asks for the size of the monitors. With that it found a bug: a window that opened while an app was moved took it out of the hand (Qt Quick drops the mouse when the window loses the keyboard). `Tasks::hold` holds that back until the drop.
+- Spectacle only took Win+R in the lab; `menu.sh` takes its shortcuts away.
+- Measured on `compare-0.7.13` (runs 53175667975 and 53175785315, virtual PC, 5 starts each, twice), Arch with KDE and FloppaOS: switched on until the desktop 15.4 and 11.7 s (slower runner 19.6 and 14.1), memory at rest 701 and 643 MB, files open in 0.76 and 0.29 s, terminal 0.58 and 0.28 s. Worse: 257 to 261 wake-ups a second against 102. That is the clock's seconds: without them 105 and 96, with them 265 and 260. 0.36 s of processor time a minute with them, 0.11 without.
+- `front-0.7.13` is on `main`. Floppa Fetch 0.2.0 and the newer notes were only on the other account at 20:20: look for new branches before the release.
+
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
 Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.
 What is ours, counted on 31 December (audit.yml, lines "PKG"): 28 of 45 parts that can be seen, 28 of 924 packages plus 8 changed ones, 103 MB of 5 GB. Kian was asked: a line "Everything else" under RAM and VRAM of the living desktop?
