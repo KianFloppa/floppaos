@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.5 (2027-01-01)
+
+- System Settings, Game Mode: "More FPS for this PC". A button measures in your own game what brings FPS on this PC, and keeps only that. It tries two things, each on and off eight times: other apps only on two cores (processors with six or more), and cores that don't fall into deep sleep. What is better stays on in every game, everything else stays off. About 10 minutes, picture quality stays the same, nothing touches the game. In the terminal it is still `sudo floppaos-fps-test`.
+
 ## 0.7.4 (2027-01-01)
 
 - System Settings, Taskbar: after "Put everything back", or after the clock, the wide microphone or the middle was switched, parts of the taskbar sometimes stood in the wrong order, mostly on a busy PC. Plasma gives a part its place only a moment later, and until then the order was mixed. It is kept now, and looked at again a moment later. In our test on GitHub's PC: 3 of 5 runs went wrong before, 0 of 5 now.

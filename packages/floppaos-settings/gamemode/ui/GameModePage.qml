@@ -159,6 +159,20 @@ ColumnLayout {
         if (!t.ready) return [maker, "Restart the PC once, then everything is on.", wait]
         return [maker, when + `tuning "${names[t.step - 1]}", ${f.maker === "amd" ? "game clocks, " : ""}video memory and processor time for the game` + (fans.all.length ? ", fans" : "") + ".", t.crashed_at ? wait : good]
     }
+    // ---- more FPS for this PC (fps-test.rs)
+    readonly property var extra: f.extra || ({ on: [] })
+    readonly property var xt: extra.test || ({ state: "", found: [] })
+    readonly property bool searching: wish.extra !== undefined ? wish.extra === "test" : extra.fresh === true && (xt.state === "wait" || xt.state === "run")
+    readonly property var xNames: ({ cores: ["Other apps on two cores", "The rest of the processor belongs to the game alone."], awake: ["Cores stay awake", "No core falls into deep sleep while you play."] })
+    readonly property var xLines: {
+        const found = (xt.found || []).filter(r => xNames[r.idea])
+        const l = found.map(r => [xNames[r.idea][0], xNames[r.idea][1], r.word === "none" ? "Not measured" : r.kept ? `${r.fps >= 0 ? "+" : ""}${r.fps} % FPS, slowest ${r.low >= 0 ? "+" : ""}${r.low} %` : "No gain, stays off", r.kept ? good : dim])
+        return l.concat((extra.on || []).filter(k => xNames[k] && !found.some(r => r.idea === k)).map(k => [...xNames[k], "On", good]))
+    }
+    readonly property string xText: searching ? (xt.state === "run" ? `Measuring, ${Math.round(100 * xt.step / Math.max(1, xt.of))} %. Stay in the game, about ${Math.max(1, Math.round((xt.of - xt.step) * 32 / 60))} more minutes.`
+            : xt.why === "game" ? "Your game is there. Measuring begins in a moment." : "Start your game now and go to a quiet spot, like the practice range. Turn off its FPS limit and V-Sync.")
+        : xt.state === "done" ? ((xt.found || []).some(r => r.kept) ? "Found more FPS. It is on in every game from now on." : "Your PC already gives all it can with these. Nothing was changed.")
+        : xt.why ? xt.why + " Start it again when you like." : "Measures in your own game what really brings FPS on this PC, and keeps only that. Takes about 10 minutes, picture quality stays the same."
     // ---- the network part (/usr/lib/floppaos/gamenet)
     property bool network: false            // which half of the page is open
     readonly property var n: f.net || ({})
@@ -523,6 +537,17 @@ ColumnLayout {
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignTop
             spacing: page.u * 0.7
+            Part {
+                title: "More FPS for this PC"
+                visible: page.on && page.f.extra !== undefined
+                lines: page.xLines
+                Words { Layout.fillWidth: true; wrapMode: Text.Wrap; color: page.searching ? page.good : page.dim; text: page.xText }
+                RowLayout {
+                    spacing: page.u * 0.4
+                    Pick { Layout.fillWidth: false; Layout.preferredWidth: page.u * 9; text: page.searching ? "Stop" : page.xLines.length ? "Search again" : "Find more FPS"; on: page.searching; onClicked: page.service.act(page.searching ? "extra stop" : "extra test") }
+                    Pick { Layout.fillWidth: false; Layout.preferredWidth: page.u * 7; visible: !page.searching && page.xLines.length > 0; text: "Forget it"; onClicked: page.service.act("extra off") }
+                }
+            }
             Part {
                 title: page.s.last ? "Last game: " + page.s.last.game : "Your last game"
                 lines: page.last
