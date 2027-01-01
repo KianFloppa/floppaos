@@ -72,21 +72,72 @@ void Core::ended()
     m_again.start(m_fell < 3 ? 200 : m_fell < 6 ? 1500 : 10000);
 }
 
+// The first line is the whole state. Later ones have "part" and only what is different: the order (null: as before), of each app its key and
+// what has changed (null: not there any more), and of the rest the same
+bool Core::take(QJsonObject line)
+{
+    if (!line.contains("apps"_L1)) {
+        return false;
+    }
+    if (!line.contains("part"_L1)) {
+        state = line;
+        ready = true;
+        return true;
+    }
+    if (!ready) {
+        return false;
+    }
+    const QJsonValue order = line.take("part"_L1);
+    QJsonArray apps = state["apps"_L1].toArray();
+    QHash<QString, qsizetype> at;
+    for (qsizetype i = 0; i < apps.size(); ++i) {
+        at[apps[i].toObject()["key"_L1].toString()] = i;
+    }
+    for (const auto &v : line.take("apps"_L1).toArray()) {
+        const QJsonObject news = v.toObject();
+        const QString key = news["key"_L1].toString();
+        if (!at.contains(key)) {
+            at[key] = apps.size();
+            apps << QJsonObject();
+        }
+        QJsonObject app = apps[at[key]].toObject();
+        for (auto i = news.begin(); i != news.end(); ++i) {
+            if (i.value().isNull()) {
+                app.remove(i.key());
+            } else {
+                app[i.key()] = i.value();
+            }
+        }
+        apps[at[key]] = app;
+    }
+    if (order.isArray()) {
+        QJsonArray now;
+        for (const auto &k : order.toArray()) {
+            if (const auto i = at.constFind(k.toString()); i != at.cend()) {
+                now << apps[*i];
+            }
+        }
+        apps = now;
+    }
+    state["apps"_L1] = apps;
+    for (auto i = line.begin(); i != line.end(); ++i) {
+        state[i.key()] = i.value();
+    }
+    return true;
+}
+
 void Core::read()
 {
-    QByteArray last;
+    bool news = false;
     while (m_core.canReadLine()) {
-        last = m_core.readLine(); // always the whole state: only the newest counts
+        news |= take(QJsonDocument::fromJson(m_core.readLine()).object());
     }
-    const QJsonObject o = QJsonDocument::fromJson(last).object();
-    if (!o.contains("apps"_L1)) {
+    if (!news) {
         return;
     }
-    state = o;
-    ready = true;
     broken = false;
     QHash<QString, int> now;
-    for (const auto &a : o["apps"_L1].toArray()) {
+    for (const auto &a : state["apps"_L1].toArray()) {
         const QJsonArray windows = a["windows"_L1].toArray();
         for (const auto &w : windows) {
             const QString id = w["id"_L1].toString();
@@ -131,20 +182,13 @@ void Core::joinPins()
     m_pins = all;
     m_hasPins = true;
     sendPins();
-    Q_EMIT changed(); // a taskbar may have the same pins as all together now, or not any more
+    Q_EMIT changed();
 }
 
 void Core::sendPins()
 {
     // which monitor, which desktop and how they are grouped is this side's work: every taskbar can be different
     tell({u"set"_s, QJsonObject{{u"pins"_s, QJsonArray::fromStringList(m_pins)}, {u"group"_s, true}, {u"desk"_s, false}, {u"here"_s, QString()}, {u"minimize"_s, true}}});
-}
-
-void Core::setOrder(const QStringList &apps)
-{
-    order = apps;
-    tell({u"order"_s, QJsonArray::fromStringList(apps)});
-    Q_EMIT changed();
 }
 
 void Core::starting(const QString &app)

@@ -51,13 +51,19 @@ k = kwin(); env["WAYLAND_DISPLAY"] = "way"; wenv = {**env, "QT_QPA_PLATFORM": "w
 def window(*a): return start(sys.executable, __file__, "window", *a, env=wenv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
 def tell(w, t): w.stdin.write(t + "\n"); w.stdin.flush()
 
+def merge(old, new):
+    """What the taskbar knows after a line: the first one is everything, the others have "part" and only what is different"""
+    if "part" not in new: return new
+    new = dict(new); apps = {a["key"]: a for a in old["apps"]}; order = new.pop("part"); order = [a["key"] for a in old["apps"]] if order is None else order
+    for a in new.pop("apps"): x = apps[a["key"]] = {**apps.get(a["key"], {}), **a}; [x.pop(k) for k, v in a.items() if v is None]
+    return {**old, **new, "apps": [apps[k] for k in order]}
 class Core:
     def __init__(s): s.t = time.monotonic(); s.p = start(program, stdin=subprocess.PIPE, stdout=subprocess.PIPE); s.last, s.buf, s.lines = {}, b"", 0
     def tell(s, *a): s.p.stdin.write(json.dumps(a).encode() + b"\n"); s.p.stdin.flush()
     def read(s, t):
         if not select.select([s.p.stdout], [], [], t)[0]: return
         d = os.read(s.p.stdout.fileno(), 1 << 20); assert d, "it ended"; s.buf += d
-        while b"\n" in s.buf: l, s.buf = s.buf.split(b"\n", 1); s.last = json.loads(l); s.lines += 1
+        while b"\n" in s.buf: l, s.buf = s.buf.split(b"\n", 1); s.last = merge(s.last, json.loads(l)); s.lines += 1
     def until(s, f, what, t=20):
         end = time.monotonic() + t
         while time.monotonic() < end:

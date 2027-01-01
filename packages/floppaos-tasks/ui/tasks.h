@@ -28,6 +28,7 @@ class Tasks : public QAbstractListModel
     Q_PROPERTY(int room MEMBER m_room NOTIFY rulesChanged) // windows of an app stay apart while so many fit, 0: always together
     Q_PROPERTY(int sorting MEMBER m_sorting NOTIFY rulesChanged) // 2 name, 3 desktop, everything else: as the user puts them
     Q_PROPERTY(bool toFront MEMBER m_toFront NOTIFY rulesChanged) // pinned apps that do not run stand left of all others
+    Q_PROPERTY(bool movable READ movable NOTIFY rulesChanged) // the user decides about the order
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY stateChanged)
     Q_PROPERTY(bool broken READ broken NOTIFY stateChanged)
@@ -47,6 +48,7 @@ public:
     QStringList launchers() const { return m_launchers; }
     void setLaunchers(const QStringList &list);
     QString screenName() const { return m_screen; }
+    bool movable() const { return m_sorting != 2 && m_sorting != 3; }
     int count() const { return int(m_rows.size()); }
     bool ready() const { return m_core->ready; }
     bool broken() const { return m_core->broken; }
@@ -73,8 +75,12 @@ public:
     Q_INVOKABLE bool pinUrls(const QList<QUrl> &urls, int before); // false: not only apps
     Q_INVOKABLE bool pinned(const QUrl &url) const;
     Q_INVOKABLE void unpinUrl(const QUrl &url);
-    Q_INVOKABLE void move(int from, int to); // while it is dragged
-    Q_INVOKABLE void moved(); // it was dropped
+    // One is dragged: hold, move as often as needed, then moved (dropped) or unmoved (not wanted after all). Meanwhile no app comes, goes or
+    // changes its place, only what is on the icons
+    Q_INVOKABLE void hold() { m_held = true; }
+    Q_INVOKABLE void move(int from, int to);
+    Q_INVOKABLE void moved();
+    Q_INVOKABLE void unmoved();
     Q_INVOKABLE void place(int row, QQuickItem *item);
     Q_INVOKABLE void highlight(const QStringList &windows) const;
     Q_INVOKABLE bool showWindows(int row) const; // all of them side by side (KWin)
@@ -96,14 +102,15 @@ Q_SIGNALS:
 private:
     struct Row {
         QString key, app;
+        QString spot; // what it is called in m_order: the app, or the window when the windows of an app stand apart
         QJsonObject about; // without the windows
         QJsonArray windows;
         bool starting = false;
         bool operator==(const Row &) const = default;
     };
     void build();
+    void settle(const QList<Row> &rows, const QStringList &pinned, const QSet<QString> &known);
     void look();
-    QStringList keysOf(const QList<Row> &rows) const;
     // each monitor can show another desktop
     QString desktopOf(const QString &screen) const;
     // the app of this row is meant by this pin
@@ -114,12 +121,16 @@ private:
     void edit(const QStringList &list);
     std::shared_ptr<Core> m_core;
     QList<Row> m_rows;
-    // other pins than the other taskbars
-    bool ownPins() const { return m_pins != m_core->pins(); }
-    QStringList m_launchers, m_pins, m_order, m_apart;
+    // The one place that knows the order of this taskbar, complete: every app, also those whose windows are on another desktop now. The pins are
+    // in it as the settings have them; of the others the settings know nothing
+    struct Spot {
+        QString name, app;
+    };
+    QList<Spot> m_order;
+    QStringList m_launchers, m_pins, m_apart;
     QString m_screen;
     QPointer<QQuickItem> m_item;
     QTimer m_later;
-    bool m_first = true, m_onlyScreen = false, m_onlyDesktop = true, m_onlyMinimized = false, m_group = true, m_toFront = false, m_still = false, m_attention = false, m_dragging = false;
+    bool m_first = true, m_onlyScreen = false, m_onlyDesktop = true, m_onlyMinimized = false, m_group = true, m_toFront = false, m_still = false, m_attention = false, m_held = false, m_moved = false;
     int m_room = 0, m_sorting = 1;
 };

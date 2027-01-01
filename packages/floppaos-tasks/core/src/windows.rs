@@ -227,7 +227,7 @@ impl Windows {
             }
             (Is::Window, _) => {
                 let x = &mut self.all.iter_mut().find(|x| x.0 == who)?.1;
-                let before = (x.app.clone(), x.flags, x.parent, x.painted, x.pid);
+                let before = (x.flags, x.parent, x.painted, x.pid);
                 match code {
                     0 => {
                         let t = w.s();
@@ -235,10 +235,10 @@ impl Windows {
                         x.title = t;
                         return Some(if x.ready { Title } else { Nothing });
                     }
-                    1 => x.app = w.s(),
+                    1 => { let t = w.s(); let new = t != x.app; x.app = t; return Some(if new && x.ready { Much } else { Nothing }) }
                     2 => {
                         x.flags = w.u();
-                        if x.flags & ACTIVE != 0 && before.1 & ACTIVE == 0 { self.turns += 1; x.used = self.turns }
+                        if x.flags & ACTIVE != 0 && before.0 & ACTIVE == 0 { self.turns += 1; x.used = self.turns }
                     }
                     4 => { x.icon = w.s(); return Some(if x.ready { Much } else { Nothing }) }
                     6 => { x.ready = true; return Some(Much) }
@@ -263,7 +263,7 @@ impl Windows {
                     18 => x.painted = true,
                     _ => {}
                 }
-                if x.ready && before != (x.app.clone(), x.flags, x.parent, x.painted, x.pid) { Much } else { Nothing }
+                if x.ready && before != (x.flags, x.parent, x.painted, x.pid) { Much } else { Nothing }
             }
             (Is::Desktops, 0) => {
                 let (name, at) = (w.s(), w.u() as usize);

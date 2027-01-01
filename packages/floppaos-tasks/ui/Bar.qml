@@ -48,6 +48,7 @@ Item {
     property real length: 0             // how long all of them are, as they should be
     readonly property int fitting: Math.floor((upright ? height / cell : width / (look.u * 7)) * Math.max(1, strips))    // so many windows fit with their names
     property var places: []
+    property var longs: []              // how long each one is along the taskbar
     property int filled: 0
 
     function again() { Qt.callLater(arrange) }
@@ -64,7 +65,7 @@ Item {
         target: bar.tasks
         function onRowsInserted() { bar.again() }
         function onRowsRemoved() { bar.again() }
-        function onRowsMoved() { bar.arrange() }
+        function onRowsMoved() { bar.again() }
         function onDataChanged() { if (bar.wide && bar.nameds() !== bar.filled) bar.again() }
         function onPressed(row) { const t = list.itemAt(row); if (t) bar.press(t, Qt.LeftButton, 0) }
     }
@@ -91,11 +92,12 @@ Item {
         const named = wide && !upright ? Math.min(most, Math.max(cell, (room - fixed) / Math.max(1, filled))) : 0
         const all = wide && !upright ? fixed + filled * named : sum
         const squeeze = Math.min(1, room / all)
-        const out = []
+        const out = [], ls = []
         let a = 0, s = 0
         for (let i = 0; i < n; ++i) {
             const t = list.itemAt(i)
             const l = Math.max(8, (wide && !upright && t.named ? named : size(t)) * squeeze)
+            ls.push(l)
             if (a > 0 && a + l > along + 1 && s < strips - 1) { a = 0; ++s }
             const from = Math.round(a), to = Math.round(a + l), at = backwards ? along - to : from
             out.push(upright ? { x: s * strip, y: at, w: strip, h: to - from } : { x: at, y: s * strip, w: to - from, h: strip })
@@ -103,10 +105,12 @@ Item {
         }
         for (let i = 0; i < n; ++i) {
             const t = list.itemAt(i), p = out[i]
+            // the one in the hand gets another place, but stays where it is seen
+            if (t.dragged) t.off = Qt.point(t.off.x + t.x - p.x, t.off.y + t.y - p.y)
             t.width = p.w; t.height = p.h; t.x = p.x; t.y = p.y
             if (!t.placed) Qt.callLater(() => { if (t) t.placed = true })
         }
-        places = out
+        places = out; longs = ls
         told.restart()
     }
     // when everything stands still, KWin learns where a window goes when it is minimized
@@ -123,7 +127,7 @@ Item {
 
     // ---- what happens
 
-    function entered(t) { byKey = false; previewWanted(t, false) }
+    function entered(t) { byKey = false; if (!dragging) previewWanted(t, false) }
     function exited(t) { previewUnwanted(t) }
     function touched(t) { byKey = false; previewOver() }
 
@@ -151,6 +155,7 @@ Item {
     property int turned: 0
     function wheel(t, by) {
         if (wheelDoes === 0) return false
+        if (dragging) return true
         turned += by
         const steps = Math.trunc(turned / 120)
         if (steps === 0) return true
@@ -163,41 +168,68 @@ Item {
     function heard(w) { return !!w.sound || !!w.muted || w.volume !== undefined }
     function mute(t) { const on = t.sound !== 2; for (const w of t.windows) if (heard(w)) tasks.tell(["mute", w.id, on]) }
 
+    // Moving one with the mouse: hold, drag again and again, then dropped or given back (Esc, the right button, carried away)
+    property string carried: ""         // this app is on its way out of the taskbar, as a file
+    property bool stays: false          // it has no file that could be carried
     function drag(t, x, y) {
-        if (!t.dragged) { dragging = true; previewOver(); t.dragged = true; t.forceActiveFocus(); byKey = false }
         const p = t.mapToItem(bar, x, y)
-        // far away from the taskbar: the app itself is carried (to the desktop, into a folder)
-        const away = upright ? Math.max(-p.x, p.x - width) : Math.max(-p.y, p.y - height)
-        if (away > strip) {
+        if (!t.dragged) {
+            dragging = true; stays = false; previewOver(); tasks.hold(); t.forceActiveFocus(); byKey = false
+            t.dragged = true
+            const q = places[t.index]
+            if (q) { t.x = q.x; t.y = q.y }     // it can still be on its way from the last time
+        }
+        // Far away from the taskbar: the app itself is carried (to the desktop, into a folder). In a hurry the mouse easily leaves the taskbar by its height
+        if (!stays && (upright ? Math.max(-p.x, p.x - width) : Math.max(-p.y, p.y - height)) > Math.max(strip * 2.5, 120)) {
             const url = tasks.file(t.index).toString()
-            dropped(t)
-            if (url !== "") carry(t, url)
-            return
+            if (url !== "") { giveBack(t); carry(t, url); return }
+            stays = true
         }
-        const along = upright ? p.y : p.x, across = upright ? p.x : p.y
-        let to = t.index
-        for (let i = 0; i < places.length; ++i) {
-            const q = places[i], a = upright ? q.y : q.x, l = upright ? q.h : q.w, b = upright ? q.x : q.y
-            // as soon as more than half of the other one is covered: nothing jumps back and forth
-            if (across >= b && across < b + strip && along >= a && along < a + l) { if ((i > t.index) !== backwards ? along > a + l - (upright ? t.height : t.width) / 2 : along < a + (upright ? t.height : t.width) / 2) to = i }
-        }
-        if (to !== t.index) { t.placed = false; tasks.move(t.index, to) }
-        const now = places[t.index]
-        if (now) t.off = Qt.point(upright && strips < 2 ? 0 : p.x - t.hold.x - now.x, upright || strips > 1 ? p.y - t.hold.y - now.y : 0)
+        if (!tasks.movable || t.index >= longs.length) return
+        // where it is seen: at the mouse, but not further than the taskbar goes
+        const dots = Screen.devicePixelRatio, sharp = v => Math.round(v * dots) / dots
+        const room = (upright ? height : width) - longs[t.index]
+        const at = Math.max(0, Math.min(room, upright ? p.y - t.hold.y : p.x - t.hold.x)), across = strips > 1 ? (upright ? p.x - t.hold.x : p.y - t.hold.y) : 0
+        // it belongs to the place that is the nearest to that. Nothing else counts, neither how fast the mouse is nor where it came from
+        const far = k => { const s = spot(t.index, k); return Math.abs(s.along - at) + Math.abs(s.strip * strip - across) }
+        let to = t.index, least = far(to) - 0.5
+        for (let k = 0; k < longs.length; ++k) { const f = far(k); if (f < least) { least = f; to = k } }
+        if (to !== t.index) { tasks.move(t.index, to); arrange() }
+        t.off = Qt.point(sharp(upright ? across : at) - t.x, sharp(upright ? at : across) - t.y)
     }
-    function dropped(t) {
-        dragging = false
+    // where the tile "from" stands when it is number "k"
+    function spot(from, k) {
+        const along = upright ? height : width, own = longs[from]
+        let a = 0, s = 0
+        for (let i = 0; i <= k; ++i) {
+            const l = i === k ? own : longs[i < from ? i : i + 1]
+            if (a > 0 && a + l > along + 1 && s < strips - 1) { a = 0; ++s }
+            if (i < k) a += l
+        }
+        return { along: backwards ? along - a - own : a, strip: s }
+    }
+    function dropped(t) { put(t); tasks.moved(); arrange() }
+    function giveBack(t) { put(t); t.spent = true; tasks.unmoved(); arrange() }
+    // out of the hand: it glides from where it is seen
+    function put(t) {
+        const x = t.x + t.off.x, y = t.y + t.off.y
+        t.off = Qt.point(0, 0); t.x = x; t.y = y
         t.dragged = false
-        t.off = Qt.point(0, 0)
-        t.placed = true
-        tasks.moved()
+        dragging = false
     }
     function carry(t, url) {
         t.grabToImage(r => {
+            if (!t || !t.held) return   // let go meanwhile
+            carried = t.key
             t.Drag.imageSource = r.url
             t.Drag.mimeData = { "text/uri-list": url + "\r\n", "text/x-orgkdeplasmataskmanager_taskurl": url }
             t.Drag.startDrag(Qt.CopyAction)
         })
+    }
+    // it came back to the taskbar: it only gets another place
+    function cameBack(t) {
+        for (let i = 0; i < list.count; ++i) if (list.itemAt(i).key === carried) { tasks.move(i, t.index); tasks.moved(); break }
+        carried = ""
     }
     function dropFiles(t, urls) {
         if (tasks.pinUrls(urls, t.index)) return true
@@ -207,6 +239,7 @@ Item {
     function dragHeld(t) { if (t.open === 1) tasks.tell(["activate", t.windows[0].id]); else if (t.open > 1) previewWanted(t, true) }
 
     function keyOn(t, e) {
+        if (dragging) { if (e.key === Qt.Key_Escape && t.dragged) giveBack(t); e.accepted = true; return }
         const next = upright ? Qt.Key_Down : Qt.Key_Right, back = upright ? Qt.Key_Up : Qt.Key_Left
         byKey = true
         if (e.key === next || e.key === back) {

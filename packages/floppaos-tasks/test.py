@@ -85,13 +85,19 @@ class KWin:
     def flags(self, w, f): self.say(self.names[w], 2, f)
     def end(self): self.s.close(); self.c.shutdown(2); self.c.close()
 
+def merge(old, new):
+    """What the taskbar knows after a line: the first one is everything, the others have "part" and only what is different"""
+    if "part" not in new: return new
+    new = dict(new); apps = {a["key"]: a for a in old["apps"]}; order = new.pop("part"); order = [a["key"] for a in old["apps"]] if order is None else order
+    for a in new.pop("apps"): x = apps[a["key"]] = {**apps.get(a["key"], {}), **a}; [x.pop(k) for k, v in a.items() if v is None]
+    return {**old, **new, "apps": [apps[k] for k in order]}
 class Core:
-    def __init__(self, more={}): self.p = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**env, **more}); all_.append(self.p); self.last, self.buf, self.lines = {}, b"", 0
+    def __init__(self, more={}): self.p = subprocess.Popen([program], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**env, **more}); all_.append(self.p); self.last, self.buf, self.lines, self.bytes = {}, b"", 0, 0
     def tell(self, *a): self.p.stdin.write(json.dumps(a).encode() + b"\n"); self.p.stdin.flush()
     def read(self, s):
         if not select.select([self.p.stdout], [], [], s)[0]: return False
         d = os.read(self.p.stdout.fileno(), 1 << 20); assert d, "it ended"; self.buf += d
-        while b"\n" in self.buf: l, self.buf = self.buf.split(b"\n", 1); self.last = json.loads(l); self.lines += 1
+        while b"\n" in self.buf: l, self.buf = self.buf.split(b"\n", 1); self.last = merge(self.last, json.loads(l)); self.lines += 1; self.bytes += len(l) + 1
         return True
     def until(self, f, what, s=5):
         end = time.monotonic() + s
@@ -165,6 +171,7 @@ took = time.monotonic() - start; c.until(lambda s: a(s, "Portal.desktop")["windo
 n = c.lines; [k.flags("w3", 0x700 | i % 2) for i in range(2000)]; k.flags("w3", 0x702); c.until(lambda s: a(s, "Portal.desktop")["windows"][0]["minimized"], "the last state"); ok(f"2000 states became {c.lines - n} lines")
 t = []
 for i in range(50): time.sleep(0.03); start = time.monotonic(); k.flags("w3", 0x700 | i % 2); c.until(lambda s: a(s, "Portal.desktop")["windows"][0]["active"] == bool(i % 2), "a state"); t.append((time.monotonic() - start) * 1000)
+b = c.bytes; k.title("w3", "short"); c.until(lambda s: a(s, "Portal.desktop")["windows"][0]["title"] == "short", "a title"); assert c.quiet(0.3) == 0 and c.bytes - b < 900, c.bytes - b; n = c.lines; k.flags("w3", 0x700); k.say(k.names["w3"], 8, 20, 10, 800, 600); k.title("w3", "short"); c.quiet(0.4); n = c.lines; k.flags("w3", 0x700); k.say(k.names["w3"], 1, "steam_app_620"); k.say(k.names["w3"], 8, 30, 10, 800, 600); assert c.quiet() == 0; ok(f"only what is different is said: {c.bytes - b} bytes for a title; and nothing when nothing is")
 print(f"     from KWin's word to our line: middle {sorted(t)[25]:.1f} ms, longest {max(t):.1f} ms")
 
 # the taskbar does not read for a while: no hanging, and then the newest state

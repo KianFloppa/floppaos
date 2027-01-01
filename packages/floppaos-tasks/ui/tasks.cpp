@@ -125,15 +125,19 @@ void Tasks::edit(const QStringList &list)
 
 void Tasks::build()
 {
-    if (!m_core->ready || m_dragging) {
+    if (!m_core->ready) {
         if (m_core->broken) {
             Q_EMIT stateChanged();
         }
         return;
     }
     bool still = false, attention = false;
-    const bool own = ownPins();
-    QHash<QString, int> stands; // app: which pin of this taskbar it is
+    QStringList pins; // the app that each pin of this taskbar means
+    for (const auto &l : std::as_const(m_pins)) {
+        pins << idOf(l);
+    }
+    QStringList pinned(m_pins.size());
+    QSet<QString> known; // all apps and windows there are, also those that this taskbar does not show now
     QList<Row> apps;
     for (const auto &v : m_core->state["apps"_L1].toArray()) {
         Row r;
@@ -142,6 +146,7 @@ void Tasks::build()
         r.app = r.key = r.about["id"_L1].toString();
         for (qsizetype i = r.windows.size(); i-- > 0;) {
             const QJsonObject w = r.windows[i].toObject();
+            known << w["id"_L1].toString();
             const bool asks = w["attention"_L1].toBool(), here = w["screen"_L1].toString() == m_screen;
             still |= w["active"_L1].toBool() && w["fullscreen"_L1].toBool();
             const QJsonArray on = w["desktops"_L1].toArray();
@@ -154,11 +159,15 @@ void Tasks::build()
             }
         }
         attention |= r.about["urgent"_L1].toBool();
-        if (own) {
-            // the core says what is pinned on any taskbar
-            const auto pin = std::find_if(m_pins.cbegin(), m_pins.cend(), [&](const QString &l) { return same(l, r); });
-            r.about["pinned"_L1] = pin != m_pins.cend();
-            stands[r.app] = int(pin - m_pins.cbegin());
+        known << r.app;
+        // the core says what is pinned on any taskbar
+        auto pin = pins.indexOf(r.app);
+        if (const QString own = r.about["launcher"_L1].toString(); pin < 0 && !own.isEmpty()) {
+            pin = m_pins.indexOf(own);
+        }
+        r.about["pinned"_L1] = pin >= 0;
+        if (pin >= 0) {
+            pinned[pin] = r.app;
         }
         if (r.windows.isEmpty() && !r.about["pinned"_L1].toBool()) {
             if (!r.about["starting"_L1].toBool() && !m_core->isStarting(r.app)) {
@@ -177,14 +186,6 @@ void Tasks::build()
         }
         const auto place = [&](const Row &r) { return r.windows.isEmpty() ? -1 : int(ids.indexOf(r.windows[0]["desktops"_L1][0].toString())); };
         std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return place(a) < place(b); });
-    } else if (own && m_order.isEmpty()) {
-        std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return stands[a.app] < stands[b.app]; });
-    } else if (const QStringList &order = own ? m_order : m_core->order; !order.isEmpty()) {
-        const auto place = [&](const Row &r) { const auto i = order.indexOf(r.app); return i < 0 ? order.size() : i; };
-        std::stable_sort(apps.begin(), apps.end(), [&](const Row &a, const Row &b) { return place(a) < place(b); });
-    }
-    if (m_toFront) {
-        std::stable_partition(apps.begin(), apps.end(), [](const Row &r) { return r.windows.isEmpty(); });
     }
     // with names the windows of an app stand side by side while there is room
     qsizetype all = 0;
@@ -193,7 +194,8 @@ void Tasks::build()
     }
     const bool split = !m_group || (m_room > 0 && all <= m_room);
     QList<Row> rows;
-    for (const auto &r : apps) {
+    for (auto &r : apps) {
+        r.spot = r.app;
         if (r.windows.size() < 2 || !(split || m_apart.contains(r.app))) {
             rows << r;
             continue;
@@ -201,6 +203,7 @@ void Tasks::build()
         for (qsizetype i = 0; i < r.windows.size(); ++i) {
             Row one = r;
             one.windows = {r.windows[i]};
+            one.spot = r.windows[i]["id"_L1].toString();
             if (i) {
                 one.key = r.windows[i]["id"_L1].toString();
                 one.about.remove("count"_L1); // the number belongs to the app: once is enough
@@ -208,6 +211,32 @@ void Tasks::build()
             }
             rows << one;
         }
+    }
+
+    m_still = still;
+    m_attention = attention;
+    if (m_held) {
+        // a tile is in somebody's hand: what is on the icons changes, where they stand does not
+        for (qsizetype i = 0; i < m_rows.size(); ++i) {
+            const auto r = std::find_if(rows.cbegin(), rows.cend(), [&](const Row &r) { return r.key == m_rows[i].key; });
+            if (r != rows.cend() && *r != m_rows[i]) {
+                m_rows[i] = *r;
+                Q_EMIT dataChanged(index(i), index(i));
+            }
+        }
+        Q_EMIT stateChanged();
+        return;
+    }
+    if (movable()) {
+        settle(rows, pinned, known);
+        QHash<QString, qsizetype> at;
+        for (qsizetype i = 0; i < m_order.size(); ++i) {
+            at[m_order[i].name] = i;
+        }
+        std::stable_sort(rows.begin(), rows.end(), [&](const Row &a, const Row &b) { return at.value(a.spot) < at.value(b.spot); });
+    }
+    if (m_toFront) {
+        std::stable_partition(rows.begin(), rows.end(), [](const Row &r) { return r.windows.isEmpty(); });
     }
 
     // only what is different
@@ -244,11 +273,74 @@ void Tasks::build()
             Q_EMIT dataChanged(index(i), index(i)); // QML compares each value: only what changed is drawn
         }
     }
-    m_still = still;
-    m_attention = attention;
     Q_EMIT stateChanged();
     if (before != m_rows.size()) {
         Q_EMIT countChanged();
+    }
+}
+
+// Brings m_order up to date: new ones get a place, those that are gone lose theirs, and the pins stand among each other as in the settings.
+// "pinned": the apps of the pins in the order of the settings, empty where there is none now
+void Tasks::settle(const QList<Row> &rows, const QStringList &pinned, const QSet<QString> &known)
+{
+    const auto last = [&](const QString &app) {
+        auto i = m_order.size();
+        while (i-- > 0 && m_order[i].app != app) { }
+        return i;
+    };
+    // a new pin stands behind the one before it in the settings
+    qsizetype behind = -1;
+    QStringList pins;
+    for (const auto &app : pinned) {
+        if (app.isEmpty()) {
+            continue;
+        }
+        pins << app;
+        if (last(app) < 0) {
+            m_order.insert(behind + 1, Spot{app, app});
+        }
+        behind = last(app);
+    }
+    // a new window stands beside the others of its app, a new app at the end
+    QSet<QString> there;
+    for (const auto &s : std::as_const(m_order)) {
+        there << s.name;
+    }
+    QHash<QString, bool> apart; // app: its windows stand apart
+    for (const auto &r : rows) {
+        apart[r.app] = r.spot != r.app;
+        if (!there.contains(r.spot)) {
+            there << r.spot;
+            const auto i = last(r.app);
+            m_order.insert(i < 0 ? m_order.size() : i + 1, Spot{r.spot, r.app});
+        }
+    }
+    m_order.removeIf([&](const Spot &s) {
+        const auto a = apart.constFind(s.app);
+        return !known.contains(s.name) || (a != apart.cend() && *a == (s.name == s.app));
+    });
+    // the settings have another order than this one: it was changed there
+    QStringList now;
+    QHash<QString, QList<Spot>> of;
+    for (const auto &s : std::as_const(m_order)) {
+        if (pins.contains(s.app)) {
+            if (!now.contains(s.app)) {
+                now << s.app;
+            }
+            of[s.app] << s;
+        }
+    }
+    if (now == pins) {
+        return;
+    }
+    QList<Spot> right;
+    for (const auto &app : std::as_const(pins)) {
+        right << of.value(app);
+    }
+    for (auto &s : m_order) {
+        if (pins.contains(s.app) && !right.isEmpty()) {
+            s = right.takeFirst();
+        }
     }
 }
 
@@ -428,6 +520,9 @@ void Tasks::key(int number)
         return;
     }
     if (number == -2 || number == 1001) {
+        if (m_held) {
+            return;
+        }
         for (int i = 0; i < m_rows.size(); ++i) {
             if (data(index(i), Active).toBool()) {
                 const int to = i + (number < 0 ? -1 : 1);
@@ -522,10 +617,17 @@ void Tasks::unpinUrl(const QUrl &url)
 
 void Tasks::move(int from, int to)
 {
-    if (from == to || from < 0 || to < 0 || from >= m_rows.size() || to >= m_rows.size()) {
+    if (!movable() || from < 0 || to < 0 || from >= m_rows.size() || to >= m_rows.size()) {
         return;
     }
-    m_dragging = true; // nothing else changes the places meanwhile
+    if (m_toFront) {
+        // those without a window stand in front of the others: each stays on its side
+        for (const int by = to > from ? 1 : -1; from != to && m_rows[to].windows.isEmpty() != m_rows[from].windows.isEmpty(); to -= by) { }
+    }
+    if (from == to) {
+        return;
+    }
+    m_held = m_moved = true;
     beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
     m_rows.move(from, to);
     endMoveRows();
@@ -533,43 +635,59 @@ void Tasks::move(int from, int to)
 
 void Tasks::moved()
 {
-    if (!m_dragging) {
+    if (!m_held) {
         return;
     }
-    m_dragging = false;
-    QStringList apps, seen;
+    m_held = false;
+    if (!m_moved) {
+        build(); // what came meanwhile
+        return;
+    }
+    m_moved = false;
+    // those that are seen share the places they had among them; the others (on another desktop) stay where they are
+    QSet<QString> seen;
+    QHash<QString, QString> own; // app: its pin in KDE's words
     for (const auto &r : std::as_const(m_rows)) {
-        if (apps.contains(r.app)) {
+        seen << r.spot;
+        own[r.app] = r.about["launcher"_L1].toString();
+    }
+    qsizetype next = 0;
+    for (auto &s : m_order) {
+        if (next < m_rows.size() && seen.contains(s.name)) {
+            const Row &r = m_rows[next++];
+            s = {r.spot, r.app};
+        }
+    }
+    QStringList apps, pins;
+    for (const auto &s : std::as_const(m_order)) {
+        if (apps.contains(s.app)) {
             continue;
         }
-        apps << r.app;
+        apps << s.app;
         for (const auto &l : std::as_const(m_launchers)) {
-            if (!seen.contains(l) && same(l, r)) {
-                seen << l;
+            if (!pins.contains(l) && (idOf(l) == s.app || (!own.value(s.app).isEmpty() && l.section(u'\n', -1) == own.value(s.app)))) {
+                pins << l;
             }
         }
     }
-    // the pinned ones that are seen take their new places, those that are not (the app was removed) stay where they are
+    // the same with the pins: one whose app is not installed now stays where it is
     QStringList list = m_launchers;
-    for (auto &l : list) {
-        if (seen.contains(l)) {
-            l = QString();
+    for (qsizetype i = 0, k = 0; i < list.size() && k < pins.size(); ++i) {
+        if (pins.contains(m_launchers[i])) {
+            list[i] = pins[k++];
         }
     }
-    for (auto &l : list) {
-        if (l.isNull() && !seen.isEmpty()) {
-            l = seen.takeFirst();
-        }
-    }
-    if (ownPins()) {
-        m_order = apps;
-        m_later.start();
-    } else {
-        m_core->setOrder(apps);
-    }
+    m_core->tell({u"order"_s, QJsonArray::fromStringList(apps)}); // for a taskbar that is added later
     if (list != m_launchers) {
         edit(list);
     }
+    build();
+}
+
+void Tasks::unmoved()
+{
+    m_held = m_moved = false;
+    build();
 }
 
 // ---- the desktop around it

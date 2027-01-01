@@ -30,10 +30,12 @@ list of what changes and said yes. Every part is built so that KDE's own part co
 - Own package folders only. Changes to shared files (`quick-test.sh`, `CREDITS.md`, `CHANGELOG.md`, `VERSION`, `look/`, `floppaos-look`) are written down in the report, not made; only `fd-lab` makes them.
 
 ## Taskbar: what core and ui say to each other
-Core to ui, one line for every change, always the whole state:
+Core to ui, one line for every change. The first line is the whole state:
 `{"apps":[{"id":"firefox.desktop","name":"Firefox","icon":"firefox","pinned":true,"count":3,"progress":0.4,"urgent":false,"actions":[{"id":"new-window","name":"New Window"}],"recent":[{"name":"a.txt","url":"file:///..."}],
 "windows":[{"id":"<uuid of the window>","title":"...","pid":12,"active":true,"minimized":false,"maximized":false,"fullscreen":false,"above":false,"attention":false,"desktops":["<id>"],"allDesktops":false,"screen":"DP-1","canClose":true,"canMinimize":true,"canMaximize":true,"canMove":true,"canResize":true,"sound":false}]}],
 "desktops":[{"id":"...","name":"Desktop 1"}],"desktop":"<id>","wrong":""}`
+After that only what is different, with `part`: `{"part":null,"apps":[{"key":"firefox.desktop","count":null,"windows":[...]}],"desktop":"<id>"}`. `part` is the order as a list of keys, or null when it is as before; an app has its `key` and the fields that changed
+(null: not there any more), a new app has all of them, one that is not in `part` is gone; the other fields of the state are only there when they changed.
 `count` and `progress` are left out when there are none. Order: pinned as the user put them, then others in the order they came.
 Ui to core, a JSON array per line: `["activate",win]`, `["minimize",win]`, `["toggle",win]` (what a left click does), `["maximize",win]`, `["close",win]`, `["kill",win]`, `["above",win]`, `["below",win]`, `["fullscreen",win]`, `["move",win]`,
 `["resize",win]`, `["desktop",win,id|"all"|"new"]`, `["launch",app]`, `["action",app,action]`, `["open",app,url]`, `["pin",app]`, `["unpin",app]`, `["order",[app,...]]`, `["place",win,x,y,w,h]` (where the icon is, for the minimize animation), `["set",{"pins":[...],"group":true,...}]`.
@@ -53,4 +55,4 @@ Launching (`launch`, `action`, `open`) is done by the C++ part of the ui with KI
 - The program: `/usr/lib/floppaos/tasks`, and `core/org.floppaos.tasks.desktop` has to be installed to `/usr/share/applications/`, or KWin shows it nothing.
 
 ### What the ui does and asks for (30 December)
-- One core for all taskbars of a session: the first line is `["set",{"pins":[...],"group":true,"desk":false,"here":"","minimize":true}]`, `pins` in KDE's words. Which monitor, which desktop, grouping and sorting is done by the ui. It keeps the pins itself (key `launchers`): after every change it sends the whole list, never `pin` or `unpin`, and the same first line after a restart of the core. `["order",...]` after a drag is only information.
+- One core for all taskbars of a session: the first line is `["set",{"pins":[...],"group":true,"desk":false,"here":"","minimize":true}]`, `pins` in KDE's words. Which monitor, which desktop, grouping and sorting is done by the ui. It keeps the pins itself (key `launchers`): after every change it sends the whole list, never `pin` or `unpin`, and the same first line after a restart of the core. The order belongs to each taskbar (`Tasks::m_order`: every app and, where they stand apart, every window); `["order",...]` after a drag only tells the core where a taskbar that is added later begins.

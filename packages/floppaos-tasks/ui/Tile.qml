@@ -29,6 +29,8 @@ Item {
     readonly property bool lit: mouse.containsMouse || drop.containsDrag || activeFocus && bar.byKey || bar.previewed === tile
     property bool placed: false         // it does not fly in from the corner
     property bool dragged: false
+    property bool spent: false          // given back: what the mouse does until all its buttons are up means nothing
+    readonly property bool held: mouse.pressed
     property point hold                 // where it was taken
     property point off                  // how far it is from its place meanwhile
 
@@ -39,8 +41,8 @@ Item {
     activeFocusOnTab: true
     z: dragged ? 2 : 0
 
-    Behavior on x { enabled: tile.placed && !tile.bar.still; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-    Behavior on y { enabled: tile.placed && !tile.bar.still; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+    Behavior on x { enabled: tile.placed && !tile.dragged && !tile.bar.still; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+    Behavior on y { enabled: tile.placed && !tile.dragged && !tile.bar.still; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
 
     Keys.onPressed: e => bar.keyOn(tile, e)
 
@@ -176,17 +178,20 @@ Item {
         preventStealing: true
         onContainsMouseChanged: containsMouse ? tile.bar.entered(tile) : tile.bar.exited(tile)
         onPressed: m => {
+            if (m.buttons === m.button) tile.spent = false
+            if (tile.dragged) tile.bar.giveBack(tile)
+            if (tile.spent) return
             tile.hold = Qt.point(m.x, m.y)
             if (m.button === Qt.RightButton) tile.bar.menuWanted(tile, "")
             else tile.bar.touched(tile)
         }
-        onPressAndHold: m => { if (m.source !== Qt.MouseEventNotSynthesized && !tile.dragged) tile.bar.menuWanted(tile, "") }
+        onPressAndHold: m => { if (m.source !== Qt.MouseEventNotSynthesized && !tile.dragged && !tile.spent) tile.bar.menuWanted(tile, "") }
         onPositionChanged: m => {
-            if (!(m.buttons & Qt.LeftButton)) return
+            if (!(m.buttons & Qt.LeftButton) || tile.spent) return
             if (!tile.dragged && Math.abs(m.x - tile.hold.x) + Math.abs(m.y - tile.hold.y) < tile.look.u * 0.7) return
             tile.bar.drag(tile, m.x, m.y)
         }
-        onReleased: m => { if (tile.dragged) tile.bar.dropped(tile); else if (m.button !== Qt.RightButton && containsMouse) tile.bar.press(tile, m.button, m.modifiers) }
+        onReleased: m => { if (tile.spent) return; if (tile.dragged) tile.bar.dropped(tile); else if (m.button !== Qt.RightButton && containsMouse) tile.bar.press(tile, m.button, m.modifiers) }
         onCanceled: if (tile.dragged) tile.bar.dropped(tile)
         onWheel: w => w.accepted = tile.bar.wheel(tile, w.angleDelta.y || -w.angleDelta.x)
     }
@@ -195,13 +200,14 @@ Item {
     DropArea {
         id: drop
         anchors.fill: parent
-        onEntered: d => { if (!d.hasUrls && !tile.open) d.accepted = false; else hover.restart() }
+        onEntered: d => { if (tile.bar.carried !== "") return; if (!d.hasUrls && !tile.open) d.accepted = false; else hover.restart() }
         onExited: hover.stop()
-        onDropped: d => { hover.stop(); if (d.hasUrls && tile.bar.dropFiles(tile, d.urls)) d.accept(Qt.CopyAction) }
+        onDropped: d => { hover.stop(); if (tile.bar.carried !== "") { tile.bar.cameBack(tile); d.accept(Qt.CopyAction) } else if (d.hasUrls && tile.bar.dropFiles(tile, d.urls)) d.accept(Qt.CopyAction) }
         Timer { id: hover; interval: 450; onTriggered: tile.bar.dragHeld(tile) }
     }
 
     // out of the taskbar: the app itself, for the desktop or a folder
     Drag.dragType: Drag.Automatic
     Drag.supportedActions: Qt.CopyAction | Qt.LinkAction
+    Drag.onDragFinished: bar.carried = ""
 }

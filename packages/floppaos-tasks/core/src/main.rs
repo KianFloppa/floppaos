@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The apps in the taskbar: which windows there are, which app each belongs to, what is pinned, numbers and progress on the icons. It sleeps
-//! until something changes and says everything as one line of JSON. What it says and takes is written in docs/floppa-desktop.md.
+//! until something changes and says it as one line of JSON. What it says and takes is written in docs/floppa-desktop.md.
 
 mod apps;
 mod badges;
 mod files;
 mod icons;
+mod order;
 mod recent;
 mod sound;
+mod tell;
 mod watch;
 mod windows;
 mod wire;
 
 use apps::{Apps, Who};
 use serde_json::{Value, json};
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+use tell::{App, Around, Out, State, Words};
 use windows::{What, Window, Windows};
 
 /// What belongs together comes within this time
@@ -45,43 +48,17 @@ struct Core {
     look: Option<Instant>,
     set: Set,
     ready: bool,
-    pins: Vec<(String, Option<Rc<Who>>)>,
-    order: Vec<String>,
+    order: order::Order,
     who: HashMap<String, (String, String, Rc<Who>)>,
     /// menu, last files, places of an app
     more: HashMap<String, Rc<[Value; 3]>>,
-    said: String,
+    /// every window in words, as long as nothing about it changes
+    words: Vec<Words>,
+    /// what the taskbar knows
+    said: Option<State>,
     last: Instant,
     due: Option<Instant>,
     out: Out,
-}
-
-/// The taskbar can be busy. Then it gets the newest state next, not all that it has missed
-#[derive(Default)]
-struct Out { now: VecDeque<u8>, next: Option<String> }
-
-impl Out {
-    fn say(&mut self, line: &str) {
-        if self.now.is_empty() { self.now.extend(line.bytes().chain([b'\n'])) } else { self.next = Some(line.into()) }
-        self.flush();
-    }
-    fn flush(&mut self) {
-        while !self.now.is_empty() {
-            let part = self.now.as_slices().0;
-            // SAFETY: what is there and not more
-            let n = unsafe { libc::write(1, part.as_ptr().cast(), part.len()) };
-            if n > 0 {
-                self.now.drain(..n as usize);
-                if self.now.is_empty() && let Some(l) = self.next.take() { self.now.extend(l.bytes().chain([b'\n'])) }
-                continue;
-            }
-            match std::io::Error::last_os_error().kind() {
-                std::io::ErrorKind::WouldBlock => return,
-                std::io::ErrorKind::Interrupted => {}
-                _ => std::process::exit(0), // nobody listens any more
-            }
-        }
-    }
 }
 
 /// The pins of KDE's own taskbar
@@ -98,7 +75,7 @@ impl Core {
         recents.load();
         let mut c = Core {
             windows: None, retry: None, hold: Some(Instant::now() + HOLD), apps: Apps::load(), badges: badges::Badges::open(), sound: sound::Sound::open(), recents, icons: icons::Icons::default(), watch: watch::Watch::new(), changed: Default::default(), look: None,
-            set: Set { group: true, desk: false, here: String::new(), minimize: true }, ready: false, pins: vec![], order: vec![], who: HashMap::new(), more: HashMap::new(), said: String::new(), last: Instant::now() - TITLES, due: None, out: Out::default(),
+            set: Set { group: true, desk: false, here: String::new(), minimize: true }, ready: false, order: Default::default(), who: HashMap::new(), more: HashMap::new(), words: vec![], said: None, last: Instant::now() - TITLES, due: None, out: Out::default(),
         };
         c.connect(Duration::from_millis(50));
         c
@@ -160,37 +137,30 @@ impl Core {
     fn say(&mut self) {
         self.due = None;
         if !self.ready || self.hold.is_some_and(|h| h > Instant::now()) { return }
+        if self.out.busy() { self.out.late = true; return }
         self.last = Instant::now();
-        let line = self.state().to_string();
-        if line != self.said {
-            self.out.say(&line);
-            self.said = line;
-        }
+        let new = self.state();
+        if let Some(line) = new.line(self.said.as_ref()) { self.out.say(&line) }
+        self.said = Some(new);
     }
 
-    fn state(&mut self) -> Value {
+    fn state(&mut self) -> State {
         let Some(windows) = self.windows.take() else {
-            let apps: Vec<_> = self.pinned().into_iter().map(|a| self.app(&a, &a.id, true, vec![], None, false)).collect();
-            return json!({"apps": apps, "desktops": [], "desktop": "", "screens": [], "pins": self.raw(), "wrong": "The window manager does not answer."});
+            let apps = self.order.pinned().into_iter().map(|a| self.app(&a, a.id.clone(), true, vec![], None, false, false)).collect();
+            return State { apps, rest: [("desktops", json!([])), ("desktop", json!("")), ("screens", json!([])), ("pins", json!(self.order.raw())), ("wrong", json!("The window manager does not answer."))] };
         };
         // which windows, of whom
         let mut open: Vec<(Rc<Who>, u32)> = vec![];
         self.who.retain(|u, _| windows.all.iter().any(|w| w.1.uuid == *u));
+        self.words.retain(|t| windows.all.iter().any(|w| w.1.uuid == t.id()));
         self.icons.keep(|u| windows.all.iter().any(|w| w.1.uuid == u));
-        for (id, w) in windows.shown() {
-            let a = self.who(w);
-            if !self.order.contains(&a.id) { self.order.push(a.id.clone()) }
-            open.push((a, id));
-        }
-        self.order.retain(|o| open.iter().any(|w| w.0.id == *o));
+        for (id, w) in windows.shown() { open.push((self.who(w), id)) }
+        self.order.open(open.iter().map(|w| w.0.id.as_str()));
         let pids: Vec<u32> = open.iter().filter_map(|w| Some(windows.get(w.1)?.pid)).filter(|p| *p > 0).collect();
         let mut asks = vec![];
 
-        let pins = self.pinned();
-        let mut all: Vec<(Rc<Who>, bool)> = pins.iter().map(|p| (p.clone(), true)).collect();
-        for id in &self.order {
-            if let Some((a, _)) = open.iter().find(|w| w.0.id == *id).filter(|_| !pins.iter().any(|p| p.id == *id)) { all.push((a.clone(), false)) }
-        }
+        let mut all: Vec<(Rc<Who>, bool)> = self.order.pinned().into_iter().map(|p| (p, true)).collect();
+        all.extend(self.order.others().filter_map(|id| Some((open.iter().find(|w| w.0.id == *id)?.0.clone(), false))));
         let starting: Vec<Rc<Who>> = windows.starting.iter().map(|s| self.apps.window(&s.1, "", 0)).filter(|w| !w.launcher.is_empty() && !open.iter().any(|o| o.0.id == w.id)).map(Rc::new).collect();
         for s in &starting { if !all.iter().any(|a| a.0.id == s.id) { all.push((s.clone(), false)) } }
         let mut apps = vec![];
@@ -201,46 +171,47 @@ impl Core {
                 let screen = windows.monitor(w.at);
                 if self.set.desk && w.flags & windows::EVERYWHERE == 0 && !w.desktops.is_empty() && !w.desktops.iter().any(|d| d == windows.desktop_on(screen)) { continue }
                 if !self.set.here.is_empty() && screen != self.set.here { continue }
-                let on = |f: u32| w.flags & f != 0;
                 let family = |f: u32| windows.family(*id).any(|w| w.1.flags & f != 0);
                 let (sound, muted) = self.sound.state(w.pid, &a.id, &a.name, &pids);
-                let mut j = json!({
-                    "id": w.uuid, "title": w.title, "pid": w.pid, "active": family(windows::ACTIVE), "minimized": on(windows::MINIMIZED), "maximized": on(windows::MAXIMIZED), "fullscreen": on(windows::FULLSCREEN), "above": on(windows::ABOVE), "below": on(windows::BELOW),
-                    "attention": family(windows::ATTENTION), "border": !on(windows::NO_BORDER), "hidden": on(windows::HIDDEN), "desktops": w.desktops, "allDesktops": on(windows::EVERYWHERE) || w.desktops.is_empty(), "screen": screen, "ready": w.painted, "sound": sound, "muted": muted,
-                    "canClose": on(windows::CAN_CLOSE), "canMinimize": on(windows::CAN_MINIMIZE), "canMaximize": on(windows::CAN_MAXIMIZE), "canFullscreen": on(windows::CAN_FULLSCREEN), "canMove": on(windows::CAN_MOVE), "canResize": on(windows::CAN_RESIZE), "canDesktop": on(windows::CAN_DESKTOP), "canBorder": on(windows::CAN_BORDER),
-                });
-                if let Some(v) = self.sound.volume(w.pid, &a.id, &a.name, &pids) { j["volume"] = v.into() }
-                attention |= j["attention"] == true;
+                let mut with = Around { active: family(windows::ACTIVE), attention: family(windows::ATTENTION), screen: screen.into(), sound, muted, volume: self.sound.volume(w.pid, &a.id, &a.name, &pids), icon: None };
+                attention |= with.attention;
                 if a.icon.is_empty() {
                     let i = if !w.icon.is_empty() || w.picture == 0 { w.icon.clone() } else {
                         match self.icons.of(&w.uuid, w.picture) { Ok(i) => i.into(), Err(ask) => { asks.extend(ask.map(|f| (*id, f))); String::new() } }
                     };
                     if icon.is_none() && !i.is_empty() { icon = Some(i.clone()) }
-                    j["icon"] = i.into();
+                    with.icon = Some(i);
                 }
-                list.push(j);
+                list.push(self.words(w, with));
             }
             let starts = starting.iter().any(|s| s.id == a.id);
             if list.is_empty() && !pinned && !starts { continue }
             if self.set.group || list.is_empty() {
-                let mut j = self.app(&a, &a.id, pinned, list, icon, attention);
-                if starts { j["starting"] = true.into() }
-                apps.push(j);
+                apps.push(self.app(&a, a.id.clone(), pinned, list, icon, attention, starts));
                 continue;
             }
             for w in list {
                 let (key, icon, attention) = (format!("{}#{}", a.id, w["id"].as_str().unwrap_or_default()), w["icon"].as_str().map(String::from), w["attention"] == true);
-                apps.push(self.app(&a, &key, pinned, vec![w], icon, attention));
+                apps.push(self.app(&a, key, pinned, vec![w], icon, attention, false));
             }
         }
-        let state = json!({
-            "apps": apps, "desktops": windows.desktops.iter().map(|d| json!({"id": d.id, "name": d.name})).collect::<Vec<_>>(), "desktop": windows.desktop(),
-            "screens": windows.monitors.iter().map(|m| json!({"name": m.1.name, "desktop": windows.desktop_on(&m.1.name)})).collect::<Vec<_>>(), "pins": self.raw(),
-            "wrong": if !windows.whole() { "The window manager does not answer." } else if !windows.allowed() { "The window manager does not show its windows to the taskbar." } else { "" },
-        });
+        let wrong = if !windows.whole() { "The window manager does not answer." } else if !windows.allowed() { "The window manager does not show its windows to the taskbar." } else { "" };
+        let rest = [
+            ("desktops", windows.desktops.iter().map(|d| json!({"id": d.id, "name": d.name})).collect()), ("desktop", json!(windows.desktop())),
+            ("screens", windows.monitors.iter().map(|m| json!({"name": m.1.name, "desktop": windows.desktop_on(&m.1.name)})).collect()), ("pins", json!(self.order.raw())), ("wrong", json!(wrong)),
+        ];
         self.windows = Some(windows);
         self.ask(asks);
-        state
+        State { apps, rest }
+    }
+
+    fn words(&mut self, w: &Window, with: Around) -> Rc<Value> {
+        let at = self.words.iter().position(|t| t.id() == w.uuid);
+        if let Some(t) = at.map(|i| &self.words[i]).filter(|t| t.fits(w, &with)) { return t.words.clone() }
+        let new = Words::new(w, with);
+        let words = new.words.clone();
+        match at { Some(i) => self.words[i] = new, None => self.words.push(new) }
+        words
     }
 
     fn ask(&mut self, asks: Vec<(u32, std::os::fd::OwnedFd)>) {
@@ -249,33 +220,22 @@ impl Core {
         if w.flush().is_err() { self.lost() }
     }
 
-    fn app(&mut self, a: &Who, key: &str, pinned: bool, windows: Vec<Value>, icon: Option<String>, attention: bool) -> Value {
-        let more = self.more(a);
-        let name = Some(&a.name).filter(|_| !a.vague).map(String::as_str).or_else(|| windows.first()?["title"].as_str()).filter(|n| !n.is_empty()).unwrap_or(&a.name);
-        let mut j = json!({
-            "id": a.id, "key": key, "name": name, "icon": if a.icon.is_empty() { icon.unwrap_or_default() } else { a.icon.clone() }, "launcher": a.launcher, "file": a.file.to_string_lossy(), "pinned": pinned, "new": a.new, "urgent": attention || self.badges.urgent(&a.id),
-            "actions": more[0], "recent": more[1], "places": more[2], "windows": windows,
-        });
-        if let Some(n) = self.badges.count(&a.id) { j["count"] = n.into() }
-        if let Some(n) = self.badges.progress(&a.id) { j["progress"] = n.into() }
-        j
+    #[allow(clippy::too_many_arguments)]
+    fn app(&mut self, a: &Rc<Who>, key: String, pinned: bool, windows: Vec<Rc<Value>>, icon: Option<String>, attention: bool, starting: bool) -> App {
+        let name = Some(&a.name).filter(|_| !a.vague).map(String::as_str).or_else(|| windows.first()?["title"].as_str()).filter(|n| !n.is_empty()).unwrap_or(&a.name).into();
+        App {
+            key, who: a.clone(), name, icon: if a.icon.is_empty() { icon.unwrap_or_default() } else { a.icon.clone() }, pinned, urgent: attention || self.badges.urgent(&a.id), starting,
+            count: self.badges.count(&a.id), progress: self.badges.progress(&a.id), more: self.more(a), windows,
+        }
     }
 
     // ---- pins
 
-    fn raw(&self) -> Vec<&str> { self.pins.iter().map(|p| p.0.as_str()).collect() }
-    /// Two pins can mean the same app ("the browser" and Firefox)
-    fn pinned(&self) -> Vec<Rc<Who>> {
-        let mut all: Vec<Rc<Who>> = vec![];
-        for w in self.pins.iter().filter_map(|p| p.1.as_ref()) { if !all.iter().any(|a| a.id == w.id) { all.push(w.clone()) } }
-        all
-    }
-    fn set_pins(&mut self, l: Vec<String>) { self.pins = l.into_iter().map(|p| { let w = self.apps.pin(&p).map(Rc::new); (p, w) }).collect(); }
+    fn set_pins(&mut self, l: Vec<String>) { let l = l.into_iter().map(|p| { let w = self.apps.pin(&p).map(Rc::new); (p, w) }).collect(); self.order.set(l) }
     fn pin(&mut self, what: &str) {
         let known = self.who.values().map(|w| &w.2).find(|w| w.id == what).map(|w| w.launcher.clone());
         let Some(new) = known.or_else(|| self.apps.pin(what).or_else(|| self.apps.pin(&format!("applications:{what}"))).map(|w| w.launcher)).filter(|l| !l.is_empty()) else { return };
-        let Some(who) = self.apps.pin(&new) else { return };
-        if !self.pins.iter().any(|p| p.1.as_ref().is_some_and(|w| w.id == who.id)) { self.pins.push((new, Some(Rc::new(who)))) }
+        if let Some(who) = self.apps.pin(&new) { self.order.pin(new, Rc::new(who)) }
     }
 
     /// Files have changed
@@ -285,7 +245,7 @@ impl Core {
         if c.apps {
             self.apps = Apps::load();
             self.who.clear();
-            let pins = self.pins.drain(..).map(|p| p.0).collect();
+            let pins = self.order.raw().into_iter().map(String::from).collect();
             self.set_pins(pins);
             self.watch.look();
         }
@@ -308,7 +268,7 @@ impl Core {
                 for (k, v) in m {
                     match (k.as_str(), v) {
                         ("pins", Value::Null) => self.set_pins(kde_pins()),
-                        ("pins", v) => if let Some(l) = words(v) && l != self.raw() { self.set_pins(l) },
+                        ("pins", v) => if let Some(l) = words(v) && l != self.order.raw() { self.set_pins(l) },
                         ("group", Value::Bool(b)) => self.set.group = *b,
                         ("desk", Value::Bool(b)) => self.set.desk = *b,
                         ("minimize", Value::Bool(b)) => self.set.minimize = *b,
@@ -320,23 +280,14 @@ impl Core {
                 return self.touch(What::Much);
             }
             "pin" => { self.pin(text(1)); return self.touch(What::Much) }
-            "unpin" => {
-                self.pins.retain(|p| p.0 != text(1) && p.1.as_ref().is_none_or(|w| w.id != text(1)));
-                return self.touch(What::Much);
-            }
+            "unpin" => { self.order.unpin(text(1)); return self.touch(What::Much) }
             "order" => {
                 let Some(l) = a.get(1).and_then(words) else { return };
-                let at = |id: &str| l.iter().position(|k| k == id || k.split_once('#').is_some_and(|k| k.0 == id));
-                // one that is not in the list (its app is not there now) stays behind the one before it
-                let mut last = 0;
-                let mut keyed: Vec<_> = std::mem::take(&mut self.pins).into_iter().map(|p| { if let Some(n) = p.1.as_ref().and_then(|w| at(&w.id)) { last = n } (last, p) }).collect();
-                keyed.sort_by_key(|p| p.0);
-                self.pins = keyed.into_iter().map(|p| p.1).collect();
-                self.order.sort_by_key(|o| at(o).unwrap_or(usize::MAX));
+                self.order.put(&l);
                 return self.touch(What::Much);
             }
             "forget" => {
-                if let Some(a) = self.pins.iter().filter_map(|p| p.1.as_ref()).chain(self.who.values().map(|w| &w.2)).find(|w| w.id == text(1)).cloned() { self.recents.forget(&a.id, &a.name) }
+                if let Some(a) = self.order.apps().chain(self.who.values().map(|w| &w.2)).find(|w| w.id == text(1)).cloned() { self.recents.forget(&a.id, &a.name) }
                 self.more.clear();
                 return self.touch(What::Much);
             }
@@ -411,14 +362,17 @@ impl Core {
             p.clear();
             p.extend([
                 poll(0, false), self.windows.as_ref().map_or(poll(-1, false), |w| poll(w.fd(), w.waits())), poll(self.badges.fd(), false), poll(self.watch.fd(), false), poll(self.sound.fd(), self.sound.waits()),
-                libc::pollfd { fd: 1, events: if self.out.now.is_empty() { 0 } else { libc::POLLOUT }, revents: 0 },
+                libc::pollfd { fd: 1, events: if self.out.busy() { libc::POLLOUT } else { 0 }, revents: 0 },
             ]);
             p.extend(self.icons.fds().map(|f| poll(f, false)));
             let quiet = self.badges.due();
             // SAFETY: as many as there are, and the kernel only writes to "revents"
             unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, self.wait()) };
             let on = |i: usize| p[i].revents != 0;
-            if on(5) { self.out.flush() }
+            if on(5) {
+                self.out.flush();
+                if !self.out.busy() && std::mem::take(&mut self.out.late) { self.say() }
+            }
             if on(1) {
                 if self.windows.as_mut().is_some_and(|w| w.flush().is_err()) { self.lost() }
                 self.hear_windows();
