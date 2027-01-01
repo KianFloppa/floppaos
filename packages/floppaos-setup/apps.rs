@@ -31,7 +31,7 @@ const CATALOGUE: [(&str, &str, &str); 19] = [("Steam", "steam", "steam"), ("Epic
 const SETS: [(&str, &[&str]); 4] = [("Gaming", &["steam", "discord", "floppaos-epic"]), ("Streaming", &["discord", "floppa-studio", "floppaos-streamchat"]),
     ("Making videos", &["floppaos-cut", "floppa-studio"]), ("Making music", &["floppaos-beats"])];
 const OURS: [&str; 16] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
-    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats", DRIVER.1];
+    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats", "floppaos-radv"];
 /// They come with a small package that fetches the real app, whose version pacman does not know
 const FETCHED: [&str; 2] = ["floppaos-epic", "floppaos-claude"];
 const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
