@@ -13,35 +13,41 @@ v="$(pacman -Q vulkan-radeon | sed 's/.*://; s/.* //; s/-[^-]*$//')"; echo "== M
 curl -fsSL --retry 5 "https://archive.mesa3d.org/mesa-$v.tar.xz" | tar xJ; git clone -q --depth 1 --recurse-submodules https://github.com/zmike/vkoverhead
 (cd vkoverhead && meson setup b --buildtype=release >/dev/null && ninja -C b >/dev/null); ov=/w/vkoverhead/b/vkoverhead
 build() { # name, more compiler flags
-  echo "== build $1: $2"; (cd "mesa-$v" && CC=clang CXX=clang++ CC_LD=lld CXX_LD=lld CFLAGS="$2" CXXFLAGS="$2" LDFLAGS="$3" meson setup "/w/b-$1" --buildtype=release -Db_ndebug=true \
+  echo "== build $1: $2"; (cd "mesa-$v" && CC="${4:-clang}" CXX="$([ "${4:-clang}" = gcc ] && echo g++ || echo clang++)" CFLAGS="$2" CXXFLAGS="$2" LDFLAGS="$3" meson setup "/w/b-$1" --buildtype=release -Db_ndebug=true \
     -Dvulkan-drivers=amd -Dgallium-drivers= -Dplatforms=x11,wayland -Dllvm=enabled -Damd-use-llvm=false -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dvideo-codecs=all -Dtools=drm-shim \
     > "$out/$1.log" 2>&1 || { tail -40 "$out/$1.log"; exit 1; }; ninja -C "/w/b-$1" src/amd/vulkan/libvulkan_radeon.so src/amd/drm-shim/libamdgpu_noop_drm_shim.so >> "$out/$1.log" 2>&1 || { grep -A15 -m3 -iE 'error|FAILED' "$out/$1.log"; exit 1; })
   cp "/w/b-$1/src/amd/vulkan/libvulkan_radeon.so" "/w/$1.so"; ls -l "/w/$1.so"; }
 icd() { sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$2\"#" /usr/share/vulkan/icd.d/radeon_icd*.json > "/w/$1.json"; }
 export AMDGPU_GPU_ID="${FAMILY:-gfx1201}" MESA_SHADER_CACHE_DISABLE=true
-V3="-march=x86-64-v3 -O2"
-build v3 "$V3" ""; cp /w/b-v3/src/amd/drm-shim/libamdgpu_noop_drm_shim.so /w/shim.so
+V3="-march=x86-64-v3 -O2"; P="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+build gcc "$V3" "" gcc; cp /w/b-gcc/src/amd/drm-shim/libamdgpu_noop_drm_shim.so /w/shim.so; icd gcc /w/gcc.so
 icd arch /usr/lib/libvulkan_radeon.so; LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/arch.json vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo|ERROR' || true
 $ov -help 2>&1 | head -30 || true
 LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/arch.json timeout 120 $ov -list 2>&1 | head -200 > "$out/list" || true; wc -l "$out/list"; head -8 "$out/list"
-build gen "$V3 -fprofile-generate=/w/prof" "-fprofile-generate=/w/prof"; icd gen /w/gen.so; icd v3 /w/v3.so
-measured="0 3 6 9 12 15 18 21 24 30 36 42 48 54 60 66 72 78 84 90 96 102 108 114 120 126"
-for t in $(seq 0 130); do [[ " $measured " == *" $t "* ]] || LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/gen.json timeout 60 $ov -test "$t" -duration 1 >/dev/null 2>&1 || true; done
-ls /w/prof | head -3; llvm-profdata merge -o /w/radv.profdata /w/prof/*.profraw
-build pgo "$V3 -fprofile-use=/w/radv.profdata -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date" ""; icd pgo /w/pgo.so
-echo "== measure"; : > "$out/raw"
-for r in $(seq "$rounds"); do for t in $measured; do for w in $( ((r % 2)) && echo arch v3 pgo || echo pgo v3 arch ); do
+measured="0 1 2 3 4 5 6 9 12 15 18 21 24 30 36 42 48 54 60 66 72 78 84 90 96 102 108 114 120 126"
+train() { for t in $(seq 0 130); do [[ " $measured " == *" $t "* ]] && [ "$t" -gt 6 ] || LD_PRELOAD=/w/shim.so VK_DRIVER_FILES="/w/$1.json" timeout 60 $ov -test "$t" -duration "$([ "$t" -lt 30 ] && echo 3 || echo 1)" >/dev/null 2>&1 || true; done; }
+# GCC keeps its counts next to the objects, so the same folder is built twice
+G="$V3 -fprofile-update=prefer-atomic"
+build gpgo "$G -fprofile-generate" "-fprofile-generate" gcc; icd gpgo /w/gpgo.so; train gpgo; find /w/b-gpgo -name '*.gcda' | wc -l
+(cd /w/b-gpgo && meson configure -Dc_args="$V3 -fprofile-use -fprofile-correction -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch" -Dcpp_args="$V3 -fprofile-use -fprofile-correction -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch" -Dc_link_args= -Dcpp_link_args= >/dev/null \
+  && ninja src/amd/vulkan/libvulkan_radeon.so > "$out/gpgo2.log" 2>&1) || { tail -30 "$out/gpgo2.log"; exit 1; }
+cp /w/b-gpgo/src/amd/vulkan/libvulkan_radeon.so /w/gpgo.so; ls -l /w/gpgo.so
+build cgen "$V3 -fprofile-generate=/w/prof" "-fprofile-generate=/w/prof"; icd cgen /w/cgen.so; train cgen; llvm-profdata merge -o /w/radv.profdata /w/prof/*.profraw
+build cpgo "-march=x86-64-v3 -O3 -fprofile-use=/w/radv.profdata $P" ""; icd cpgo /w/cpgo.so
+icd arch2 /usr/lib/libvulkan_radeon.so; echo "== measure"; : > "$out/raw"
+for r in $(seq "$rounds"); do for t in $measured; do for w in $( ((r % 2)) && echo arch gcc gpgo cpgo arch2 || echo arch2 cpgo gpgo gcc arch ); do
   n="$(LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/$w.json timeout 60 $ov -test "$t" -duration 1 -output-only 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)"; echo "$t $w ${n:-0}" >> "$out/raw"; done; done; done
 python - "$out/raw" <<'P'
 import sys, collections, statistics as s, math
 d = collections.defaultdict(lambda: collections.defaultdict(list))
 for l in open(sys.argv[1]):
     t, w, n = l.split(); d[int(t)][w].append(float(n))
-all_ = collections.defaultdict(list); print("test        arch     v3 %    pgo %   spread of arch %")
+W = ("arch2", "gcc", "gpgo", "cpgo"); all_ = collections.defaultdict(list); print("test        arch " + "".join(f"{w+' %':>9}" for w in W))
 for t, x in sorted(d.items()):
-    a = s.median(x["arch"])
-    if a <= 0 or min(s.median(x["v3"]), s.median(x["pgo"])) <= 0: print(t, "no numbers", dict(x)); continue
-    g = {w: s.median(x[w]) / a for w in ("v3", "pgo")}; [all_[w].append(g[w]) for w in g]
-    print(f"{t:4} {a:12.0f} {100*g['v3']-100:+8.1f} {100*g['pgo']-100:+8.1f} {100*(max(x['arch'])-min(x['arch']))/a:8.1f}")
-for w, g in all_.items(): print(f"mean {w}: {100*math.exp(sum(map(math.log, g))/len(g))-100:+.1f} % over {len(g)} tests")
+    a = s.median(x["arch"] + x["arch2"])
+    if a <= 0 or min(s.median(x[w]) for w in W) <= 0: print(t, "no numbers", dict(x)); continue
+    g = {w: s.median(x[w]) / a for w in W}; [all_[w].append((t, g[w])) for w in W]
+    print(f"{t:4} {a:12.0f} " + "".join(f"{100*g[w]-100:+9.1f}" for w in W))
+m = lambda g: 100*math.exp(sum(math.log(v) for v in g)/len(g))-100
+for w, g in all_.items(): print(f"mean {w}: {m([v for _, v in g]):+.1f} %, only drawing (0 to 6): {m([v for t, v in g if t < 7]):+.1f} %")
 P
