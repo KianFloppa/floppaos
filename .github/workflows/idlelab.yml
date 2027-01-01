@@ -1,0 +1,64 @@
+# What keeps the processor busy at rest: FloppaOS and Arch, each with and without seconds in the clock (tools/idlelab).
+name: idlelab
+on:
+  workflow_dispatch: {}
+  push: {branches: ['compare-*'], paths: ['tools/idlelab/**', '.github/workflows/idlelab.yml']}
+permissions: {contents: read}
+concurrency: {group: "idlelab-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  idle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone qemu-system-x86 ovmf gdisk dosfstools ntfs-3g libarchive-tools imagemagick libcap2-bin python3-numpy >/dev/null
+          sudo pip install --break-system-packages virt-firmware
+          df -h / /mnt; free -m; nproc
+      - name: Build the helper
+        working-directory: dualboot/app
+        run: cargo build --example payload --locked
+      - name: FloppaOS image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          IMAGE: ''
+        run: |
+          set -euo pipefail
+          [ -n "${IMAGE}" ] || IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort -V | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
+          echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE}"
+      - name: Arch's live stick
+        run: |
+          set -euo pipefail
+          from=https://geo.mirror.pkgbuild.com/iso/latest
+          curl -fsSL --retry 3 "$from/sha256sums.txt" -o /tmp/archsums; name="$(grep -oE 'archlinux-[0-9.]+-x86_64\.iso$' /tmp/archsums)"
+          curl -fsSL --retry 3 "$from/$name" -o "/tmp/$name"; (cd /tmp && grep " $name\$" archsums | sha256sum -c); mv "/tmp/$name" /tmp/arch.iso
+      - name: Install Arch with its own installer
+        timeout-minutes: 45
+        run: sudo bash tools/compare/arch.sh /tmp/arch.iso /mnt/compare/arch && sudo rm /tmp/arch.iso
+      - name: Install FloppaOS
+        timeout-minutes: 40
+        run: sudo ONLY=1 bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/compare/floppaos && sudo rm /tmp/floppaos.iso
+      - name: Measure
+        run: |
+          sudo bash tools/compare/prepare.sh /mnt/compare/arch/disk.raw 2
+          sudo bash tools/compare/prepare.sh /mnt/compare/floppaos/disk.raw 5 1
+          sudo python3 tools/idlelab/idle.py /mnt/compare 3
+      - name: Collect
+        if: always()
+        run: sudo mkdir -p /tmp/out && sudo cp -r /mnt/compare/shots /mnt/compare/idle.json /tmp/out/ || true; sudo chmod -R a+rX /tmp/out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: idlelab, path: /tmp/out/}
