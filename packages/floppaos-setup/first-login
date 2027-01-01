@@ -169,6 +169,17 @@ if [ ! -e "$pages_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
   mkdir -p "$(dirname "$pages_done")" && : > "$pages_done"
 fi
 
+# KDE's index of all file names is off, once: it read the home folder from every login on, and only KDE's own search bar (Alt+Space) used it. The start
+# menu and Floppa Files look for themselves. Who had it read the text inside files wanted it and keeps it. Back: System Settings, File Search.
+search_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/search-1"
+if [ ! -e "$search_done" ] && [ -x /usr/bin/balooctl6 ]; then
+  if ! grep -qs '^only basic indexing=false' "${XDG_CONFIG_HOME:-$HOME/.config}/baloofilerc"; then
+    balooctl6 disable >/dev/null 2>&1
+    rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/baloo"
+  fi
+  mkdir -p "$(dirname "$search_done")" && : > "$search_done"
+fi
+
 # Email links open the mail site in the browser, unless an email program was chosen before. Once.
 mail_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/mail-1"
 if [ ! -e "$mail_done" ] && [ -f /usr/share/applications/floppaos-mail.desktop ]; then

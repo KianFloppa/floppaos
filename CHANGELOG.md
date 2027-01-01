@@ -12,6 +12,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.9 (2027-01-01)
+
+- KDE's index of all file names (`baloo`) is off, once for every user from the next login on, and its data is deleted. It started with every login and read the home folder. The start menu and Floppa Files look for files themselves; KDE's own search bar (Alt+Space, Win+R) no longer finds files by name, only apps and recent documents. Back: System Settings, File Search. Who had switched on reading the text inside files keeps it.
+- Leftovers of Arch's live stick are uninstalled, once: `zsh` with its settings, `man-pages`, `reflector`, `arch-install-scripts`, `nbd`. Whatever was installed on the PC by hand, is in use or is needed by another package stays. New installs on a real PC no longer get the helpers for virtual PCs (docs/removed-packages.md, `/usr/lib/floppaos/live-leftovers`).
+- The command `which` is there again: 0.5.1 had taken it away together with the helpers for virtual PCs.
+
 ## 0.7.8 (2027-01-01)
 
 - System Settings, Game Mode, after a game: "Other programs on the graphics card". Twice a minute Game Mode looks at what every other program takes from the card while the game really plays, and shows the average of the biggest. When the card is full, that is what the game misses. Nothing touches the game.

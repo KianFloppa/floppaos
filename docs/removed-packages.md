@@ -30,7 +30,7 @@ Since 0.4.0 also:
 | **Git** (`git`) | 35 MB | Only new installations: programmers and AUR users install it with `sudo pacman -S git`. |
 | **Virtual PC helpers** (`open-vm-tools`, `virtualbox-guest-utils-nox`, `hyperv`, `qemu-guest-agent`), since 0.5.1 | small | Nothing on a real PC. They only work when FloppaOS itself runs inside VMware, VirtualBox, Hyper-V or QEMU; there they stay. |
 
-Since the version after 0.7.8 also, what was left of Arch's rescue stick on installed PCs (`packages/floppaos-setup/live-leftovers`): at the
+Since 0.7.9 also, what was left of Arch's rescue stick on installed PCs (`packages/floppaos-setup/live-leftovers`): at the
 installation, and once on PCs that have FloppaOS already. None of it runs in the background.
 
 | Package | Size | What you notice |
@@ -46,8 +46,8 @@ What somebody installed again, or another package needs, stays. `mkinitcpio-nfs-
 Start menu entries of test programs that only came along as parts of others (Qt Designer, Qt Assistant, Qt Linguist, D-Bus
 Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).
 
-Less work in the background: file search looks at names, not at the text inside files (System Settings, File Search switches
-it on); Solaar is gone since 0.7.7: DPI and polling rate of Logitech mice are our own program. Konsole and KCalc are gone since 0.7.7,
+Less work in the background: KDE's index of all file names is off since 0.7.9. The start menu and Floppa Files find files without it, only
+KDE's own bar (Alt+Space) does not (System Settings, File Search switches it on; the program itself belongs to Plasma and stays); Solaar is gone since 0.7.7: DPI and polling rate of Logitech mice are our own program. Konsole and KCalc are gone since 0.7.7,
 Floppa Terminal and Floppa Calculator are in their place.
 
 ## Documentation files

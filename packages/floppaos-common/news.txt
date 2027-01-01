@@ -1,5 +1,8 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.9
+Less in the background: KDE's file index is off. The start menu and Floppa Files still find your files, only Alt+Space doesn't (System Settings, File Search switches it on)
+Leftovers of the install stick are gone: a second command line, manuals for programmers and a few small tools
 0.7.8
 Game Mode: after a game it shows which other programs used your graphics card. When the card is full, your game misses that part
 Game Mode: AMD cards keep their clocks up in every game, also without the overclock

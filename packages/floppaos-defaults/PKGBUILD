@@ -1,7 +1,7 @@
 # FloppaOS: makes the FloppaOS look the default for every NEW user account (ISO only).
 # Existing users keep their settings; they can switch with `floppaos-look`.
 pkgname=floppaos-defaults
-pkgver=0.14
+pkgver=0.15
 pkgrel=1
 pkgdesc="FloppaOS: FloppaOS look as the system default for new users"
 arch=('any')
@@ -29,9 +29,12 @@ TerminalService=floppa-terminal.desktop
 [Icons]
 Theme=Fluent-dark
 CFG
-  # Search finds files by name. Reading the text inside every file cost disk and processor time in the background;
-  # System Settings, File Search switches it on.
+  # KDE's index of all files is off: the start menu and Floppa Files look for themselves, only Alt+Space used it. Should somebody switch it
+  # on (System Settings, File Search), it reads names, not the text inside files.
   install -Dm644 /dev/stdin "${pkgdir}/etc/xdg/baloofilerc" <<'CFG'
+[Basic Settings]
+Indexing-Enabled=false
+
 [General]
 only basic indexing=true
 CFG

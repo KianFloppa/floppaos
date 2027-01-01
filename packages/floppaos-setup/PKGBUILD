@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=4.02
+pkgver=4.03
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -10,7 +10,7 @@ install=floppaos-setup.install
 license=('GPL-3.0-or-later')
 depends=('efibootmgr' 'kdialog' 'floppaos-common' 'xdg-utils' 'kconfig' 'glib2' 'vulkan-tools' 'pacman-contrib' 'fakeroot' 'polkit' 'polkit-kde-agent'
          'ntfsprogs' 'floppa-ntfsresize' 'rsync' 'e2fsprogs' 'udisks2' 'grub' 'ntsync-autoload'
-         'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata' 'pciutils' 'switcheroo-control')   # ntsync: Proton uses it by itself when the kernel part is loaded
+         'iproute2' 'iw' 'ethtool' 'curl' 'iputils' 'hwdata' 'pciutils' 'switcheroo-control' 'which')   # ntsync: Proton uses it by itself when the kernel part is loaded
 
 build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/gamemode" "${startdir}/gamemode.rs"
