@@ -1,5 +1,7 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.4
+Taskbar settings: the parts of the taskbar keep their right order after "Put everything back" and after the clock is switched off and on
 0.7.3
 New start menu of our own, in Rust. Your pins stay, and Konsole and KCalc become Floppa Terminal and Floppa Calculator there
 Start menu: the search also finds settings, your files, web pages and does sums, even with a wrong letter. Drag your pins where you want them

@@ -12,6 +12,10 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.4 (2027-01-01)
+
+- System Settings, Taskbar: after "Put everything back", or after the clock, the wide microphone or the middle was switched, parts of the taskbar sometimes stood in the wrong order, mostly on a busy PC. Plasma gives a part its place only a moment later, and until then the order was mixed. It is kept now, and looked at again a moment later. In our test on GitHub's PC: 3 of 5 runs went wrong before, 0 of 5 now.
+
 ## 0.7.3 (2026-12-31)
 
 - Start menu written new (`floppaos-startmenu`), in place of the one made from Menu 11 and KDE's Kicker: a small program in Rust knows the apps, searches, and keeps the pins; what is seen is QML. About 2 MB of memory with 300 apps, and it sleeps until something changes.
