@@ -74,7 +74,19 @@ for dir in "${ROOT}"/packages/*/; do
   # Floppa Desktop's window manager is not published: measured, it brings nothing (docs/parts/wm.md)
   [ "${name}" != floppaos-wm ] || continue
   echo "::group::${name}"
-  if [ "${name}" = floppaos-taskbar ] || [ "${name}" = floppaos-settings ]; then
+  if [ "${name}" = floppaos-radv ]; then
+    # AMD's driver, built twice and measured: 25 minutes, so it is kept until the folder or Arch's version changes. When it does not build or is
+    # not faster, the others still publish, and PCs that have it go back to Arch's driver by themselves (packages/floppaos-radv/choose).
+    key="$(fingerprint "${name}")-$(pacman -Si extra/vulkan-radeon | sed -n 's/^Version *: *//p' | tail -n 1 | tr -c 'A-Za-z0-9.\n' _)"
+    kept="${CACHE:+${CACHE}/${name}-${key}}"
+    if [ -n "${kept}" ] && compgen -G "${kept}/*.pkg.tar.zst" >/dev/null; then
+      echo "${name}: using the kept build (${key})"; copy_packages "${kept}" "${OUT}"
+    elif (cd "${dir}" && sudo -u builder makepkg --force --syncdeps --noconfirm); then
+      copy_packages "${dir}" "${OUT}"; keep_build
+    else
+      echo "::warning::${name} did not build"
+    fi
+  elif [ "${name}" = floppaos-taskbar ] || [ "${name}" = floppaos-settings ]; then
     # Compiles against KDE's development files, so it needs its dependencies installed. If a new Plasma breaks it,
     # the other packages still publish and PCs keep KDE's own taskbar.
     # Kept until the folder or KDE's version changes: compiling it takes a minute.

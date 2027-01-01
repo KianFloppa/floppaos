@@ -1,0 +1,37 @@
+# FloppaOS: AMD's Vulkan driver (Mesa's RADV) in exactly the version Arch has, built for processors with AVX2 and with a profile: the compiler has
+# seen which parts games ask for most. Same source, same picture, less work for the processor (docs/graphics-driver.md). It lies where only
+# newer processors look for it (glibc-hwcaps), so Arch's own stays untouched and is there again when this one is uninstalled or too old (choose).
+pkgname=floppaos-radv
+pkgver=0
+pkgrel=1
+pkgdesc="AMD's Vulkan driver (Mesa RADV), built faster for newer processors"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
+depends=('vulkan-radeon')
+makedepends=('git' 'meson' 'ninja' 'clang' 'llvm' 'compiler-rt' 'glslang' 'libdrm' 'libx11' 'libxcb' 'libxext' 'libxrandr' 'libxshmfence' 'xcb-util-keysyms' 'wayland'
+             'wayland-protocols' 'python-mako' 'python-packaging' 'python-yaml' 'libelf' 'zstd' 'xorgproto' 'vulkan-icd-loader' 'vulkan-headers' 'spirv-tools' 'spirv-llvm-translator'
+             'libclc' 'systemd-libs' 'expat' 'libdisplay-info' 'cbindgen' 'rust' 'rust-bindgen')
+install=floppaos-radv.install
+options=('!debug' '!lto')
+_overhead=https://github.com/zmike/vkoverhead   # asks a driver for everything it can do: the training, and the check at the end
+
+_arch() { pacman -Si extra/vulkan-radeon | sed -n 's/^Version *: *//p' | tail -n 1; }   # 1:26.3.3-1
+pkgver() { _arch | sed 's/^[0-9]*://; s/-[^-]*$//'; }
+
+prepare() {
+  cd "${srcdir}"
+  rm -rf mesa vkoverhead
+  git clone -q --depth 1 --branch "mesa-${pkgver}" https://gitlab.freedesktop.org/mesa/mesa.git mesa
+  git clone -q --depth 1 --recurse-submodules "${_overhead}" vkoverhead
+}
+
+build() { _arch > "${srcdir}/made-for"; bash "${startdir}/make.sh" "${srcdir}"; }
+
+package() {
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos/radv" "${srcdir}/libvulkan_radeon.so"
+  install -Dm644 -t "${pkgdir}/usr/lib/floppaos/radv" "${srcdir}/made-for" "${srcdir}/measured"
+  install -Dm755 -t "${pkgdir}/usr/lib/floppaos/radv" "${startdir}/choose"
+  install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${startdir}/floppaos-radv.hook"
+  install -Dm644 "${srcdir}/mesa/docs/license.rst" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

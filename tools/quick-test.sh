@@ -18,6 +18,7 @@ check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{c
 now=own
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
 check "Services that nobody needs are off" 'bash /home/b/r/packages/floppaos-setup/test-quiet-services.sh'
+check "the faster AMD driver steps back when Arch has a newer one" 'sh /home/b/r/packages/floppaos-radv/test.sh'
 check "What is left of the live stick goes, once, and not what somebody uses" 'bash /home/b/r/packages/floppaos-setup/test-live-leftovers.sh'
 check "Fans: a pretend mainboard and card" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fans.sh'
 check "Taskbar restart: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-taskbar.sh'

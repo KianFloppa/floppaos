@@ -15,8 +15,10 @@ const HELPER: &str = "/usr/lib/floppaos/remove-app";
 const INSTALLER: &str = "/usr/lib/floppaos/install-app";
 /// Not offered any more, but still there for whoever has it: it has no menu entry of its own
 const MANGOHUD: (&str, &str, &str) = ("FPS overlay for games (MangoHud)", "mangohud", "speedometer");
+/// Our faster build of AMD's driver (packages/floppaos-radv): no menu entry either. Only for AMD cards
+const DRIVER: (&str, &str, &str) = ("Faster AMD driver (trial)", "floppaos-radv", "speedometer");
 /// Apps that can be added with one button (name, package, icon); install-app accepts exactly these packages
-const CATALOGUE: [(&str, &str, &str); 19] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
+const CATALOGUE: [(&str, &str, &str); 20] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
     ("Claude", "floppaos-claude", "applications-internet"), ("Discord", "discord", "discord"),
     ("Floppa Browser", "floppa-browser", "floppa-browser"), ("Floppa Studio", "floppa-studio", "floppa-studio"),
     ("Floppa StreamChat", "floppaos-streamchat", "floppa-streamchat"), ("Floppa Cut (video editor)", "floppaos-cut", "floppa-cut"),
@@ -25,13 +27,14 @@ const CATALOGUE: [(&str, &str, &str); 19] = [("Steam", "steam", "steam"), ("Epic
     ("Floppad", "floppaos-notepad", "floppa-notepad"), ("Floppa Media", "floppaos-media", "floppa-media"),
     ("Floppa Files", "floppaos-files", "floppa-files"), ("Floppa Task Manager", "floppaos-task-manager", "floppa-task-manager"),
     ("Floppa Terminal", "floppaos-terminal", "floppa-terminal"), ("Floppa Calculator", "floppaos-calculator", "floppa-calculator"),
+    DRIVER,
     // last on purpose: FloppaOS does not advertise its maker's own games and chat
     ("FloppaChat", "floppaos-chat", "floppaos-chat"), ("Floppa Launcher", "floppaos-launcher", "floppa-launcher")];
 /// Sets of apps that are ticked with one click; the installer's page has the same ones (branding/floppaos/extra-apps.qml)
 const SETS: [(&str, &[&str]); 4] = [("Gaming", &["steam", "discord", "floppaos-epic"]), ("Streaming", &["discord", "floppa-studio", "floppaos-streamchat"]),
     ("Making videos", &["floppaos-cut", "floppa-studio"]), ("Making music", &["floppaos-beats"])];
-const OURS: [&str; 15] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
-    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats"];
+const OURS: [&str; 16] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
+    "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats", DRIVER.1];
 /// They come with a small package that fetches the real app, whose version pacman does not know
 const FETCHED: [&str; 2] = ["floppaos-epic", "floppaos-claude"];
 const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
@@ -97,9 +100,10 @@ fn facts() -> String {
         quoted(if FETCHED.contains(&p) { "" } else { short(there.get(p).unwrap_or(&"")) }), alone(p));
     let mut installed: Vec<String> = apps(Path::new("/usr/share/applications"), Path::new("/usr/local/share/applications")).iter().map(|a| line(&a.name, &a.icon, &a.pkg, &a.desktop, "")).collect();
     if !missing(MANGOHUD.1) { installed.push(line(MANGOHUD.0, MANGOHUD.2, MANGOHUD.1, "", "Launch options in Steam: mangohud %command%")) }
+    if !missing(DRIVER.1) { installed.push(line(DRIVER.0, DRIVER.2, DRIVER.1, "", "Same driver, same picture, less work for the processor. Counts from the next start of a game, whose first start takes longer once")) }
     // an app's own icon only comes with the app: before that, the copy that floppaos-setup brings
     let picture = |p: &str, i: &str| { let f = format!("/usr/share/floppaos/app-icons/{p}.png"); if Path::new(&f).is_file() { f } else { i.into() } };
-    let add = CATALOGUE.iter().filter(|a| missing(a.1)).map(|(n, p, i)| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}}}", quoted(n), quoted(&picture(p, i)), quoted(p)));
+    let add = CATALOGUE.iter().filter(|a| missing(a.1) && (a.1 != DRIVER.1 || Path::new("/sys/module/amdgpu").exists() && !missing("vulkan-radeon"))).map(|(n, p, i)| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}}}", quoted(n), quoted(&picture(p, i)), quoted(p)));
     let sets = SETS.iter().filter_map(|(n, all)| {
         let left: Vec<String> = all.iter().filter(|p| missing(p)).map(|p| quoted(p)).collect();
         (!left.is_empty()).then(|| format!("{{\"name\": {}, \"pkgs\": {}}}", quoted(n), list(left)))
@@ -108,7 +112,8 @@ fn facts() -> String {
 }
 
 /// Can it be updated without the rest of the system? Ours, and those that bring everything they need
-fn alone(p: &str) -> bool { CATALOGUE.iter().any(|a| a.1 == p) }
+/// The driver has to fit the system's, so it comes with the system update
+fn alone(p: &str) -> bool { p != DRIVER.1 && CATALOGUE.iter().any(|a| a.1 == p) }
 
 /// No password needed. "Update FloppaOS" looks, so that both pages say the same
 fn updates() -> String {

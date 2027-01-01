@@ -1,0 +1,12 @@
+#!/bin/sh
+# Is our build of AMD's Vulkan driver used? Only while Arch has the very version it was made from: a newer one of Arch's is never hidden by an
+# older one of ours. After every update of either (floppaos-radv.hook). "off": before ours is uninstalled. ROOT: a pretend system (test.sh)
+# SPDX-License-Identifier: GPL-3.0-or-later
+R=${ROOT:-}; D=/usr/lib/floppaos/radv; to=$R/usr/lib/glibc-hwcaps/x86-64-v3/libvulkan_radeon.so
+if [ "$1" != off ] && [ -s "$R$D/libvulkan_radeon.so" ] && [ "$(${QUERY:-pacman -Q} vulkan-radeon 2>/dev/null | cut -d' ' -f2)" = "$(cat "$R$D/made-for" 2>/dev/null)" ] &&
+  ! ldd "$R$D/libvulkan_radeon.so" 2>&1 | grep -q 'not found'; then
+  mkdir -p "${to%/*}" && ln -sfn "$D/libvulkan_radeon.so" "$to" && echo "The faster AMD driver is on"
+elif [ -L "$to" ]; then
+  rm -f "$to"; echo "Arch's own AMD driver is on"
+fi
+[ -n "$R" ] || ldconfig

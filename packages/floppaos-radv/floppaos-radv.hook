@@ -1,0 +1,11 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = vulkan-radeon
+Target = floppaos-radv
+
+[Action]
+Description = Choosing the AMD graphics driver...
+When = PostTransaction
+Exec = /usr/lib/floppaos/radv/choose
