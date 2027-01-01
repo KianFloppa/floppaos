@@ -4,6 +4,7 @@
 # that Windows' partitions are unchanged and that both systems start. Screenshots land in <folder>/shots.
 # APPS=1 also ticks two optional apps and checks, with internet, that the first start installs them (images from 0.1.6 on).
 # RESTART=1 tests "Restart into Windows" and "Restart to the boot menu" (packages/floppaos-setup/restart-into).
+# ONLY=1 stops after the installation: disk.raw and vars.fd are the installed system (tools/compare).
 # MEASURE=1 measures an idle desktop: startup time, memory and processes (own programs and the system's).
 # Usage (root, needs /dev/kvm): install-test.sh <iso> <payload helper (cargo build --example payload)> <empty folder>
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -94,6 +95,7 @@ if [ -n "${APPS:-}" ]; then
 fi
 cat m/etc/fstab; du -shx m; cp m/var/log/floppaos-install.log . 2>/dev/null || true
 umount e m; losetup -d "${loop}"
+[ -z "${ONLY:-}" ] || exit "${bad}"
 
 say "First starts"
 # "up" stays on the first entry (FloppaOS) and stops the menu's countdown

@@ -1,0 +1,75 @@
+# FloppaOS and a normal Arch with KDE in the same virtual PC, by turns: start, memory, processor, drive (tools/compare).
+# By hand, and on the branches compare-* when it changes. "[starts N]" in a commit's text: a shorter try.
+name: compare
+on:
+  workflow_dispatch:
+    inputs:
+      starts: {description: 'Measured starts of each system', required: false, default: '5'}
+      image: {description: 'FloppaOS image in the private folder iso/ (empty: the newest)', required: false, default: ''}
+  push: {branches: ['compare-*'], paths: ['tools/compare/**', '!tools/compare/README.md', '.github/workflows/compare.yml']}
+permissions: {contents: read}
+concurrency: {group: "compare-${{ github.ref }}", cancel-in-progress: false}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tools
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone qemu-system-x86 ovmf gdisk dosfstools ntfs-3g libarchive-tools imagemagick libcap2-bin python3-numpy >/dev/null
+          sudo pip install --break-system-packages virt-firmware
+          df -h / /mnt; free -m; nproc
+      - name: Build the helper
+        working-directory: dualboot/app
+        run: cargo build --example payload --locked
+      - name: FloppaOS image
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_REGION: auto
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          [ -n "${IMAGE}" ] || IMAGE="$(rclone lsf "r2:${BUCKET}/iso/" --files-only --include '*.iso' | sort -V | tail -1)"
+          [[ "${IMAGE}" =~ ^floppaos-[0-9.]+-x86_64\.iso$ ]] || { echo "Not an image name"; exit 1; }
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}" /tmp/floppaos.iso
+          rclone copyto "r2:${BUCKET}/iso/${IMAGE}.sha256" /tmp/sum
+          echo "$(cut -d' ' -f1 /tmp/sum)  /tmp/floppaos.iso" | sha256sum -c; echo "${IMAGE}"
+      - name: Arch's live stick
+        run: |
+          set -euo pipefail
+          from=https://geo.mirror.pkgbuild.com/iso/latest
+          curl -fsSL --retry 3 "$from/sha256sums.txt" -o /tmp/archsums; name="$(grep -oE 'archlinux-[0-9.]+-x86_64\.iso$' /tmp/archsums)"
+          curl -fsSL --retry 3 "$from/$name" -o "/tmp/$name"; (cd /tmp && grep " $name\$" archsums | sha256sum -c); mv "/tmp/$name" /tmp/arch.iso
+      - name: Install Arch with its own installer
+        timeout-minutes: 45
+        run: sudo bash tools/compare/arch.sh /tmp/arch.iso /mnt/compare/arch && sudo rm /tmp/arch.iso
+      - name: Install FloppaOS
+        timeout-minutes: 40
+        run: sudo ONLY=1 bash dualboot/test/install-test.sh /tmp/floppaos.iso dualboot/app/target/debug/examples/payload /mnt/compare/floppaos && sudo rm /tmp/floppaos.iso
+      - name: Measure
+        env: {STARTS: "${{ inputs.starts }}", TEXT: "${{ github.event.head_commit.message }}"}
+        run: |
+          set -euo pipefail
+          [[ "${STARTS}" =~ ^[0-9]+$ ]] || { [[ "${TEXT}" =~ \[starts\ ([0-9]+)\] ]] && STARTS="${BASH_REMATCH[1]}" || STARTS=5; }
+          df -h /mnt; sudo sh -c 'echo 3 > /proc/sys/vm/drop_caches'; sudo dd if=/mnt/compare/arch/disk.raw of=/dev/null bs=1M count=3000 2>&1 | tail -1   # how fast the drive of this runner is
+          sudo bash tools/compare/prepare.sh /mnt/compare/arch/disk.raw 2
+          sudo bash tools/compare/prepare.sh /mnt/compare/floppaos/disk.raw 5 1
+          sudo python3 tools/compare/compare.py run /mnt/compare "${STARTS}"
+      - name: Table
+        if: always()
+        run: if [ -s /mnt/compare/result.json ]; then python3 tools/compare/compare.py table /mnt/compare/result.json | tee /tmp/table.md >> "$GITHUB_STEP_SUMMARY"; cat /tmp/table.md; fi
+      - name: Collect
+        if: always()
+        run: sudo mkdir -p /tmp/out/install && cd /mnt/compare && sudo cp -r shots result.json /tmp/table.md /tmp/out/ || true; sudo cp /mnt/compare/arch/install.log /mnt/compare/floppaos/shots/*.png /mnt/compare/*/*-failed.png /tmp/out/install/ || true; sudo chmod -R a+rX /tmp/out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: {name: compare, path: /tmp/out/}

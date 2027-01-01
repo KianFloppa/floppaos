@@ -1,0 +1,29 @@
+{
+  "app_config": {"audio_config": {"audio": "pipewire"}},
+  "archinstall-language": "English",
+  "bootloader_config": {"bootloader": "Systemd-boot", "uki": true, "removable": false},
+  "disk_config": {
+    "config_type": "default_layout",
+    "device_modifications": [{
+      "device": "/dev/nvme0n1", "wipe": true,
+      "partitions": [
+        {"btrfs": [], "dev_path": null, "flags": ["boot", "esp"], "fs_type": "fat32", "mount_options": [], "mountpoint": "/boot", "obj_id": "2c3fa2d5-2c79-4fab-86ec-22d0ea1543c0", "status": "create", "type": "primary",
+         "start": {"sector_size": {"unit": "B", "value": 512}, "unit": "MiB", "value": 1}, "size": {"sector_size": {"unit": "B", "value": 512}, "unit": "GiB", "value": 1}},
+        {"btrfs": [], "dev_path": null, "flags": [], "fs_type": "ext4", "mount_options": [], "mountpoint": "/", "obj_id": "3e7018a0-363b-4d05-ab83-8e82d13db208", "status": "create", "type": "primary",
+         "start": {"sector_size": {"unit": "B", "value": 512}, "unit": "MiB", "value": 1025}, "size": {"sector_size": {"unit": "B", "value": 512}, "unit": "GiB", "value": 30}}
+      ]
+    }]
+  },
+  "hostname": "archlinux",
+  "kernels": ["linux"],
+  "locale_config": {"kb_layout": "us", "sys_enc": "UTF-8", "sys_lang": "en_US.UTF-8"},
+  "mirror_config": {"custom_servers": [{"url": "https://geo.mirror.pkgbuild.com/$repo/os/$arch"}], "mirror_regions": {}, "optional_repositories": [], "custom_repositories": []},
+  "network_config": {"type": "nm"},
+  "ntp": true,
+  "packages": ["dolphin", "konsole"],
+  "pacman_config": {"color": false, "parallel_downloads": 5},
+  "profile_config": {"gfx_driver": "All open-source", "greeter": "plasma-login-manager", "profile": {"details": ["KDE Plasma"], "main": "Desktop"}},
+  "script": "guided",
+  "swap": {"enabled": true, "algorithm": "zstd"},
+  "timezone": "UTC"
+}
