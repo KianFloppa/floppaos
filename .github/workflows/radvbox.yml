@@ -1,0 +1,12 @@
+# Which graphics driver does Steam's container take (tools/radvlab/box.sh)? When the test changes, or by hand.
+name: radvbox
+on: {push: {paths: [tools/radvlab/box.sh, .github/workflows/radvbox.yml]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - run: docker run --rm --privileged -v "$PWD:/src" archlinux:base-devel bash /src/tools/radvlab/box.sh

@@ -1,6 +1,6 @@
 # AMD's Vulkan driver built for newer processors against Arch's own (tools/radvlab): when the test changes, or by hand.
 name: radvlab
-on: {push: {paths: ['tools/radvlab/**', .github/workflows/radvlab.yml]}, workflow_dispatch: {}}
+on: {push: {paths: [tools/radvlab/run.sh, .github/workflows/radvlab.yml]}, workflow_dispatch: {}}
 permissions: {contents: read}
 jobs:
   radv:
