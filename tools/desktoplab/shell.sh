@@ -28,12 +28,12 @@ pins=applications:org.kde.kwrite.desktop,applications:org.kde.konsole.desktop,ap
 for n in 1 2 3; do FLOPPAOS_PINS=$pins "$in" /usr/lib/floppaos/shell >/tmp/shell.log 2>&1 & sleep 8; p=$(pgrep -x shell | tail -1); [ -n "$p" ] || { echo "FAIL it does not run"; cat /tmp/shell.log; bad=1; break; }; cost "ours in Rust $n" "$p"; [ $n != 3 ] && kill "$p"; sleep 1; done
 picture frame-ours
 "$in" python3 $here/hand.py "move 97 1055" "sleep 2" >/dev/null 2>&1 & sleep 1.6; picture frame-preview; wait %% 2>/dev/null
-"$in" python3 $here/hand.py "move 167 1055" "sleep 0.2" "right" "sleep 4" >/dev/null 2>&1 & sleep 1.6; picture frame-menu; cost "ours after preview and menu" "$(pgrep -x shell | tail -1)"; # the icons, with the hand: copy and paste, trash and back, a new name, into the folder
+"$in" python3 $here/hand.py "move 167 1055" "sleep 0.2" "right" "sleep 4" >/dev/null 2>&1 & sleep 1.6; picture frame-menu; cost "ours after preview and menu" "$(pgrep -x shell | tail -1)"; # the icons, with the hand (sorted by name, so the copy lies where its file was): copy and paste, trash and back, a new name, into the folder
 hand() { "$in" python3 $here/hand.py "$@" >/dev/null 2>&1; sleep 0.8; }
 is() { runuser -u b -- test -e "$d/$2" && echo "ok $1" || { echo "FAIL $1"; ls -R "$d"; bad=1; }; }
 hand "key 1" "move 900 820" "click" "move 168 36" "click" "hold 29" "key 46" "let 29" "move 600 800" "click" "hold 29" "key 47" "let 29"; is "copy and paste" "notes (1).txt"
-hand "move 168 36" "click" "key 111"; [ ! -e "$d/notes.txt" ] && echo "ok trash" || { echo "FAIL trash"; bad=1; }
-hand "hold 29" "key 44" "let 29"; is "undo" notes.txt
+hand "move 168 36" "click" "key 111"; [ ! -e "$d/notes (1).txt" ] && echo "ok trash" || { echo "FAIL trash"; bad=1; }
+hand "hold 29" "key 44" "let 29"; is "undo" "notes (1).txt"
 hand "move 168 36" "click" "key 60" "sleep 0.4" "key 30" "key 48" "key 28"; is "new name" ab.txt
 ls "$d"; "$in" python3 $here/hand.py "move 620 700" "right" "sleep 4" >/dev/null 2>&1 & sleep 1.6; picture frame-desktop; hand "key 1"; cost "ours with the desktop used" "$(pgrep -x shell | tail -1)"
 cat /tmp/shell.log; chmod -R a+rX /out; exit $bad
