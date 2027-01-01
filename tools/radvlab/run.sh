@@ -1,9 +1,9 @@
 #!/bin/bash
 # Does AMD's Vulkan driver (RADV) need less processor time when it is built for newer processors? In an archlinux container, without a card:
 # Mesa's drm-shim is a pretend one, and vkoverhead counts how many orders a second the driver takes. Arch's own file against two of ours,
-# by turns. The profile (PGO) is made with other tests than the ones that are measured. SPDX-License-Identifier: GPL-3.0-or-later
+# by turns. The profile (PGO) is made with the same tests (round 2, without most of them: docs/graphics-driver.md). SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
-out="$1"; rounds="${2:-5}"; mkdir -p "$out" /w; cd /w
+out="$1"; rounds="${2:-3}"; mkdir -p "$out" /w; cd /w
 for n in 1 2 3; do pacman -Syu --noconfirm --needed base-devel git meson ninja clang llvm lld compiler-rt glslang libdrm libx11 libxcb libxext libxrandr libxshmfence xcb-util-keysyms wayland \
   wayland-protocols python-mako python-packaging python-yaml libelf zstd xorgproto vulkan-radeon vulkan-icd-loader vulkan-headers vulkan-tools spirv-tools spirv-llvm-translator libclc systemd-libs expat \
   libdisplay-info cbindgen rust rust-bindgen linux-headers > pac.log 2>&1 && break; [ $n -lt 3 ] || { tail -20 pac.log; exit 1; }; sleep 10; done
@@ -20,29 +20,31 @@ build() { # name, more compiler flags
 icd() { sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$2\"#" /usr/share/vulkan/icd.d/radeon_icd*.json > "/w/$1.json"; }
 export AMDGPU_GPU_ID="${FAMILY:-gfx1201}" MESA_SHADER_CACHE_DISABLE=true
 V3="-march=x86-64-v3 -O2"; P="-Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
-build gcc "$V3" "" gcc; cp /w/b-gcc/src/amd/drm-shim/libamdgpu_noop_drm_shim.so /w/shim.so; icd gcc /w/gcc.so
+build cgen "$V3 -fprofile-generate=/w/prof" "-fprofile-generate=/w/prof"; cp /w/b-cgen/src/amd/drm-shim/libamdgpu_noop_drm_shim.so /w/shim.so
 icd arch /usr/lib/libvulkan_radeon.so; LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/arch.json vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo|ERROR' || true
 $ov -help 2>&1 | head -30 || true
 LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/arch.json timeout 120 $ov -list 2>&1 | head -200 > "$out/list" || true; wc -l "$out/list"; head -8 "$out/list"
-measured="0 1 2 3 4 5 6 9 12 15 18 21 24 30 36 42 48 54 60 66 72 78 84 90 96 102 108 114 120 126"
-train() { for t in $(seq 0 130); do [[ " $measured " == *" $t "* ]] && [ "$t" -gt 6 ] || LD_PRELOAD=/w/shim.so VK_DRIVER_FILES="/w/$1.json" timeout 60 $ov -test "$t" -duration "$([ "$t" -lt 30 ] && echo 3 || echo 1)" >/dev/null 2>&1 || true; done; }
+measured="0 1 2 3 4 5 6 9 15 18 24 30 36 42 48 54 60 72 78 84 90 96 102 108 114 120 126 140 155 170"
+# everything the driver can do is in the training, drawing three times as long: a part that is not in it counts as unimportant and gets slower
+last="$(tail -1 "$out/list" | grep -oE '[0-9]+' | head -1)"
+train() { for t in $(seq 0 "${last:-180}"); do LD_PRELOAD=/w/shim.so VK_DRIVER_FILES="/w/$1.json" timeout 60 $ov -test "$t" -duration "$([ "$t" -lt 30 ] && echo 3 || echo 1)" >/dev/null 2>&1 || true; done; }
 # GCC keeps its counts next to the objects, so the same folder is built twice
 G="$V3 -fprofile-update=prefer-atomic"
 build gpgo "$G -fprofile-generate" "-fprofile-generate" gcc; icd gpgo /w/gpgo.so; train gpgo; find /w/b-gpgo -name '*.gcda' | wc -l
 (cd /w/b-gpgo && meson configure -Dc_args="$V3 -fprofile-use -fprofile-correction -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch" -Dcpp_args="$V3 -fprofile-use -fprofile-correction -fprofile-partial-training -Wno-missing-profile -Wno-coverage-mismatch" -Dc_link_args= -Dcpp_link_args= >/dev/null \
   && ninja src/amd/vulkan/libvulkan_radeon.so > "$out/gpgo2.log" 2>&1) || { tail -30 "$out/gpgo2.log"; exit 1; }
 cp /w/b-gpgo/src/amd/vulkan/libvulkan_radeon.so /w/gpgo.so; ls -l /w/gpgo.so
-build cgen "$V3 -fprofile-generate=/w/prof" "-fprofile-generate=/w/prof"; icd cgen /w/cgen.so; train cgen; llvm-profdata merge -o /w/radv.profdata /w/prof/*.profraw
+icd cgen /w/cgen.so; train cgen; llvm-profdata merge -o /w/radv.profdata /w/prof/*.profraw
 build cpgo "-march=x86-64-v3 -O3 -fprofile-use=/w/radv.profdata $P" ""; icd cpgo /w/cpgo.so
 icd arch2 /usr/lib/libvulkan_radeon.so; echo "== measure"; : > "$out/raw"
-for r in $(seq "$rounds"); do for t in $measured; do for w in $( ((r % 2)) && echo arch gcc gpgo cpgo arch2 || echo arch2 cpgo gpgo gcc arch ); do
+for r in $(seq "$rounds"); do for t in $measured; do for w in $( ((r % 2)) && echo arch gpgo cpgo arch2 || echo arch2 cpgo gpgo arch ); do
   n="$(LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/$w.json timeout 60 $ov -test "$t" -duration 1 -output-only 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)"; echo "$t $w ${n:-0}" >> "$out/raw"; done; done; done
 python - "$out/raw" <<'P'
 import sys, collections, statistics as s, math
 d = collections.defaultdict(lambda: collections.defaultdict(list))
 for l in open(sys.argv[1]):
     t, w, n = l.split(); d[int(t)][w].append(float(n))
-W = ("arch2", "gcc", "gpgo", "cpgo"); all_ = collections.defaultdict(list); print("test        arch " + "".join(f"{w+' %':>9}" for w in W))
+W = ("arch2", "gpgo", "cpgo"); all_ = collections.defaultdict(list); print("test        arch " + "".join(f"{w+' %':>9}" for w in W))
 for t, x in sorted(d.items()):
     a = s.median(x["arch"] + x["arch2"])
     if a <= 0 or min(s.median(x[w]) for w in W) <= 0: print(t, "no numbers", dict(x)); continue
