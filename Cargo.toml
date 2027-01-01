@@ -3,6 +3,7 @@ name = "floppafetch"
 version = "0.2.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+rust-version = "1.88"
 description = "Shows what is in this PC next to a picture, in the terminal. Small and fast"
 repository = "https://github.com/KianFloppa/floppa-fetch"
 

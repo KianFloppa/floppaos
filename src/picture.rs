@@ -348,14 +348,15 @@ impl Drawn {
     }
     /// The lines for the terminal, each as wide as the picture. A colour is only said again when it changes
     pub fn lines(&self) -> Vec<String> {
-        use std::fmt::Write;
+        // by hand: write!() took a sixth of the whole time of the program here
+        let colour = |s: &mut String, kind: &str, c: [u8; 3]| { s.push_str(kind); for (i, v) in c.into_iter().enumerate() { if i > 0 { s.push(';') } if v > 99 { s.push((b'0' + v / 100) as char) } if v > 9 { s.push((b'0' + v / 10 % 10) as char) } s.push((b'0' + v % 10) as char) } s.push('m') };
         self.places.chunks(self.w).map(|row| {
             let (mut s, mut front, mut back) = (String::with_capacity(self.w * 24), None, None);
             if matches!(row[0], Place::Letter(..)) { s += "\x1b[1m" }
             for p in row {
                 let (ch, f, b) = match *p { Place::Letter(0, _) | Place::Blocks(None, None) => (' ', front, None), Place::Letter(l, c) => (l as char, Some(c), None), Place::Blocks(Some(a), b) => ('▀', Some(a), b), Place::Blocks(None, Some(b)) => ('▄', Some(b), None) };
-                if f != front && let Some(c) = f { let _ = write!(s, "\x1b[38;2;{};{};{}m", c[0], c[1], c[2]); front = f }
-                if b != back { let _ = match b { Some(c) => write!(s, "\x1b[48;2;{};{};{}m", c[0], c[1], c[2]), None => write!(s, "\x1b[49m") }; back = b }
+                if f != front && let Some(c) = f { colour(&mut s, "\x1b[38;2;", c); front = f }
+                if b != back { match b { Some(c) => colour(&mut s, "\x1b[48;2;", c), None => s.push_str("\x1b[49m") } back = b }
                 s.push(ch);
             }
             s + "\x1b[0m"

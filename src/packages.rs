@@ -6,24 +6,35 @@ use std::os::unix::fs::FileExt;
 use std::sync::OnceLock;
 
 /// Arch and its family keep a folder for each package, Debian and Alpine one list. Fedora and openSUSE have a database that is only counted here
-enum Kept { Folders(Vec<String>), Debian(String), Alpine(String), Counted(u64), Unknown }
+enum Kept { Folders(Vec<String>), List(Vec<(String, String)>), Counted(u64), Unknown }
 fn kept() -> &'static Kept {
     static KEPT: OnceLock<Kept> = OnceLock::new();
     KEPT.get_or_init(|| {
         let l: Vec<String> = names("/var/lib/pacman/local").filter(|n| n.contains('-')).collect();
         if !l.is_empty() { return Kept::Folders(l) }
-        if let Some(t) = read("/var/lib/dpkg/status") { return Kept::Debian(t) }
-        if let Some(t) = read("/lib/apk/db/installed").or_else(|| read("/usr/lib/apk/db/installed")) { return Kept::Alpine(t) }
+        // once through the list, which has megabytes: names and versions of what is installed ("install ok" or "hold ok")
+        if let Some(t) = read("/var/lib/dpkg/status") { return Kept::List(listed(&t, "Package: ", "Version: ", Some("Status: "))) }
+        if let Some(t) = read("/lib/apk/db/installed").or_else(|| read("/usr/lib/apk/db/installed")) { return Kept::List(listed(&t, "P:", "V:", None)) }
         let rpm = ["/usr/lib/sysimage/rpm", "/var/lib/rpm"].iter().find_map(|d| sqlite_rows(&format!("{d}/rpmdb.sqlite"), "Name").or_else(|| ndb(&format!("{d}/Packages.db"))));
         if let Some(n) = rpm.filter(|n| *n > 0) { return Kept::Counted(n) }
         match names("/var/db/pkg").map(|g| names(&format!("/var/db/pkg/{g}")).filter(|n| !n.starts_with('-')).count() as u64).sum() { 0 => Kept::Unknown, n => Kept::Counted(n) } // Gentoo
     })
 }
+fn listed(t: &str, name: &str, version: &str, status: Option<&str>) -> Vec<(String, String)> {
+    let (mut all, mut one, mut there) = (vec![], ("", ""), status.is_none());
+    for l in t.lines().chain([""]) {
+        match l.as_bytes().first() {
+            None => { if there && !one.0.is_empty() { all.push((one.0.into(), one.1.into())) } one = ("", ""); there = status.is_none() }
+            Some(b' ') => {} // the long descriptions
+            _ => if let Some(v) = l.strip_prefix(name) { one.0 = v } else if let Some(v) = l.strip_prefix(version) { one.1 = v } else if status.is_some_and(|s| l.starts_with(s)) { there = l.ends_with(" ok installed") },
+        }
+    }
+    all
+}
 pub fn count() -> Option<String> {
     let n = match kept() {
         Kept::Folders(l) => l.len() as u64,
-        Kept::Debian(t) => t.lines().filter(|l| l.starts_with("Status: ") && l.ends_with(" ok installed")).count() as u64, // "install ok" or "hold ok"
-        Kept::Alpine(t) => t.lines().filter(|l| l.starts_with("P:")).count() as u64,
+        Kept::List(l) => l.len() as u64,
         Kept::Counted(n) => *n, Kept::Unknown => 0,
     };
     (n > 0).then(|| n.to_string())
@@ -34,12 +45,7 @@ pub fn version(package: &str) -> Option<String> {
     let bare = |v: &str| Some(v.split_once(':').map_or(v, |x| x.1)).map(|v| v.rsplit_once('-').map_or(v, |x| x.0)).map(|v| v.split(['+', '~']).next().unwrap_or(v).to_string()).filter(|v| number(v));
     match kept() {
         Kept::Folders(l) => l.iter().find_map(|n| { let v = n.strip_prefix(package)?.strip_prefix('-')?; (v.matches('-').count() == 1 && number(v)).then(|| v.split('-').next()?.rsplit(':').next().map(String::from))? }),
-        Kept::Debian(t) => {
-            let line = format!("Package: {package}\n");
-            let part = t.match_indices(&line).filter(|m| m.0 == 0 || t.as_bytes()[m.0 - 1] == b'\n').map(|m| t[m.0..].split("\n\n").next().unwrap_or("")).find(|p| p.contains(" ok installed\n"))?;
-            bare(part.lines().find_map(|l| l.strip_prefix("Version: "))?)
-        }
-        Kept::Alpine(t) => { let mut l = t.lines().skip_while(|l| l.strip_prefix("P:") != Some(package)); l.next()?; bare(l.take_while(|l| !l.is_empty()).find_map(|l| l.strip_prefix("V:"))?) }
+        Kept::List(l) => bare(&l.iter().find(|p| p.0 == package)?.1),
         _ => None,
     }
 }

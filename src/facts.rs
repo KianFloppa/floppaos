@@ -270,7 +270,7 @@ fn proton() -> Option<String> {
 
 pub fn all() -> Vec<(String, Value)> {
     let (shell, terminal) = around();
-    let up = read("/proc/uptime").and_then(|t| t.split('.').next()?.parse().ok()).map(time).filter(|t| !t.is_empty());
+    let up = read("/proc/uptime").and_then(|t| t.split(['.', ' ']).next()?.parse().ok()).map(time).filter(|t| !t.is_empty());
     let (memory, swap) = read("/proc/meminfo").map_or((None, None), |t| memory(&t));
     let (mut desk, mut wm) = (desktop().map(floppa_desktop), windows_by().map(String::from));
     // Sway, Hyprland and so on are both: one line is enough
