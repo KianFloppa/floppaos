@@ -23,7 +23,7 @@
 //!      Services of the system (a package that is built, a crash that is packed) get a tenth of the usual share.
 //!   6. Memory: no tidying up in the middle of a game, big pages.
 //!   7. Steam's own windows (friends, store, the overlay) only get a small share next to the game they started.
-//!   8. Only if someone switched it on: AMD graphics card tuning, see "tuning" below.
+//!   8. AMD's own setting for games (clocks stay up between frames). Only if someone switched it on: graphics card tuning, see "tuning" below.
 //!   9. What "More FPS for this PC" (fps-test.rs) has measured to be better here: other apps on two cores, cores that don't sleep deeply.
 //! It never touches the game: it reads the process list and writes settings of the system.
 use std::collections::HashMap;
@@ -485,26 +485,62 @@ impl FullCard {
         self.looks = if full { self.looks + 1 } else { 0 };
         if self.looks < 5 { return }
         self.looks = 0;
-        // usage.rs knows which app holds how much
-        let ask = || { let mut s = UnixStream::connect(at("/run/floppaos-usage.sock")).ok()?; s.set_read_timeout(Some(Duration::from_secs(4))).ok()?; s.write_all(b"v").ok()?; let mut t = String::new(); s.read_to_string(&mut t).ok()?; Some(t) };
-        let Some((app, bytes)) = ask().and_then(|t| other_app(&t, game)) else { return };
+        let Some((app, bytes)) = ask_usage(b"v").and_then(|t| other_app(&t, game)) else { return };
         self.said = true;
         println!("the card is full, {app} holds {} MB", bytes >> 20);
         note("The graphics card's memory is full", &format!("{app} uses {:.1} GB of it. Close it if the game stutters.", bytes as f64 / 1073741824.0));
     }
 }
-/// The app, not the game and not the desktop itself, that holds the most: from {"vram":[["THE FINALS",9.1e9],["Discord",8e8]]}. Less than 600 MB is not worth a word
-fn other_app(t: &str, game: &str) -> Option<(String, u64)> {
-    let mut rest = t.split_once("\"vram\":[")?.1;
+/// What usage.rs says: the letter is the question
+fn ask_usage(what: &[u8]) -> Option<String> {
+    let mut s = UnixStream::connect(at("/run/floppaos-usage.sock")).ok()?;
+    s.set_read_timeout(Some(Duration::from_secs(4))).ok()?;
+    s.write_all(what).ok()?;
+    let mut t = String::new();
+    s.read_to_string(&mut t).ok()?;
+    Some(t)
+}
+/// The list of one letter: {"gpu":[["THE FINALS",88.0],["Desktop",3.1]]} -> the pairs
+fn pairs(t: &str, key: &str) -> Vec<(String, f64)> {
+    let mut out = vec![];
+    let Some((_, mut rest)) = t.split_once(&format!("\"{key}\":[")) else { return out };
     while let Some(r) = rest.strip_prefix('[').or_else(|| rest.strip_prefix(",[")) {
-        let (name, after) = r.strip_prefix('"')?.split_once("\",")?;
-        let (number, more) = after.split_once(']')?;
-        let bytes = number.trim().parse::<f64>().ok()? as u64;
-        let name = name.replace("\\\"", "\"").replace("\\\\", "\\");
-        if name != game && !["Desktop", "Steam"].contains(&name.as_str()) { return (bytes >= 600 << 20).then_some((name, bytes)) }
+        let Some((name, (number, more))) = r.strip_prefix('"').and_then(|r| r.split_once("\",")).and_then(|(n, a)| Some((n, a.split_once(']')?))) else { break };
+        let Ok(n) = number.trim().parse() else { break };
+        out.push((name.replace("\\\"", "\"").replace("\\\\", "\\"), n));
         rest = more;
     }
-    None
+    out
+}
+
+/// What the other programs take from the graphics card during the game, on average: a full card gives it to them instead of the game.
+/// Looked at twice a minute, and only while the game really plays
+#[derive(Default)]
+struct Others { looks: u32, sums: HashMap<String, f64> }
+impl Others {
+    fn add(&mut self, answer: &str, game: &str) {
+        let all = pairs(answer, "gpu");
+        // without the game in it the card was not counted for each program, or the game was not there yet
+        if !all.iter().any(|(n, _)| n == game) { return }
+        self.looks += 1;
+        for (n, x) in all.into_iter().filter(|(n, _)| n != game && !n.is_empty()) { *self.sums.entry(n).or_default() += x }
+    }
+    fn look(&mut self, load: &Load, game: &str) {
+        if load.busy_now >= 60 && let Some(t) = ask_usage(b"g") { self.add(&t, game) }
+    }
+    /// The three that took the most, from half a percent on
+    fn text(&self) -> String {
+        if self.looks < 3 { return "null".into() }
+        let mut all: Vec<(&String, f64)> = self.sums.iter().map(|(n, x)| (n, x / f64::from(self.looks))).filter(|x| x.1 >= 0.5).collect();
+        all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
+        format!("[{}]", all.iter().take(3).map(|(n, x)| format!("[{},{x:.1}]", quoted(n))).collect::<Vec<_>>().join(","))
+    }
+}
+
+/// The app, not the game and not the desktop itself, that holds the most: from {"vram":[["THE FINALS",9.1e9],["Discord",8e8]]}. Less than 600 MB is not worth a word
+fn other_app(t: &str, game: &str) -> Option<(String, u64)> {
+    let (name, bytes) = pairs(t, "vram").into_iter().find(|(n, _)| n != game && !["Desktop", "Steam"].contains(&n.as_str()))?;
+    (bytes as u64 >= 600 << 20).then_some((name, bytes as u64))
 }
 /// A message on the desktop. This service may not become another user, so systemd watches this file and starts a small unit that shows it
 /// (floppaos-note.path)
@@ -1023,9 +1059,15 @@ fn game_clocks(dir: &str) -> bool {
 
 fn tune(load: &Load) -> Tuned {
     let mut t = Tuned::default();
-    let mode = mode();
     // LACT looks after the card already: two programs must not pull at it
-    if mode == "off" || at("/run/lactd.sock").exists() {
+    if at("/run/lactd.sock").exists() {
+        return t;
+    }
+    // the driver's own setting for games is no tuning: nothing leaves what the card was made for. So it is there for everybody
+    if let (None, Some(busy), Some(_)) = (&load.nvidia, &load.gpu_file, &load.gpu_temp) {
+        t.clocks = game_clocks(busy.trim_end_matches("/gpu_busy_percent"));
+    }
+    if mode() == "off" {
         return t;
     }
     if let Some(n) = &load.nvidia {
@@ -1034,7 +1076,6 @@ fn tune(load: &Load) -> Tuned {
     let (Some(busy), Some(temp)) = (&load.gpu_file, &load.gpu_temp) else { return t };
     let dir = busy.trim_end_matches("/gpu_busy_percent");
     let hw = temp.trim_end_matches("/temp1_input");
-    t.clocks = game_clocks(dir);
     if mask().is_none_or(|m| m & OVERDRIVE == 0) {
         println!("tuning: game clocks {}, the rest after the next restart", t.clocks);
         return t;
@@ -1436,6 +1477,8 @@ struct Load {
     cpu_temp: Option<String>,
     n: u64,
     busy: u64,
+    /// at the last look
+    busy_now: u64,
     gpu_hot: u64,
     cpu_hot: u64,
     cpu_heat: u64,
@@ -1484,6 +1527,7 @@ impl Load {
         let get = |f: &Option<String>| f.as_deref().and_then(num);
         let nvidia = self.nvidia.as_ref().map(|n| n.ask(c"nvmlDeviceGetUtilizationRates", None));
         let Some(busy) = nvidia.or(get(&self.gpu_file)) else { return };
+        self.busy_now = busy;
         // menus, loading and the game in the background say nothing about its speed
         if busy < 25 {
             return;
@@ -1507,10 +1551,10 @@ impl Load {
         }
     }
     /// Nothing until there are two minutes of it.
-    fn text(&self, game: &str) -> Option<String> {
+    fn text(&self, game: &str, others: &Others) -> Option<String> {
         (self.n >= 30).then(|| {
-            format!("{{\"game\":{},\"gpu\":{},\"gpu_hot\":{},\"cpu_heat\":{},\"cpu_hot\":{},\"minutes\":{},\"spot_hot\":{},\"mhz\":{},\"watts\":{}}}",
-                quoted(game), self.busy / self.n, self.gpu_hot, self.cpu_heat / self.n, self.cpu_hot, self.n * EVERY.as_secs() / 60, self.spot_hot, self.mhz / self.n, self.watts / self.n)
+            format!("{{\"game\":{},\"gpu\":{},\"gpu_hot\":{},\"cpu_heat\":{},\"cpu_hot\":{},\"minutes\":{},\"spot_hot\":{},\"mhz\":{},\"watts\":{},\"others\":{}}}",
+                quoted(game), self.busy / self.n, self.gpu_hot, self.cpu_heat / self.n, self.cpu_hot, self.n * EVERY.as_secs() / 60, self.spot_hot, self.mhz / self.n, self.watts / self.n, others.text())
         })
     }
 }
@@ -1687,6 +1731,7 @@ fn daemon() {
             let mut hung = false;
             let mut fans = Fans::default();
             let mut full = FullCard::default();
+            let mut others = Others::default();
             let mut round = 0u32;
             let since = std::time::SystemTime::now();
             let began = started(&g).unwrap_or_else(|| since.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
@@ -1701,6 +1746,7 @@ fn daemon() {
                 round += 1;
                 room_for_the_game(&g, round, &mut looked, &back, &mut live);
                 full.look(&g.name);
+                if round % 8 == 0 { others.look(&load, &g.name) }
                 if round % 5 == 0 {
                     steam_steps_back(&g); // Steam opens new ones: the overlay, a chat
                 }
@@ -1713,7 +1759,7 @@ fn daemon() {
                     tell(Some((&g.name, began)), done, &ram, &last, tuned);
                 }
                 if load.n % 30 == 0
-                    && let Some(t) = load.text(&g.name)
+                    && let Some(t) = load.text(&g.name, &others)
                     && t != last
                 {
                     last = t;
@@ -1721,7 +1767,7 @@ fn daemon() {
                     tell(Some((&g.name, began)), done, &ram, &last, tuned);
                 }
             }
-            if let Some(t) = load.text(&g.name) {
+            if let Some(t) = load.text(&g.name, &others) {
                 store(LAST, &t);
                 last = t;
             }
@@ -1869,9 +1915,9 @@ mod tests {
     #[test]
     fn says_nothing_about_a_short_game() {
         let mut l = Load { n: 29, busy: 29 * 60, cpu_heat: 29 * 90, cpu_hot: 91, gpu_hot: 68, ..Default::default() };
-        assert_eq!(l.text("A"), None);
+        assert_eq!(l.text("A", &Others::default()), None);
         (l.n, l.busy, l.cpu_heat) = (30, 30 * 60, 30 * 90);
-        assert_eq!(l.text("A").unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2,"spot_hot":0,"mhz":0,"watts":0}"#);
+        assert_eq!(l.text("A", &Others::default()).unwrap(), r#"{"game":"A","gpu":60,"gpu_hot":68,"cpu_heat":90,"cpu_hot":91,"minutes":2,"spot_hot":0,"mhz":0,"watts":0,"others":null}"#);
     }
     #[test]
     fn reads_the_drivers_profiles() {
@@ -1978,6 +2024,16 @@ mod tests {
         assert_eq!(for_the_game(8 << 30), 7 << 30);
         assert_eq!(for_the_game(2 << 30), (2 << 30) - (512 << 20));
         assert_eq!(for_the_game(256 << 20), 0);
+    }
+    #[test]
+    fn who_else_uses_the_card() {
+        let mut o = Others::default();
+        o.add(r#"{"gpu":[["Desktop",9.0]]}"#, "G"); // the game is not there: counts for nothing
+        for x in [2.0, 4.0] { o.add(&format!(r#"{{"gpu":[["G",88.0],["Desktop",{x}],["A \"b\"",1.0]]}}"#), "G") }
+        assert_eq!(o.text(), "null");
+        o.add(r#"{"gpu":[["G",90.0],["Desktop",3.0],["Small",0.3]]}"#, "G");
+        assert_eq!(o.text(), r#"[["Desktop",3.0],["A \"b\"",0.7]]"#);
+        assert!(pairs("{}", "gpu").is_empty() && pairs(r#"{"gpu":[]}"#, "gpu").is_empty() && pairs(r#"{"gpu":[["x"#, "gpu").is_empty());
     }
     #[test]
     fn crash_reports() {

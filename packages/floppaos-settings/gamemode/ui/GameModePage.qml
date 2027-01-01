@@ -72,6 +72,10 @@ ColumnLayout {
             if (g.gpu >= 93) l.push(["What limits your FPS", seen + "It does all it can. That is how it should be.", "Graphics card", good])
             else if (g.gpu >= 80) l.push(["What limits your FPS", seen + "Both are well used.", "Balanced", good])
             else l.push(["What limits your FPS", seen + "It waits: for the processor, or because of an FPS limit you set." + (g.cpu_heat >= 85 ? "" : " For the processor, faster RAM settings help most."), "Processor or FPS limit", wait])
+            if (g.others) {
+                const sum = Math.round(g.others.reduce((n, o) => n + o[1], 0)), who = g.others.map(o => `${o[0]} ${Math.round(o[1] * 10) / 10} %`).join(", ")
+                l.push(["Other programs on the graphics card", sum < 1 ? "Almost nothing. The game has the card for itself." : who + ". When the card is full, your game misses this part." + (sum >= 8 ? " Closing what you don't need gives FPS." : ""), `${sum} %`, sum >= 8 ? wait : good])
+            }
             if (g.mhz) l.push(["Clock and power", "Of the graphics card, on average.", `${g.mhz} MHz, ${g.watts} W`, good])
             const spot = g.spot_hot || 0
             // AMD's own limit for the hottest spot is about 110 °C, there the card slows down

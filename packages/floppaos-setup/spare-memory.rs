@@ -44,12 +44,22 @@ fn remove(kind: &str) {
     if kind == "btrfs" { let _ = run(&["btrfs", "-q", "subvolume", "delete", DIR]); } else { let _ = fs::remove_dir(DIR); }
 }
 
+/// Arch's kernel packs memory once more on its own (zswap) before it reaches ours (zram): the same page was packed, unpacked and packed again,
+/// just when the memory is full. Off where zram is used; a PC with only a drive for this keeps it
+fn pack_once(swaps: &str) {
+    let zswap = "/sys/module/zswap/parameters/enabled";
+    if swaps.contains("/dev/zram") && fs::read_to_string(zswap).is_ok_and(|t| t.trim() == "Y") {
+        match fs::write(zswap, "N") { Ok(()) => println!("memory is packed once, not twice"), Err(e) => eprintln!("{zswap}: {e}") }
+    }
+}
+
 fn main() {
     let swaps = fs::read_to_string("/proc/swaps").unwrap_or_default();
     let on = swaps.lines().any(|l| l.starts_with(FILE));
     let kind = out(&["stat", "-f", "-c", "%T", "/var/lib/floppaos"]);
     match std::env::args().nth(1).as_deref() {
         Some("start") => {
+            pack_once(&swaps);
             if on { return }
             if other(&swaps) { println!("there is swap already"); return }
             if !Path::new(FILE).exists() {

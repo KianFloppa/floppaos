@@ -92,7 +92,7 @@ printf 'OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET: -
 next() { rm -r "$R/proc/$1"; sleep 1; printf '%s\n' "$od" > "$D/pp_od_clk_voltage"; }; cap() { cat "$H/power1_cap"; }; F="$R/var/lib/floppaos-gamemode"
 echo auto > "$D/power_dpm_force_performance_level"; prof() { printf ' 0 BOOTUP_DEFAULT*:\n 1 3D_FULL_SCREEN :\n' > "$D/pp_power_profile_mode"; }; prof; pl() { echo "$(cat "$D/power_dpm_force_performance_level") $(head -1 "$D/pp_power_profile_mode")"; }
 X="$D/gpu_od/fan_ctrl/fan_minimum_pwm"; mkdir -p "${X%/*}"; printf 'FAN_MINIMUM_PWM:\n20\nOD_RANGE:\nMINIMUM_PWM: 20 100\n' > "$X"
-next 78; game 80 8000; sleep 1.2; is "tuning is off by itself" "$(cap)" 160000000; next 80
+next 78; game 80 8000; sleep 1.2; is "tuning is off by itself, the card's own setting for games is on" "$(cap) $(pl)" "160000000 manual 1"; next 80; is "back after the game" "$(pl)" "auto 0"; prof
 "$T/gm" tune power; is "tuning needs the kernel's permission first" "$(grep -o 'ppfeaturemask=.*' "$R/etc/modprobe.d/floppaos-amdgpu.conf")" "ppfeaturemask=0xfff7ffff"
 game 81 8100; sleep 1.2; is "before a restart: no power change, but game clocks at once" "$(cap) $(pl)" "160000000 manual 1"; next 81; is "and normal clocks after the game" "$(pl)" "auto 0"; prof
 echo 0xfff7ffff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"; game 82 8200; sleep 1.2; is "tuned while the game runs" "$(cap) $("$T/gm" status | grep -o '"less_mv":[0-9]*')" '182000000 "less_mv":30'; said() { "$T/gm" status | grep -oE "\"($1)\":[0-9a-z]*" | cut -d: -f2 | tr '\n' ' '; }

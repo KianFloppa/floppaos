@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 TUNE = dict(mode="power", ready=True, lact=False, watts=182, less_mv=30, step=3, levels=[[30, -200, 75], [30, 0, 90], [30, 0, 0], [40, 50, 0], [50, 100, 0]], crashed_at=0, memory=False, memory_mhz=0, fan=60, held=False, clocks=True)
 CARD = dict(cap=182, most=182, normal=160, mv=-50, mhz=200, busy=98, clock=3310, watts=181, heat=62, spot=84, rpm=1900)
-LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180)
+LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180, others=[["Floppa Studio", 6.2], ["Desktop", 3.1]])
 STATUS = dict(game="THE FINALS", power=True, split_lock=True, vram=True, x3d=False, first=True, calm=True, quiet=6, cpu_notices_split_locks=False, vram_bytes=17095983104, ram=[["DDR5", 6000, 6000]] * 2, last=LAST, tuning=TUNE)
 PC = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, amd=True, status=STATUS, tuning=TUNE, card=CARD, slot=dict(bar=True, lanes=16, most=16), ntsync=True, crash=None, cpu=71, fans=dict(mode="hot", hot=86, all=[[1240, 55], [890, 40]]))
 UP = dict(TUNE, step=5, less_mv=50, crashed_at=4, memory=True, memory_mhz=50)
