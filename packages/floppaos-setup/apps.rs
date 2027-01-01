@@ -2,14 +2,14 @@
 //   floppaos-apps                        opens the page
 //   floppaos-apps --uninstall X.desktop  opens it and asks about this app ("Uninstall" in the start menu)
 //   floppaos-apps --facts | --updates    what the page shows, as JSON
-//   floppaos-apps --add PACKAGE... | --remove PACKAGE    asks for the password and does it
+//   floppaos-apps --add PACKAGE... | --update PACKAGE... | --remove PACKAGE    asks for the password and does it
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::{env, fs, process::Command};
 #[path = "json.rs"]
 mod json;
-use json::{list, quoted};
+use json::{Json, list, quoted};
 
 const HELPER: &str = "/usr/lib/floppaos/remove-app";
 const INSTALLER: &str = "/usr/lib/floppaos/install-app";
@@ -32,6 +32,8 @@ const SETS: [(&str, &[&str]); 4] = [("Gaming", &["steam", "discord", "floppaos-e
     ("Making videos", &["floppaos-cut", "floppa-studio"]), ("Making music", &["floppaos-beats"])];
 const OURS: [&str; 15] = ["floppaos-files", "floppaos-terminal", "floppaos-calculator", "floppaos-task-manager", "floppaos-shot", "floppaos-notepad", "floppaos-media", "floppaos-launcher", "floppaos-chat",
     "floppaos-streamchat", "floppaos-finals-data", "floppaos-epic", "floppaos-claude", "floppaos-cut", "floppaos-beats"];
+/// They come with a small package that fetches the real app, whose version pacman does not know
+const FETCHED: [&str; 2] = ["floppaos-epic", "floppaos-claude"];
 const SYSTEM: [&str; 3] = ["floppaos-", "plasma-", "linux"];
 const KEEP: [&str; 7] = ["kwin", "systemsettings", "pacman", "base", "sudo", "systemd", "grub"];
 
@@ -40,6 +42,8 @@ fn text(p: &Path) -> Option<String> { fs::read(p).ok().map(|b| String::from_utf8
 fn pacman(args: &[&str]) -> String {
     Command::new("pacman").args(args).env("LC_ALL", "C").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
 }
+/// "1:26.3.3-1" is 26.3.3 for everybody but pacman
+fn short(v: &str) -> &str { let v = v.split_once(':').map_or(v, |x| x.1); v.rsplit_once('-').map_or(v, |x| x.0) }
 fn names(args: &[&str]) -> HashSet<String> { pacman(args).split_whitespace().map(String::from).collect() }
 
 /// (name, icon) of a menu entry that the app menu shows
@@ -86,9 +90,11 @@ fn apps(menu: &Path, own: &Path) -> Vec<App> {
 }
 
 fn facts() -> String {
-    let there = names(&["-Qq"]);
-    let missing = |p: &str| !there.contains(p);
-    let line = |n: &str, i: &str, p: &str, d: &str, note: &str| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}, \"desktop\": {}, \"note\": {}}}", quoted(n), quoted(i), quoted(p), quoted(d), quoted(note));
+    let all = pacman(&["-Q"]);
+    let there: HashMap<&str, &str> = all.lines().filter_map(|l| l.split_once(' ')).collect();
+    let missing = |p: &str| !there.contains_key(p);
+    let line = |n: &str, i: &str, p: &str, d: &str, note: &str| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}, \"desktop\": {}, \"note\": {}, \"version\": {}, \"alone\": {}}}", quoted(n), quoted(i), quoted(p), quoted(d), quoted(note),
+        quoted(if FETCHED.contains(&p) { "" } else { short(there.get(p).unwrap_or(&"")) }), alone(p));
     let mut installed: Vec<String> = apps(Path::new("/usr/share/applications"), Path::new("/usr/local/share/applications")).iter().map(|a| line(&a.name, &a.icon, &a.pkg, &a.desktop, "")).collect();
     if !missing(MANGOHUD.1) { installed.push(line(MANGOHUD.0, MANGOHUD.2, MANGOHUD.1, "", "Launch options in Steam: mangohud %command%")) }
     // an app's own icon only comes with the app: before that, the copy that floppaos-setup brings
@@ -101,17 +107,23 @@ fn facts() -> String {
     format!("{{\"installed\": {}, \"missing\": {}, \"sets\": {}}}", list(installed), list(add), list(sets))
 }
 
-/// No password needed; exit code 2 means there is nothing new
+/// Can it be updated without the rest of the system? Ours, and those that bring everything they need
+fn alone(p: &str) -> bool { CATALOGUE.iter().any(|a| a.1 == p) }
+
+/// No password needed. "Update FloppaOS" looks, so that both pages say the same
 fn updates() -> String {
-    let Ok(o) = Command::new("timeout").args(["45", "checkupdates", "--nocolor"]).output() else { return "{\"updates\": {}, \"looked\": \"failed\"}".into() };
-    let looked = match o.status.code() { Some(0) => "some", Some(2) => "none", _ => "failed" };
-    let new = if o.status.code() == Some(124) { String::new() } else { new_ones(&String::from_utf8_lossy(&o.stdout)) };
+    let said = Command::new("timeout").args(["200", "floppaos-update", "--check"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let (looked, new) = answer(said.lines().last().unwrap_or(""));
     format!("{{\"updates\": {{{new}}}, \"looked\": \"{looked}\"}}")
+}
+fn answer(line: &str) -> (&'static str, String) {
+    let a = Json::read(line).unwrap_or(Json::Nothing);
+    (match a.get("found").text() { Some("some") => "some", Some("none") => "none", _ => "failed" }, new_ones(a.get("output").text().unwrap_or("")))
 }
 /// "steam 1.0-1 -> 1.1-1" and so on
 fn new_ones(t: &str) -> String {
     let words = t.lines().filter(|l| l.contains(" -> ")).map(|l| l.split_whitespace().collect::<Vec<_>>());
-    words.map(|w| format!("{}: {}", quoted(w[0]), quoted(w[w.len() - 1]))).collect::<Vec<_>>().join(", ")
+    words.map(|w| format!("{}: {}", quoted(w[0]), quoted(short(w[w.len() - 1])))).collect::<Vec<_>>().join(", ")
 }
 
 fn main() {
@@ -121,6 +133,7 @@ fn main() {
         ["--facts", ..] => println!("{}", facts()),
         ["--updates", ..] => println!("{}", updates()),
         ["--add", _, ..] => become_(Command::new("pkexec").arg(INSTALLER).args(&args[1..])),
+        ["--update", _, ..] => become_(Command::new("pkexec").args([INSTALLER, "--update"]).args(&args[1..])),
         ["--remove", p] => become_(Command::new("pkexec").args([HELPER, p])),
         ref other => {
             if let ["--uninstall", app, ..] = other && let Some(d) = env::var_os("XDG_RUNTIME_DIR") {
@@ -145,5 +158,10 @@ mod tests {
     #[test]
     fn what_stays() { assert!(removable("steam") && removable("floppaos-cut") && removable("floppaos-beats") && !removable("floppaos-setup") && !removable("linux-zen") && !removable("kwin")) }
     #[test]
-    fn updates_are_read() { assert_eq!(new_ones("steam 1.0-1 -> 1.1-1\n:: nothing\n"), "\"steam\": \"1.1-1\"") }
+    fn updates_are_read() { assert_eq!(new_ones("steam 1.0-1 -> 1.1-1\n:: nothing\n"), "\"steam\": \"1.1\"");
+        assert_eq!(answer(r#"{"found": "some", "names": "x", "output": "steam 1.0-1 -> 1:1.1-1\nmesa 1-1 -> 2-1\n"}"#), ("some", "\"steam\": \"1.1\", \"mesa\": \"2\"".into()));
+        assert_eq!([answer("{\"found\": \"none\", \"output\": \"\"}").0, answer("{\"found\": \"slow\"}").0, answer("").0], ["none", "failed", "failed"]);
+    }
+    #[test]
+    fn on_their_own() { assert!(alone("steam") && alone("floppaos-files") && !alone("gimp") && !alone("floppaos-setup")) }
 }

@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.7
+Apps: your installed apps come first and show their version, and "Update" updates only the apps, right there
+Konsole and KCalc are uninstalled now, Floppa Terminal and Floppa Calculator are in their place. Pins on the taskbar and Ctrl+Alt+T change with the next login
+Solaar is really uninstalled now: until now that was skipped on most PCs
 0.7.6
 Faster start: only one program looks after the network now, and services that nobody used are off (counts from the next restart on)
 0.7.5

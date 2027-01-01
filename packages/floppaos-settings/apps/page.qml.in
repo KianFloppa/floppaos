@@ -5,7 +5,7 @@
     property var ask: null              // the app to uninstall, until the user said yes
     property var ticks: ({})
     readonly property var chosen: (f.missing || []).filter(a => ticks[a.pkg])
-    readonly property int across: Math.max(1, Math.min(4, Math.floor(width / (unit * 20))))
+    readonly property int across: Math.max(1, Math.min(3, Math.floor(width / (unit * 23))))
     readonly property var names: { const n = {}; for (const a of (f.installed || []).concat(f.missing || [])) n[a.pkg] = a.name; return n }
     property var last: []               // names of what the work is about: they leave their list when it is done
     readonly property string about: last.join(", ")
@@ -14,7 +14,7 @@
     Connections {
         target: page.service
         function onDone(task, well) {
-            if (well) { page.message = page.about + (task[0] === "--add" ? " installed." : " uninstalled."); page.ticks = {} }
+            if (well) { page.message = page.about + ({ "--add": " installed.", "--update": " updated." }[task[0]] || " uninstalled."); page.ticks = {} }
             page.service.look("--updates")
         }
         function onWanted(desktop) { page.want = desktop; page.find() }
@@ -26,6 +26,14 @@
         const a = f.installed.find(a => a.desktop === want)
         want = ""
         if (a) { ask = a; message = "" } else message = "This app is part of the system, or was not installed as a package."
+    }
+    // what can be updated here, without the rest of the system. An app that hangs on system parts comes with "Update FloppaOS"
+    readonly property var ready: (f.installed || []).filter(a => a.alone && (f.updates || {})[a.pkg])
+    function update(list) { go(["--update"].concat(list.map(a => a.pkg)), list.map(a => a.name)) }
+    function versions(a) {
+        const to = (f.updates || {})[a.pkg]
+        if (!to) return a.version || ""
+        return (a.version && a.version !== to ? `${a.version} → ${to}` : `${to}, new build`) + (a.alone ? "" : ", with the system update")
     }
     function whole(set) { return set.pkgs.every(p => ticks[p] === true) }
     function tick(set) {                // a whole set at once, a second click takes it back; apps that are there already are not in it
@@ -41,9 +49,9 @@
             Layout.fillWidth: true
             spacing: page.u * 0.6
             QQC2.TextField { id: field; Layout.fillWidth: true; font.pixelSize: page.u * 0.78; placeholderText: "Search apps"; onTextChanged: page.search = text.toLowerCase() }
-            Words { color: page.f.looked === "some" ? page.wait : page.f.looked === "none" ? page.good : page.dim
-                text: page.f.looked === "some" ? "Updates available" : page.f.looked === "none" ? "Everything is up to date" : page.f.looked ? "Could not look for updates" : "Looking for updates" }
-            Pick { text: "Update everything"; onClicked: page.service.start("systemsettings", ["kcm_floppaos_update"]) }
+            Words { visible: page.ready.length === 0; color: !page.f.looked || page.f.looked === "failed" ? page.dim : page.good
+                text: !page.f.looked ? "Looking for updates" : page.f.looked === "failed" ? "Could not look for updates" : "Apps are up to date" }
+            Pick { main: true; visible: page.ready.length > 0; enabled: !page.service.working; text: page.ready.length === 1 ? "Update 1 app" : `Update ${page.ready.length} apps`; onClicked: page.update(page.ready) }
         }
         Going {}
         Fine { visible: text !== ""; color: page.service.problem !== "" ? page.bad : page.good; font.weight: Font.DemiBold
@@ -72,6 +80,7 @@
             Rectangle {
                 id: app
                 required property var modelData
+                readonly property bool fresh: !grid.add && !!(page.f.updates || {})[modelData.pkg]
                 readonly property bool ticked: grid.add && page.ticks[modelData.pkg] === true
                 Layout.fillWidth: true
                 implicitHeight: row.implicitHeight + page.u
@@ -87,8 +96,10 @@
                         Layout.fillWidth: true
                         spacing: 0
                         Words { Layout.fillWidth: true; elide: Text.ElideRight; text: app.modelData.name; color: page.ink; font.weight: Font.DemiBold }
-                        Fine { visible: text !== ""; text: (page.f.updates || {})[app.modelData.pkg] ? "Update: " + page.f.updates[app.modelData.pkg] : app.modelData.note || "" }
+                        Fine { Layout.fillWidth: true; visible: text !== ""; text: page.versions(app.modelData); color: app.fresh ? page.wait : page.dim }
+                        Fine { Layout.fillWidth: true; visible: text !== ""; text: app.modelData.note || "" }
                     }
+                    Pick { visible: app.fresh && app.modelData.alone; text: "Update"; enabled: !page.service.working; onClicked: page.update([app.modelData]) }
                     Pick { text: grid.add ? (app.ticked ? "Selected" : "Select") : "Uninstall"; enabled: !page.service.working
                         onClicked: { if (!grid.add) { page.message = ""; page.ask = app.modelData } else { const t = Object.assign({}, page.ticks); t[app.modelData.pkg] = !app.ticked; page.ticks = t } } }
                 }
@@ -96,8 +107,15 @@
         }
     }
     Box {
-        visible: (page.f.missing || []).length > 0
         Layout.fillHeight: false
+        Layout.minimumHeight: get.visible ? -1 : Math.max(implicitHeight, page.room - y)
+        title: "Installed"
+        Grid { list: page.f.installed || [] }
+    }
+    Box {
+        id: get
+        visible: (page.f.missing || []).length > 0
+        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
         title: "Get apps"
         Flow {
             visible: (page.f.sets || []).length > 0
@@ -112,9 +130,4 @@
         Grid { list: page.f.missing || []; add: true }
         Pick { main: true; visible: page.chosen.length > 0; enabled: !page.service.working; text: `Install ${page.chosen.length} app${page.chosen.length === 1 ? "" : "s"}, and waiting updates with it`
             onClicked: page.go(["--add"].concat(page.chosen.map(a => a.pkg)), page.chosen.map(a => a.name)) }
-    }
-    Box {
-        Layout.minimumHeight: Math.max(implicitHeight, page.room - y)
-        title: "Installed"
-        Grid { list: page.f.installed || [] }
     }

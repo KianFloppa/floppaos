@@ -1,7 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run as root by "Apps" (pkexec): install-app PACKAGE... Only the apps that window offers.
+# Run as root by "Apps" (pkexec): install-app PACKAGE... | install-app --update PACKAGE... Only the apps that page offers.
 export LC_ALL=C
+update=
+if [ "$1" = --update ]; then update=1; shift; fi
 [ $# -gt 0 ] || { echo "No app was chosen."; exit 2; }
 list= lact=
 for app in "$@"; do
@@ -15,6 +17,34 @@ for app in "$@"; do
     *) echo "Not an app from the list."; exit 2 ;;
   esac
 done
+if [ -n "$update" ]; then
+  # Only these apps, the system stays as it is. The package lists are loaded into a folder of their own, otherwise the next
+  # "pacman -S" by hand would install new parts on top of an old system.
+  umask 022
+  work=$(mktemp -d /run/floppaos-apps.XXXXXX) lock=/var/lib/pacman/db.lck mine=
+  trap 'rm -rf "$work"; [ -z "$mine" ] || rm -f "$lock"' EXIT
+  trap 'exit 1' HUP INT TERM
+  chmod 755 "$work"; mkdir "$work/sync"; ln -s /var/lib/pacman/local "$work/local"; cp -p /var/lib/pacman/sync/*.db* "$work/sync/" 2>/dev/null
+  own() { pacman --dbpath "$work" --noconfirm --noprogressbar --color never "$@"; }
+  own -Sy || exit
+  # programs are made for the newest of these: with an older one they might not start
+  first() { printf '%s' "$1" | sed 's/^[0-9]*://; s/^\([0-9]*\.[0-9]*\).*/\1/'; }
+  for part in glibc libstdc++ gcc-libs qt6-base; do
+    have=$(pacman -Q "$part" 2>/dev/null | cut -d' ' -f2) new=$(own -Sddp --print-format %v "$part" 2>/dev/null)
+    [ -z "$have" ] || [ -z "$new" ] || [ "$(first "$have")" = "$(first "$new")" ] ||
+      { echo "error: The newest versions need newer system parts. Press \"Update FloppaOS\" in System Settings, Update, it brings both"; exit 1; }
+  done
+  # shellcheck disable=SC2086
+  own -Sw $list || exit
+  # nothing else may install meanwhile. Its own lock only keeps others out of $work, so this takes the real one (open: "Update FloppaOS"
+  # throws away locks nobody has open)
+  (set -C; : >"$lock") 2>/dev/null || { echo "error: Something else is being installed right now. Try again in a minute"; exit 1; }
+  mine=1
+  exec 7<"$lock"
+  # shellcheck disable=SC2086
+  own -S --needed $list
+  exit
+fi
 # a full update with it: Arch-based systems must not install on top of an outdated package list
 # shellcheck disable=SC2086
 pacman -Syu --needed --noconfirm --noprogressbar --color never $list || exit
