@@ -4,7 +4,7 @@ U=tester; export LC_ALL=C
 mem() { cat /proc/meminfo; }
 # all programs' own counters, then the whole PC's last, so that reading the first is not part of the minute
 counters() { grep -H '^\(Name\|PPid\|voluntary_ctxt_switches\|nonvoluntary_ctxt_switches\)' /proc/[0-9]*/task/*/status 2>/dev/null; echo "#stat"; cat /proc/[0-9]*/stat 2>/dev/null; }
-whole() { echo "#whole"; grep -E '^(cpu|intr|ctxt)' /proc/stat | cut -d' ' -f1-12; echo "idle $(cat /sys/devices/system/cpu/cpu*/cpuidle/state*/usage 2>/dev/null | awk '{n += $1} END {print n + 0}')"; }
+whole() { echo "#whole"; grep -E '^(cpu|intr|ctxt)' /proc/stat | cut -d' ' -f1-12; }
 idle() { counters; whole; sleep 60; whole; counters; }
 pss() {
   local p
@@ -14,7 +14,8 @@ pss() {
   done
 }
 count() {
-  echo "processes $(for p in /proc/[0-9]*; do [ -n "$(tr -d '\0' < "$p/cmdline" 2>/dev/null)" ] && echo; done | wc -l)"
+  # without the kernel's own (they have no command line) and without this reading
+  echo "processes $(for p in /proc/[0-9]*; do grep -qs compare-agent "$p/cgroup" || { [ -n "$(tr -d '\0' < "$p/cmdline" 2>/dev/null)" ] && echo; }; done | wc -l)"
   echo "services $(systemctl list-units --type=service --state=running --no-legend --plain | cut -d' ' -f1 | grep -v compare-agent | tr '\n' ' ')"
   echo "userservices $(systemctl --user --machine=$U@.host list-units --type=service --state=running --no-legend --plain | cut -d' ' -f1 | tr '\n' ' ')"
   echo "timers $(systemctl list-timers --no-legend --plain | grep -o '[^ ]*\.timer' | sort -u | tr '\n' ' ')"

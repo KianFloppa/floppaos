@@ -13,6 +13,7 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy: {fail-fast: false, matrix: {run: [1, 2]}}   # do the results repeat on another runner?
     steps:
       - uses: actions/checkout@v6
       - name: Tools
@@ -64,12 +65,27 @@ jobs:
           sudo bash tools/compare/prepare.sh /mnt/compare/arch/disk.raw 2
           sudo bash tools/compare/prepare.sh /mnt/compare/floppaos/disk.raw 5 1
           sudo python3 tools/compare/compare.py run /mnt/compare "${STARTS}"
-      - name: Table
+      - name: Table of this runner
         if: always()
-        run: if [ -s /mnt/compare/result.json ]; then python3 tools/compare/compare.py table /mnt/compare/result.json | tee /tmp/table.md >> "$GITHUB_STEP_SUMMARY"; cat /tmp/table.md; fi
+        run: if [ -s /mnt/compare/result.json ]; then python3 tools/compare/compare.py table /mnt/compare/result.json | tee /tmp/table.md; fi
       - name: Collect
         if: always()
         run: sudo mkdir -p /tmp/out/install && cd /mnt/compare && sudo cp -r shots result.json /tmp/table.md /tmp/out/ || true; sudo cp /mnt/compare/arch/install.log /mnt/compare/floppaos/shots/*.png /mnt/compare/*/*-failed.png /tmp/out/install/ || true; sudo chmod -R a+rX /tmp/out
       - uses: actions/upload-artifact@v6
         if: always()
-        with: {name: compare, path: /tmp/out/}
+        with: {name: 'compare-${{ matrix.run }}', path: /tmp/out/}
+  table:
+    needs: compare
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: {pattern: 'compare-*', path: /tmp/runs}
+      - name: Both runs next to each other
+        run: |
+          python3 tools/compare/compare.py table $(ls /tmp/runs/*/result.json) | tee /tmp/table.md; cat /tmp/table.md >> "$GITHUB_STEP_SUMMARY"
+          python3 -c 'import json, sys; json.dump([json.load(open(p)) for p in sys.argv[1:]], open("/tmp/results.json", "w"), indent=1)' $(ls /tmp/runs/*/result.json)
+      - uses: actions/upload-artifact@v6
+        with: {name: compare-table, path: "/tmp/table.md\n/tmp/results.json"}

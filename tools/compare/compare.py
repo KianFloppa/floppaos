@@ -21,7 +21,8 @@ HERE = Path(__file__).resolve().parent
 SYSTEMS = {
     'arch': {'name': 'Arch with KDE', 'update': 'pacman -Syu --noconfirm', 'files': 'dolphin', 'settings': 'systemsettings', 'terminal': 'konsole'},
     # as the button "Update FloppaOS" does it. After that the boot menu as the installer makes it when FloppaOS is alone on the PC
-    'floppaos': {'name': 'FloppaOS', 'update': '/usr/lib/floppaos/update-system; c=$?; tail -n 25 /run/floppaos-update.log; ' + """
+    'floppaos': {'name': 'FloppaOS', 'zone': 'Europe/Berlin',   # install-test.sh puts it next to Windows, so its clock has local time
+                 'update': '/usr/lib/floppaos/update-system; c=$?; tail -n 25 /run/floppaos-update.log; ' + """
         sed -i -e '/^GRUB_THEME=/d' /etc/default/grub; grub-mkconfig -o /boot/grub/grub.cfg 2>&1 | tail -n 4
         cat > /run/quiet.sh <<'QUIET'\n""" + (HERE / '../../installer/grub-quiet.sh').read_text() + "\nQUIET\nsh /run/quiet.sh; (exit $c)",
                  'files': 'floppa-files', 'settings': 'systemsettings', 'terminal': 'floppa-terminal'},
@@ -38,7 +39,7 @@ def say(*words):
 class Pc:
     """One start of the virtual PC. Everything about it is the same for both systems, only the drive is another one."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, zone='UTC'):
         self.folder = folder
         for name in ('qmp', 'agent'):
             Path(f'/dev/shm/{name}').unlink(missing_ok=True)
@@ -49,9 +50,9 @@ class Pc:
             'qemu-system-x86_64', '-machine', 'q35', '-accel', 'kvm', '-cpu', 'host', '-smp', '4', '-m', '8192',
             '-drive', 'if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd', '-drive', f'if=pflash,format=raw,file={folder}/vars.fd',
             '-drive', f'file={folder}/disk.raw,format=raw,if=none,id=d,cache=writeback,discard=unmap', '-device', 'nvme,drive=d,serial=floppa',
-            '-vga', 'std', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-display', 'none', '-rtc', 'base=localtime', '-nic', 'user,model=virtio-net-pci',
+            '-serial', 'none', '-vga', 'std', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-display', 'none', '-rtc', 'base=localtime', '-nic', 'user,model=virtio-net-pci',
             '-device', 'virtio-serial-pci', '-chardev', 'socket,path=/dev/shm/agent,server=on,wait=off,id=a', '-device', 'virtserialport,chardev=a,name=compare.0',
-            '-qmp', 'unix:/dev/shm/qmp,server=on,wait=off'], env={**os.environ, 'TZ': 'UTC'})
+            '-qmp', 'unix:/dev/shm/qmp,server=on,wait=off'], env={**os.environ, 'TZ': zone})
         self.qmp = self.connect('qmp').makefile('rw')
         self.qmp.readline()
         self.cmd('qmp_capabilities')
@@ -174,9 +175,33 @@ def differs(a, b):
     return 1.0 if a.shape != b.shape else float((abs(a - b).max(axis=2) > 16).mean())
 
 
-def first(frames, allowed, after=0):
-    """When the picture was for the first time (nearly) the one it came to rest with."""
-    return next(at for at, picture in frames if at >= after and differs(picture, frames[-1][1]) <= allowed)
+def finished(frames, rest, before=None, bar=False, after=0, proof=None):
+    """When everything that one can see was there for the first time. Counted are only points with detail (edges, icons, text): on a black
+    desktop an empty black screen is nearly the same picture, and would look finished long before the icons come.
+    rest: the last seconds, in which only things that always move (a clock with seconds) still changed; those points don't count.
+    before: the picture before, for programs: only what they changed counts. bar: the taskbar must be there on its own as well."""
+    import numpy
+    end = frames[-1][1]
+    same = lambda a, b: abs(a - b).max(axis=2) <= 16
+    mask = numpy.zeros(end.shape[:2], bool)
+    mask[:, :-1] |= ~same(end[:, :-1], end[:, 1:])
+    mask[:-1] |= ~same(end[:-1], end[1:])
+    for at, picture in frames:
+        if at > frames[-1][0] - rest and picture is not end:
+            mask &= same(picture, end)
+    if before is not None:
+        mask &= ~same(before, end)
+    parts = [(slice(None), mask)] + ([(slice(-11, None), mask[-11:])] if bar else [])
+    if any(m.sum() < 40 for _, m in parts):
+        raise RuntimeError('too little on the screen to see when it is finished')
+    for n, (at, picture) in enumerate(frames):
+        if at >= after and picture.shape == end.shape and differs(picture, end) <= .05 and all(same(picture[rows], end[rows])[m].mean() >= .9 for rows, m in parts):
+            if proof:   # the picture that counted, and the one before it
+                for name, one in (('before', frames[max(n - 1, 0)][1]), ('finished', picture)):
+                    Path('/dev/shm/proof.ppm').write_bytes(b'P6 %d %d 255\n' % (one.shape[1], one.shape[0]) + one.astype(numpy.uint8).tobytes())
+                    subprocess.run(['convert', '/dev/shm/proof.ppm', f'{proof}-{name}.png'], check=False)
+            return at
+    raise RuntimeError('never finished')
 
 
 def calm(load):
@@ -190,13 +215,13 @@ def calm(load):
 
 def boot(folder, shots, name):
     """Start, login screen, login, desktop."""
-    pc, got = Pc(folder), {}
+    pc, got = Pc(folder, SYSTEMS[name.split('-')[0]].get('zone', 'UTC')), {}
     try:
         login_there = lambda: bool(pc.hello()) and 'greeter' in pc.ask('for s in $(loginctl --no-legend | awk \'{print $1}\'); do loginctl show-session $s -p Class --value; done')
         frames, _, _ = pc.watch(8, 240, .2, login_there)
         age = float(pc.ask('cut -d" " -f1 /proc/uptime'))   # of Linux: so it began that long ago
         got['menu_s'] = pc.now() - age
-        got['login_screen_s'] = first(frames, .005, got['menu_s'])
+        got['login_screen_s'] = finished(frames, 6, after=got['menu_s'], proof=shots and shots / f'{name}-proof-login')
         got['kernel_to_login_s'] = got['login_screen_s'] - got['menu_s']
         if shots:
             pc.shot(shots / f'{name}-1-login.png')
@@ -206,7 +231,7 @@ def boot(folder, shots, name):
         begin = pc.now()
         pc.cmd('send-key', keys=[{'type': 'qcode', 'data': 'ret'}])
         frames, moved, load = pc.watch(12, 180, .2, lambda: pc.ask('pgrep -x plasmashell >/dev/null && echo yes').strip() == 'yes')
-        got['desktop_s'] = first(frames, .01) - begin
+        got['desktop_s'] = finished(frames, 6, bar=True, proof=shots and shots / f'{name}-proof-desktop') - begin
         got['desktop_last_change_s'] = moved - begin
         got['desktop_calm_s'] = (calm(load) or pc.now()) - begin
         got['power_to_desktop_s'] = got['login_screen_s'] + got['desktop_s']
@@ -260,7 +285,6 @@ def idle(text, outside):
             cpu[names[pid]] += t1[pid] - t0[pid]
             wakes[names[pid]] += w1[pid] - w0[pid]
     return {'idle_cpu_s': (busy(b) - busy(a)) / 100, 'idle_cpu_outside_s': outside, 'interrupts_per_s': delta('intr') / 60, 'switches_per_s': delta('ctxt') / 60,
-            'wakeups_per_s': delta('idle') / 60 if delta('idle') else None,
             'who_cpu': {k: round(v, 2) for k, v in cpu.most_common(14) if v > 0}, 'who_wakes_per_s': {k: round(v / 60, 1) for k, v in wakes.most_common(14) if v > 30}}
 
 
@@ -273,7 +297,7 @@ def programs(text):
             base = words[0].rstrip(':').rsplit('/', 1)[-1]
             if base in ('bash', 'sh', 'python3', 'python') and len(words) > 1:
                 base += ' ' + words[1].rsplit('/', 1)[-1]
-            if base in ('bash', 'awk', 'tr', 'cut'):   # the reading itself
+            if base in ('bash', 'awk', 'tr', 'cut', 'base64'):   # the reading itself
                 continue
             found[pid] = (base, int(size) / 1024)
     return found
@@ -300,9 +324,7 @@ def app(pc, unit, command, shot=None, weigh=False):
     answer = pc.line(5)
     if answer and answer != '=':
         say(command, base64.b64decode(answer[1:]).decode(errors='replace'))
-    end = frames[-1][1]
-    whole = differs(start[1], end)
-    took = {'s': next(at for at, p in frames if differs(p, end) <= whole * .1) - begin}
+    took = {'s': finished(frames, 3, before=start[1], proof=shot and str(shot)[:-4]) - begin}
     if shot:
         pc.shot(shot)
     if weigh:
@@ -411,8 +433,7 @@ ROWS = [
     ('user_services', 'Services of the user running', 0, -1),
     ('idle_cpu_s', 'Processor time in one minute of rest (s)', 2, -1),
     ('idle_cpu_outside_s', 'The same seen from outside, with the virtual PC itself (s)', 2, -1),
-    ('wakeups_per_s', 'Processor wakes up per second', 0, -1),
-    ('interrupts_per_s', 'Interrupts per second', 0, -1),
+    ('interrupts_per_s', 'Wake-ups of the processors per second (interrupts)', 0, -1),
     ('switches_per_s', 'Switches between programs per second', 0, -1),
     ('Drive', None, 0, 0),
     ('disk.system', 'The whole system, without downloaded packages (GB)', 1, -1),
