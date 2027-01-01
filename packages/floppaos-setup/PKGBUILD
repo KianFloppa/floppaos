@@ -51,6 +51,8 @@ package() {
   install -Dm755 "${srcdir}/usage" "${pkgdir}/usr/lib/floppaos/usage"
   # services that a desktop PC does not need, switched off once
   install -Dm755 "${startdir}/quiet-services" "${pkgdir}/usr/lib/floppaos/quiet-services"
+  # programs of the live stick that an installed system does not need, removed once
+  install -Dm755 "${startdir}/live-leftovers" "${pkgdir}/usr/lib/floppaos/live-leftovers"
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-usage.{socket,service}
   install -d "${pkgdir}/usr/lib/systemd/system/sockets.target.wants"
   ln -s ../floppaos-usage.socket "${pkgdir}/usr/lib/systemd/system/sockets.target.wants/floppaos-usage.socket"

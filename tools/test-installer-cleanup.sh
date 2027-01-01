@@ -209,9 +209,11 @@ if [ -s "${ROOT}/keyring/floppaos.gpg" ]; then   # FloppaOS updates are on once 
 fi
 check "pacman accepts its configuration" in_target pacman-conf
 check "mkinitcpio's pacman hook is not switched off" absent /etc/pacman.d/hooks/90-mkinitcpio-install.hook
-for p in mkinitcpio-archiso memtest86+ livecd-sounds; do
+for p in mkinitcpio-archiso mkinitcpio-nfs-utils memtest86+ livecd-sounds zsh grml-zsh-config man-pages reflector arch-install-scripts nbd; do
   check "live-only package ${p} removed" bash -c "! chroot '${T}' pacman -Q '${p}'"
 done
+check "the command which is still there" in_target which bash
+check "screen reader and braille support are still there" in_target pacman -Q brltty espeakup espeak-ng
 kernel="$(find "${T}/usr/lib/modules" -mindepth 2 -maxdepth 2 -name vmlinuz -printf '%h\n' | head -n1)"; kernel="${kernel##*/}"
 check "NVIDIA card: its driver and the part for 32-bit games are installed" in_target pacman -Q nvidia-open nvidia-utils lib32-nvidia-utils
 check "NVIDIA card: every package has what it needs" in_target pacman -Dk

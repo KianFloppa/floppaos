@@ -131,11 +131,13 @@ trap remove_hook_override EXIT
 if pacman -Q mkinitcpio-archiso >/dev/null 2>&1 && [ ! -e "${hook_override}" ] && [ ! -L "${hook_override}" ]; then
   mkdir -p /etc/pacman.d/hooks && ln -s /dev/null "${hook_override}"
 fi
-for p in mkinitcpio-archiso memtest86+ memtest86+-efi edk2-shell livecd-sounds syslinux; do
+for p in mkinitcpio-archiso mkinitcpio-nfs-utils memtest86+ memtest86+-efi edk2-shell livecd-sounds syslinux; do
   if pacman -Q "${p}" >/dev/null 2>&1; then
     if pacman -Rns --noconfirm "${p}" >/dev/null 2>&1; then log "removed package ${p}"; else log "kept package ${p} (another package needs it)"; fi
   fi
 done
+# More of the stick's programs (zsh, helpers for virtual PCs on a real PC, ...); the same once on PCs that are installed already.
+[ ! -x /usr/lib/floppaos/live-leftovers ] || /usr/lib/floppaos/live-leftovers --new | while IFS= read -r line; do log "${line}"; done
 
 # NVIDIA's driver from the files on the stick, when there is a card for it (packages/floppaos-setup/nvidia-driver).
 # Still without mkinitcpio's hook: the next installer steps build the boot image. If it does not work, FloppaOS installs

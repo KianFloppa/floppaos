@@ -30,6 +30,19 @@ Since 0.4.0 also:
 | **Git** (`git`) | 35 MB | Only new installations: programmers and AUR users install it with `sudo pacman -S git`. |
 | **Virtual PC helpers** (`open-vm-tools`, `virtualbox-guest-utils-nox`, `hyperv`, `qemu-guest-agent`), since 0.5.1 | small | Nothing on a real PC. They only work when FloppaOS itself runs inside VMware, VirtualBox, Hyper-V or QEMU; there they stay. |
 
+Since the version after 0.7.8 also, what was left of Arch's rescue stick on installed PCs (`packages/floppaos-setup/live-leftovers`): at the
+installation, and once on PCs that have FloppaOS already. None of it runs in the background.
+
+| Package | Size | What you notice |
+|---|---|---|
+| **zsh** with its settings (`zsh`, `grml-zsh-config`) | 7 MB | Nothing: the terminal uses bash. It stays when an account uses it, has settings or a history for it, or a script needs it. |
+| **Manuals about the system for programmers** (`man-pages`) | 2 MB | `man 7 signal` and the like are gone. `man pacman` and every other command's manual stay. |
+| **reflector** | under 1 MB | Nothing: "Update FloppaOS" chooses the download servers itself. It stays when it is switched on. |
+| **Installing Arch by hand** (`arch-install-scripts`) and **drives over the network** (`nbd`, `mkinitcpio-nfs-utils`) | under 1 MB | Nothing. `arch-chroot`, for repairing an installed system, stays on the USB stick. |
+| **Virtual PC helpers** (see above) | 13 MB | New installations on a real PC no longer get them at all; until now they went with the first update. |
+
+What somebody installed again, or another package needs, stays. `mkinitcpio-nfs-utils` only goes at new installations.
+
 Start menu entries of test programs that only came along as parts of others (Qt Designer, Qt Assistant, Qt Linguist, D-Bus
 Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).
 
@@ -47,11 +60,16 @@ offline handbooks are part of this; their Help menu can still open the online ha
 ## Looked at and kept
 
 - PDF and camera picture previews in the file manager (`kdegraphics-thumbnailers` with Ghostscript, 55 MB).
+- KDE's file search index (`baloo`, 15 MB, runs in the background). The start menu and Floppa Files search by themselves, but the search
+  bar on Win+R and Alt+Space finds files only with it. Plasma needs the package; the index can be switched off in System Settings, File Search.
+- `iwd` (3 MB), a second program for Wi-Fi that does not run: it also keeps the name `wlan0`. Without it the Wi-Fi card gets another name, and
+  saved connections that are tied to the old one would stop working.
+- Firmware only for the parts of this PC (up to 200 MB less): after a new Wi-Fi card or mainboard there would be no internet to get it with.
 - Files for building programs (`/usr/include`, static libraries; up to 290 MB): programs from the AUR need them.
 
 ## What stays on purpose
 
-- Screen reader and braille support, all languages, all fonts.
+- Screen reader and braille support (`brltty`, `espeakup`, `espeak-ng`, about 42 MB; none of it runs until it is switched on), all languages, all fonts.
 - Firmware for AMD, Intel, Realtek, Atheros, MediaTek and Broadcom: without it Wi-Fi or Bluetooth fails on some PCs.
 - Drivers for running in VirtualBox, VMware, Hyper-V and QEMU.
 - All games, desktop and Secure Boot parts, and all 32-bit libraries.

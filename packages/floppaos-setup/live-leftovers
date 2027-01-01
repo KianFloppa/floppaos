@@ -1,0 +1,67 @@
+#!/bin/sh
+# Programs of Arch's live rescue stick that an installed FloppaOS does not need. Once for each PC (the files DONE and VM): the installer calls it with
+# "--new", on PCs that are there already install-default-apps does. What somebody installed or uses stays, and so does what another package needs.
+# ROOT: another system than the running one (test-live-leftovers.sh). SPDX-License-Identifier: GPL-3.0-or-later
+R=${ROOT:-}; DONE=$R/var/lib/floppaos/live-leftovers-1; VM=$R/var/lib/floppaos/removed-vm-tools; LOG=$R/var/log/pacman.log
+[ ! -e "$DONE" ] || [ ! -e "$VM" ] || exit 0
+new=; [ "${1:-}" != --new ] || new=1
+# The image comes without pacman's log, so it only tells what happened on this PC. Without it nobody knows who installed what: nothing is done.
+[ -n "$new" ] || [ -s "$LOG" ] || exit 0
+pac() { if [ -n "$R" ]; then pacman --root "$R" --dbpath "$R/var/lib/pacman" --logfile "$LOG" "$@"; else pacman "$@"; fi; }
+there() { pac -Qq "$1" >/dev/null 2>&1; }
+# updates are "upgraded" there; "installed" and "reinstalled" was somebody who wanted it
+wanted() { grep -qsF -e "[ALPM] installed $1 (" -e "[ALPM] reinstalled $1 (" "$LOG"; }
+on() { case "$(systemctl ${R:+--root="$R"} is-enabled "$1" 2>/dev/null)" in enabled*|linked*) ;; *) return 1 ;; esac; }
+failed=
+# all of them or none. -s without -n: a settings file that somebody changed stays, as .pacsave
+away() {
+  for p; do ! wanted "$p" || { echo "kept $*: $p was installed on this PC"; return 0; }; done
+  l=; for p; do ! there "$p" || l="$l $p"; done
+  [ -n "$l" ] || return 0
+  # shellcheck disable=SC2086
+  if ! pac -Rs --print $l >/dev/null 2>&1; then [ -e "$R/var/lib/pacman/db.lck" ] && failed=1; echo "kept$l: another package needs it"; return 0; fi
+  # shellcheck disable=SC2086
+  if pac -Rs --noconfirm $l >/dev/null 2>&1; then echo "removed$l"; else failed=1; echo "could not remove$l"; fi
+}
+
+# zsh, the live stick's command line (FloppaOS has bash). As somebody's login shell it must never go: they could not log in any more.
+zsh_used() {
+  ! grep -qs 'zsh$' "$R/etc/passwd" || return 0
+  # (at the installation the live stick's own one runs)
+  [ -n "$R$new" ] || ! pgrep -x zsh >/dev/null 2>&1 || return 0
+  for h in "$R/root" "$R"/home/*; do
+    for f in "$h"/.zsh_history "$h"/.histfile "$h"/.zcompdump* "$h"/.zshenv "$h"/.zprofile "$h"/.zshrc.local "$h"/.zshrc.pre "$h"/.oh-my-zsh "$h"/.config/zsh; do [ ! -e "$f" ] || return 0; done
+    # every new account gets this one from grml-zsh-config
+    [ ! -e "$h/.zshrc" ] || cmp -s "$h/.zshrc" "$R/etc/skel/.zshrc" || return 0
+  done
+  grep -rIlsm1 '^#!.*zsh' "$R/usr/local/bin" "$R"/home/*/bin "$R"/home/*/.local/bin 2>/dev/null | grep -q .
+}
+if [ ! -e "$DONE" ]; then
+  if zsh_used; then echo "kept zsh: somebody uses it"; else
+    # a fresh account has only the copy of that file
+    [ -z "$new" ] || for h in "$R"/home/*; do [ ! -e "$h/.zshrc" ] || ! cmp -s "$h/.zshrc" "$R/etc/skel/.zshrc" || rm -f -- "$h/.zshrc"; done
+    away grml-zsh-config zsh
+  fi
+  away man-pages   # about the system for programmers; the manual of each command is in the command's own package
+  # chooses download servers; "Update FloppaOS" does that itself
+  if on reflector.service || on reflector.timer || grep -rqs reflector "$R/etc/pacman.d/hooks" "$R/etc/systemd/system"; then echo "kept reflector: it is switched on"; else away reflector; fi
+  away arch-install-scripts
+  # drives over the network
+  if [ -z "$R$new" ] && [ -e /sys/module/nbd ] || on nbd.service || grep -qsE '^[^#]' "$R/etc/nbdtab"; then echo "kept nbd: it is used"; else away nbd; fi
+  [ -n "$failed" ] || { mkdir -p "${DONE%/*}" && : > "$DONE"; }
+fi
+
+# Helpers that only do something when FloppaOS itself runs inside a virtual PC (VMware, VirtualBox, Hyper-V, QEMU). There they stay.
+if [ ! -e "$VM" ] && ! ${DETECT:-systemd-detect-virt} --quiet --vm; then
+  failed=
+  # the command "which" is only there because open-vm-tools needs it; scripts of games and people use it
+  ! there which || pac -D --asexplicit which >/dev/null 2>&1
+  for p in open-vm-tools virtualbox-guest-utils-nox virtualbox-guest-utils hyperv qemu-guest-agent; do away "$p"; done
+  # the live stick's links that switched them on lead nowhere now
+  for u in vmtoolsd vmware-vmblock-fuse vboxservice hv_fcopy_daemon hv_kvp_daemon hv_vss_daemon; do
+    l=$R/etc/systemd/system/multi-user.target.wants/$u.service
+    [ ! -L "$l" ] || [ -e "$R/usr/lib/systemd/system/$u.service" ] || rm -f -- "$l"
+  done
+  [ -n "$failed" ] || { mkdir -p "${VM%/*}" && : > "$VM"; }
+fi
+exit 0
