@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A hand for the lab: moves the mouse, clicks, turns the wheel, presses keys, over KWin's fake input. hand.py "move 100 200" "click" "right" "middle" "wheel -1" "key 1" "sleep 0.5" "down" "up" """
+"""A hand for the lab: moves the mouse, clicks, turns the wheel, presses keys, over KWin's fake input. hand.py "move 100 200" "click" "right" "middle" "wheel -1" "key 1" "hold 29" "let 29" "sleep 0.5" "down" "up" """
 import os, socket, struct, sys, time
 s = socket.socket(socket.AF_UNIX); s.connect(os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY", "wayland-0"))); buf = b""
 def send(o, op, b=b""): s.sendall(struct.pack("=II", o, (8 + len(b)) << 16 | op) + b)
@@ -28,5 +28,6 @@ for a in sys.argv[1:]:
     elif w[0] in ("down", "up"): button(272, int(w[0] == "down"))
     elif w[0] == "wheel": send(4, 3, u(0, f(-15 * int(w[1]))))
     elif w[0] == "key": send(4, 10, u(int(w[1]), 1)); send(4, 10, u(int(w[1]), 0))
+    elif w[0] in ("hold", "let"): send(4, 10, u(int(w[1]), int(w[0] == "hold")))
     elif w[0] == "sleep": time.sleep(float(w[1]))
     send(1, 0, u(cb)); round_(cb); time.sleep(.02)

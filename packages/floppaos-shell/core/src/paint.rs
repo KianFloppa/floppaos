@@ -63,6 +63,19 @@ impl Canvas<'_> {
         p.set_color_rgba8(c[0], c[1], c[2], c[3]);
         if let Some(b) = b.finish() { self.p.fill_path(&b, &p, FillRule::Winding, Transform::identity(), None) }
     }
+    /// Only the edge of a box
+    pub fn ring(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32, c: Rgba) {
+        let e = (self.s.round().max(1.0)) / self.s;
+        let mut p = Paint { anti_alias: true, ..Paint::default() };
+        p.set_color_rgba8(c[0], c[1], c[2], c[3]);
+        let (x, y, w, h, r, k) = ((x + e / 2.0) * self.s, (y + e / 2.0) * self.s, (w - e) * self.s, (h - e) * self.s, r * self.s, r * self.s * 0.448);
+        let mut b = PathBuilder::new();
+        b.move_to(x + r, y); b.line_to(x + w - r, y); b.cubic_to(x + w - k, y, x + w, y + k, x + w, y + r);
+        b.line_to(x + w, y + h - r); b.cubic_to(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
+        b.line_to(x + r, y + h); b.cubic_to(x + k, y + h, x, y + h - k, x, y + h - r);
+        b.line_to(x, y + r); b.cubic_to(x, y + k, x + k, y, x + r, y); b.close();
+        if let Some(b) = b.finish() { self.p.stroke_path(&b, &p, &resvg::tiny_skia::Stroke { width: e * self.s, ..Default::default() }, Transform::identity(), None) }
+    }
     /// A box with a thin edge, as all our panels have
     pub fn panel(&mut self, w: f32, h: f32) { let e = 1.0 / self.s.max(1.0) * self.s.round().max(1.0); self.shape(0.0, 0.0, w, h, 10.0, [58, 58, 58, 255]); self.shape(e, e, w - 2.0 * e, h - 2.0 * e, 9.0, [12, 12, 12, 255]) }
     pub fn icon(&mut self, name: &str, x: f32, y: f32, size: f32, alpha: f32) -> bool {

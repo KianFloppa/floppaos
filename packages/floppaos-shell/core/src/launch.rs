@@ -62,6 +62,9 @@ pub fn start(id: &str, action: &str, urls: &[String], token: &str) -> bool {
     ok
 }
 
+/// A program itself, in its own folder
+pub fn program(p: &str) -> bool { run(p, vec![p.into()], "", &Path::new(p).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()) }
+
 fn run(name: &str, w: Vec<String>, token: &str, dir: &str) -> bool {
     let name: String = name.rsplit('/').next().unwrap_or(name).chars().map(|c| if c.is_ascii_alphanumeric() || "._".contains(c) { c.to_string() } else { format!("\\x{:02x}", c as u32) }).collect();
     static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);

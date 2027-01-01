@@ -15,6 +15,8 @@ pub struct Wire {
     /// files that go along, and how many bytes have to go before them
     files: VecDeque<(usize, OwnedFd)>,
     input: Vec<u8>,
+    /// files that came, in the order of their messages
+    pub got: VecDeque<OwnedFd>,
     next: u32,
     free: Vec<u32>,
 }
@@ -55,7 +57,7 @@ impl Wire {
         let socket = UnixStream::connect(place().ok_or(io::ErrorKind::NotFound)?)?;
         socket.set_nonblocking(true)?;
         // 1 is the display itself
-        Ok(Wire { socket, out: VecDeque::new(), files: VecDeque::new(), input: vec![], next: 2, free: vec![] })
+        Ok(Wire { socket, out: VecDeque::new(), files: VecDeque::new(), input: vec![], got: VecDeque::new(), next: 2, free: vec![] })
     }
 
     pub fn fd(&self) -> RawFd { self.socket.as_raw_fd() }
@@ -123,7 +125,7 @@ impl Wire {
     pub fn fill(&mut self) -> io::Result<()> {
         let mut b = [0; 16384];
         loop {
-            match io::Read::read(&mut self.socket, &mut b) {
+            match pull(self.socket.as_raw_fd(), &mut b, &mut self.got) {
                 Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
                 Ok(n) => {
                     self.input.extend_from_slice(&b[..n]);
@@ -189,6 +191,31 @@ fn push(fd: RawFd, bytes: &[u8], file: Option<RawFd>) -> io::Result<usize> {
     if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
 }
 
+/// Reads, also the files that come along. Nobody sends us more than a few at once; what is too many closes the kernel itself
+fn pull(fd: RawFd, b: &mut [u8], got: &mut VecDeque<OwnedFd>) -> io::Result<usize> {
+    let mut io = libc::iovec { iov_base: b.as_mut_ptr().cast(), iov_len: b.len() };
+    let mut room = [0u64; 20];
+    // SAFETY: as in "push"; every file that the kernel names is ours from then on
+    unsafe {
+        let mut m: libc::msghdr = std::mem::zeroed();
+        m.msg_iov = &mut io;
+        m.msg_iovlen = 1;
+        m.msg_control = room.as_mut_ptr().cast();
+        m.msg_controllen = size_of_val(&room) as _;
+        let n = libc::recvmsg(fd, &mut m, libc::MSG_CMSG_CLOEXEC | libc::MSG_DONTWAIT);
+        if n < 0 { return Err(io::Error::last_os_error()) }
+        let mut c = libc::CMSG_FIRSTHDR(&m);
+        while !c.is_null() {
+            if (*c).cmsg_level == libc::SOL_SOCKET && (*c).cmsg_type == libc::SCM_RIGHTS {
+                let many = ((*c).cmsg_len as usize - libc::CMSG_LEN(0) as usize) / 4;
+                for i in 0..many { got.push_back(OwnedFd::from_raw_fd(libc::CMSG_DATA(c).cast::<RawFd>().add(i).read_unaligned())) }
+            }
+            c = libc::CMSG_NXTHDR(&m, c);
+        }
+        Ok(n as usize)
+    }
+}
+
 /// Two ends: what KWin writes into the second comes out of the first
 pub fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut p = [0; 2];
@@ -209,7 +236,7 @@ mod tests {
     fn pair() -> (Wire, UnixStream) {
         let (a, b) = UnixStream::pair().unwrap();
         a.set_nonblocking(true).unwrap();
-        (Wire { socket: a, out: VecDeque::new(), files: VecDeque::new(), input: vec![], next: 2, free: vec![] }, b)
+        (Wire { socket: a, out: VecDeque::new(), files: VecDeque::new(), input: vec![], got: VecDeque::new(), next: 2, free: vec![] }, b)
     }
     #[test]
     fn there_and_back() {
@@ -226,7 +253,7 @@ mod tests {
         each(&b.take().unwrap(), |who, what, mut w| seen.push((who, what, w.u(), w.s(), w.u())));
         assert_eq!(seen[..4], ["", "abc", "abcd", text].map(|t| (7, 3, 5, t.to_string(), 9)));
         assert_eq!((seen[4].0, seen[5].1, seen.len()), (8, 2, 6));
-        assert!(!a.waits() && a.files.is_empty());
+        assert!(!a.waits() && a.files.is_empty() && b.got.len() == 1);
         drop(r);
     }
     #[test]

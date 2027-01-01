@@ -6,13 +6,18 @@
 #[allow(dead_code)]
 #[path = "../../../floppaos-tasks/core/src/wire.rs"] mod wire;
 mod child;
+mod desk;
+mod keys;
+mod kinds;
 mod launch;
 mod menu;
 mod paint;
 mod parts;
+mod picture;
 mod shot;
 mod theme;
 mod ui;
+mod work;
 
 use child::Core;
 use menu::{Do, Entry};
@@ -22,7 +27,7 @@ use resvg::tiny_skia::Pixmap;
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use ui::{BOTTOM, LEFT, Look, RIGHT, Said, TOP, Ui};
+use ui::{ALL_KEYS, BOTTOM, LEFT, Look, NO_KEYS, RIGHT, Said, TOP, Ui};
 
 const HIGH: f32 = 54.0;
 const START: f32 = 62.0;
@@ -36,22 +41,22 @@ const RIGHT_BUTTON: u32 = 273;
 const MIDDLE_BUTTON: u32 = 274;
 
 #[derive(Clone, PartialEq, Debug)]
-enum Spot { Start, App(String), Arrow, Item(String), Clock }
+enum Spot { Start, App(String), Arrow, Item(String), Clock, Desk }
 struct Bar { key: u32, monitor: u32, name: String, spots: Vec<(f32, f32, Spot)>, stale: [bool; 2] }
 
-enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String, top: f32 }, Hidden, Tip(String), Panel(&'static str) }
+enum What { Menu { stack: Vec<Vec<Entry>>, top: f32, tray: Option<String> }, Films { app: String, top: f32 }, Hidden, Tip(String), Panel(&'static str), Name }
 /// What is open above the bar. x: the middle of what it belongs to
-struct Pop { key: u32, glass: Vec<u32>, bar: u32, x: f32, size: (f32, f32), what: What, over: Option<usize>, spot: Spot }
+struct Pop { key: u32, glass: Vec<u32>, bar: u32, x: f32, size: (f32, f32), what: What, over: Option<usize>, spot: Spot, place: Option<(f32, f32)> }
 
 struct Set { pins: Vec<String>, screen_only: bool, desk_only: bool, group: bool, tips: bool, wheel: i64, middle: i64, minimize: bool, sound: bool, kill: bool, room: f32, seconds: bool, day24: bool, accent: Rgba, tray: Value, clock: Value, which: &'static str, plugged: bool }
-enum Later { Launch(String, String, Vec<String>), Tray(Vec<Value>) }
+enum Later { Launch(String, String, Vec<String>), Tray(Vec<Value>), Front(u32) }
 
 struct Shell {
     ui: Ui, fonts: Fonts, theme: theme::Theme, tasks: Core, tray: Core, parts: Parts, panels: Core, popups: bool, shots: shot::Shots, set: Set,
     state: Value, raw: Vec<Value>, items: Vec<Value>, applets: Value, bars: Vec<Bar>, pop: Option<Pop>, films: HashMap<String, Option<Pixmap>>,
     spot: Option<(u32, Spot)>, since: Instant, away: Option<Instant>, film_next: Option<Instant>,
     /// pressed, where, and whether it is a drag already
-    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64,
+    held: Option<(String, f32, bool)>, order: Vec<String>, later: VecDeque<Later>, starting: Vec<(String, Instant)>, last: HashMap<String, String>, second: u64, desk: desk::Desk,
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or_default() }
@@ -113,7 +118,7 @@ impl Shell {
         for b in self.bars.extract_if(.., |b| !there.iter().any(|t| t.0 == b.monitor)).collect::<Vec<_>>() { self.ui.close(b.key) }
         for (id, name) in there {
             if self.bars.iter().any(|b| b.monitor == id) { continue }
-            let key = self.ui.add(&Look { monitor: id, layer: 2, anchor: BOTTOM | LEFT | RIGHT, size: (0, HIGH as u32), margin: [0; 4], zone: HIGH as i32, keys: false, name: "dock" });
+            let key = self.ui.add(&Look { monitor: id, layer: 2, anchor: BOTTOM | LEFT | RIGHT, size: (0, HIGH as u32), margin: [0; 4], zone: HIGH as i32, keys: NO_KEYS, name: "dock" });
             self.bars.push(Bar { key, monitor: id, name, spots: vec![], stale: [true; 2] });
         }
     }
@@ -220,33 +225,42 @@ impl Shell {
         self.film_next = None;
         self.away = None;
         let Some(p) = self.pop.take() else { return };
-        for g in p.glass { self.ui.close(g) }
+        // the keyboard goes back to the desktop, not to the last window. Only who has it now may say so
+        if p.spot == Spot::Desk && !matches!(p.what, What::Tip(_)) { self.later.push_back(Later::Front(p.bar)); if !self.ui.token(p.key) { self.later.pop_back(); } }
+        for g in &p.glass { self.ui.close(*g) }
         self.ui.close(p.key);
-        match p.what { What::Menu { tray: Some(k), .. } => self.tray.tell(&json!(["shut", k])), What::Hidden => self.tray.tell(&json!(["close"])), What::Panel(_) => self.panels.tell(&json!({"shut": true})), _ => {} }
+        match &p.what { What::Menu { tray: Some(k), .. } => self.tray.tell(&json!(["shut", k])), What::Hidden => self.tray.tell(&json!(["close"])), What::Panel(_) => self.panels.tell(&json!({"shut": true})), _ => {} }
         self.films.clear();
         self.stale();
         let _ = self.ui.flush();
+        if matches!(p.what, What::Name) { self.desk_written() }
     }
     /// Opens above the bar, in the middle of x, never over the edge of the monitor
     fn open(&mut self, bar: u32, x: f32, spot: Spot, what: What) {
         self.close();
         let monitor = self.ui.monitor(bar);
-        let caught = matches!(what, What::Menu { .. } | What::Hidden | What::Panel(_));
+        let caught = matches!(what, What::Menu { .. } | What::Hidden | What::Panel(_) | What::Name);
         let panel = matches!(what, What::Panel(_));
         // a click anywhere else closes it
-        let glass = if caught { self.ui.monitors.iter().map(|m| m.0).collect::<Vec<_>>().into_iter().map(|m| self.ui.add(&Look { monitor: m, layer: 2, anchor: TOP | BOTTOM | LEFT | RIGHT, size: (0, 0), margin: [0; 4], zone: -1, keys: false, name: "floppaos-glass" })).collect() } else { vec![] };
+        let glass = if caught { self.ui.monitors.iter().map(|m| m.0).collect::<Vec<_>>().into_iter().map(|m| self.ui.add(&Look { monitor: m, layer: 2, anchor: TOP | BOTTOM | LEFT | RIGHT, size: (0, 0), margin: [0; 4], zone: -1, keys: NO_KEYS, name: "floppaos-glass" })).collect() } else { vec![] };
         let size = self.measure(&what, monitor);
+        let place = self.desk.here.take();
         // a panel has a window of its own
-        let key = if panel { 0 } else { self.ui.add(&Look { monitor, layer: 3, anchor: BOTTOM | LEFT, size: (size.0 as u32, size.1 as u32), margin: self.margin(bar, x, size.0), zone: 0, keys: caught, name: "floppaos-popup" }) };
-        self.pop = Some(Pop { key, glass, bar, x, size, what, over: None, spot });
+        let key = if panel { 0 } else { self.ui.add(&Look { monitor, layer: 3, anchor: LEFT | if place.is_some() { TOP } else { BOTTOM }, size: (size.0 as u32, size.1 as u32), margin: self.margin(bar, x, size, place), zone: 0, keys: if caught { ALL_KEYS } else { NO_KEYS }, name: "floppaos-popup" }) };
+        self.pop = Some(Pop { key, glass, bar, x, size, what, over: None, spot, place });
         self.stale();
         let _ = self.ui.flush();
     }
-    fn margin(&self, bar: u32, x: f32, wide: f32) -> [i32; 4] { [0, 0, 6, (x - wide / 2.0).min(self.ui.size(bar).0 as f32 - wide - 6.0).max(6.0) as i32] }
+    /// Above the bar, or with its corner at this place of the desktop
+    fn margin(&self, bar: u32, x: f32, size: (f32, f32), place: Option<(f32, f32)>) -> [i32; 4] {
+        let (wide, all) = (size.0, self.ui.size(bar));
+        if let Some((x, y)) = place { return [y.min(all.1 as f32 - HIGH - size.1 - 6.0).max(6.0) as i32, 0, 0, x.min(all.0 as f32 - wide - 6.0).max(6.0) as i32] }
+        [0, 0, 6, (x - wide / 2.0).min(self.ui.size(bar).0 as f32 - wide - 6.0).max(6.0) as i32]
+    }
     fn again(&mut self) {
-        let Some(p2) = self.pop.as_ref().map(|p| (p.key, p.bar, p.x, p.size)) else { return };
+        let Some(p2) = self.pop.as_ref().map(|p| (p.key, p.bar, p.x, p.size, p.place)) else { return };
         let size = self.measure_open();
-        if size != p2.3 { let m = self.margin(p2.1, p2.2, size.0); self.ui.change(p2.0, (size.0 as u32, size.1 as u32), m); if let Some(p) = &mut self.pop { p.size = size } let _ = self.ui.flush(); } else { let _ = self.draw_pop(); }
+        if size != p2.3 { let m = self.margin(p2.1, p2.2, size, p2.4); self.ui.change(p2.0, (size.0 as u32, size.1 as u32), m); if let Some(p) = &mut self.pop { p.size = size } let _ = self.ui.flush(); } else { let _ = self.draw_pop(); }
     }
     fn measure_open(&mut self) -> (f32, f32) { let Some(p) = self.pop.take() else { return (1.0, 1.0) }; let m = self.ui.monitor(p.bar); let r = self.measure(&p.what, m); self.pop = Some(p); r }
     fn room(&self, monitor: u32) -> f32 { let s = self.bars.iter().find(|b| b.monitor == monitor).map_or(1.0, |b| self.ui.scale(b.key)); self.ui.monitors.iter().find(|m| m.0 == monitor).map_or(700.0, |m| m.1.size.1 as f32 / s - HIGH - 24.0).max(200.0) }
@@ -266,6 +280,7 @@ impl Shell {
             }
             What::Hidden => { let n = self.behind().len().max(1); let c = n.min(5); (c as f32 * 44.0 + 12.0, n.div_ceil(c) as f32 * 44.0 + 12.0) }
             What::Panel(_) => (1.0, 1.0),
+            What::Name => self.desk_field_size(),
             What::Tip(t) => (t.lines().map(|l| self.fonts.wide(l, 13.0)).fold(0.0, f32::max).ceil() + 24.0, t.lines().count() as f32 * 18.0 + 14.0),
         }
     }
@@ -334,6 +349,7 @@ impl Shell {
                 if behind.is_empty() { c.text("-", 13.0, w / 2.0, h / 2.0 + 4.0, 0.5, DIM) }
             }
             What::Tip(t) => for (i, l) in t.lines().enumerate() { c.text(l, 13.0, 12.0, 20.0 + 18.0 * i as f32, 0.0, if i == 0 { INK } else { DIM }) },
+            What::Name => if let Some(f) = self.desk.field() { f.draw(&mut c, (w, h), accent) },
             What::Panel(_) => {}
         }
         let map = c.p;
@@ -350,7 +366,7 @@ impl Shell {
             What::Films { app, top } if listed(p.size, self.film_windows(app).len()) => (y >= 6.0).then(|| ((y - 6.0 + top) / ROW.1) as usize).filter(|i| *i < self.film_windows(app).len()),
             What::Films { app, .. } => { let n = self.film_windows(app).len(); (n > 0 && x >= 6.0).then(|| ((x - 6.0) / ((p.size.0 - 12.0) / n as f32)) as usize).filter(|i| *i < n) }
             What::Hidden => { let n = (((p.size.0 - 12.0) / 44.0) as usize).max(1); let (c, r) = (((x - 6.0) / 44.0) as usize, ((y - 6.0) / 44.0) as usize); (x >= 6.0 && y >= 6.0 && c < n).then_some(r * n + c).filter(|i| *i < self.behind().len()) }
-            What::Tip(_) | What::Panel(_) => None,
+            What::Tip(_) | What::Panel(_) | What::Name => None,
         }
     }
 
@@ -366,6 +382,7 @@ impl Shell {
             }
             Do::Settings(page) => { let _ = std::process::Command::new("systemsettings").arg(page).stdout(std::process::Stdio::null()).spawn().map(|mut p| std::thread::spawn(move || p.wait())); }
             Do::Part(n, v) => self.parts.act(n, &v),
+            Do::Desk(w, v) => self.desk_do(w, v),
             Do::Pick(key, id) => self.with_token(Later::Tray(vec![json!("pick"), json!(key), json!(id)])),
         }
     }
@@ -376,7 +393,7 @@ impl Shell {
     }
     /// A token first, so that the app may come to the front
     fn with_token(&mut self, l: Later) {
-        let key = self.pop.as_ref().map(|p| p.bar).or(self.spot.as_ref().map(|x| x.0)).or(self.bars.first().map(|b| b.key)).unwrap_or(0);
+        let key = self.pop.as_ref().map(|p| if p.key != 0 { p.key } else { p.bar }).or(self.spot.as_ref().map(|x| x.0)).or(self.bars.first().map(|b| b.key)).unwrap_or(0);
         self.later.push_back(l);
         if !self.ui.token(key) { self.token("") }
     }
@@ -384,6 +401,7 @@ impl Shell {
         match self.later.pop_front() {
             Some(Later::Launch(id, action, urls)) => if !launch::start(&id, &action, &urls, t) { self.starting.retain(|x| x.0 != id); self.stale() },
             Some(Later::Tray(mut v)) => { v.push(json!(t)); self.tray.tell(&Value::Array(v)) }
+            Some(Later::Front(k)) => self.ui.front(k, t),
             None => {}
         }
     }
@@ -408,6 +426,7 @@ impl Shell {
             let o = self.under(x, y);
             if let Some(p) = &mut self.pop && p.over != o { p.over = o; let _ = self.draw_pop(); }
         } else if self.spot.take().is_some() { self.stale() }
+        if let Some(n) = self.desk.of(on) { self.desk_moved(n, x, y) } else { self.desk_left() }
         let inside = self.pop.as_ref().is_none_or(|p| on == p.key || self.spot.as_ref().is_some_and(|x| x.1 == p.spot));
         self.away = if inside { None } else { self.away.or(Some(Instant::now())) };
     }
@@ -427,6 +446,7 @@ impl Shell {
 
     fn button(&mut self, b: u32, down: bool) {
         let (on, (x, y)) = (self.ui.over(), self.ui.at);
+        if let Some(n) = self.desk.of(on) { if down { self.close() } return self.desk_button(n, b, down, x, y) }
         if !down {
             if let Some((k, _, drag)) = self.held.take() {
                 if drag { return self.dropped() }
@@ -435,6 +455,7 @@ impl Shell {
             return;
         }
         if let Some(p) = &self.pop {
+            if on == p.key && matches!(p.what, What::Name) { return self.desk_field_click(x) }
             if on == p.key { return self.click_pop(b, x, y) }
             let same = self.bar(on).is_some() && self.spot_at(on, x).as_ref() == Some(&p.spot) && !matches!(p.what, What::Films { .. } | What::Tip(_));
             self.close();
@@ -549,7 +570,7 @@ impl Shell {
                 self.tasks.tell(&json!(["activate", id]));
             }
             What::Hidden => { let l = self.behind(); if let Some(k) = l.get(i).map(|i| s(i, "key").to_string()) { let at = self.pop.as_ref().map_or(0.0, |p| p.x); if b != RIGHT_BUTTON { self.close() } self.click_item(b, &k, at) } }
-            What::Tip(_) | What::Panel(_) => {}
+            What::Tip(_) | What::Panel(_) | What::Name => {}
         }
     }
     /// An entry of the menu: a menu in it opens in the same place
@@ -558,7 +579,7 @@ impl Shell {
         let Some(e) = stack.last().and_then(|l| l.get(i)).filter(|e| e.can()).cloned() else { return };
         if e.act == Do::Nothing && e.text == BACK { stack.pop(); }
         else if !e.sub.is_empty() { let mut l = vec![menu::say(BACK, "go-previous-symbolic", Do::Nothing), menu::line()]; l.extend(e.sub); stack.push(l) }
-        else { if let Some(Pop { what: What::Menu { tray, .. }, .. }) = &mut self.pop && matches!(e.act, Do::Pick(..)) { *tray = None } self.act(e.act); return self.close() }
+        else { if let Some(Pop { what: What::Menu { tray, .. }, .. }) = &mut self.pop && matches!(e.act, Do::Pick(..)) { *tray = None } let desk = matches!(e.act, Do::Desk(..)); self.act(e.act); if desk { return } return self.close() }
         *top = 0.0;
         *over = None;
         self.again();
@@ -582,6 +603,7 @@ impl Shell {
             let _ = self.draw_pop();
             return;
         }
+        if let Some(n) = self.desk.of(on) { return self.desk_wheel(n, steps) }
         match self.spot_at(on, x).filter(|_| self.bar(on).is_some()) {
             Some(Spot::Item(k)) if Parts::name(&k).is_some() => if let Some(n) = Parts::name(&k) { self.parts.wheel(n, steps) },
             Some(Spot::Item(k)) => self.tray.tell(&json!(["scroll", k, n * 120, "vertical"])),
@@ -664,6 +686,8 @@ impl Shell {
         let tray = self.tray.again.is_some_and(&mut at);
         let mut parts = false;
         for a in self.parts.again() { parts |= at(a) }
+        let mut desk = false;
+        for a in self.desk.again() { desk |= at(a) }
         let old = self.starting.len();
         self.starting.retain(|x| x.1 > t);
         if let Some(m) = self.starting.iter().map(|x| x.1).min() { at(m); }
@@ -673,6 +697,7 @@ impl Shell {
         if tasks { self.tasks.start(); self.set_tasks() }
         if tray { self.tray.start(); let v = self.set.tray.clone(); self.tray.tell(&v); let a = self.applets.clone(); self.tray.tell(&a) }
         if parts { self.parts.restart() }
+        if desk { self.desk_again(t) }
         if hover && let Some((bar, spot)) = self.spot.clone() {
             // not again until the mouse has moved to something else
             self.since = t + Duration::from_secs(86_400);
@@ -686,7 +711,7 @@ impl Shell {
                 _ => {}
             }
         }
-        if tasks || tray || parts || film || gone || hover { 0 } else { next.as_micros().div_ceil(1000) as i32 }
+        if tasks || tray || parts || desk || film || gone || hover { 0 } else { next.as_micros().div_ceil(1000) as i32 }
     }
 
     fn run(&mut self) -> std::io::Result<()> {
@@ -699,16 +724,20 @@ impl Shell {
             let time = std::mem::replace(&mut self.second, tick) != tick;
             for n in 0..self.bars.len() { if self.bars[n].stale == [true; 2] || time { self.draw(n, time)? } }
             let wait = self.due();
+            self.draw_desks()?;
             if self.bars.iter().any(|b| b.stale == [true; 2]) { for n in 0..self.bars.len() { if self.bars[n].stale == [true; 2] { self.draw(n, false)? } } }
             let mut fds = vec![(self.ui.fd(), self.ui.waits()), (self.tasks.fd(), false), (self.tray.fd(), false), (self.shots.fd(), false), (self.panels.fd(), false)];
             self.parts.fds(&mut fds);
+            let desk = fds.len();
+            self.desk.fds(&mut fds);
             let mut p: Vec<libc::pollfd> = fds.into_iter().map(|(fd, w)| libc::pollfd { fd, events: libc::POLLIN | if w { libc::POLLOUT } else { 0 }, revents: 0 }).collect();
             // SAFETY: as many as there are
             unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, wait) };
             if p[1].revents != 0 { self.heard_tasks() }
             if p[2].revents != 0 { self.heard_tray() }
             if p[4].revents != 0 { self.heard_panels() }
-            if p[5..].iter().any(|p| p.revents != 0) { self.heard_parts() }
+            if p[desk..].iter().any(|p| p.revents != 0) { self.heard_desk() }
+            if p[5..desk].iter().any(|p| p.revents != 0) { self.heard_parts() }
             if p[3].revents != 0 {
                 for (w, f) in self.shots.take() { if f.is_some() || !self.films.contains_key(&w) { self.films.insert(w, f); } }
                 if matches!(&self.pop, Some(Pop { what: What::Films { .. }, .. })) { self.draw_pop()?; self.film_next = Some(Instant::now() + Duration::from_millis(500)) } else { self.films.clear() }
@@ -716,18 +745,28 @@ impl Shell {
             if p[0].revents == 0 { continue }
             for e in self.ui.hear()? {
                 match e {
-                    Said::Monitors => { self.monitors(); self.stale() }
+                    Said::Monitors => { self.desks(); self.monitors(); self.stale() }
                     Said::Ready(k) | Said::Free(k) => {
                         if let Some(n) = self.bars.iter().position(|b| b.key == k) { if matches!(e, Said::Ready(_)) { self.bars[n].stale = [true; 2] } else if self.bars[n].stale.contains(&true) { self.draw(n, false)? } }
                         else if self.pop.as_ref().is_some_and(|p| p.glass.contains(&k)) { if matches!(e, Said::Ready(_)) { self.ui.glass(k)? } }
+                        else if let Some(n) = self.desk.of(k) { self.desk_ready(n) }
                         else if matches!(e, Said::Ready(_)) { self.draw_pop()? }
                     }
-                    Said::Gone(k) => { if self.pop.as_ref().is_some_and(|p| p.key == k) { self.close() } else if self.bar(k).is_some() { self.bars.retain(|b| b.key != k); self.ui.close(k); self.monitors() } }
+                    Said::Gone(k) => { if self.pop.as_ref().is_some_and(|p| p.key == k) { self.close() } else if self.bar(k).is_some() { self.bars.retain(|b| b.key != k); self.ui.close(k); self.monitors() } else if self.desk.of(k).is_some() { self.desk_gone(k) } }
                     Said::Move(k, x, y) => self.moved(k, x, y),
                     Said::Leave => self.moved(0, -1.0, -1.0),
                     Said::Button(b, down) => self.button(b, down),
                     Said::Wheel(n) => self.wheel(n),
-                    Said::Key(k) => self.key(k),
+                    Said::Key(k) => if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Menu { .. } | What::Hidden)) { self.key(k) } else if self.pop.as_ref().is_some_and(|p| matches!(p.what, What::Name)) || self.desk.of(self.ui.focus).is_some() { self.desk.held = Some((k, Instant::now() + Duration::from_millis(self.ui.repeat.1.into()))); self.desk_key(k) },
+                    Said::KeyUp(k) => { self.desk.held.take_if(|h| h.0 == k); }
+                    Said::Map(f, n) => self.desk.keys.map(f, n),
+                    Said::Mods(m) => self.desk.keys.mods(m),
+                    Said::Focus(k) => self.desk_focus(k),
+                    Said::Drag(k, x, y) => self.desk_dragged(k, x, y),
+                    Said::DragOut => self.desk_drag_out(),
+                    Said::Drop => self.desk_dropped(),
+                    Said::Send(id, kind, f) => self.desk_send(id, &kind, f),
+                    Said::Over(id) => self.desk_over(id),
                     Said::Token(t) => self.token(&t),
                 }
             }
@@ -760,6 +799,7 @@ fn tray_icon(c: &mut Canvas, i: &Value, x: f32, y: f32, size: f32, over: bool, a
 fn main() -> std::io::Result<()> {
     // SAFETY: no pointers. A core that ends comes to us as an error of "write"
     unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN); }
+    if let Some(ok) = picture::here() { std::process::exit(i32::from(!ok)) }
     // started as relay/NAME: only a line between a panel and its core
     let me = std::env::args_os().next().map(std::path::PathBuf::from).unwrap_or_default();
     if me.parent().and_then(|p| p.file_name()).is_some_and(|d| d == "relay") { return parts::relay(&me.file_name().unwrap_or_default().to_string_lossy()) }
@@ -769,7 +809,7 @@ fn main() -> std::io::Result<()> {
     let family = files::read("kdeglobals").get("General").and_then(|g| g.get("font")).and_then(|f| f.split(',').next().map(String::from)).unwrap_or("Noto Sans".into());
     let mut s = Shell {
         ui: Ui::open()?, fonts: Fonts::new(&family).ok_or_else(|| std::io::Error::other("no font"))?, theme: theme::Theme::load(), tasks: Core::new("/usr/lib/floppaos/tasks", "FLOPPAOS_TASKS"), tray: Core::new("/usr/lib/floppaos/tray", "FLOPPAOS_TRAY"), parts: Parts::new(set.which, set.plugged), panels: Core::idle("/usr/lib/floppaos/panels", "FLOPPAOS_PANELS", env), popups: false, shots: shot::Shots::new(), set,
-        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0,
+        state: json!({}), raw: vec![], items: vec![], applets: Value::Null, bars: vec![], pop: None, films: HashMap::new(), spot: None, since: Instant::now(), away: None, film_next: None, held: None, order: vec![], later: VecDeque::new(), starting: vec![], last: HashMap::new(), second: 0, desk: desk::Desk::new(),
     };
     s.run()
 }

@@ -3,17 +3,17 @@
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Do { Nothing, Tell(Vec<Value>), Launch { id: String, action: String, urls: Vec<String> }, Pin(String, bool), Settings(&'static str), Pick(String, i64), Part(&'static str, Value) }
+pub enum Do { Nothing, Tell(Vec<Value>), Launch { id: String, action: String, urls: Vec<String> }, Pin(String, bool), Settings(&'static str), Pick(String, i64), Part(&'static str, Value), Desk(&'static str, Value) }
 #[derive(Clone, Debug)]
 pub struct Entry { pub text: String, pub icon: String, pub act: Do, pub sub: Vec<Entry>, pub line: bool, pub head: bool, pub on: bool, pub off: bool }
 
 pub fn say(text: impl Into<String>, icon: &str, act: Do) -> Entry { Entry { text: text.into(), icon: icon.into(), act, sub: vec![], line: false, head: false, on: false, off: false } }
 pub fn line() -> Entry { Entry { line: true, ..say("", "", Do::Nothing) } }
-fn head(t: &str) -> Entry { Entry { head: true, ..say(t, "", Do::Nothing) } }
-fn sub(t: &str, icon: &str, l: Vec<Entry>) -> Entry { Entry { sub: l, ..say(t, icon, Do::Nothing) } }
+pub fn head(t: &str) -> Entry { Entry { head: true, ..say(t, "", Do::Nothing) } }
+pub fn sub(t: &str, icon: &str, l: Vec<Entry>) -> Entry { Entry { sub: l, ..say(t, icon, Do::Nothing) } }
 impl Entry {
-    fn on(mut self, b: bool) -> Entry { self.on = b; self }
-    fn off(mut self, b: bool) -> Entry { self.off = b; self }
+    pub fn on(mut self, b: bool) -> Entry { self.on = b; self }
+    pub fn off(mut self, b: bool) -> Entry { self.off = b; self }
     pub fn can(&self) -> bool { !self.line && !self.head && !self.off }
 }
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or_default() }
