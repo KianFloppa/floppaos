@@ -1,5 +1,10 @@
 # For the next chat (1 January 2027)
 
+**1 January 2027, 23:05: 0.7.14 is online** (CHANGELOG.md). Icon colors (`packages/floppaos-setup/icon-color.rs`, page `floppaos-settings/icons`), KDE's search pages gone, all packs called "Floppa", FPS measuring only in the terminal (`floppaos-fps-test`, `keep`, `forget`), our AMD driver paused (docs/graphics-driver.md, site/driver/).
+- KDE's image element does not redraw when a drawing changes: taskbar and start menu listen for `org.kde.KIconLoader.iconChanged` and make theirs anew (`iconsNew`). Other open windows follow when opened again.
+- `settings-test.yml` (tools/desktoplab/settings.sh): System Settings in a real Plasma, with pictures. Small thing left: the preview on "Icon colors" shows a question mark for an app of ours that was uninstalled.
+- Kian wants no measuring and no buttons for tests in the settings, and short plain words about what a page does. Next ideas: the clock's seconds, `fd-shell`. After a match he may send the lines "Other programs on the graphics card" from Game Mode.
+
 **1 January, 19:00: 0.7.12 is online**, and every version since 0.7.7 (CHANGELOG.md). No branch of them waits.
 - 0.7.11 brought `floppaos-radv`, an optional faster build of AMD's driver (docs/graphics-driver.md). Kian has not tried it in a game yet.
 - 0.7.12: Floppa Fetch (docs/parts/fetch.md), Win+R opens the start menu, tools for the terminal removed (docs/removed-packages.md).
@@ -13,7 +18,7 @@
 - The bug that held it up: an app that starts takes the keyboard from Plasma, and then Qt Quick cancels the mouse in all of Plasma's windows (`QGuiApplication::applicationStateChanged`, not only the window's own event). `Tasks::holdOn` goes by the window's mouse events from there on. Only `move.sh` in a real Plasma shows it, `test-move.py` alone did not.
 - Trial builds of all packages take about 25 minutes (floppaos-radv), the publishing one 5.
 - Measured on `compare-0.7.13` (runs 53175667975 and 53175785315, virtual PC, 5 starts each, twice), Arch with KDE and FloppaOS: switched on until the desktop 15.4 and 11.7 s (slower runner 19.6 and 14.1), memory at rest 701 and 643 MB, files open in 0.76 and 0.29 s, terminal 0.58 and 0.28 s. Worse: 257 to 261 wake-ups a second against 102. That is the clock's seconds: without them 105 and 96, with them 265 and 260. 0.36 s of processor time a minute with them, 0.11 without.
-- Waits for Kian: a colour picker for our icons. 18 drawings use one orange (#e06c4c) on one tile (#24262b), so a small Rust program can write coloured copies into the user's own hicolor folder. He has seen a preview; not built.
+- (Done in 0.7.14) A colour picker for our icons. 18 drawings use one orange (#e06c4c) on one tile (#24262b), so a small Rust program can write coloured copies into the user's own hicolor folder. He has seen a preview; not built.
 - Next ideas: the clock's seconds (see above), `fd-shell`.
 
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
