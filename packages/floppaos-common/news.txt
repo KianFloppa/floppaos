@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.13
+Taskbar: dragging an app to another place works much better. It stays at the mouse, lands where you let go, and each monitor has its own order
+Icons: System Settings, its pages, the emoji picker and the Task Manager now have the same style as our other apps
+Floppa Fetch: show your own picture with "floppafetch --picture FILE.png"
 0.7.12
 Terminal: type "floppafetch" to see what is in your PC, with the Floppa cat
 Win+R and Alt+Space open the start menu: type an app, a setting, a file or a command. KDE's search bar is no longer used

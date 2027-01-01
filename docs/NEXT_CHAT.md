@@ -3,7 +3,6 @@
 **1 January, 19:00: 0.7.12 is online**, and every version since 0.7.7 (CHANGELOG.md). No branch of them waits.
 - 0.7.11 brought `floppaos-radv`, an optional faster build of AMD's driver (docs/graphics-driver.md). Kian has not tried it in a game yet.
 - 0.7.12: Floppa Fetch (docs/parts/fetch.md), Win+R opens the start menu, tools for the terminal removed (docs/removed-packages.md).
-- 0.7.13 is in work: moving apps on the taskbar and one style for all icons (branch `taskbar-0.7.13`), Floppa Fetch 0.2.0 with own pictures (`front-0.7.13`), the comparison with plain Arch and KDE (`compare-0.7.13`, tools/compare).
 - Floppa Fetch is to get its own public repo `KianFloppa/floppa-fetch`. A chat cannot make repos: Kian makes the empty one, then the code is pushed and its workflow makes the release.
 - The public page (README.md) says plainly what is ours and what is KDE's. Keep it true when a part changes, and claim no FPS that were not measured.
 - His internet was gone for half a minute to two minutes on 30 December 04:26, 31 December 07:21 and 1 January 17:05. Wi-Fi and router answered all the time: the cause is behind the PC (FRITZ!Box, System, Events).
@@ -14,7 +13,7 @@
 - Branch `taskbar-0.7.13` (moving apps, icons of four of our apps). Its real-Plasma test clicked beside the taskbar; now it asks for the size of the monitors. With that it found a bug: a window that opened while an app was moved took it out of the hand (Qt Quick drops the mouse when the window loses the keyboard). `Tasks::hold` holds that back until the drop.
 - Spectacle only took Win+R in the lab; `menu.sh` takes its shortcuts away.
 - Measured on `compare-0.7.13` (runs 53175667975 and 53175785315, virtual PC, 5 starts each, twice), Arch with KDE and FloppaOS: switched on until the desktop 15.4 and 11.7 s (slower runner 19.6 and 14.1), memory at rest 701 and 643 MB, files open in 0.76 and 0.29 s, terminal 0.58 and 0.28 s. Worse: 257 to 261 wake-ups a second against 102. That is the clock's seconds: without them 105 and 96, with them 265 and 260. 0.36 s of processor time a minute with them, 0.11 without.
-- `front-0.7.13` is on `main`. Floppa Fetch 0.2.0 and the newer notes were only on the other account at 20:20: look for new branches before the release.
+- Everything for 0.7.13 is together on `release-0.7.13`, also Floppa Fetch 0.2.0 from `save/wt-front`. `save/wt-fetch-src` is for the own repo of Floppa Fetch. `compare-0.7.13` (tools only) stays a branch.
 
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
 Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.

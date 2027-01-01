@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.13 (2027-01-01)
+
+- Taskbar: moving apps with the mouse was rewritten. The icon stays at the mouse and goes where it is let go, also when the mouse is fast, leaves the taskbar by a little or another app opens meanwhile. Every monitor's taskbar has an order of its own. Esc or the right button: everything as before. Pulled far away from the taskbar, the app is carried as a file, for the desktop or a folder.
+- Taskbar: its small program only tells what has changed instead of the whole list every time.
+- Icons: System Settings, its pages, the emoji picker and the Task Manager have the same flat tile, colours and weight as our other apps.
+- Floppa Fetch 0.2.0: an own picture (`floppafetch --picture FILE.png`, back with `--picture caracal`), `--width`, `--letters`, `--help`, `--version`. In a narrow terminal only the list is shown and no line breaks. Laptops show their battery.
+
 ## 0.7.12 (2027-01-01)
 
 - New, preinstalled: Floppa Fetch (`floppafetch` in the terminal) shows what is in the PC next to the Floppa cat. Our own program in Rust (docs/parts/fetch.md).
