@@ -31,6 +31,7 @@ hand "key 125" "sleep 1" "key 37" "key 17" "key 19" "sleep 1.5" "key 28" "sleep 
 # Win+R and Alt+Space: KDE's search bar has them, as on a PC from before; the step of first-login gives them to the start menu
 "$in" kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch\tMeta+R'
 sed -n '/^keys_done=/,/^fi/p' /repo/packages/floppaos-setup/first-login > /tmp/keys.sh; chmod 644 /tmp/keys.sh; "$in" bash /tmp/keys.sh
+echo "KDE's search bar before: $(pgrep -ax krunner || echo not running)"; "$in" journalctl --user -o short-monotonic --no-pager | grep -ai krunner | head -5; pkill -x krunner; sleep 2
 for keys in 125:19:Win+R 56:57:Alt+Space; do
   IFS=: read -r a b name <<<"$keys"; pkill -x kwrite; sleep 2
   hand "hold $a" "key $b" "let $a" "sleep 4" & sleep 3; picture "start-$name"; wait %%
