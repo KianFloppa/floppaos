@@ -18,7 +18,7 @@ build() { # name, more compiler flags
     > "$out/$1.log" 2>&1 || { tail -40 "$out/$1.log"; exit 1; }; ninja -C "/w/b-$1" src/amd/vulkan/libvulkan_radeon.so src/amd/drm-shim/libamdgpu_noop_drm_shim.so >> "$out/$1.log" 2>&1 || { grep -A15 -m3 -iE 'error|FAILED' "$out/$1.log"; exit 1; })
   cp "/w/b-$1/src/amd/vulkan/libvulkan_radeon.so" "/w/$1.so"; ls -l "/w/$1.so"; }
 icd() { sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$2\"#" /usr/share/vulkan/icd.d/radeon_icd*.json > "/w/$1.json"; }
-export AMDGPU_GPU_ID="${FAMILY:-navi44}" MESA_SHADER_CACHE_DISABLE=true
+export AMDGPU_GPU_ID="${FAMILY:-gfx1201}" MESA_SHADER_CACHE_DISABLE=true
 V3="-march=x86-64-v3 -O2"
 build v3 "$V3" ""; cp /w/b-v3/src/amd/drm-shim/libamdgpu_noop_drm_shim.so /w/shim.so
 icd arch /usr/lib/libvulkan_radeon.so; LD_PRELOAD=/w/shim.so VK_DRIVER_FILES=/w/arch.json vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo|ERROR' || true
