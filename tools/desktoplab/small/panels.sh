@@ -40,7 +40,9 @@ S=$(at floppaos.sound); P=$(at floppaos.player)
 hand "move $P 1053" "middle" "sleep 0.5"; grep -q 'toggled Paused' /tmp/song.log || no "middle click on the player"
 pactl set-sink-volume head 40%; sleep 0.4; hand "move $S 1053" "wheel 2" "sleep 0.5"; v=$(pactl get-sink-volume head | grep -o '[0-9]*%' | head -1); [ "$v" = 50% ] || no "the wheel on sound: $v"
 hand "middle" "sleep 0.5"; pactl get-sink-mute head | grep -q yes || no "middle click on sound"; hand "middle" "sleep 0.3"
-hand "right" "sleep 0.6"; see menu-sound; hand "key 1" "sleep 0.3"
+pactl load-module module-null-sink media.class=Audio/Source/Virtual sink_name=mic channel_map=mono >/dev/null; pactl set-default-source mic; (timeout 12 parec -d mic >/dev/null 2>&1 &); sleep 1.5; see microphone; M=$(at floppaos.microphone)
+if [ -n "$M" ]; then hand "move $M 1053" "click" "sleep 0.6"; pactl get-source-mute mic | grep -q yes || no "click on the microphone"; hand "click" "sleep 0.5"; pactl get-source-mute mic | grep -q no || no "the microphone stays muted"; else no "no sign for the microphone"; fi
+S=$(at floppaos.sound); hand "move $S 1053" "right" "sleep 0.6"; see menu-sound; hand "key 1" "sleep 0.3"
 hand "move $S 1053" "click" "sleep 1.2" "move 500 500" "click" "sleep 0.5"; see closed
 for c in network sound bluetooth power drives player clipboard; do n=$(pgrep -u b -f "^/usr/lib/floppaos/$c" | wc -l); [ "$n" = 1 ] || no "$c runs $n times"; done
 hand "move $S 1053" "click" "sleep 1"; pkill -u b -9 -x panels; sleep 0.5; kill -0 $shell || no "the bar ended with the panels"

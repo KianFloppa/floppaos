@@ -1,5 +1,7 @@
 # For the next chat (30 December 2026, about 10:30)
 
+**1 January 2027: branch `taskbar-order` is 0.7.4, ready for `main`, waits for Kian's yes:** parts of the taskbar stood in the wrong order after "Put everything back" (panel-test failed on main in 3 of 5 runs, with it 0 of 5: Qt's sort mixes parts that have no place yet), and the daily packages run failed because floppaos-startmenu had no cmake. When its packages run is green: fast-forward exactly that commit to `main`.
+
 **1 January 2027: branch `fd-shell`, step 3 of docs/floppa-shell.md, first half done:** signs and panels run without plasmashell. Next: what is listed there under "Missing in step 3", then step 4 (wallpaper and desktop icons). Nothing of it is on `main`.
 Try it: image `fdlab` (behind a proxy: put its certificate into the image), `docker run -d --name sh --network host --privileged -v REPO:/repo -v /somewhere:/t fdlab sleep infinity`, in it as root `rm -f /dev/udmabuf; setcap -r /usr/bin/kwin_wayland; mkdir -m 777 /out; dbus-daemon --system --fork`,
 `tools/desktoplab/small/build.sh all`, then as `b` `tools/desktoplab/small/panels.sh`.

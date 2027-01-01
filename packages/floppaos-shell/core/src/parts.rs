@@ -13,6 +13,8 @@ use std::process::{Command, Stdio};
 
 /// name, title, place in the order of the tray
 const ALL: [(&str, &str, &str); 7] = [("network", "Networks", "Hardware"), ("sound", "Sound", "Hardware"), ("bluetooth", "Bluetooth", "Hardware"), ("power", "Power and brightness", "Hardware"), ("drives", "Drives", "Hardware"), ("player", "Media player", "SystemServices"), ("clipboard", "Clipboard", "SystemServices")];
+/// Signs without a core of their own: name, title, whose core says it
+const MORE: [(&str, &str, &str); 2] = [("keyboard", "Keyboard layout", "power"), ("microphone", "Microphone", "sound")];
 pub const BELL: &str = "notifications";
 /// More than this waits for somebody who does not read: he is gone
 const MOST: usize = 64 << 20;
@@ -53,13 +55,28 @@ pub struct Parts { all: Vec<Part>, bell: Option<Line>, pub bell_again: Option<st
 
 /// What a sign looks like
 #[derive(Debug, PartialEq, Default)]
-pub struct Sign { pub status: &'static str, pub icon: String, pub tip: String, pub badge: String, pub dot: bool, pub alarm: bool }
+pub struct Sign { pub status: &'static str, pub icon: String, pub tip: String, pub badge: String, pub dot: bool, pub alarm: bool,
+    /// letters in the place of an icon
+    pub text: String }
 
 /// The state in a line of a core. Sound writes "state {...}", all others {"type": "state", ...}
 fn state(l: &[u8]) -> Option<Value> {
     if let Some(r) = l.strip_prefix(b"state ") { return serde_json::from_slice(r).ok() }
     if !l.starts_with(b"{") { return None }
     serde_json::from_slice::<Value>(l).ok().filter(|v| v["type"] == "state")
+}
+/// The microphones, and the programs that listen to one. What the speakers play can be recorded too: that is none
+fn mics(v: &Value) -> (Vec<&Value>, Vec<&Value>) {
+    let l = |k: &str| v[k].as_array().map(|l| l.iter().collect::<Vec<_>>()).unwrap_or_default();
+    let ins = l("ins");
+    let recs = l("recs").into_iter().filter(|r| ins.iter().any(|d| d["id"] == r["device"])).collect();
+    (ins, recs)
+}
+/// Muted: all that are listened to, or all there are
+fn hushed(v: &Value) -> bool {
+    let (ins, recs) = mics(v);
+    let used: Vec<&&Value> = ins.iter().filter(|d| recs.iter().any(|r| r["device"] == d["id"])).collect();
+    if used.is_empty() { !ins.is_empty() && ins.iter().all(|d| d["muted"] == true) } else { used.iter().all(|d| d["muted"] == true) }
 }
 fn speaker(v: &Value) -> Option<&Value> { v["outs"].as_array()?.iter().find(|d| d["chosen"] == true) }
 
@@ -94,6 +111,17 @@ pub fn sign(name: &str, v: &Value) -> Sign {
             let l = list("items");
             let tip = l.iter().find(|i| i["now"] == true).map_or("Nothing to paste".into(), |i| if i["kind"] == "picture" { "A picture".into() } else { s(i, "text").chars().take(120).collect::<String>() });
             Sign { status: on(!l.is_empty()), icon: "klipper-symbolic".into(), tip: format!("Clipboard\n{tip}"), ..Sign::default() }
+        }
+        "keyboard" => {
+            let (l, n) = (list("layouts"), v["layout"].as_u64().unwrap_or(0) as usize);
+            let one = l.get(n).unwrap_or(&Value::Null);
+            Sign { status: if l.len() > 1 { "active" } else { "hidden" }, icon: "input-keyboard-symbolic".into(), text: s(one, "short").into(), tip: format!("Keyboard layout\n{}", s(one, "name")), ..Sign::default() }
+        }
+        "microphone" => {
+            let (recs, quiet) = (mics(v).1, hushed(v));
+            let mut who: Vec<&str> = recs.iter().map(|r| s(r, "name")).collect();
+            who.dedup();
+            Sign { status: if recs.is_empty() { "hidden" } else { "active" }, icon: if quiet { "microphone-sensitivity-muted-symbolic" } else { "audio-input-microphone-symbolic" }.into(), tip: format!("{}\nUsed by {}", if quiet { "Microphone muted" } else { "Microphone" }, who.join(", ")), ..Sign::default() }
         }
         _ => {
             let n = |k: &str| v[k].as_i64().unwrap_or(0);
@@ -210,16 +238,18 @@ impl Parts {
         news
     }
 
-    fn state_of(&self, name: &str) -> &Value { self.all.iter().find(|p| p.name == name).map_or(&self.bell_state, |p| &p.state) }
+    fn owner(name: &str) -> &str { MORE.iter().find(|m| m.0 == name).map_or(name, |m| m.2) }
+    fn state_of(&self, name: &str) -> &Value { let name = Parts::owner(name); self.all.iter().find(|p| p.name == name).map_or(&self.bell_state, |p| &p.state) }
     fn tell(&mut self, name: &str, v: &Value) {
+        let name = Parts::owner(name);
         if name == "power" && v[0] == "awake" { self.awake = v[1] == true }
         if let Some(p) = self.all.iter_mut().find(|p| p.name == name) { p.core.tell(v) } else if let Some(b) = &mut self.bell { b.push(v.to_string().as_bytes()); }
     }
     /// For the core of the tray, which puts all signs in one order
     pub fn applets(&self) -> Value {
-        json!(["applets", self.all.iter().map(|p| (p.name, p.title, p.class)).chain([(BELL, "Notifications", "SystemServices")]).map(|(n, t, c)| json!({"id": id(n), "title": t, "category": c, "status": sign(n, self.state_of(n)).status})).collect::<Vec<_>>()])
+        json!(["applets", self.all.iter().map(|p| (p.name, p.title, p.class)).chain(MORE.map(|m| (m.0, m.1, "Hardware"))).chain([(BELL, "Notifications", "SystemServices")]).map(|(n, t, c)| json!({"id": id(n), "title": t, "category": c, "status": sign(n, self.state_of(n)).status})).collect::<Vec<_>>()])
     }
-    pub fn name(key: &str) -> Option<&'static str> { let n = key.strip_prefix("org.floppaos.")?; ALL.iter().map(|a| a.0).chain([BELL]).find(|a| *a == n) }
+    pub fn name(key: &str) -> Option<&'static str> { let n = key.strip_prefix("org.floppaos.")?; ALL.iter().map(|a| a.0).chain(MORE.map(|m| m.0)).chain([BELL]).find(|a| *a == n) }
     /// An entry of the tray with everything that is drawn
     pub fn dress(&self, i: &Value) -> Value {
         let Some(n) = Parts::name(s(i, "key")) else { return i.clone() };
@@ -229,12 +259,25 @@ impl Parts {
         i["tip"] = json!(g.tip.lines().collect::<Vec<_>>());
         i["alarm"] = json!(g.alarm);
         i["badge"] = json!(g.badge);
+        i["text"] = json!(g.text);
         i["dot"] = json!(g.dot);
         i
     }
 
     // ---- clicks
 
+    /// A left click that opens nothing
+    pub fn click(&mut self, n: &str) -> bool {
+        match n { "keyboard" => self.tell(n, &json!(["next"])), "microphone" => self.hush(), _ => return false }
+        true
+    }
+    /// All microphones off; or on again, those that a program listens to (all when there is none)
+    fn hush(&mut self) {
+        let v = self.state_of("microphone").clone();
+        let (quiet, (ins, recs)) = (hushed(&v), mics(&v));
+        let l: Vec<String> = ins.iter().filter(|d| if quiet { d["muted"] == true && (recs.is_empty() || recs.iter().any(|r| r["device"] == d["id"])) } else { d["muted"] != true }).map(|d| format!("mute in {} {}", d["id"], u8::from(!quiet))).collect();
+        if let Some(p) = self.all.iter_mut().find(|p| p.name == "sound") { for l in l { p.core.say(l.as_bytes()) } }
+    }
     pub fn middle(&mut self, n: &str) {
         let v = self.state_of(n).clone();
         match n {
@@ -243,6 +286,7 @@ impl Parts {
             "bluetooth" if v["there"] == true && v["hard"] != true => self.tell(n, &json!(["power", v["on"] != true])),
             "power" => self.tell(n, &json!(["awake", v["awake"]["mine"] != true])),
             "player" => self.tell(n, &json!(["toggle"])),
+            "microphone" => self.hush(),
             BELL => self.tell(n, &json!(["dnd-toggle"])),
             _ => {}
         }
@@ -257,12 +301,18 @@ impl Parts {
         match n {
             // the step of the volume keys
             "sound" => { let step = self.state_of(n)["keys"]["VolumeStep"].as_i64().unwrap_or(5); self.sound(|o, id| { let v = o["volume"].as_f64().unwrap_or(0.0).round() as i64; format!("volume out {id} {}", (v + i64::from(steps) * step).clamp(0, v.max(100))) }) }
+            "microphone" => {
+                let v = self.state_of(n).clone();
+                let (ins, recs) = mics(&v);
+                if let Some(p) = self.all.iter_mut().find(|p| p.name == "sound") { for d in ins.iter().filter(|d| recs.iter().any(|r| r["device"] == d["id"])) { p.core.say(format!("volume in {} {}", d["id"], (d["volume"].as_f64().unwrap_or(0.0).round() as i64 + i64::from(steps) * 5).clamp(0, 100)).as_bytes()) } }
+            }
+            "keyboard" => self.tell(n, &json!([if steps > 0 { "previous" } else { "next" }])),
             "power" => for _ in 0..steps.abs() { self.tell(n, &json!(["step", steps > 0])) },
             "player" => self.tell(n, &json!(["wheel", steps])),
             _ => {}
         }
     }
-    pub fn act(&mut self, n: &str, v: &Value) { if *v == "mute" { self.mute() } else { self.tell(n, v) } }
+    pub fn act(&mut self, n: &str, v: &Value) { if *v == "mute" { if n == "microphone" { self.hush() } else { self.mute() } } else { self.tell(n, v) } }
     pub fn menu(&self, n: &'static str) -> Vec<Entry> {
         let v = self.state_of(n);
         let tell = |t: &str, i: &str, w: Value| menu::say(t, i, Do::Part(n, w));
@@ -288,6 +338,8 @@ impl Parts {
                 l
             }
             "clipboard" => vec![Entry { off: !v["items"].as_array().is_some_and(|l| l.iter().any(|i| i["pin"] != true)), ..tell("Clear", "edit-clear-history", json!(["clear"])) }],
+            "keyboard" => v["layouts"].as_array().into_iter().flatten().enumerate().map(|(i, l)| Entry { on: v["layout"] == i, ..tell(s(l, "name"), "", json!(["layout", i])) }).collect(),
+            "microphone" => vec![tell(if hushed(v) { "Microphone on" } else { "Mute" }, "microphone-sensitivity-muted", json!("mute"))],
             BELL => {
                 let mut l = vec![tell(if v["dnd"]["on"] == true { "Turn Do not disturb off" } else { "Turn Do not disturb on" }, "notifications-disabled", json!(["dnd-toggle"]))];
                 if v["clear"] == true { l.push(tell("Clear all notifications", "edit-clear-history", json!(["clear"]))) }
@@ -295,7 +347,7 @@ impl Parts {
             }
             _ => vec![],
         };
-        let p = match n { "network" => Some(("Network settings", "kcm_floppaos_internet")), "sound" => Some(("Sound settings", "kcm_floppaos_sound")), "bluetooth" => Some(("Bluetooth settings", "kcm_bluetooth")), "power" => Some(("Power settings", "kcm_floppaos_power")), BELL => Some(("Notification settings", "kcm_notifications")), _ => None };
+        let p = match n { "network" => Some(("Network settings", "kcm_floppaos_internet")), "sound" => Some(("Sound settings", "kcm_floppaos_sound")), "bluetooth" => Some(("Bluetooth settings", "kcm_bluetooth")), "power" => Some(("Power settings", "kcm_floppaos_power")), "keyboard" => Some(("Keyboard settings", "kcm_keyboard")), "microphone" => Some(("Microphone settings", "kcm_floppaos_mic")), BELL => Some(("Notification settings", "kcm_notifications")), _ => None };
         if let Some((t, p)) = p { if !l.is_empty() { l.push(menu::line()) } l.push(page(t, p)) }
         l
     }
@@ -328,6 +380,10 @@ mod tests {
         assert_eq!((g("power", json!({})).0, g("power", json!({"show": true, "low": true})).0), ("hidden", "attention"));
         assert_eq!(g("player", json!({"now": {"there": true, "status": "playing", "title": "Song", "artist": "Who"}})), t("active", "media-playback-playing-symbolic", "Song\nWho"));
         assert_eq!((g("drives", json!({"items": []})).0, g("drives", json!({"items": [{"name": "Stick", "free": "3 GB"}]})).2), ("passive", "Drives\nStick, 3 GB free".to_string()));
+        let k = sign("keyboard", &json!({"layouts": [{"short": "de", "name": "German"}, {"short": "us", "name": "English"}], "layout": 1}));
+        assert_eq!((k.status, k.text.as_str(), sign("keyboard", &json!({"layouts": [{"short": "de"}]})).status), ("active", "us", "hidden"));
+        let m = |muted: bool, device: u32| sign("microphone", &json!({"ins": [{"id": 1, "muted": muted}, {"id": 2, "muted": false}], "recs": [{"name": "OBS", "device": device}]}));
+        assert_eq!((m(false, 1).status, m(false, 9).status, m(true, 1).tip, m(true, 2).tip), ("active", "hidden", "Microphone muted\nUsed by OBS".to_string(), "Microphone\nUsed by OBS".to_string()));
         assert_eq!((sign(BELL, &json!({"unread": 3})).badge, sign(BELL, &json!({"unread": 3, "dnd": {"on": true}})).badge), ("3".to_string(), String::new()));
     }
     #[test]

@@ -490,7 +490,7 @@ impl Shell {
     }
     fn click_part(&mut self, b: u32, n: &'static str) {
         match b {
-            LEFT_BUTTON => self.panel(n),
+            LEFT_BUTTON => if !self.parts.click(n) { self.panel(n) },
             MIDDLE_BUTTON => self.parts.middle(n),
             _ => {
                 let (spot, l) = (Spot::Item(parts::id(n)), self.parts.menu(n));
@@ -746,7 +746,9 @@ fn tray_icon(c: &mut Canvas, i: &Value, x: f32, y: f32, size: f32, over: bool, a
     if over { c.shape(x, y, ITEM, ITEM, 6.0, [255, 255, 255, 26]) }
     let (ix, iy) = (x + (ITEM - size) / 2.0, y + (ITEM - size) / 2.0);
     let of = |v: &Value| [s(v, "file"), s(v, "name")].into_iter().find(|i| !i.is_empty()).unwrap_or_default().to_string();
-    if !c.icon(&of(&i["icon"]), ix, iy, size, 1.0) { let t: String = s(i, "title").chars().take(1).collect::<String>().to_uppercase(); c.shape(ix, iy, size, size, 5.0, [52, 52, 52, 255]); c.text(&t, 13.0, x + ITEM / 2.0, y + ITEM / 2.0 + 4.7, 0.5, INK) }
+    let letters = s(i, "text");
+    if !letters.is_empty() { c.text(&letters.to_uppercase(), 12.5, x + ITEM / 2.0, y + ITEM / 2.0 + 4.6, 0.5, INK) }
+    else if !c.icon(&of(&i["icon"]), ix, iy, size, 1.0) { let t: String = s(i, "title").chars().take(1).collect::<String>().to_uppercase(); c.shape(ix, iy, size, size, 5.0, [52, 52, 52, 255]); c.text(&t, 13.0, x + ITEM / 2.0, y + ITEM / 2.0 + 4.7, 0.5, INK) }
     let o = of(&i["over"]);
     if !o.is_empty() { c.icon(&o, ix + size * 0.5, iy + size * 0.5, size * 0.5, 1.0); }
     let badge = s(i, "badge");

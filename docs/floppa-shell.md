@@ -34,10 +34,12 @@ program again, which only passes lines on over a socket in `$XDG_RUNTIME_DIR/flo
 | first panel opened | 144 MB; 381 MB after all nine were opened one after the other. All of it is free again when the program ends. Mesa's software renderer is in it, a real PC needs less |
 | from the click until the panel's program asks for its data, when it was not running | 153 and 186 ms (not until it is drawn) |
 Tried: every panel opens, Esc and a click beside it close it, middle click and wheel, a menu, a killed panel program (the bar stays, the next click works), a killed core (the open panel has data again), a message on the screen.
-No numbers against plasmashell yet: wallpaper, desktop icons and start menu are not ours here (steps 4 and 5).
+GitHub's PC, run 53124903640, bar with the seven cores (without the service of the notifications, which runs with both) against plasmashell, three times each: 12 MB against 296 to 306 MB, 0 to 10 ms against 1980 to 2100 ms of processor for the start, 66 against 19 to 22 wake-ups in 30 s (seconds of the clock). plasmashell still does more in this: wallpaper, desktop icons, start menu (steps 4 and 5).
 Also fixed: one notch of a mouse wheel counted as one and a half.
 
-Missing in step 3: sign of the microphone and of the keyboard layout; Meta+V and the other keys of the clipboard (were registered by the panel: belongs to the bar, step 6); options of the signs in their menus (percent of the battery, number of
+The signs of the keyboard layout (a click takes the next one) and of the microphone (only while a program listens; a click mutes) are there too; the keyboard's with two layouts was only tested in the unit test.
+
+Missing in step 3: how loud the microphone is, in its sign; the flag of the keyboard layout; Meta+V and the other keys of the clipboard (were registered by the panel: belongs to the bar, step 6); options of the signs in their menus (percent of the battery, number of
 Bluetooth devices, which drives); "Keep open" of the calendar does not survive a click beside it; the volume bar on the screen after the wheel (Plasma drew it, step 6); messages next to the bell on the chosen monitor (now: first monitor, lower right, or the corner from the settings);
 "Do not disturb in full screen" (needs the windows; the core of the taskbar knows them). Not seen here, no such hardware: real Wi-Fi, Bluetooth, drives, batteries. No package yet: nobody gets this with an update.
 
