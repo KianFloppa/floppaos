@@ -3,7 +3,7 @@
 **1 January, 19:00: 0.7.12 is online**, and every version since 0.7.7 (CHANGELOG.md). No branch of them waits.
 - 0.7.11 brought `floppaos-radv`, an optional faster build of AMD's driver (docs/graphics-driver.md). Kian has not tried it in a game yet.
 - 0.7.12: Floppa Fetch (docs/parts/fetch.md), Win+R opens the start menu, tools for the terminal removed (docs/removed-packages.md).
-- Floppa Fetch is to get its own public repo `KianFloppa/floppa-fetch`. A chat cannot make repos: Kian makes the empty one, then the code is pushed and its workflow makes the release.
+- Floppa Fetch has its own public repo since 1 January, 22:20: `KianFloppa/floppa-fetch`, 0.2.0 is released for x86_64 and ARM. Change it there first, then copy `src` and `tests` into `packages/floppaos-fetch/core` (`tests/systems.rs` is newer there: the free space of the drive does not count any more). Release: version in Cargo.toml, CHANGELOG.md, push, then run the workflow `release` by hand.
 - The public page (README.md) says plainly what is ours and what is KDE's. Keep it true when a part changes, and claim no FPS that were not measured.
 - His internet was gone for half a minute to two minutes on 30 December 04:26, 31 December 07:21 and 1 January 17:05. Wi-Fi and router answered all the time: the cause is behind the PC (FRITZ!Box, System, Events).
 - FloppaStreamChat, branch `gpu-quiet`: less drawing during a game, pushed, not released and not tried on a real desktop.
@@ -14,7 +14,7 @@
 - Trial builds of all packages take about 25 minutes (floppaos-radv), the publishing one 5.
 - Measured on `compare-0.7.13` (runs 53175667975 and 53175785315, virtual PC, 5 starts each, twice), Arch with KDE and FloppaOS: switched on until the desktop 15.4 and 11.7 s (slower runner 19.6 and 14.1), memory at rest 701 and 643 MB, files open in 0.76 and 0.29 s, terminal 0.58 and 0.28 s. Worse: 257 to 261 wake-ups a second against 102. That is the clock's seconds: without them 105 and 96, with them 265 and 260. 0.36 s of processor time a minute with them, 0.11 without.
 - Waits for Kian: a colour picker for our icons. 18 drawings use one orange (#e06c4c) on one tile (#24262b), so a small Rust program can write coloured copies into the user's own hicolor folder. He has seen a preview; not built.
-- Next ideas: the clock's seconds (see above), `fd-shell`, the repo `floppa-fetch` (`save/wt-fetch-src` is ready for it).
+- Next ideas: the clock's seconds (see above), `fd-shell`.
 
 **31 December, 07:00: 0.7.3 is online** (0.7.2: own menu of the taskbar, page Taskbar with Repair; 0.7.3: start menu of our own, `packages/floppaos-startmenu`, look/start-menu is gone; website with pictures, comparison and numbers). Next, on branch `fd-shell` (docs/floppa-shell.md): merge main into it, then the panels (step 3). The start menu's core speaks lines of JSON, so Floppa Shell can use it as it is.
 Still KDE's windows: "Enter Edit Mode" and "Desktop and wallpaper" on the desktop's own menu, lock, login and logout screens, password prompt, "Open file", some pages of the settings. Pictures for the website: site-shots.yml (they are in the log as "PNG name data"). Tests: menu-test.yml (menus and start menu in a real Plasma), `test-panel.py` of each part runs on Ubuntu too.
