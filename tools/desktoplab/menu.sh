@@ -11,6 +11,8 @@ for p in desktop-switch tasks startmenu; do ( cd /home/b/packages/floppaos-$p &&
 mkdir -p /usr/share/plasma/plasmoids/org.floppaos.spacer; cp -r /repo/look/spacer/* /usr/share/plasma/plasmoids/org.floppaos.spacer/
 printf '#!/bin/sh\necho "$@" >> /tmp/asked\n' > /tmp/s; install -m755 /tmp/s /usr/bin/systemsettings
 "$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
+# Spectacle only takes the pictures here. FloppaOS does not have it, and it wants Win+R for itself
+sed -i '/^X-KDE-Shortcuts=/d' /usr/share/applications/org.kde.spectacle.desktop
 runuser -u b -- "$here/session.sh" || exit 1; sleep 14
 ask 'panels().forEach(p => p.remove()); const p = new Panel; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; for (const w of ["org.floppaos.startmenu", "org.floppaos.tasks", "org.floppaos.spacer", "org.kde.plasma.digitalclock"]) p.addWidget(w)' >/dev/null
 for round in first again; do
