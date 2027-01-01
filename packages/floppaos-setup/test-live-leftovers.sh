@@ -24,6 +24,12 @@ go() { ROOT=$r DETECT=${DETECT:-false} sh ./live-leftovers "$@" > "$T/out" 2>&1;
 has() { left | tr ' ' '\n' | grep -cx "$1"; }
 all="arch-install-scripts brltty espeakup grml-zsh-config hyperv libdnet man-pages nbd open-vm-tools reflector which zsh "
 
+new; for p in usb_modeswitch nvme-cli hdparm gptfdisk kitty-terminfo dhcpcd terminus-font dmraid; do pkg $p 0 "" usr/bin/$p; done; pkg less 1 "" usr/bin/less; pkg man-db 0 less usr/bin/man; pkg kitty 0 kitty-terminfo usr/bin/kitty
+mkdir -p "$r/etc/NetworkManager/system-connections"; cp -r "$r" "$T/tools"; go; is "tools of the terminal go; less stays, and what another program needs" "$(left)" "brltty espeakup kitty kitty-terminfo less which "
+pkg man-db 0 less usr/bin/man; go; is "the manuals installed again: they stay" "$(has man-db)" 1
+rm -rf "$r"; cp -r "$T/tools" "$r"; echo 'FONT=ter-132b' > "$r/etc/vconsole.conf"; echo '/dev/sda { apm = 128 }' > "$r/etc/hdparm.conf"; echo 'HOOKS=(base udev dmraid)' > "$r/etc/mkinitcpio.conf"; printf '[connection]\ntype=gsm\n' > "$r/etc/NetworkManager/system-connections/a"
+ln -s /usr/lib/systemd/system/dhcpcd@.service "$r/etc/systemd/system/multi-user.target.wants/dhcpcd@eth0.service"; go; is "tools that are used stay" "$(left)" "brltty dhcpcd dmraid espeakup hdparm kitty kitty-terminfo less terminus-font usb_modeswitch which "
+
 new; go; is "only what is needed stays" "$(left)" "brltty espeakup which "
 is "nothing of it is left" "$(ls "$r/usr/bin" | tr '\n' ' ')$(ls "$r/etc/systemd/system/multi-user.target.wants")" "brltty espeakup which "
 is "an account's own file is left alone" "$(ls -A "$r/home/kian")" ".zshrc"
@@ -41,5 +47,5 @@ new; printf '#!/usr/bin/env zsh\n' > "$r/usr/local/bin/mine"; go; is "a script f
 new; pkg my-plugin 0 zsh usr/share/my-plugin; go; is "what another package needs stays" "$(has zsh)$(has grml-zsh-config)$(has man-pages)$([ -e "$r/var/lib/floppaos/live-leftovers-1" ] && echo done)" "110done"
 new; systemctl --root="$r" enable reflector.timer >/dev/null 2>&1; go; is "reflector that is switched on stays" "$(has reflector)$(has nbd)" 10
 new; echo 'nbd0 host export' > "$r/etc/nbdtab"; go; is "a drive over the network: nbd stays" "$(has nbd)$(has reflector)" 10
-new; touch "$r/var/lib/pacman/db.lck"; go; is "pacman is busy: nothing happens, and it is tried again" "$(left)$(ls "$r/var/lib/floppaos")" "$all"; rm "$r/var/lib/pacman/db.lck"; go; is "the next time it goes" "$(left)" "brltty espeakup which "
+new; touch "$r/var/lib/pacman/db.lck"; go; is "pacman is busy: nothing happens, and it is tried again" "$(left)$(ls "$r/var/lib/floppaos")" "${all}console-tools-1"; rm "$r/var/lib/pacman/db.lck"; go; is "the next time it goes" "$(left)" "brltty espeakup which "
 exit $bad

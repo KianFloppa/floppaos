@@ -2,8 +2,8 @@
 # Programs of Arch's live rescue stick that an installed FloppaOS does not need. Once for each PC (the files DONE and VM): the installer calls it with
 # "--new", on PCs that are there already install-default-apps does. What somebody installed or uses stays, and so does what another package needs.
 # ROOT: another system than the running one (test-live-leftovers.sh). SPDX-License-Identifier: GPL-3.0-or-later
-R=${ROOT:-}; DONE=$R/var/lib/floppaos/live-leftovers-1; VM=$R/var/lib/floppaos/removed-vm-tools; LOG=$R/var/log/pacman.log
-[ ! -e "$DONE" ] || [ ! -e "$VM" ] || exit 0
+R=${ROOT:-}; DONE=$R/var/lib/floppaos/live-leftovers-1; TOOLS=$R/var/lib/floppaos/console-tools-1; VM=$R/var/lib/floppaos/removed-vm-tools; LOG=$R/var/log/pacman.log
+[ ! -e "$DONE" ] || [ ! -e "$TOOLS" ] || [ ! -e "$VM" ] || exit 0
 new=; [ "${1:-}" != --new ] || new=1
 # The image comes without pacman's log, so it only tells what happened on this PC. Without it nobody knows who installed what: nothing is done.
 [ -n "$new" ] || [ -s "$LOG" ] || exit 0
@@ -42,13 +42,34 @@ if [ ! -e "$DONE" ]; then
     [ -z "$new" ] || for h in "$R"/home/*; do [ ! -e "$h/.zshrc" ] || ! cmp -s "$h/.zshrc" "$R/etc/skel/.zshrc" || rm -f -- "$h/.zshrc"; done
     away grml-zsh-config zsh
   fi
-  away man-pages   # about the system for programmers; the manual of each command is in the command's own package
+  away man-pages   # about the system for programmers; each command explains itself with --help
   # chooses download servers; "Update FloppaOS" does that itself
   if on reflector.service || on reflector.timer || grep -rqs reflector "$R/etc/pacman.d/hooks" "$R/etc/systemd/system"; then echo "kept reflector: it is switched on"; else away reflector; fi
   away arch-install-scripts
   # drives over the network
   if [ -z "$R$new" ] && [ -e /sys/module/nbd ] || on nbd.service || grep -qsE '^[^#]' "$R/etc/nbdtab"; then echo "kept nbd: it is used"; else away nbd; fi
   [ -n "$failed" ] || { mkdir -p "${DONE%/*}" && : > "$DONE"; }
+fi
+
+# Programs for the terminal that nothing in FloppaOS uses. Each one stays where there is a sign that somebody does
+if [ ! -e "$TOOLS" ]; then
+  failed=
+  # "less" shows long texts page by page (journalctl, git). It only came along with the manuals, which go
+  ! there less || pac -D --asexplicit less >/dev/null 2>&1
+  away man-db
+  # switches old USB sticks for mobile internet from "drive" to "modem"
+  if grep -rqsE '^type=(gsm|cdma)' "$R/etc/NetworkManager/system-connections" || [ -n "$(ls -A "$R/etc/usb_modeswitch.d" 2>/dev/null)" ]; then echo "kept usb_modeswitch: there is mobile internet"; else away usb_modeswitch; fi
+  # a second program that asks the router for an address; NetworkManager does it itself
+  if on dhcpcd.service || ls "$R"/etc/systemd/system/*.wants/dhcpcd@* >/dev/null 2>&1 || grep -rqs '^dhcp=dhcpcd' "$R/etc/NetworkManager"; then echo "kept dhcpcd: it is switched on"; else away dhcpcd; fi
+  # RAID of old mainboards
+  if grep -qs '^HOOKS=.*dmraid' "$R/etc/mkinitcpio.conf" "$R"/etc/mkinitcpio.conf.d/* || ls /dev/mapper 2>/dev/null | grep -qE '^(pdc|isw|nvidia|sil|jmicron|via|ddf1|hpt)'; then echo "kept dmraid: it is used"; else away dmraid; fi
+  # large letters for the text screen, and settings for drives
+  if grep -qsE '^FONT=.?ter-' "$R/etc/vconsole.conf"; then echo "kept terminus-font: it is the font of the text screen"; else away terminus-font; fi
+  if grep -qsE '^[^#]' "$R/etc/hdparm.conf"; then echo "kept hdparm: it has settings"; else away hdparm; fi
+  # NVMe drives over the network
+  if on nvmf-autoconnect.service || [ -e "$R/etc/nvme/config.json" ]; then echo "kept nvme-cli: it is used"; else away nvme-cli; fi
+  for p in gptfdisk wireless_tools lsscsi mmc-utils b43-fwcutter fatresize pv foot-terminfo ghostty-terminfo kitty-terminfo kmscon-terminfo rxvt-unicode-terminfo; do away "$p"; done
+  [ -n "$failed" ] || { mkdir -p "${TOOLS%/*}" && : > "$TOOLS"; }
 fi
 
 # Helpers that only do something when FloppaOS itself runs inside a virtual PC (VMware, VirtualBox, Hyper-V, QEMU). There they stay.

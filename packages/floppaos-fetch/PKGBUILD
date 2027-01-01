@@ -1,0 +1,20 @@
+# Floppa Fetch: "floppafetch" in the terminal shows what is in this PC, next to the Floppa cat (docs/parts/fetch.md). Only Rust's standard library.
+pkgname=floppaos-fetch
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Floppa Fetch: what is in this PC, in the terminal, with the Floppa cat"
+arch=('x86_64')
+url="https://github.com/KianFloppa/floppaos"
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libgcc' 'hwdata')
+makedepends=('rust')
+options=(!debug)
+
+build() {
+  cp -r "${startdir}/core" "${srcdir}/"
+  cd core && cargo build --release --locked
+}
+
+package() {
+  install -Dm755 core/target/release/floppafetch "${pkgdir}/usr/bin/floppafetch"
+}

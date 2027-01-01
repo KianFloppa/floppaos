@@ -169,7 +169,7 @@ if [ ! -e "$pages_done" ] && [ -x /usr/bin/kwriteconfig6 ]; then
   mkdir -p "$(dirname "$pages_done")" && : > "$pages_done"
 fi
 
-# KDE's index of all file names is off, once: it read the home folder from every login on, and only KDE's own search bar (Alt+Space) used it. The start
+# KDE's index of all file names is off, once: it read the home folder from every login on, and only KDE's own search bar used it. The start
 # menu and Floppa Files look for themselves. Who had it read the text inside files wanted it and keeps it. Back: System Settings, File Search.
 search_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/search-1"
 if [ ! -e "$search_done" ] && [ -x /usr/bin/balooctl6 ]; then
@@ -178,6 +178,23 @@ if [ ! -e "$search_done" ] && [ -x /usr/bin/balooctl6 ]; then
     rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/baloo"
   fi
   mkdir -p "$(dirname "$search_done")" && : > "$search_done"
+fi
+
+# Win+R, Alt+Space, Alt+F2 and the search key open the start menu with its search instead of KDE's search bar, once: now, and in the file for later.
+# Not for somebody who chose other keys for KDE's bar, or has another start menu.
+keys_done="${XDG_STATE_HOME:-$HOME/.local/state}/floppaos/search-keys-1"
+if [ ! -e "$keys_done" ] && [ -f /usr/share/applications/floppaos-search.desktop ] && [ -x /usr/bin/kwriteconfig6 ]; then
+  case "$(kreadconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch)" in *Meta+R*)
+    if grep -qs 'plugin=org.floppaos.startmenu' "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc"; then
+      keys() { gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel --method org.kde.KGlobalAccel.setForeignShortcutKeys "['$1', '_launch', '$2', '$2']" "$3" >/dev/null 2>&1; }
+      keys org.kde.krunner.desktop KRunner '[([0,0,0,0],)]'
+      # Alt and Space, Alt and F2, Search, Win and R
+      keys floppaos-search.desktop Search '[([134217760,0,0,0],), ([150994993,0,0,0],), ([16777362,0,0,0],), ([268435538,0,0,0],)]'
+      kwriteconfig6 --file kglobalshortcutsrc --group services --group org.kde.krunner.desktop --key _launch none
+      kwriteconfig6 --file kglobalshortcutsrc --group services --group floppaos-search.desktop --key _launch $'Alt+Space\tAlt+F2\tSearch\tMeta+R'
+    fi ;;
+  esac
+  mkdir -p "$(dirname "$keys_done")" && : > "$keys_done"
 fi
 
 # Email links open the mail site in the browser, unless an email program was chosen before. Once.

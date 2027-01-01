@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.12
+Terminal: type "floppafetch" to see what is in your PC, with the Floppa cat
+Win+R and Alt+Space open the start menu: type an app, a setting, a file or a command. KDE's search bar is no longer used
+Less on the drive: about 20 tools for the terminal that nothing used, and the command "man", are gone. What you installed or use stays
 0.7.11
 System Settings, Apps: "Faster AMD driver (trial)", the same driver built for modern processors. Less work for the processor in games, same picture. Uninstall it there and the normal one is back
 0.7.10

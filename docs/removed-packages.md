@@ -36,32 +36,44 @@ installation, and once on PCs that have FloppaOS already. None of it runs in the
 | Package | Size | What you notice |
 |---|---|---|
 | **zsh** with its settings (`zsh`, `grml-zsh-config`) | 7 MB | Nothing: the terminal uses bash. It stays when an account uses it, has settings or a history for it, or a script needs it. |
-| **Manuals about the system for programmers** (`man-pages`) | 2 MB | `man 7 signal` and the like are gone. `man pacman` and every other command's manual stay. |
+| **Manuals about the system for programmers** (`man-pages`) | 2 MB | `man 7 signal` and the like are gone. The manuals of the commands stayed until 0.7.12. |
 | **reflector** | under 1 MB | Nothing: "Update FloppaOS" chooses the download servers itself. It stays when it is switched on. |
 | **Installing Arch by hand** (`arch-install-scripts`) and **drives over the network** (`nbd`, `mkinitcpio-nfs-utils`) | under 1 MB | Nothing. `arch-chroot`, for repairing an installed system, stays on the USB stick. |
 | **Virtual PC helpers** (see above) | 13 MB | New installations on a real PC no longer get them at all; until now they went with the first update. |
 
 What somebody installed again, or another package needs, stays. `mkinitcpio-nfs-utils` only goes at new installations.
 
+Since 0.7.12 also programs for the terminal that nothing in FloppaOS uses, in the same way (once, and not where there is a sign that somebody uses them):
+
+| Package | Size | What you notice |
+|---|---|---|
+| **The command `man`** (`man-db` with `groff`) | 12 MB | `man pacman` is gone; `pacman --help` and the manuals at man.archlinux.org are there. Its daily job is gone too. `less` stays. Back: `sudo pacman -S man-db`. |
+| **Old USB sticks for mobile internet** (`usb_modeswitch` with `tcl`) | 14 MB | Only with such a stick. It stays when mobile internet is set up. |
+| **Drives:** `nvme-cli`, `hdparm`, `gptfdisk`, `fatresize`, `mmc-utils`, `lsscsi`, `dmraid` | 10 MB | Nothing: Floppa Files, Drives and the installer do not use them. `hdparm` with settings and `dmraid` in use stay. |
+| **Network:** `dhcpcd`, `wireless_tools`, `b43-fwcutter` | under 1 MB | Nothing: NetworkManager and `iw` do that. |
+| **Others:** `terminus-font`, `pv`, the settings for the terminals foot, Ghostty, kitty, kmscon and rxvt | 3 MB | Nothing in Floppa Terminal. Who installs one of these terminals gets its settings with it. |
+
+KDE's search bar (KRunner) belongs to Plasma and stays installed, but since 0.7.12 no key opens it: Win+R, Alt+Space, Alt+F2 and the search key open the
+start menu, which finds apps, settings, files, sums and commands. So it is never started and takes no memory.
+
 Start menu entries of test programs that only came along as parts of others (Qt Designer, Qt Assistant, Qt Linguist, D-Bus
 Viewer, vkcube, lstopo, qv4l2, qvidcap, mpv) are hidden; the programs stay (`packages/floppaos-look/left-out`).
 
 Less work in the background: KDE's index of all file names is off since 0.7.9. The start menu and Floppa Files find files without it, only
-KDE's own bar (Alt+Space) does not (System Settings, File Search switches it on; the program itself belongs to Plasma and stays); Solaar is gone since 0.7.7: DPI and polling rate of Logitech mice are our own program. Konsole and KCalc are gone since 0.7.7,
+KDE's own bar does not (System Settings, File Search switches it on; the program itself belongs to Plasma and stays); Solaar is gone since 0.7.7: DPI and polling rate of Logitech mice are our own program. Konsole and KCalc are gone since 0.7.7,
 Floppa Terminal and Floppa Calculator are in their place.
 
 ## Documentation files
 
 `/usr/share/doc`, `/usr/share/gtk-doc` and the manual sections 2, 3 and 3p (for programmers) are not unpacked, now and in
-later updates (`NoExtract` in `/etc/pacman.conf`). Manuals of commands (`man pacman`) and all licences stay. KDE programs'
+later updates (`NoExtract` in `/etc/pacman.conf`). Manuals of commands (for who installs `man-db`) and all licences stay. KDE programs'
 offline handbooks are part of this; their Help menu can still open the online handbook. To get them back, delete the
 `NoExtract` line and reinstall the package.
 
 ## Looked at and kept
 
 - PDF and camera picture previews in the file manager (`kdegraphics-thumbnailers` with Ghostscript, 55 MB).
-- KDE's file search index (`baloo`, 15 MB, runs in the background). The start menu and Floppa Files search by themselves, but the search
-  bar on Win+R and Alt+Space finds files only with it. Plasma needs the package; the index can be switched off in System Settings, File Search.
+- KDE's file search index (`baloo`, 15 MB, runs in the background). Off since 0.7.9 (above), Plasma needs the package.
 - `iwd` (3 MB), a second program for Wi-Fi that does not run: it also keeps the name `wlan0`. Without it the Wi-Fi card gets another name, and
   saved connections that are tied to the old one would stop working.
 - Firmware only for the parts of this PC (all of it is about 300 MB with the sound firmware; each PC needs a part): after a new Wi-Fi card or mainboard there would be no internet to get it with.

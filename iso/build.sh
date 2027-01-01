@@ -23,8 +23,8 @@ sed -i -E '/^(cloud-init|archinstall|clonezilla|refind)$/d' "${PROFILE}/packages
 # Rescue, network-analysis and server tools of Arch's stick that a gaming desktop does not need. What stays on purpose:
 # the screen reader and braille support, virtual machine helpers, mobile internet, and nbd and
 # mkinitcpio-nfs-utils (Arch's live start-up image is built with them). Those two, zsh and arch-install-scripts (repairing an installed
-# system from the stick) leave at the installation: packages/floppaos-setup/live-leftovers.
-DROP="bcachefs-tools bind darkhttpd ddrescue fsarchiver gpart irssi jfsutils ldns lftp lynx man-pages mc ndisc6 nfs-utils nilfs-utils nmap open-iscsi openconnect openpgp-card-tools openvpn partclone partimage ppp pptpclient reflector rp-pppoe screen sdparm sequoia-sq sg3_utils tcpdump testdisk tmux tpm2-tools udftools vim vpnc wvdial xl2tpd"
+# system from the stick), the manuals and a few tools for partitions leave at the installation: packages/floppaos-setup/live-leftovers.
+DROP="b43-fwcutter bcachefs-tools bind darkhttpd ddrescue dhcpcd dmraid foot-terminfo fsarchiver ghostty-terminfo gpart hdparm irssi jfsutils kitty-terminfo kmscon-terminfo ldns lftp lsscsi lynx man-pages mc mmc-utils ndisc6 nfs-utils nilfs-utils nmap nvme-cli open-iscsi openconnect openpgp-card-tools openvpn partclone partimage ppp pptpclient pv reflector rp-pppoe rxvt-unicode-terminfo screen sdparm sequoia-sq sg3_utils tcpdump testdisk tmux tpm2-tools udftools usb_modeswitch vim vpnc wireless_tools wvdial xl2tpd"
 sed -i -E "/^(${DROP// /|})$/d" "${PROFILE}/packages.x86_64"
 # Arch's "linux-firmware" is only a list of these packages. Without linux-firmware-nvidia (100 MB): FloppaOS runs
 # NVIDIA cards with NVIDIA's own driver, which brings its firmware itself. The open driver that would use this one stays

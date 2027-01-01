@@ -13,7 +13,8 @@ ks() { kwriteconfig6 --file kglobalshortcutsrc --group services --group "$1" --k
 # Already the same on KDE by default: Win+E files, Win+D show desktop, Win+L lock, Win+V clipboard.
 ks org.kde.plasma-systemmonitor.desktop "Meta+Esc${TAB}Ctrl+Shift+Esc"   # Task Manager
 ks systemsettings.desktop               "Meta+I"                          # Settings
-ks org.kde.krunner.desktop              "Alt+Space${TAB}Alt+F2${TAB}Search${TAB}Meta+R"   # Run
+ks floppaos-search.desktop              "Alt+Space${TAB}Alt+F2${TAB}Search${TAB}Meta+R"   # Run: the start menu, whose search also runs commands
+ks org.kde.krunner.desktop              none
 ks floppa-terminal.desktop              "Ctrl+Alt+T"
 # Win+Tab = Task View: KWin's Overview (Meta+W stays). Meta+Tab is free on Plasma 6.8 (activity switching has no
 # shortcut there any more). Set through the running shortcut service, which takes effect at once and keeps it: it

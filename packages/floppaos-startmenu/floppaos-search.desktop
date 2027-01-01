@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Search
+Comment=Opens the start menu: type the name of an app, a setting, a file or a command
+Exec=/usr/bin/gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.activateLauncherMenu
+Icon=search
+Terminal=false
+StartupNotify=false
+NoDisplay=true
+X-KDE-Shortcuts=Alt+Space,Alt+F2,Search,Meta+R

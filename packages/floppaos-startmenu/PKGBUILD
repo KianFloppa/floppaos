@@ -1,13 +1,13 @@
 # FloppaOS: the start menu. core/: a small program in Rust that knows the apps, searches and remembers the pins; ui/: what is seen (QML, and C++ that
 # starts apps); applet/: the part of the taskbar.
 pkgname=floppaos-startmenu
-pkgver=1.1
+pkgver=1.2
 pkgrel=1
 pkgdesc="FloppaOS Start: the start menu with search, pinned and all apps, recent files"
 arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('GPL-3.0-or-later')
-depends=('floppaos-desktop-switch' 'glibc' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami' 'kio' 'kservice' 'kcoreaddons' 'knotifications' 'kcmutils')
+depends=('floppaos-desktop-switch' 'glibc' 'qt6-base' 'qt6-declarative' 'plasma-workspace' 'kirigami' 'kio' 'kservice' 'kcoreaddons' 'knotifications' 'kcmutils' 'glib2')
 makedepends=('rust' 'cmake' 'extra-cmake-modules')
 options=(!debug)
 
@@ -21,6 +21,8 @@ build() {
 package() {
   install -Dm755 core/target/release/startmenu "${pkgdir}/usr/lib/floppaos/startmenu"
   DESTDIR="${pkgdir}" cmake --install build
+  # Win+R and Alt+Space open it too
+  install -Dm644 -t "${pkgdir}/usr/share/applications" "${startdir}/floppaos-search.desktop"
   install -d "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.startmenu"
   cp -r "${startdir}/applet/." "${pkgdir}/usr/share/plasma/plasmoids/org.floppaos.startmenu/"
 }

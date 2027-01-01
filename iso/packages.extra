@@ -11,8 +11,9 @@ kscreen
 breeze
 breeze-gtk
 kde-gtk-config
-# our own terminal (2026-12-30)
+# our own terminal (2026-12-30), and "floppafetch" in it (2027-01-01)
 floppaos-terminal
+floppaos-fetch
 kdialog
 xdg-user-dirs
 xdg-desktop-portal-kde

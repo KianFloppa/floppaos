@@ -12,6 +12,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.12 (2027-01-01)
+
+- New, preinstalled: Floppa Fetch (`floppafetch` in the terminal) shows what is in the PC next to the Floppa cat. Our own program in Rust (docs/parts/fetch.md).
+- Win+R, Alt+Space, Alt+F2 and the search key open the start menu, whose search finds apps, settings, files, sums and commands, instead of KDE's search bar (KRunner). That one stays installed, because Plasma needs it, but is no longer started. Who had given KDE's bar other keys keeps them. Back: System Settings, Keyboard, Shortcuts.
+- About 20 programs for the terminal that nothing in FloppaOS uses are uninstalled, once: among them `man-db`, `usb_modeswitch` with `tcl`, `nvme-cli`, `hdparm`, `gptfdisk`, `dhcpcd`, `wireless_tools`, `terminus-font`. About 39 MB. Whatever was installed by hand, is in use or is needed by another package stays (docs/removed-packages.md).
+
 ## 0.7.11 (2027-01-01)
 
 - System Settings, Apps, for AMD cards: "Faster AMD driver (trial)" (`floppaos-radv`). Mesa's RADV in exactly the version of the system, built for processors with AVX2 and with a profile of what games ask for. In our test on a Zen 4 processor it takes drawing orders 11 % faster (that is the driver's part of the work, not FPS). Every build is measured against the normal driver and is only published when it is faster. Steam's containers take it by themselves. When the system gets a newer driver, that one is used until ours is there for it. Uninstalling it brings the normal one back at once. Not tried with a real card yet: docs/graphics-driver.md.
