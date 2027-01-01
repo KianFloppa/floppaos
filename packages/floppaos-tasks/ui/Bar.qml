@@ -67,6 +67,9 @@ Item {
         function onRowsRemoved() { bar.again() }
         function onRowsMoved() { bar.again() }
         function onDataChanged() { if (bar.wide && bar.nameds() !== bar.filled) bar.again() }
+        function onHandMoved(at) { const t = bar.loose; if (t) { const p = t.mapFromItem(null, at.x, at.y); bar.drag(t, p.x, p.y) } }
+        function onHandOpened() { if (bar.loose) bar.dropped(bar.loose) }
+        function onHandShaken() { if (bar.loose) bar.giveBack(bar.loose) }
         function onPressed(row) { const t = list.itemAt(row); if (t) bar.press(t, Qt.LeftButton, 0) }
     }
     function nameds() { let n = 0; for (let i = 0; i < list.count; ++i) if (list.itemAt(i)?.named) ++n; return n }
@@ -210,6 +213,11 @@ Item {
         }
         return { along: backwards ? along - a - own : a, strip: s }
     }
+    property Tile loose: null           // dragged, but without the mouse (Tasks::holdOn)
+    function canceled(t) {
+        if (!t.dragged) return
+        if (tasks.holdOn()) { loose = t; stays = true } else dropped(t)
+    }
     function dropped(t) { put(t); tasks.moved(); arrange() }
     function giveBack(t) { put(t); t.spent = true; tasks.unmoved(); arrange() }
     // out of the hand: it glides from where it is seen
@@ -217,6 +225,7 @@ Item {
         const x = t.x + t.off.x, y = t.y + t.off.y
         t.off = Qt.point(0, 0); t.x = x; t.y = y
         t.dragged = false
+        loose = null
         dragging = false
         calm.restart()
     }

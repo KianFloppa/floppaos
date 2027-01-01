@@ -79,6 +79,7 @@ public:
     // One is dragged: hold, move as often as needed, then moved (dropped) or unmoved (not wanted after all). Meanwhile no app comes, goes or
     // changes its place, only what is on the icons
     Q_INVOKABLE void hold();
+    Q_INVOKABLE bool holdOn(); // the tile has lost the mouse. True: the button is still down, and the hand... signals say what happens
     Q_INVOKABLE void move(int from, int to);
     Q_INVOKABLE void moved();
     Q_INVOKABLE void unmoved();
@@ -99,6 +100,9 @@ Q_SIGNALS:
     void countChanged();
     void stateChanged();
     void pressed(int row); // Meta and a number
+    void handMoved(QPointF at); // in the window
+    void handOpened();
+    void handShaken(); // another button: not wanted after all
 
 protected:
     bool eventFilter(QObject *o, QEvent *e) override;
@@ -136,7 +140,7 @@ private:
     QString m_screen;
     QPointer<QQuickItem> m_item;
     QPointer<QQuickWindow> m_grip; // the window of the taskbar while a tile is in somebody's hand
-    bool m_left = false; // it lost the keyboard meanwhile
+    bool m_loose = false; // ... and the tile does not get the mouse any more
     QTimer m_later;
     bool m_first = true, m_onlyScreen = false, m_onlyDesktop = true, m_onlyMinimized = false, m_group = true, m_toFront = false, m_still = false, m_attention = false, m_held = false, m_moved = false;
     int m_room = 0, m_sorting = 1;

@@ -48,6 +48,10 @@ for late in (False, True):
     held = p.js("view.dragging"); x = mid(p, "Firefox", 0.2); to(p, x + 20); to(p, x); let(p, x); QTest.qWait(300); n = p.names(); p.told(); p.click(p.tile("Terminal")); t = p.told()
     ok("a window opens and takes the keyboard" + (", and gives it back" if late else "") + ": the app stays in the hand", held is True and n[0] == "Terminal" and p.js("view.dragging") is False and t == [["toggle", "{w4}"]], (held, n, t)); p.end()
 
+p = Show(usual()); a = press(p, p.tile("Terminal")); to(p, a.x() - 20); qt.sendEvent(p.v, QEvent(QEvent.Type.WindowDeactivate)); x = mid(p, "Firefox", 0.2); to(p, x); n = p.names(); RIGHT = Qt.MouseButton.RightButton
+QTest.mousePress(p.v, RIGHT, NONE, QPoint(x, 20)); QTest.mouseRelease(p.v, RIGHT, NONE, QPoint(x, 20)); QTest.qWait(200); let(p, x); QTest.qWait(200)
+ok("... and the right button still gives it back", n[0] == "Terminal" and p.names() == ALL and p.js("view.dragging") is False and p.edited() == [], (n, p.names(), p.edited())); p.end()
+
 # ---- not wanted after all
 p = Show(usual()); a = press(p, p.tile("Firefox")); x = mid(p, "Terminal"); go(p, a, x); QTest.keyClick(p.v, Qt.Key.Key_Escape); QTest.qWait(300); n = p.names(); to(p, x + 5); to(p, x + 90); let(p, x + 90); QTest.qWait(300)
 ok("Esc: everything as before, and the rest of the movement does nothing", n == ALL and p.names() == ALL and p.edited() == [] and not any(x[0] in ("toggle", "activate") for x in p.told()), (n, p.names(), p.edited())); p.end()

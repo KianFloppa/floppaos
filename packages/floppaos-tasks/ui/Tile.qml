@@ -192,7 +192,7 @@ Item {
             tile.bar.drag(tile, m.x, m.y)
         }
         onReleased: m => { if (tile.spent) return; if (tile.dragged) tile.bar.dropped(tile); else if (m.button !== Qt.RightButton && containsMouse) tile.bar.press(tile, m.button, m.modifiers) }
-        onCanceled: if (tile.dragged) tile.bar.dropped(tile)
+        onCanceled: tile.bar.canceled(tile)
         onWheel: w => w.accepted = tile.bar.wheel(tile, w.angleDelta.y || -w.angleDelta.x)
     }
 

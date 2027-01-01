@@ -10,11 +10,12 @@
 #include <KService>
 #include <KSharedConfig>
 #include <QAction>
-#include <QCoreApplication>
+#include <QGuiApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QIcon>
+#include <QMouseEvent>
 #include <QProcess>
 #include <QQuickWindow>
 #include <QScreen>
@@ -616,25 +617,48 @@ void Tasks::unpinUrl(const QUrl &url)
     }
 }
 
-// A window that opens takes the keyboard from the taskbar, and then Qt Quick takes the mouse from whatever is being dragged: the tile would fall out of
-// the hand. So the taskbar hears of it only after the drop
 void Tasks::hold()
 {
     m_held = true;
     if (!m_grip && m_item && m_item->window()) {
         m_grip = m_item->window();
-        m_left = false;
         m_grip->installEventFilter(this);
     }
 }
 
+// An app that starts takes the keyboard from Plasma, and then Qt Quick takes the mouse from everything that is being dragged. The window still hears
+// of it as long as the button is down: from here on the taskbar goes by that
+bool Tasks::holdOn()
+{
+    m_loose = m_grip && (QGuiApplication::mouseButtons() & Qt::LeftButton);
+    return m_loose;
+}
+
 bool Tasks::eventFilter(QObject *o, QEvent *e)
 {
-    if (o == m_grip && (e->type() == QEvent::WindowDeactivate || e->type() == QEvent::WindowActivate)) {
-        const bool left = e->type() == QEvent::WindowDeactivate;
-        if (left || m_left) {
-            m_left = left;
-            return true;
+    if (m_loose && o == m_grip) {
+        switch (e->type()) {
+        case QEvent::MouseMove:
+            if (const auto *m = static_cast<QMouseEvent *>(e); m->buttons() & Qt::LeftButton) {
+                Q_EMIT handMoved(m->scenePosition());
+            } else {
+                Q_EMIT handOpened();
+            }
+            break;
+        case QEvent::MouseButtonRelease:
+            if (static_cast<QMouseEvent *>(e)->button() == Qt::LeftButton) {
+                Q_EMIT handOpened();
+            }
+            break;
+        case QEvent::MouseButtonPress:
+            Q_EMIT handShaken();
+            return true; // no menu
+        case QEvent::Leave:
+        case QEvent::Hide:
+            Q_EMIT handOpened();
+            break;
+        default:
+            break;
         }
     }
     return QAbstractListModel::eventFilter(o, e);
@@ -644,12 +668,9 @@ void Tasks::letGo()
 {
     if (m_grip) {
         m_grip->removeEventFilter(this);
-        if (m_left) {
-            QCoreApplication::postEvent(m_grip, new QEvent(QEvent::WindowDeactivate));
-        }
     }
     m_grip = nullptr;
-    m_left = false;
+    m_loose = false;
 }
 
 void Tasks::move(int from, int to)
