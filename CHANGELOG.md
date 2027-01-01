@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.10 (2027-01-01)
+
+- System Settings, Apps, for AMD cards: "Faster AMD driver (trial)" (`floppaos-radv`). Mesa's RADV in exactly the version of the system, built for processors with AVX2 and with a profile of what games ask for. Every build is measured against the normal driver and is only published when it is faster. Steam's containers take it by themselves. When the system gets a newer driver, that one is used until ours is there for it. Uninstalling it brings the normal one back at once. Not tried with a real card yet: docs/graphics-driver.md.
+- Living desktop: during a game nothing glides, fades or rolls any more, it changes in one step. In our test 2 pictures a minute instead of 308. The place still changes every minute, for OLED screens.
+
 ## 0.7.9 (2027-01-01)
 
 - KDE's index of all file names (`baloo`) is off, once for every user from the next login on, and its data is deleted. It started with every login and read the home folder. The start menu and Floppa Files look for files themselves; KDE's own search bar (Alt+Space, Win+R) no longer finds files by name, only apps and recent documents. Back: System Settings, File Search. Who had switched on reading the text inside files keeps it.

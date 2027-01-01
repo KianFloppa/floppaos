@@ -19,10 +19,10 @@ _overhead=https://github.com/zmike/vkoverhead   # asks a driver for everything i
 _arch() { pacman -Si extra/vulkan-radeon | sed -n 's/^Version *: *//p' | tail -n 1; }   # 1:26.3.3-1
 pkgver() { _arch | sed 's/^[0-9]*://; s/-[^-]*$//'; }
 
-prepare() {
+prepare() {   # pkgver is still 0 here
   cd "${srcdir}"
   rm -rf mesa vkoverhead
-  git clone -q --depth 1 --branch "mesa-${pkgver}" https://gitlab.freedesktop.org/mesa/mesa.git mesa
+  git clone -q --depth 1 --branch "mesa-$(pkgver)" https://gitlab.freedesktop.org/mesa/mesa.git mesa
   git clone -q --depth 1 --recurse-submodules "${_overhead}" vkoverhead
 }
 
