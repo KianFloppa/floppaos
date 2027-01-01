@@ -44,6 +44,8 @@ impl Work {
     /// Was it done well? Waits only when the file above did not say anything yet
     pub fn done(mut self) -> bool { self.child.wait().is_ok_and(|s| s.success()) }
 }
+/// One that is not wanted any more, or is done: nothing of it stays
+impl Drop for Work { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); } }
 fn me(what: &str) -> Option<Command> { let mut c = Command::new(std::env::current_exe().ok()?); c.arg(what).stdin(Stdio::null()); Some(c) }
 
 // ---- the wallpaper

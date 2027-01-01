@@ -343,11 +343,11 @@ impl Shell {
         let (scale, cw, ink) = (v.scale, v.cell.0, v.conf.get("textColor").and_then(|c| rgb(c)).map_or(INK, |c| [c[0], c[1], c[2], 255]));
         for i in v.items.iter_mut().filter(|i| i.label.is_none()) { i.label = label(&mut self.fonts, &mut self.theme, &i.title, (pt, unit, cw - 12.0), v.lines, scale, if i.broken { [255, 138, 138, 255] } else { ink }) }
         // the part with icons
-        let (left, right) = v.items.iter().map(|i| (i.col, i.row)).chain(v.drop.map(|d| d.0)).map(|c| v.corner(c.0, c.1).0).fold((f32::MAX, 0.0f32), |a, x| (a.0.min(x), a.1.max(x + cw)));
+        let (left, right, low) = v.items.iter().map(|i| (i.col, i.row)).chain(v.drop.map(|d| d.0)).map(|c| v.corner(c.0, c.1)).fold((f32::MAX, 0.0f32, 0.0f32), |a, c| (a.0.min(c.0), a.1.max(c.0 + cw), a.2.max(c.1 + v.cell.1)));
         // edges that are whole pixels with every scale
         let steps = { let (mut a, mut b) = ((scale * 120.0).round() as u32, 120); while b != 0 { (a, b) = (b, a % b) } (120 / a) as f32 };
         let (left, right) = ((left / steps).floor() * steps, ((right / steps).ceil() * steps).min(v.size.0));
-        let (w, h) = ((right - left).max(steps), (v.size.1 / steps).floor() * steps);
+        let (w, h) = ((right - left).max(steps), ((low / steps).ceil() * steps).clamp(steps, (v.size.1 / steps).floor() * steps));
         let Some(p) = Pixmap::new((w * scale).round() as u32, (h * scale).round() as u32) else { return Ok(()) };
         // small pictures that are there already, and a list of those that are not
         let px = (v.icon * scale).round() as u32;
