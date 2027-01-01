@@ -22,9 +22,6 @@ NET = dict(mode="both", order=K, known=K, apps=[["firefox", "firefox"], ["spotif
            live=dict(game="THE FINALS", shaped=True, wifi_awake=None, card=50, held=8, up=[0.1, 0.4, 8.1, 0.2], down=[2, 3, 0, 0.3], ping=dict(now=14, usual=14, high=22, lost=0.0)))
 OWN = dict(NET, mode="own", order=[["spotify", "spotify"], K[0]], wifi=True, signal=-74, line=None, live=None, last=dict(game="THE FINALS", ping=dict(now=30, usual=20, high=90, lost=2.5)))
 PC["net"] = NET
-PC["extra"] = dict(on=[], fresh=False, test=None)
-RUN = dict(on=[], fresh=True, test=dict(state="run", step=4, of=16, why="", found=[]))
-DONE = dict(on=["cores"], fresh=False, test=dict(state="done", step=16, of=16, why="", found=[dict(idea="cores", fps=2.4, low=7.1, word="better", kept=True), dict(idea="awake", fps=0.2, low=-0.4, word="same", kept=False)]))
 NVT = dict(TUNE, nvidia=True, step=4, levels=[[0, 50, 75], [0, 50, 90], [0, 50, 0], [0, 100, 0], [0, 150, 0]], normal_w=115, most_w=170, watts=170, more_mhz=100, clocks=False)
 # name, facts, width, what has to be there, buttons to press and what they do
 CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "-30 mV, full power", "Floppa Studio 3.2 %, Desktop 2.1 %. When the card is full, your game misses this part."], {"Overclocked": "tune level 4", "Ultra efficient": "tune level 1", "Maximum": "tune level 5", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 3", "Graphics card at full power in games": "tune off"}),
@@ -39,8 +36,7 @@ CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE
          ("net-own", dict(PC, net=OWN, status=IDLE), 1500, ["spotify goes before your game now. If it downloads or uploads a lot, your ping can go up.", "-74 dBm", "90 ms", "firefox", "NETWORK NOT READY"],
           {"Test now": "net test", "Remove": "net order game", "Down": "net order game,spotify", "firefox": "net order spotify,game,firefox", "Off": "net mode off"}),
          ("net-small", dict(PC, net=OWN), 800, ["Who goes first"], {}), ("net-tall", PC, 2200, ["Who goes first"], {}), ("net-off", dict(PC, net=dict(NET, mode="off", live=None)), 1500, ["Nothing about your internet is changed.", "NETWORK OFF"], {}),
-         ("extra", PC, 1500, ["More FPS for this PC"], {"Find more FPS": "extra test"}), ("extra-run", dict(PC, extra=RUN), 1500, ["Measuring, 25 %. Stay in the game, about 6 more minutes."], {"Stop": "extra stop"}),
-         ("extra-done", dict(PC, extra=DONE), 1500, ["Found more FPS. It is on in every game from now on.", "+2.4 % FPS, slowest +7.1 %", "No gain, stays off"], {"Search again": "extra test", "Forget it": "extra off"}),
+         ("how", PC, 1500, ["How it works"], {}),
          ("dead", dict(PC, status=None), 1500, ["Not running. Restart the PC once."], {}), ("nothing", {}, 1500, [], {})]
 
 

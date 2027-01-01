@@ -17,6 +17,8 @@ const INSTALLER: &str = "/usr/lib/floppaos/install-app";
 const MANGOHUD: (&str, &str, &str) = ("FPS overlay for games (MangoHud)", "mangohud", "speedometer");
 /// Our faster build of AMD's driver (packages/floppaos-radv): no menu entry either. Only for AMD cards
 const DRIVER: (&str, &str, &str) = ("Faster AMD driver (trial)", "floppaos-radv", "speedometer");
+const DRIVER_ON: &str = "On by itself, there is nothing to switch. Helps when the processor is the limit, not the graphics card. After a new driver the first minutes of each game can stutter once";
+const DRIVER_ADD: &str = "For when the processor is the limit, not the graphics card. Same picture. Install it and that is all";
 /// Apps that can be added with one button (name, package, icon); install-app accepts exactly these packages
 const CATALOGUE: [(&str, &str, &str); 20] = [("Steam", "steam", "steam"), ("Epic Games", "floppaos-epic", "applications-games"),
     ("Claude", "floppaos-claude", "applications-internet"), ("Discord", "discord", "discord"),
@@ -100,10 +102,10 @@ fn facts() -> String {
         quoted(if FETCHED.contains(&p) { "" } else { short(there.get(p).unwrap_or(&"")) }), alone(p));
     let mut installed: Vec<String> = apps(Path::new("/usr/share/applications"), Path::new("/usr/local/share/applications")).iter().map(|a| line(&a.name, &a.icon, &a.pkg, &a.desktop, "")).collect();
     if !missing(MANGOHUD.1) { installed.push(line(MANGOHUD.0, MANGOHUD.2, MANGOHUD.1, "", "Launch options in Steam: mangohud %command%")) }
-    if !missing(DRIVER.1) { installed.push(line(DRIVER.0, DRIVER.2, DRIVER.1, "", "Same driver, same picture, less work for the processor. Counts from the next start of a game, whose first start takes longer once")) }
+    if !missing(DRIVER.1) { installed.push(line(DRIVER.0, DRIVER.2, DRIVER.1, "", DRIVER_ON)) }
     // an app's own icon only comes with the app: before that, the copy that floppaos-setup brings
     let picture = |p: &str, i: &str| { let f = format!("/usr/share/floppaos/app-icons/{p}.png"); if Path::new(&f).is_file() { f } else { i.into() } };
-    let add = CATALOGUE.iter().filter(|a| missing(a.1) && (a.1 != DRIVER.1 || Path::new("/sys/module/amdgpu").exists() && !missing("vulkan-radeon"))).map(|(n, p, i)| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}}}", quoted(n), quoted(&picture(p, i)), quoted(p)));
+    let add = CATALOGUE.iter().filter(|a| missing(a.1) && (a.1 != DRIVER.1 || Path::new("/sys/module/amdgpu").exists() && !missing("vulkan-radeon"))).map(|(n, p, i)| format!("{{\"name\": {}, \"icon\": {}, \"pkg\": {}, \"note\": {}}}", quoted(n), quoted(&picture(p, i)), quoted(p), quoted(if *p == DRIVER.1 { DRIVER_ADD } else { "" })));
     let sets = SETS.iter().filter_map(|(n, all)| {
         let left: Vec<String> = all.iter().filter(|p| missing(p)).map(|p| quoted(p)).collect();
         (!left.is_empty()).then(|| format!("{{\"name\": {}, \"pkgs\": {}}}", quoted(n), list(left)))

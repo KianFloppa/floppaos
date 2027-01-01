@@ -21,7 +21,6 @@ build() {
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/living" "${startdir}/living.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/fps" "${startdir}/fps.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/pc-check" "${startdir}/../../pc-check/pc-check.rs"
-  rustc --edition 2024 -C opt-level=s -C lto=fat -C strip=symbols -o "${srcdir}/fps-test" "${startdir}/fps-test.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/drive-health" "${startdir}/drive-health.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/taskbar-look" "${startdir}/taskbar_look.rs"
   rustc --edition 2024 -C opt-level=s -C lto=fat -C panic=abort -C strip=symbols -o "${srcdir}/windows-folders" "${startdir}/windows-folders.rs"
@@ -57,7 +56,6 @@ package() {
   install -d "${pkgdir}/usr/lib/systemd/system/sockets.target.wants"
   ln -s ../floppaos-usage.socket "${pkgdir}/usr/lib/systemd/system/sockets.target.wants/floppaos-usage.socket"
   install -Dm755 "${srcdir}/numbers" "${pkgdir}/usr/bin/floppaos-numbers"
-  install -Dm755 "${srcdir}/fps-test" "${pkgdir}/usr/bin/floppaos-fps-test"
   # voice apps don't turn the microphone down for everybody
   install -Dm644 -t "${pkgdir}/usr/share/pipewire/pipewire-pulse.conf.d" "${startdir}/60-floppaos-microphone.conf"
   # Game Mode: a small service that makes the PC faster while a Steam game runs (gamemode.rs), and its switch
@@ -68,7 +66,7 @@ package() {
   install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
   ln -s ../floppaos-gamenet.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/floppaos-gamenet.service"
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/NetworkManager/conf.d/90-floppaos-gamenet.conf" <<<$'[keyfile]\nunmanaged-devices=interface-name:floppagame0'
-  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{gamemode,note,fps-test}.service "${startdir}/floppaos-note.path"
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{gamemode,note}.service "${startdir}/floppaos-note.path"
   install -Dm644 "${startdir}/org.floppaos.gamemode.policy" "${pkgdir}/usr/share/polkit-1/actions/org.floppaos.gamemode.policy"
   # "Living desktop": switches that wallpaper type on and opens its styles. "FloppaOS in numbers": who uses the disk
   local app

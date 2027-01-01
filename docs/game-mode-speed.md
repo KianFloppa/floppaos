@@ -69,7 +69,11 @@ Arch's kernel 7.3.11, read from its config: full preemption, 1000 Hz, sched_ext,
 - `PROTON_ENABLE_WAYLAND=1`: no FPS numbers found. Steam's overlay fails with it in Proton-CachyOS, works in GE-Proton
   (discuss.cachyos.org/t/37823, October and November 2026).
 
-## Measured on the real PC: `sudo floppaos-fps-test` (0.6.70)
+## Measuring in a real game: gone since 0.7.14
+
+`floppaos-fps-test` (0.6.70) and its button on the page Game Mode (0.7.5) switched `cpuset.cpus` and `/dev/cpu_dma_latency` on and off while somebody played. In a real match the scene changes more than
+these two can change, so the answer was chance, and for ten minutes the game ran with things that may be worse. Kian wants no tests and no buttons for them: what is not known to help stays out.
+### How it was done (for the record)
 
 `cpuset.cpus` and `/dev/cpu_dma_latency` (at most 50 us, not 0) can now be compared in a real game: `packages/floppaos-setup/fps-test.rs`, result in `/var/log/floppaos-fps-test`.
 Only what is BETTER there goes into Game Mode. `memory.low` and Proton's Wayland can't be switched while a game runs.

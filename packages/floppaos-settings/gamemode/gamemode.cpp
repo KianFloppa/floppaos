@@ -62,16 +62,15 @@ public:
     QVariantMap wanted() const { return m_wanted; }
     // clang-format on
 
-    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off", "fans hot", "fans full", "fans bios", "net ...", "extra test", "extra stop", "extra off". Clicks during a change wait
+    // "on", "off", "tune power", "tune off", "tune level 7", "tune memory on", "tune memory off", "fans hot", "fans full", "fans bios", "net ...". Clicks during a change wait
     // for it; only the last one of a kind counts.
     Q_INVOKABLE void act(const QString &what)
     {
         const QStringList w = what.split(QLatin1Char(' '));
         // the network part: "net mode game", "net order game,voice", "net hold on", "net test"
         const bool net = w[0] == QLatin1String("net");
-        const bool extra = w[0] == QLatin1String("extra");
-        const QString kind = extra ? w[0] : net ? QStringLiteral("net_") + w[1] : w[0] == QLatin1String("fans") ? w[0] : w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
-        m_wanted[kind] = extra ? QVariant(w.value(1)) : net ? QVariant(w.value(2, QStringLiteral("on"))) : w.size() == 1 ? QVariant(what == QLatin1String("on")) : w.size() == 2 ? QVariant(w[1]) : w[1] == QLatin1String("level") ? QVariant(w[2].toInt()) : QVariant(w[2] == QLatin1String("on"));
+        const QString kind = net ? QStringLiteral("net_") + w[1] : w[0] == QLatin1String("fans") ? w[0] : w.size() == 1 ? QStringLiteral("on") : w.size() == 2 ? QStringLiteral("mode") : w[1] == QLatin1String("level") ? QStringLiteral("step") : w[1];
+        m_wanted[kind] = net ? QVariant(w.value(2, QStringLiteral("on"))) : w.size() == 1 ? QVariant(what == QLatin1String("on")) : w.size() == 2 ? QVariant(w[1]) : w[1] == QLatin1String("level") ? QVariant(w[2].toInt()) : QVariant(w[2] == QLatin1String("on"));
         m_queue.removeIf([&](const auto &q) { return q.first == kind; });
         m_queue.append({kind, w});
         m_note.clear();

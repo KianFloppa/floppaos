@@ -25,8 +25,6 @@ PrivateTmp=yes
 # of all devices only NVIDIA's, for the card's load and heat during a game (PrivateDevices would hide them)
 DevicePolicy=closed
 DeviceAllow=char-nvidia* rw
-# how deeply the cores may sleep, when that was measured to help (gamemode-extra)
-DeviceAllow=/dev/cpu_dma_latency rw
 RestrictAddressFamilies=AF_UNIX
 MemoryDenyWriteExecute=yes
 Nice=10
