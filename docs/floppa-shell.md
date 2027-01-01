@@ -43,12 +43,22 @@ Missing in step 3: how loud the microphone is, in its sign; the flag of the keyb
 Bluetooth devices, which drives); "Keep open" of the calendar does not survive a click beside it; the volume bar on the screen after the wheel (Plasma drew it, step 6); messages next to the bell on the chosen monitor (now: first monitor, lower right, or the corner from the settings);
 "Do not disturb in full screen" (needs the windows; the core of the taskbar knows them). Not seen here, no such hardware: real Wi-Fi, Bluetooth, drives, batteries. No package yet: nobody gets this with an update.
 
+### The desktop (step 4), 1 January 2027
+How: a background surface on each monitor (wlr-layer-shell, `desk.rs`). The wallpaper is drawn once by a process of its own (`picture.rs`), goes to KWin and is gone from our memory. The icons are a second surface on top, only as big as the part with icons;
+the frame of the mouse is five surfaces of one colour, so nothing is drawn for it. Which files there are and where they lie says the core of `floppaos-desktop`, as before. Settings and places are taken over from Plasma and kept in `~/.config/floppaos/desktop.json`.
+- Works: selecting (mouse, frame, Ctrl, Shift, arrows), dragging (own cells, other monitor, into folders, onto starters and the trash, from and to other programs), cut, copy, paste with other programs, new folder and file (templates too), rename in place with the user's keyboard layout and dead keys (`keys.rs`, libxkbcommon), trash, undo, delete for good after a question, open and "Open with", a question before unknown programs are run, sorting, sizes, small pictures of files (the folder that all programs share), long names as a hint, wallpaper as colour or picture with every way to fill.
+- File work is ours (`work.rs`): nothing is ever replaced. KDE's `kioclient` does what needs a question or takes long (a name that is taken, big files, another disk) and the window "Properties".
+- The living desktop (`living.rs`): all five looks and all settings, without QML and without KDE's sensor service. The graphics card's numbers say `usage a` (new letter, NVIDIA's library or sysfs). Rests behind a full screen or maximized window.
+- Numbers of the small lab (KWin 5.27, one monitor, with icons and picture): 9 to 14 MB for taskbar, wallpaper and icons, 17 MB with the living desktop, which needs 3 ms of processor each second.
+
+Missing in step 4: widgets of Plasma on the desktop (there will be none), slide show of wallpapers (shows the first), AVIF and JPEG XL as wallpaper, KDE's extra entries in the menu of files (compress and so on), texts and pictures dropped from a browser (only files), typing to find an icon, screen readers. The digits of the living desktop change without rolling, "wander" jumps without fading. Changing the wallpaper in System Settings is only seen after a restart (belongs to step 6, D-Bus names of plasmashell). Not seen here: a real graphics card's numbers, `kioclient` at work.
+
 ## Order
 Never on a PC as the only taskbar before step 6. Each step is measured again; one that brings nothing is not built.
 1. The bar in full: all of `floppaos-tasks` (badges, sound, groups, previews, menu, drag, keys), several monitors, scaling, hiding, all settings of the page Taskbar. The cores stay as they are.
 2. Tray icons and their menus (core of `floppaos-tray` is there).
 3. The panels (network, sound, Bluetooth, power, clock, clipboard, drives, notifications): their cores stay. First step: the QML that exists, in a program that starts when one is opened and ends some time after; so Qt costs nothing while nothing is open. Then drawn by us, the most used first.
-4. Wallpaper and desktop icons (core of `floppaos-desktop`).
+4. Wallpaper, desktop icons, living desktop (done, see above).
 5. Start menu and its search (KDE's `kicker` and Menu 11 today).
 6. Lock screen, shortcuts and D-Bus names that others expect from plasmashell; change-over and way back with `floppaos-desktop-switch`.
 
