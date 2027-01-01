@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.8
+Game Mode: after a game it shows which other programs used your graphics card. When the card is full, your game misses that part
+Game Mode: AMD cards keep their clocks up in every game, also without the overclock
+When the memory is full, it is compressed once instead of twice
 0.7.7
 Apps: your installed apps come first and show their version, and "Update" updates only the apps, right there
 Konsole and KCalc are uninstalled now, Floppa Terminal and Floppa Calculator are in their place. Pins on the taskbar and Ctrl+Alt+T change with the next login

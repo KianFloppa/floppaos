@@ -80,12 +80,13 @@ python3 - "$R/run/floppaos-usage.sock" <<'P' &
 import socket, sys
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
 while True:
-    c, _ = s.accept(); assert c.recv(9) == b"v"; c.sendall(b'{"vram":[["THE FINALS",7000000000],["Desktop",900000000],["Floppa Browser",1500000000]]}\n'); c.close()
+    c, _ = s.accept(); q = c.recv(9); assert q in (b"v", b"g"); c.sendall(b'{"vram":[["THE FINALS",7000000000],["Desktop",900000000],["Floppa Browser",1500000000]]}\n' if q == b"v" else b'{"gpu":[["THE FINALS",88.0],["Floppa Browser",6.5],["Desktop",2.5]]}\n'); c.close()
 P
 echo 8000000000 > "$D/mem_info_vram_used"; sleep 1.6; is "enough graphics memory: not a word" "$(grep -c 'card is full' "$T/log" || true)" 0
 echo 8500000000 > "$D/mem_info_vram_used"; sleep 3; is "full: said once" "$(grep 'card is full' "$T/log")" "the card is full, Floppa Browser holds 1430 MB"
 is "what the message says" "$(cat "$R/run/floppaos-gamemode/note")" "The graphics card's memory is full
 Floppa Browser uses 1.4 GB of it. Close it if the game stutters."; echo 1000000000 > "$D/mem_info_vram_used"
+sleep 7; is "what other programs took from the card" "$("$T/gm" status | grep -o '"others":[^}]*')" '"others":[["Floppa Browser",6.5],["Desktop",2.5]]'
 # tuning
 H="$D/hwmon/hwmon3"; echo 160000000 > "$H/power1_cap"; echo 182000000 > "$H/power1_cap_max"; mkdir -p "$R/sys/module/amdgpu/parameters" "$R/var/lib/floppaos-gamemode" "$R/sys/class/devcoredump"
 printf 'OD_SCLK_OFFSET:\n0Mhz\nOD_VDDGFX_OFFSET:\n0mV\nOD_RANGE:\nSCLK_OFFSET: -500Mhz 1000Mhz\nVDDGFX_OFFSET: -200mv 0mv\n' > "$D/pp_od_clk_voltage"; od="$(cat "$D/pp_od_clk_voltage")"; echo 0xfff7bfff > "$R/sys/module/amdgpu/parameters/ppfeaturemask"

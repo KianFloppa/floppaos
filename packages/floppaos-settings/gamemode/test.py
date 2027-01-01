@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication
 
 TUNE = dict(mode="power", ready=True, lact=False, watts=182, less_mv=30, step=3, levels=[[30, -200, 75], [30, 0, 90], [30, 0, 0], [40, 50, 0], [50, 100, 0]], crashed_at=0, memory=False, memory_mhz=0, fan=60, held=False, clocks=True)
 CARD = dict(cap=182, most=182, normal=160, mv=-50, mhz=200, busy=98, clock=3310, watts=181, heat=62, spot=84, rpm=1900)
-LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180, others=[["Floppa Studio", 6.2], ["Desktop", 3.1]])
+LAST = dict(game="THE FINALS", gpu=97, gpu_hot=64, cpu_heat=78, cpu_hot=88, minutes=20, spot_hot=86, mhz=3290, watts=180, others=[["Floppa Studio", 3.2], ["Desktop", 2.1]])
 STATUS = dict(game="THE FINALS", power=True, split_lock=True, vram=True, x3d=False, first=True, calm=True, quiet=6, cpu_notices_split_locks=False, vram_bytes=17095983104, ram=[["DDR5", 6000, 6000]] * 2, last=LAST, tuning=TUNE)
 PC = dict(maker="amd", name="AMD Radeon RX 9060 XT", on=True, amd=True, status=STATUS, tuning=TUNE, card=CARD, slot=dict(bar=True, lanes=16, most=16), ntsync=True, crash=None, cpu=71, fans=dict(mode="hot", hot=86, all=[[1240, 55], [890, 40]]))
 UP = dict(TUNE, step=5, less_mv=50, crashed_at=4, memory=True, memory_mhz=50)
@@ -27,8 +27,10 @@ RUN = dict(on=[], fresh=True, test=dict(state="run", step=4, of=16, why="", foun
 DONE = dict(on=["cores"], fresh=False, test=dict(state="done", step=16, of=16, why="", found=[dict(idea="cores", fps=2.4, low=7.1, word="better", kept=True), dict(idea="awake", fps=0.2, low=-0.4, word="same", kept=False)]))
 NVT = dict(TUNE, nvidia=True, step=4, levels=[[0, 50, 75], [0, 50, 90], [0, 50, 0], [0, 100, 0], [0, 150, 0]], normal_w=115, most_w=170, watts=170, more_mhz=100, clocks=False)
 # name, facts, width, what has to be there, buttons to press and what they do
-CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "-30 mV, full power"], {"Overclocked": "tune level 4", "Ultra efficient": "tune level 1", "Maximum": "tune level 5", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 3", "Graphics card at full power in games": "tune off"}),
+CASES = [("playing", PC, 1500, ["AMD MODE", "AMD Radeon RX 9060 XT", "On for THE FINALS", "Everything is good", "-30 mV, full power", "Floppa Studio 3.2 %, Desktop 2.1 %. When the card is full, your game misses this part."], {"Overclocked": "tune level 4", "Ultra efficient": "tune level 1", "Maximum": "tune level 5", "Always full": "fans full", "BIOS": "fans bios", "Recommended": "tune level 3", "Graphics card at full power in games": "tune off"}),
          ("above", dict(PC, tuning=UP, status=dict(STATUS, tuning=UP)), 1500, ["-50 mV, +100 MHz, full power", "At a lower level", "1 problem"], {"Recommended": "tune level 3", "Faster video memory (try it)": "tune memory off"}),
+         ("others", dict(PC, status=dict(STATUS, last=dict(LAST, others=[["Floppa Browser", 9.4]]))), 1500, ["1 thing could be better", "Floppa Browser 9.4 %. When the card is full, your game misses this part. Closing what you don't need gives FPS."], {}),
+         ("others-none", dict(PC, status=dict(STATUS, last=dict(LAST, others=[]))), 1500, ["Almost nothing. The game has the card for itself."], {}),
          ("tall", PC, 2200, ["Overclock"], {}), ("small", PC, 800, ["Overclock"], {"On with every Steam game": "off"}), ("idle", dict(PC, status=IDLE, tuning=IDLE["tuning"]), 1500, ["Waiting for a game"], {"Graphics card at full power in games": "tune power"}),
          ("nvidia", NVIDIA, 1500, ["NVIDIA MODE", "NVIDIA GeForce RTX 4060", "Slow", "Last crash", "2 problems"], {}), ("nvidia-oc", dict(NVIDIA, tuning=NVT, status=dict(STATUS, tuning=NVT)), 1500, ["NVIDIA MODE", "+100 MHz, full power", "170 W now", "+100 MHz now"], {"Maximum": "tune level 5"}),
          ("net-slow", dict(PC, net=dict(NET, live=dict(NET["live"], awake=True, fit=[62, 100]))), 1500, ["Line at 62 %"], {}),

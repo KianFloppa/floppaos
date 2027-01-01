@@ -50,6 +50,16 @@ Not `cpu.idle`: NetworkManager and Bluetooth are in there. When no service is bu
 - Another scheduler (sched_ext): Linux 7.3 got a rebuilt one for control groups, which is what Game Mode uses
   (phoronix.com/news/Linux-7.3-Scheduler, 19 August 2026: better lowest FPS, on an old Sandy Bridge). First see what that does.
 
+## 1 January 2027: what a real match on Kian's PC showed
+
+`last-game`, 24 minutes of THE FINALS (RX 9060 XT, Ryzen 5 7500F, overclock level from his own choice): card 93 % busy, 3282 MHz, 168 W, hottest spot 94 degrees; processor 89 degrees on average.
+So the card is the limit there. What frees the processor brings smoother lows at most; what other programs take from the card is missing in the FPS. Since 0.7.8 `last-game` has that
+as `others` ([[name, percent]]): read it there instead of asking for a test, he wants none. He also wants nobody to change or research his overclock.
+
+Linux has no way yet to give programs a share of the card (`drm.weight`): it is still a proposal on the kernel's list. Look again with each new kernel.
+
+Arch's kernel 7.3.11, read from its config: full preemption, 1000 Hz, sched_ext, cache aware scheduling, big pages always. Nothing to change there. `zswap` was on in front of zram: off since 0.7.8.
+
 ## Not done, needs a yes and a test on the real PC
 
 - `memory.low` for the game's group: other apps are packed away before the game. The kernel only does it as well as it can and gives it up in need

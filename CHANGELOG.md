@@ -12,6 +12,12 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.8 (2027-01-01)
+
+- System Settings, Game Mode, after a game: "Other programs on the graphics card". Twice a minute Game Mode looks at what every other program takes from the card while the game really plays, and shows the average of the biggest. When the card is full, that is what the game misses. Nothing touches the game.
+- AMD's own setting for games (the card keeps its clocks up between two frames) is on in every game now. Before it needed the switch of the overclock, although it is none. After the game the card is back to normal. LACT or a card that was set by hand stay as they are.
+- Memory is compressed once: Arch's kernel has a compressor of its own switched on (zswap), in front of ours (zram). When the memory got full, the same page was compressed, unpacked and compressed again. It is off where zram is used.
+
 ## 0.7.7 (2027-01-01)
 
 - System Settings, Apps: the installed apps come first, "Get apps" is below them. Each app shows its version. "Update" on an app and "Update 3 apps" at the top update only these apps, on the page itself; before, "Update everything" only opened the page Update. An app that depends on system parts says that its update comes with the system update. When new versions need a newer system library than the PC has, the page says so instead of installing something that would not start.
