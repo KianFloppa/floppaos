@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.10 (2027-01-01)
+
+- Start menu, Restart: "Restart into Windows" and "Restart to the boot menu" are back. They and the dot for an update that waits for a restart were missing since the new start menu (0.7.3). Both count for one start. New: the PC only restarts after it confirmed the choice (some forget it without an error); otherwise a message says so.
+- Start menu: as high as its content. With no pinned apps and no recent files it was a large empty box. It gets tall for the search and the long lists, and stays so until it closes.
+- Start menu: the button with the house ("Your files") did nothing since 0.7.3.
+- Living desktop: during a game nothing glides, fades or rolls any more, it changes in one step. In our test 2 pictures a minute instead of 308. The place still changes every minute, for OLED screens.
+
 ## 0.7.9 (2027-01-01)
 
 - KDE's index of all file names (`baloo`) is off, once for every user from the next login on, and its data is deleted. It started with every login and read the home folder. The start menu and Floppa Files look for files themselves; KDE's own search bar (Alt+Space, Win+R) no longer finds files by name, only apps and recent documents. Back: System Settings, File Search. Who had switched on reading the text inside files keeps it.

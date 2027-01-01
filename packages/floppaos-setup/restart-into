@@ -79,10 +79,13 @@ case $1 in
   windows)
     id=$(windows)
     [ -n "$id" ] || { echo "No Windows found in this PC's start list" >&2; exit 1; }
-    efibootmgr -q -n "$id" ;;
+    efibootmgr -q -n "$id" || exit 1
+    # some PCs take it without an error and forget it: only what they say afterwards counts
+    efibootmgr 2>/dev/null | grep -qi "^BootNext: $id" || { echo "This PC did not keep the choice" >&2; exit 1; } ;;
   menu)
     write_custom
     [ -s "$env" ] || grub-editenv "$env" create
-    grub-editenv "$env" set floppaos_menu=1 ;;
+    grub-editenv "$env" set floppaos_menu=1 || exit 1
+    grub-editenv "$env" list | grep -qx 'floppaos_menu=1' ;;
   *) echo "usage: restart-into list|windows|menu|starts|start" >&2; exit 2 ;;
 esac

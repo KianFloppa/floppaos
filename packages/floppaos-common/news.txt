@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.10
+Start menu, Restart: "Restart into Windows" and "Restart to the boot menu" are back, and so is the dot while an update waits for a restart
+Start menu: only as high as what is in it, tall when you search. The button with the house opens your files again
+Living desktop: stands still while you play, so the second screen no longer takes graphics card time from your game
 0.7.9
 Less in the background: KDE's file index is off. The start menu and Floppa Files still find your files, only Alt+Space doesn't (System Settings, File Search switches it on)
 Leftovers of the install stick are gone: a second command line, manuals for programmers and a few small tools

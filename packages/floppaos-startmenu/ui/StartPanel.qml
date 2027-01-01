@@ -26,12 +26,19 @@ FocusScope {
     // what the taskbar can do with an app: { pinned(id), pin(id, on) }, or nothing
     property var taskbar: null
     implicitWidth: u * 35
-    implicitHeight: u * 34
+    // as high as what is in it. Searching and the long lists need room: then it is tall, and stays so until it closes
+    property bool tall: false
+    readonly property real needs: {
+        if (!s.pins) return 34
+        const rows = pins.list.length ? Math.ceil(pins.list.length / columns) * 4.6 : 2.4, files = (s.recent ?? []).length
+        return 12.1 + rows + (recents ? 2.6 + (files ? Math.ceil(Math.min(6, files) / 2) * 2.6 : 2.4) : 0)
+    }
+    implicitHeight: Math.round(u * (tall ? 34 : Math.min(34, needs)))
 
-    onOpenChanged: { search.clear(); page = ""; group = ""; pins.current = -1; pins.contentY = 0; hits = []; if (open) { start.tell(["open"]); search.forceActiveFocus() } else start.tell(["close"]) }
+    onOpenChanged: { search.clear(); page = ""; group = ""; tall = false; pins.current = -1; pins.contentY = 0; hits = []; if (open) { start.tell(["open"]); search.forceActiveFocus() } else start.tell(["close"]) }
     Component.onCompleted: search.forceActiveFocus()
-    onFindChanged: { if (finds) start.tell(["find", search.text]); else hits = [] }
-    onPageChanged: { all.currentIndex = -1; all.positionViewAtBeginning() }
+    onFindChanged: { if (finds) tall = true; if (finds) start.tell(["find", search.text]); else hits = [] }
+    onPageChanged: { if (page !== "") tall = true; all.currentIndex = -1; all.positionViewAtBeginning() }
     Connections {
         target: panel.start
         function onSaid(what) {
@@ -152,7 +159,7 @@ FocusScope {
                 visible: panel.recents
                 Layout.fillWidth: true
                 Layout.fillHeight: false
-                Layout.preferredHeight: panel.u * 7.8
+                Layout.preferredHeight: panel.u * ((panel.s.recent ?? []).length ? Math.ceil(Math.min(6, panel.s.recent.length) / 2) * 2.6 : 2.4)
                 columns: 2
                 columnSpacing: panel.u * 0.3
                 rowSpacing: 0
@@ -249,12 +256,27 @@ FocusScope {
                 QQC2.Label { Layout.fillWidth: true; text: who.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: panel.look.ink; font.pixelSize: panel.u * 0.78 }
             }
         }
-        Do { text: "Your files"; icon_: "user-home-symbolic"; onClicked: { panel.startmenu.home(); panel.used() } }
+        Do { text: "Your files"; icon_: "user-home-symbolic"; onClicked: { panel.start.home(); panel.used() } }
         Do { text: "System Settings"; icon_: "configure"; onClicked: { panel.start.settings(""); panel.used() } }
         Item { Layout.fillWidth: true }
         Do { text: "Lock"; icon_: "system-lock-screen-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "lock"]) } }
         Do { text: "Sleep"; icon_: "system-suspend-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "sleep"]) } }
-        Do { text: "Restart"; icon_: "system-reboot-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "restart"]) } }
+        Do {
+            id: again
+            readonly property var into: panel.s.into ?? []
+            function go(what) { panel.used(); panel.start.tell(["do", what]) }
+            text: panel.s.due ? "Restart: an update is waiting for it" : "Restart"
+            icon_: "system-reboot-symbolic"
+            // with Windows or a boot menu on this PC it asks where to. Those two count for one start
+            onClicked: {
+                if (!into.length) return go("restart")
+                const l = [{ text: "Restart", icon: "system-reboot", act: () => go("restart") }, { line: true }]
+                if (into.includes("windows")) l.push({ text: "Restart into Windows", icon: "computer", act: () => go("windows") })
+                if (into.includes("menu")) l.push({ text: "Restart to the boot menu", icon: "view-list-text", act: () => go("menu") })
+                panel.menuWanted(again, l)
+            }
+            Rectangle { visible: !!panel.s.due; anchors { right: parent.right; top: parent.top; margins: panel.u * 0.25 } width: panel.u * 0.42; height: width; radius: width / 2; color: panel.look.accent }
+        }
         Do { text: "Shut down"; icon_: "system-shutdown-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "off"]) } }
     }
 }

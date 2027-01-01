@@ -63,6 +63,8 @@ PlasmoidItem {
         Layout.minimumHeight: Math.min(panel.implicitHeight, Screen.height - Kirigami.Units.gridUnit * 6)
         Layout.preferredWidth: Layout.minimumWidth
         Layout.preferredHeight: Layout.minimumHeight
+        // without this it would stay as high as it once was
+        Layout.maximumHeight: Layout.minimumHeight
         StartPanel {
             id: panel
             anchors.fill: parent

@@ -7,7 +7,8 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: '$2' inst
 echo "0003,0001,0002" >"$T/order"
 cat >"$T/bin/efibootmgr" <<E2
 #!/bin/sh
-case "\$*" in "-q -o "*) echo "\$3" >"$T/order"; exit;; esac
+case "\$*" in "-q -o "*) echo "\$3" >"$T/order"; exit;; "-q -n "*) [ -e "$T/forgets" ] || echo "\$3" >"$T/next"; exit;; esac
+[ ! -e "$T/next" ] || echo "BootNext: \$(cat "$T/next")"
 printf 'BootCurrent: 0001\nBootOrder: %s\nBoot0001* FloppaOS\tHD(1,GPT)/x\nBoot0002* USB\tx\nBoot0003* Windows Boot Manager\tHD(1)/bootmgfw.efi\n' "\$(cat "$T/order")"
 E2
 chmod +x "$T/bin/efibootmgr"
@@ -18,6 +19,7 @@ menuentry 'Windows Boot Manager (on /dev/nvme0n1p1)' --class windows --class os 
 }
 E2
 sed "s#^PATH=/usr/bin#PATH=$T/bin:/usr/bin:/bin#" "$here/restart-into" >"$T/ri"; ri() { sh "$T/ri" "$@"; }; c="$T/r/boot/grub/custom.cfg"
+ri windows; check "Windows once: the PC keeps it" "$? $(cat "$T/next")" "0 0003"; rm -f "$T/next"; : >"$T/forgets"; ri windows 2>/dev/null; check "a PC that forgets it: said, no restart" $? 1; rm -f "$T/forgets"
 check "as installed" "$(ri starts)" "floppaos 5"
 ri start windows 10; check "Windows starts" "$? $(grep '^set' "$c" | tr '\n' ';')" '0 set default="osprober-efi-8A3C-11F0";set timeout_style=menu;set timeout=10;'
 check "remembered" "$(ri starts)" "windows 10"
