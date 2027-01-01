@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Task Manager: a pulse. The app's own picture has an outline and a darker tile than all others. GPL-3.0-or-later -->
+  <rect width="64" height="64" rx="14.5" fill="#24262b"/>
+  <path d="M8 36.500h9.500L25 17l10 31 7-18 4.500 6.500H56" fill="none" stroke="#e06c4c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

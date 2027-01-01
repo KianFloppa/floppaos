@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- App limits: a gauge that stops at a line. GPL-3.0-or-later -->
-  <defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffab4a"/><stop offset="1" stop-color="#ee6c1a"/></linearGradient></defs>
-  <rect width="64" height="64" rx="14" fill="#1d1d20"/>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3b3b40" stroke-width="1.5"/>
-  <g fill="#3b3b40"><rect x="11" y="17" width="42" height="7" rx="3.500"/><rect x="11" y="29" width="42" height="7" rx="3.500"/><rect x="11" y="41" width="42" height="7" rx="3.500"/></g>
-  <g fill="url(#o)"><rect x="11" y="17" width="29" height="7" rx="3.500"/><rect x="11" y="29" width="17" height="7" rx="3.500"/><rect x="11" y="41" width="25" height="7" rx="3.500"/></g>
-  <rect x="42" y="12" width="3.500" height="41" rx="1.750" fill="#f2f2f5"/>
+  <rect width="64" height="64" rx="14.5" fill="#24262b"/>
+  <g fill="#4b4d55"><rect x="11" y="17" width="42" height="7" rx="3.500"/><rect x="11" y="29" width="42" height="7" rx="3.500"/><rect x="11" y="41" width="42" height="7" rx="3.500"/></g>
+  <g fill="#e06c4c"><rect x="11" y="17" width="29" height="7" rx="3.500"/><rect x="11" y="29" width="17" height="7" rx="3.500"/><rect x="11" y="41" width="25" height="7" rx="3.500"/></g>
+  <rect x="42" y="12" width="3.500" height="41" rx="1.750" fill="#faf3e6"/>
 </svg>

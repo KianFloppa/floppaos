@@ -1,7 +1,7 @@
 # FloppaOS: the emoji picker (Win + .). A small window in Rust: search, the ones used last, and a click puts the emoji into the text.
 # KDE's own one only copies; floppaos-look takes it out of the menu (left-out).
 pkgname=floppaos-emoji
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="FloppaOS emoji picker"
 arch=('x86_64')
