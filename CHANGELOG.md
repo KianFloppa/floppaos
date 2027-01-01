@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.14 (2027-01-01)
+
+- System Settings, new page "Icon colors" (in place of KDE's "Icons"): one color for all our app icons, chosen from nine, as a number, or the same as the system's color, which they then follow. The dark tile behind them can go, and the folders can take the same color. Open programs change at once. Our own program in Rust (`icon-color`): it writes colored copies into the user's own folder and removes them again with the usual choice. Other icon packs: a button on that page.
+- KDE's search is gone from System Settings: "Plasma Search", "File Search" and the settings of KRunner. The start menu has a search of its own, and the index of all files has been off since 0.7.9. "Plasma Style" is gone as well, it had one entry.
+- Icons, pointer, window frame, taskbar style and system sounds are called "Floppa" in System Settings. Before, they had the names of the packs they are made from (Fluent dark, WinSur, Willow, Utterly-Round, Ocean). Who made them is in CREDITS.md.
+- System Settings, About: no list of KDE's authors any more. The license asks for a copyright line, which stays; all names are in the package (`/usr/share/licenses/floppaos-settings/AUTHORS`).
+
 ## 0.7.13 (2027-01-01)
 
 - Taskbar: moving apps with the mouse was rewritten. The icon stays at the mouse and goes where it is let go, also when the mouse is fast, leaves the taskbar by a little or another app opens meanwhile. Every monitor's taskbar has an order of its own. Esc or the right button: everything as before. Pulled far away from the taskbar, the app is carried as a file, for the desktop or a folder.

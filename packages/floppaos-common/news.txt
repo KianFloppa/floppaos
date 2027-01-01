@@ -1,5 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
+0.7.14
+Icon colors: pick one color for all FloppaOS icons and folders, your own color, or the same as the system (System Settings, Icon colors)
+System Settings: KDE's search pages are gone. The start menu has its own search
+Icons, pointer and sounds are now called Floppa
 0.7.13
 Taskbar: dragging an app to another place works much better. It stays at the mouse, lands where you let go, and each monitor has its own order
 Icons: System Settings, its pages, the emoji picker and the Task Manager now have the same style as our other apps
