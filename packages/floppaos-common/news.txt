@@ -1,7 +1,9 @@
 # What "Update FloppaOS" shows after an update. Newest version first, one short line for each thing the user notices.
 # Raise the file VERSION with every update that adds something here.
-0.7.10
+0.7.11
 System Settings, Apps: "Faster AMD driver (trial)", the same driver built for modern processors. Less work for the processor in games, same picture. Uninstall it there and the normal one is back
+0.7.10
+Start menu, Restart: "Restart into Windows" and "Restart to the boot menu" are back, and so is the dot while an update waits for a restart
 Start menu: only as high as what is in it, tall when you search. The button with the house opens your files again
 Living desktop: stands still while you play, so the second screen no longer takes graphics card time from your game
 0.7.9

@@ -13,6 +13,9 @@ because it caused bugs that nobody can find.
 | 2 | GCC, only for newer processors | +5.1 % | +1.4 % |
 | 2 | GCC with profile | +24.3 % | +12.5 % |
 | 2 | Clang with profile | +13.8 % | +21.5 % |
+| 3, everything in the training, on an AMD EPYC 9V74 (Zen 4, like a Ryzen 7000) | Arch's own a second time | 0 % | -0.6 % (28 tests) |
+| 3 | **GCC with profile: this one is the package** | **+11.2 %** (-1 to +16.5) | **+12.0 %**, worst test -4.6 % |
+| 3 | Clang with profile | -1.0 % | +21.5 % |
 
 In round 2 single tests were slower, down to -24 %: what is not in the training counts as unimportant. So the package trains with everything.
 
@@ -24,6 +27,6 @@ on Kian's PC: 93 % busy) the average hardly moves. No real card and no game has 
 - Steam's containers (steamrt3 and steamrt4) take it from there: `tools/radvlab/box.sh`, workflow `radvbox`.
 - `choose` runs after each update of `vulkan-radeon` or ours. Another version or build of Arch's: the link goes, Arch's driver is used until ours is there for it
   (the daily packages run builds it).
-- `make.sh` measures at the end. Not at least 5 % faster, or a test that fails: no package.
+- `make.sh` measures at the end. Not at least 4 % faster, a single test 15 % slower, or one that fails: no package (happened with Clang on 1 January: drawing -1.7 %).
 - 32-bit games keep Arch's driver. Mesa keeps finished shaders for each build of the driver, so the first start of a game makes them once more.
 - To be added in System Settings, Apps ("trial"). By default only after real PCs ran it for a while.

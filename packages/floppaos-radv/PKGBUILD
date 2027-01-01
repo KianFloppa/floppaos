@@ -9,7 +9,7 @@ arch=('x86_64')
 url="https://github.com/KianFloppa/floppaos"
 license=('MIT AND BSD-3-Clause AND SGI-B-2.0')
 depends=('vulkan-radeon')
-makedepends=('git' 'meson' 'ninja' 'clang' 'llvm' 'compiler-rt' 'glslang' 'libdrm' 'libx11' 'libxcb' 'libxext' 'libxrandr' 'libxshmfence' 'xcb-util-keysyms' 'wayland'
+makedepends=('git' 'meson' 'ninja' 'clang' 'llvm' 'glslang' 'libdrm' 'libx11' 'libxcb' 'libxext' 'libxrandr' 'libxshmfence' 'xcb-util-keysyms' 'wayland'
              'wayland-protocols' 'python-mako' 'python-packaging' 'python-yaml' 'libelf' 'zstd' 'xorgproto' 'vulkan-icd-loader' 'vulkan-headers' 'spirv-tools' 'spirv-llvm-translator'
              'libclc' 'systemd-libs' 'expat' 'libdisplay-info' 'cbindgen' 'rust' 'rust-bindgen')
 install=floppaos-radv.install
