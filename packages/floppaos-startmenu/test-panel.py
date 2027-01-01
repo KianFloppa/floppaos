@@ -20,6 +20,9 @@ for f in files: f.write_text("x")
 from urllib.parse import quote
 (home / ".local/share/recently-used.xbel").write_text("<xbel>" + "".join(f'<bookmark href="file://{quote(str(f))}" visited="2026-12-{30 - i:02}T00:00:00Z"></bookmark>' for i, f in enumerate(files)) + '<bookmark href="file:///gone.txt" visited="2026-12-31T00:00:00Z"></bookmark></xbel>')
 (tmp / "busctl").write_text(f"#!/bin/sh\necho \"$@\" >> {tmp}/bus\n"); (tmp / "busctl").chmod(0o755)
+(tmp / "into").write_text(f"#!/bin/sh\n[ \"$1\" = list ] && {{ cat {tmp}/can 2>/dev/null; exit 0; }}\necho \"into $1\" >> {tmp}/bus; exit $(cat {tmp}/fails 2>/dev/null || echo 0)\n"); (tmp / "into").chmod(0o755)
+(tmp / "pkexec").write_text("#!/bin/sh\nexec \"$@\"\n"); (tmp / "pkexec").chmod(0o755); (tmp / "notify-send").write_text(f"#!/bin/sh\necho \"said $*\" >> {tmp}/bus\n"); (tmp / "notify-send").chmod(0o755)
+os.environ.update(FLOPPAOS_RESTART_INTO=str(tmp / "into"), FLOPPAOS_PKEXEC=str(tmp / "pkexec"), FLOPPAOS_RESTART_NOTE=str(tmp / "due"), PATH=f"{tmp}:{os.environ['PATH']}")
 env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": "", "XDG_DATA_HOME": "", "XDG_DATA_DIRS": str(share), "XDG_CONFIG_DIRS": str(tmp / "etc"), "LANG": "C", "LANGUAGE": "", "XDG_CURRENT_DESKTOP": "KDE", "FLOPPAOS_BUSCTL": str(tmp / "busctl"), "USER": "root"}
 os.environ.setdefault("QT_QUICK_BACKEND", "software"); os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 from PyQt6.QtCore import QObject, QPoint, QPointF, QProcess, QProcessEnvironment, Qt, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
@@ -121,6 +124,12 @@ click("System Settings") if False else None
 kept = json.loads((home / ".config/floppaos/start.json").read_text()); ok("it is kept", kept["pins"][0] == "steam.desktop" and kept["hidden"] == ["very.desktop"] and kept["used"]["floppa-browser.desktop"] == 2, kept)
 many = [f"many{n}" for n in range(300)]; t = time.time(); [write(m, f"Many {m}", "x", "Office;", "x", "") for m in many]; ok("300 apps come at once", wait(lambda: len(start.s["apps"]) == 309), len(start.s["apps"])); t = time.time(); type_("many29"); ok("the search is quick", wait(lambda: ("app", "Many many29") in hits()) and time.time() - t < 0.8, time.time() - t); key(Qt.Key.Key_Escape)
 pid = start.p.processId(); mem = next(l.split()[1] for l in open(f"/proc/{pid}/smaps_rollup") if l.startswith("Pss:")); n = lambda: next(int(l.split()[1]) for l in open(f"/proc/{pid}/status") if l.startswith("volun")); start.tell(["close"]); QTest.qWait(200); a = n(); time.sleep(3); print(f"memory {int(mem) // 1024} MB with 309 apps, {n() - a} wake-ups in 3 s")
+(tmp / "can").write_text("windows\nmenu\n"); (tmp / "due").write_text("linux\n"); again(); again()
+bus = lambda: (tmp / "bus").read_text().splitlines(); due = "Restart: an update is waiting for it"
+ok("an update waits: Restart says so", wait(lambda: len(shown(due)) == 1)); shot("restart"); click(due); texts = [e.get("text", "-") for e in menus[-1]]; ok("Restart asks where to", texts == ["Restart", "-", "Restart into Windows", "Restart to the boot menu"], texts)
+for w in ("windows", "menu"):
+    n = len(bus()); start.tell(["do", w]); ok(f"{w}: first the next start, then the restart", wait(lambda: len(bus()) >= n + 2) and bus()[n] == f"into {w}" and "logoutAndReboot" in bus()[n + 1], bus()[n:])
+(tmp / "fails").write_text("1"); n = len(bus()); start.tell(["do", "windows"]); wait(lambda: len(bus()) >= n + 2); QTest.qWait(200); ok("when it can't be set: no restart, a word about it", len(bus()) == n + 2 and bus()[n + 1].startswith("said") and "Windows" in bus()[n + 1], bus()[n:])
 again(); click("Your files"); ok("the house opens your files", start.did[-1:] == [("home",)], start.did)
 full = 34 * 19; few = v.height(); ok("a few pins: only as high as they need", few < full * 0.75, few)
 [start.tell(["pin", p["id"], False]) for p in list(start.s["pins"])]; wait(lambda: not pins()); again(); none = v.height(); ok("no pins: smaller still", none < few and none < full * 0.6, (none, few)); shot("empty")

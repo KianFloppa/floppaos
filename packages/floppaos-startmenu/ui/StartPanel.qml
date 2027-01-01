@@ -261,7 +261,22 @@ FocusScope {
         Item { Layout.fillWidth: true }
         Do { text: "Lock"; icon_: "system-lock-screen-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "lock"]) } }
         Do { text: "Sleep"; icon_: "system-suspend-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "sleep"]) } }
-        Do { text: "Restart"; icon_: "system-reboot-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "restart"]) } }
+        Do {
+            id: again
+            readonly property var into: panel.s.into ?? []
+            function go(what) { panel.used(); panel.start.tell(["do", what]) }
+            text: panel.s.due ? "Restart: an update is waiting for it" : "Restart"
+            icon_: "system-reboot-symbolic"
+            // with Windows or a boot menu on this PC it asks where to. Those two count for one start
+            onClicked: {
+                if (!into.length) return go("restart")
+                const l = [{ text: "Restart", icon: "system-reboot", act: () => go("restart") }, { line: true }]
+                if (into.includes("windows")) l.push({ text: "Restart into Windows", icon: "computer", act: () => go("windows") })
+                if (into.includes("menu")) l.push({ text: "Restart to the boot menu", icon: "view-list-text", act: () => go("menu") })
+                panel.menuWanted(again, l)
+            }
+            Rectangle { visible: !!panel.s.due; anchors { right: parent.right; top: parent.top; margins: panel.u * 0.25 } width: panel.u * 0.42; height: width; radius: width / 2; color: panel.look.accent }
+        }
         Do { text: "Shut down"; icon_: "system-shutdown-symbolic"; onClicked: { panel.used(); panel.start.tell(["do", "off"]) } }
     }
 }

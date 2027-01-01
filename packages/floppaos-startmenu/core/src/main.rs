@@ -8,7 +8,7 @@
 //!   ["pin",ID,BOOL] ["move",ID,PLACE] ["hide",ID,BOOL]
 //!   ["used",ID]                 it was started from here: the search puts it higher
 //!   ["forget",URL]              a recent file; "" is all of them
-//!   ["do","lock|sleep|restart|off|logout|user"]
+//!   ["do","lock|sleep|restart|off|logout|user"] ["do","windows|menu"]   the last two: restart once into Windows or to the boot menu, when "into" has them
 //!
 //! It keeps what was chosen in ~/.config/floppaos/start.json.
 
@@ -53,6 +53,8 @@ struct Start {
     open: bool,
     all_files: Option<Vec<PathBuf>>,
     looking: Option<Receiver<Vec<PathBuf>>>,
+    /// what else this PC can restart into: "windows", "menu"
+    into: Vec<String>,
 }
 
 fn keep_at() -> PathBuf { files::config().join("floppaos/start.json") }
@@ -121,7 +123,7 @@ impl Start {
         let pins: Vec<Value> = self.pins.iter().flatten().filter_map(|p| self.apps.iter().find(|a| a.id == *p)).map(Self::show).collect();
         let recent: Vec<Value> = self.recent.iter().filter_map(|r| Some(Self::file(&files::from_url(&r.url)?, &r.name, false)).map(|mut v| { v["url"] = r.url.clone().into(); v })).collect();
         let hidden: Vec<Value> = self.apps.iter().filter(|a| self.hidden.contains(&a.id)).map(Self::show).collect();
-        let t = json!({"type": "state", "apps": list, "pins": pins, "recent": recent, "hidden": hidden, "user": user()}).to_string();
+        let t = json!({"type": "state", "apps": list, "pins": pins, "recent": recent, "hidden": hidden, "user": user(), "into": self.into, "due": restart_due()}).to_string();
         if t != self.said { say(&t); self.said = t; }
     }
 
@@ -157,9 +159,9 @@ impl Start {
         let text = |n: usize| v.get(n).and_then(Value::as_str).unwrap_or_default().to_string();
         let yes = v.get(2) == Some(&Value::Bool(true));
         match text(0).as_str() {
-            "set" => { self.first(v.get(1).unwrap_or(&Value::Null)); self.state(); }
+            "set" => { self.into = into(); self.first(v.get(1).unwrap_or(&Value::Null)); self.state(); }
             "open" => { self.open = true; self.recent = recent::load(); self.state(); }
-            "close" => { (self.open, self.all_files, self.looking) = (false, None, None); self.typed.clear(); }
+            "close" => { (self.open, self.all_files, self.looking) = (false, None, None); self.typed.clear(); self.into = into(); }
             "find" => { self.typed = text(1); self.found(); }
             "pin" => {
                 let id = text(1);
@@ -218,7 +220,32 @@ fn user() -> Value {
 }
 
 /// KDE's session does the work and asks before it turns off
+/// The program of floppaos-setup that knows Windows and the boot menu, and sets what the next start is
+fn restart_into() -> std::ffi::OsString { std::env::var_os("FLOPPAOS_RESTART_INTO").unwrap_or("/usr/lib/floppaos/restart-into".into()) }
+/// Asked when the menu comes and each time it closes, so opening it never waits for it
+fn into() -> Vec<String> {
+    let said = Command::new(restart_into()).arg("list").stdin(Stdio::null()).stderr(Stdio::null()).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    said.lines().filter(|l| ["windows", "menu"].contains(l)).map(String::from).collect()
+}
+/// An update of a core part leaves this note until the PC has restarted (floppaos-setup, restart-needed)
+fn restart_due() -> bool { std::path::Path::new(&std::env::var_os("FLOPPAOS_RESTART_NOTE").unwrap_or("/run/floppaos-restart-needed".into())).exists() }
+
+/// First what the next start is, then the restart, and only when the first worked: nobody waits for Windows and gets FloppaOS again.
+/// No question in between: with "Cancel" there, a later restart would go to Windows
+fn restart_to(what: String) {
+    std::thread::spawn(move || {
+        let run = |c: &mut Command| c.stdin(Stdio::null()).stdout(Stdio::null()).status().is_ok_and(|s| s.success());
+        let set = run(Command::new(std::env::var_os("FLOPPAOS_PKEXEC").unwrap_or("pkexec".into())).arg(restart_into()).arg(&what));
+        let gone = set && run(Command::new(std::env::var_os("FLOPPAOS_BUSCTL").unwrap_or("busctl".into())).args(["--user", "call", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown", "logoutAndReboot"]));
+        if !gone {
+            let place = if what == "windows" { "Windows" } else { "the boot menu" };
+            let _ = Command::new("notify-send").args(["-a", "FloppaOS", "-i", "floppaos", &format!("Could not restart into {place}"), "Nothing was changed. Restart the PC and choose it at the start."]).status();
+        }
+    });
+}
+
 fn act(what: &str) {
+    if ["windows", "menu"].contains(&what) { return restart_to(what.into()) }
     let l: &[&str] = match what {
         "lock" => &["call", "org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock"],
         "restart" => &["call", "org.kde.LogoutPrompt", "/LogoutPrompt", "org.kde.LogoutPrompt", "promptReboot"],
