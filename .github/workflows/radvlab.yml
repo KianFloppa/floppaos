@@ -1,0 +1,14 @@
+# AMD's Vulkan driver built for newer processors against Arch's own (tools/radvlab): when the test changes, or by hand.
+name: radvlab
+on: {push: {paths: ['tools/radvlab/**', .github/workflows/radvlab.yml]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  radv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker run --rm -v "$PWD:/src" -v /tmp/out:/out archlinux:base-devel bash /src/tools/radvlab/run.sh /out
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: {name: radvlab, path: /tmp/out, if-no-files-found: ignore}

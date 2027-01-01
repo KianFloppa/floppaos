@@ -1,0 +1,47 @@
+#!/bin/bash
+# Does AMD's Vulkan driver (RADV) need less processor time when it is built for newer processors? In an archlinux container, without a card:
+# RADV has a pretend one (AMD_FORCE_FAMILY), and vkoverhead counts how many orders a second the driver takes. Arch's own file against two of ours,
+# by turns. The profile (PGO) is made with other tests than the ones that are measured. SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+out="$1"; rounds="${2:-5}"; mkdir -p "$out" /w; cd /w
+for n in 1 2 3; do pacman -Syu --noconfirm --needed base-devel git meson ninja clang llvm lld compiler-rt glslang libdrm libx11 libxcb libxext libxrandr libxshmfence xcb-util-keysyms wayland \
+  wayland-protocols python-mako python-packaging python-yaml libelf zstd xorgproto vulkan-radeon vulkan-icd-loader vulkan-headers vulkan-tools spirv-tools spirv-llvm-translator libclc systemd-libs expat \
+  libdisplay-info cbindgen rust rust-bindgen linux-headers > pac.log 2>&1 && break; [ $n -lt 3 ] || { tail -20 pac.log; exit 1; }; sleep 10; done
+echo "== processor"; grep -m1 'model name' /proc/cpuinfo
+echo "== Arch's kernel"; cat /usr/lib/modules/*/build/version; grep -hE '^CONFIG_(PREEMPT|HZ|ZSWAP|INIT_ON_ALLOC|SCHED_CLASS_EXT|TRANSPARENT_HUGEPAGE|LRU_GEN|CGROUP_DMEM|SCHED_CACHE|NO_HZ|AUDIT|DEBUG_FS|CMDLINE|CC_OPT|X86_64_VERSION|NTSYNC|FUTEX)[A-Z_0-9]*=' /usr/lib/modules/*/build/.config
+v="$(pacman -Q vulkan-radeon | sed 's/.*://; s/.* //; s/-[^-]*$//')"; echo "== Mesa $v"; cat /usr/share/vulkan/icd.d/radeon_icd*.json; ls -l /usr/lib/libvulkan_radeon.so
+curl -fsSL --retry 5 "https://archive.mesa3d.org/mesa-$v.tar.xz" | tar xJ; git clone -q --depth 1 --recurse-submodules https://github.com/zmike/vkoverhead
+(cd vkoverhead && meson setup b --buildtype=release >/dev/null && ninja -C b >/dev/null); ov=/w/vkoverhead/b/vkoverhead
+build() { # name, more compiler flags
+  echo "== build $1: $2"; (cd "mesa-$v" && CC=clang CXX=clang++ CC_LD=lld CXX_LD=lld CFLAGS="$2" CXXFLAGS="$2" LDFLAGS="$3" meson setup "/w/b-$1" --buildtype=release -Db_ndebug=true -Db_lto=true -Db_lto_mode=thin \
+    -Dvulkan-drivers=amd -Dgallium-drivers= -Dplatforms=x11,wayland -Dllvm=enabled -Damd-use-llvm=false -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dvideo-codecs=all \
+    > "$out/$1.log" 2>&1 || { tail -40 "$out/$1.log"; exit 1; }; ninja -C "/w/b-$1" src/amd/vulkan/libvulkan_radeon.so >> "$out/$1.log" 2>&1 || { grep -A15 -m3 -iE 'error|FAILED' "$out/$1.log"; exit 1; })
+  cp "/w/b-$1/src/amd/vulkan/libvulkan_radeon.so" "/w/$1.so"; ls -l "/w/$1.so"; }
+icd() { sed "s#\"library_path\": *\"[^\"]*\"#\"library_path\": \"$2\"#" /usr/share/vulkan/icd.d/radeon_icd*.json > "/w/$1.json"; }
+export AMD_FORCE_FAMILY="${FAMILY:-navi44}" RADV_FORCE_FAMILY="${FAMILY:-navi44}" MESA_SHADER_CACHE_DISABLE=true
+icd arch /usr/lib/libvulkan_radeon.so; VK_DRIVER_FILES=/w/arch.json vulkaninfo --summary 2>&1 | grep -E 'deviceName|driverInfo|ERROR' || true
+$ov -help 2>&1 | head -30 || true
+VK_DRIVER_FILES=/w/arch.json timeout 120 $ov -list 2>&1 | head -200 > "$out/list" || true; wc -l "$out/list"; head -8 "$out/list"
+V3="-march=x86-64-v3 -O2"
+build v3 "$V3" ""
+build gen "$V3 -fprofile-generate=/w/prof" "-fprofile-generate=/w/prof"; icd gen /w/gen.so; icd v3 /w/v3.so
+measured="0 3 6 9 12 15 18 21 24 30 36 42 48 54 60 66 72 78 84 90 96 102 108 114 120 126"
+for t in $(seq 0 130); do [[ " $measured " == *" $t "* ]] || VK_DRIVER_FILES=/w/gen.json timeout 60 $ov -test "$t" -duration 1 >/dev/null 2>&1 || true; done
+ls /w/prof | head -3; llvm-profdata merge -o /w/radv.profdata /w/prof/*.profraw
+build pgo "$V3 -fprofile-use=/w/radv.profdata -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date" ""; icd pgo /w/pgo.so
+echo "== measure"; : > "$out/raw"
+for r in $(seq "$rounds"); do for t in $measured; do for w in $( ((r % 2)) && echo arch v3 pgo || echo pgo v3 arch ); do
+  n="$(VK_DRIVER_FILES=/w/$w.json timeout 60 $ov -test "$t" -duration 1 -output-only 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)"; echo "$t $w ${n:-0}" >> "$out/raw"; done; done; done
+python - "$out/raw" <<'P'
+import sys, collections, statistics as s, math
+d = collections.defaultdict(lambda: collections.defaultdict(list))
+for l in open(sys.argv[1]):
+    t, w, n = l.split(); d[int(t)][w].append(float(n))
+all_ = collections.defaultdict(list); print("test        arch     v3 %    pgo %   spread of arch %")
+for t, x in sorted(d.items()):
+    a = s.median(x["arch"])
+    if a <= 0 or min(s.median(x["v3"]), s.median(x["pgo"])) <= 0: print(t, "no numbers", dict(x)); continue
+    g = {w: s.median(x[w]) / a for w in ("v3", "pgo")}; [all_[w].append(g[w]) for w in g]
+    print(f"{t:4} {a:12.0f} {100*g['v3']-100:+8.1f} {100*g['pgo']-100:+8.1f} {100*(max(x['arch'])-min(x['arch']))/a:8.1f}")
+for w, g in all_.items(): print(f"mean {w}: {100*math.exp(sum(map(math.log, g))/len(g))-100:+.1f} % over {len(g)} tests")
+P
