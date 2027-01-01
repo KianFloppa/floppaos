@@ -17,6 +17,7 @@ check "packages build" 'cd /home/b/r/packages; for p in floppaos-common floppaos
 check "packages install" 'pacman -Udd --noconfirm /home/b/r/packages/floppaos-{common,setup,files}/*.pkg.tar.zst'
 now=own
 check "Game Mode: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-gamemode.sh'
+check "Services that nobody needs are off" 'bash /home/b/r/packages/floppaos-setup/test-quiet-services.sh'
 check "Fans: a pretend mainboard and card" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-fans.sh'
 check "Taskbar restart: own tests" 'cd /home/b/r/packages/floppaos-setup && sudo -u b bash test-taskbar.sh'
 check "PC check: own tests" 'cd /home/b/r/pc-check && rustc --edition 2024 -D warnings --test -o /tmp/pct pc-check.rs && /tmp/pct'

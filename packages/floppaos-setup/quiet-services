@@ -1,0 +1,23 @@
+#!/bin/sh
+# Arch switches some services on for everybody, by the presets of systemd. A desktop PC with NetworkManager needs none of these. Once for each PC (the
+# file DONE): who switches one on again keeps it. Without "--now": what runs right now, above all the network, is left alone until the next start.
+# ROOT: another system than the running one (test-quiet-services.sh). SPDX-License-Identifier: GPL-3.0-or-later
+R=${ROOT:-}; DONE=$R/var/lib/floppaos/quiet-services-1
+[ ! -e "$DONE" ] || exit 0
+# one by one: a single one that is not there would stop the whole order
+off() { for u; do systemctl ${R:+--root="$R"} disable "$u" >/dev/null 2>&1 || true; done; echo "off from the next start on: $1"; }
+empty() { [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
+on() { [ "$(systemctl ${R:+--root="$R"} is-enabled "$1" 2>/dev/null)" = enabled ]; }
+
+# a second program for the network next to NetworkManager: both ask the router for an address, and the start waits for both. It stays when somebody
+# has written rules for it: then more is there than the three files of Arch's live stick
+if on NetworkManager.service && [ -z "$(ls "$R/etc/systemd/network" 2>/dev/null | grep -vxE '20-(ethernet|wlan|wwan)\.network')" ]; then
+  off systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service systemd-networkd-varlink.socket systemd-networkd-varlink-metrics.socket systemd-networkd-resolve-hook.socket systemd-network-generator.service
+fi
+# home folders of their own file (homectl)
+if empty "$R/var/lib/systemd/home" && ! ls "$R/home" 2>/dev/null | grep -qE '\.home(dir)?$'; then off systemd-homed.service systemd-homed-activate.service; fi
+# containers of systemd
+if empty "$R/var/lib/machines"; then off systemd-nsresourced.socket systemd-nsresourced.service systemd-mountfsd.socket systemd-mountfsd.service machines.target; fi
+# Windows' virtual machines: only inside of one
+if [ "$(systemd-detect-virt 2>/dev/null)" != microsoft ]; then off hv_fcopy_daemon.service hv_kvp_daemon.service hv_vss_daemon.service; fi
+mkdir -p "${DONE%/*}" && : > "$DONE"

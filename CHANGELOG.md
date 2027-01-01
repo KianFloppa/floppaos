@@ -12,6 +12,11 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.6 (2027-01-01)
+
+- Only one program looks after the network now. Arch's presets had switched `systemd-networkd` on next to NetworkManager on every installed PC: both asked the router for an address, and the start of the PC waited for both (1.1 to 2 seconds in the test PC). It is switched off with this update, from the next start on. Who has written own rules for it in `/etc/systemd/network` keeps it.
+- Also off: services for home folders in a file (`systemd-homed`), containers (`systemd-nsresourced`, 3 to 4 seconds of work at every start in the test PC) and virtual machines of Windows. Each stays where something uses it. Done once: what is switched on again stays on (`/usr/lib/floppaos/quiet-services`).
+
 ## 0.7.5 (2027-01-01)
 
 - System Settings, Game Mode: "More FPS for this PC". A button measures in your own game what brings FPS on this PC, and keeps only that. It tries two things, each on and off eight times: other apps only on two cores (processors with six or more), and cores that don't fall into deep sleep. What is better stays on in every game, everything else stays off. About 10 minutes, picture quality stays the same, nothing touches the game. In the terminal it is still `sudo floppaos-fps-test`.
