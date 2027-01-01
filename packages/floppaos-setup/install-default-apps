@@ -139,6 +139,10 @@ if [ ! -e /var/lib/floppaos/removed-mangohud ]; then
     : >/var/lib/floppaos/removed-mangohud
   fi
 fi
+# Once: our own build of AMD's driver is paused since 0.7.14 (docs/graphics-driver.md). The system's own takes over at once
+if [ ! -e /var/lib/floppaos/driver-paused ]; then
+  if ! pacman -Qq floppaos-radv >/dev/null 2>&1 || /usr/lib/floppaos/remove-app floppaos-radv; then : >/var/lib/floppaos/driver-paused; fi
+fi
 # Once: what is left of Arch's live rescue stick, and on a real PC the helpers for virtual PCs.
 [ ! -x /usr/lib/floppaos/live-leftovers ] || /usr/lib/floppaos/live-leftovers
 # Once: these two only came along as parts of other programs; as such they go when nothing needs them, and

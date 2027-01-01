@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A faster AMD driver: what we tried – FloppaOS</title>
+<meta name="description" content="We built AMD's Linux graphics driver in a faster way for FloppaOS. What we did, what came out, and why it takes a break.">
+<link rel="canonical" href="https://floppaos.pages.dev/driver/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FloppaOS">
+<meta property="og:title" content="A faster AMD driver: what we tried">
+<meta property="og:description" content="We built AMD's Linux graphics driver in a faster way for FloppaOS. What we did, what came out, and why it takes a break.">
+<meta property="og:url" content="https://floppaos.pages.dev/driver/">
+<meta property="og:image" content="https://floppaos.pages.dev/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The FloppaOS caracal logo next to the words FloppaOS, gaming Linux in a Windows 11 style">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="48x48">
+<link rel="stylesheet" href="/assets/site.css?v=5">
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+
+<main id="main" class="legal">
+  <p class="back"><a href="/">Back to FloppaOS</a></p>
+  <h1>A faster AMD driver: what we tried</h1>
+  <p class="meta">January 2027. An experiment from FloppaOS 0.7.11 to 0.7.13, paused since 0.7.14.</p>
+
+  <p><strong>In short:</strong> We made AMD's driver do its own work about 11 % faster. In most games the graphics card is the limit, so you would hardly feel it. That is why we paused it and put the time into things you do feel.</p>
+
+  <section aria-labelledby="a1">
+    <h2 id="a1">What we did</h2>
+    <p>Games on AMD cards use an open source driver called RADV, part of Mesa. We took exactly the same source code and built it differently: for newer processors, and after a training run that showed which parts games ask for most. Same picture, same features.</p>
+  </section>
+
+  <section aria-labelledby="a2">
+    <h2 id="a2">What came out</h2>
+    <p>Measured on a Zen 4 processor with Mesa's own test tools: 11 % more drawing orders per second, and 12 % more over all 28 tests. This is the driver's part of the processor's work, not FPS. We did not measure it in a game on a real card.</p>
+  </section>
+
+  <section aria-labelledby="a3">
+    <h2 id="a3">Why it takes a break</h2>
+    <p>The driver's work is a small part of each picture. When the graphics card is the limit, and in most games it is, a faster driver waits for the same card. And every new version of Mesa needs its own build and its own check.</p>
+  </section>
+
+  <section aria-labelledby="a4">
+    <h2 id="a4">If you had it</h2>
+    <p>There is nothing to do. Update FloppaOS removes it, and the system's own driver takes over at once. You keep getting the newest Mesa with every update.</p>
+  </section>
+
+  <section aria-labelledby="a5">
+    <h2 id="a5">Will it come back?</h2>
+    <p>Maybe. It is most interesting for games where the processor is the limit. Everything we did is public: <a href="https://github.com/KianFloppa/floppaos/blob/main/docs/graphics-driver.md">all numbers</a> and <a href="https://github.com/KianFloppa/floppaos/tree/main/packages/floppaos-radv">the build itself</a>.</p>
+  </section>
+</main>
+
+<footer class="footer">
+  <p class="legal-links"><a href="https://mein.online-impressum.de/kianfloppa/">Impressum / Legal imprint</a> <a href="/datenschutz/" aria-current="page">Datenschutz / Privacy policy</a> <a href="https://floppaland.com/security/">Security</a></p>
+</footer>
+<script src="/now/count.js" defer></script>
+</body>
+</html>

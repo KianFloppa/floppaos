@@ -1,5 +1,9 @@
 # AMD's Vulkan driver, built faster (`packages/floppaos-radv`), 1 January 2027
 
+**Paused since 0.7.14.** It works, and it is faster at its own work, but that is a small part of a picture, and every new Mesa needs a build and a check of 25 minutes. Where the graphics card is the
+limit nobody can feel it, and Kian did not. The package stays in the repository, is not built (`tools/build-packages.sh`) and not offered; PCs that had it lose it with the update (`install-default-apps`).
+Worth another look when it can be measured in a game on a real card, or for games where the processor is the limit. Public page: `site/driver/`.
+
 Mesa's RADV in exactly Arch's version, same source. Two things are different: it is built for processors with AVX2 (x86-64-v3), and with a profile (PGO):
 it is built once with counters, `vkoverhead` asks it for everything it can do, and the compiler then knows what is asked for most. No LTO: Mesa refuses it
 because it caused bugs that nobody can find.

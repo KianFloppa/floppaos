@@ -74,6 +74,8 @@ for dir in "${ROOT}"/packages/*/; do
   fi
   # Floppa Desktop's window manager is not published: measured, it brings nothing (docs/parts/wm.md)
   [ "${name}" != floppaos-wm ] || continue
+  # Our build of AMD's driver is paused: not worth a build and a check for every new Mesa (docs/graphics-driver.md)
+  [ "${name}" != floppaos-radv ] || continue
   echo "::group::${name}"
   if [ "${name}" = floppaos-radv ]; then
     # AMD's driver, built twice and measured: 25 minutes, so it is kept until the folder or Arch's version changes. When it does not build or is
