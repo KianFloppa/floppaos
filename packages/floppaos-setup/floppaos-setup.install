@@ -21,10 +21,12 @@ _gamemode() {
   systemctl restart floppaos-usage.socket floppaos-note.path || true
 }
 _quiet() { [ -d /run/archiso ] || /usr/lib/floppaos/quiet-services || true; }
-# Until 0.7.13 Game Mode could look for more FPS by switching things on and off in a game. That is gone: a look that still waits for the next game
+# Until 0.7.13 Game Mode could look for more FPS by switching things on and off in a game. Now only the terminal does (floppaos-fps-test): a look that still waits for the next game
 # ends, and what it had switched on goes back to normal
 pre_upgrade() {
   [ ! -d /run/systemd/system ] || systemctl stop floppaos-fps-test.service 2>/dev/null || true
-  rm -f /etc/floppaos/gamemode-extra /var/lib/floppaos-gamemode/fps-test.json
+  rm -f /var/lib/floppaos-gamemode/fps-test.json
+  # once: from now on this file is only there when somebody wrote it in the terminal
+  [ "$(vercmp "$2" 4.08)" -ge 0 ] || rm -f /etc/floppaos/gamemode-extra
 }
 post_upgrade() { _apps; _gamemode; _quiet; }

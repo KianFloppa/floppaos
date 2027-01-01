@@ -69,11 +69,7 @@ Arch's kernel 7.3.11, read from its config: full preemption, 1000 Hz, sched_ext,
 - `PROTON_ENABLE_WAYLAND=1`: no FPS numbers found. Steam's overlay fails with it in Proton-CachyOS, works in GE-Proton
   (discuss.cachyos.org/t/37823, October and November 2026).
 
-## Measuring in a real game: gone since 0.7.14
-
-`floppaos-fps-test` (0.6.70) and its button on the page Game Mode (0.7.5) switched `cpuset.cpus` and `/dev/cpu_dma_latency` on and off while somebody played. In a real match the scene changes more than
-these two can change, so the answer was chance, and for ten minutes the game ran with things that may be worse. Kian wants no tests and no buttons for them: what is not known to help stays out.
-### How it was done (for the record)
+## Measured on the real PC: `sudo floppaos-fps-test` (0.6.70)
 
 `cpuset.cpus` and `/dev/cpu_dma_latency` (at most 50 us, not 0) can now be compared in a real game: `packages/floppaos-setup/fps-test.rs`, result in `/var/log/floppaos-fps-test`.
 Only what is BETTER there goes into Game Mode. `memory.low` and Proton's Wayland can't be switched while a game runs.
@@ -81,4 +77,5 @@ Only what is BETTER there goes into Game Mode. `memory.low` and Proton's Wayland
 Streaming, read in the source on 30 December 2026 (Floppa Studio 0.8.9, OBS 33.0.3, Aitum 1.2.6): nothing to gain in the code. The four outputs use the encoders that take the picture straight from the
 card (`*_vaapi_tex`), smaller sizes are scaled on the card, the scene is drawn once and used again (`can_reuse_mix_texture`). What is left is the number of encodes itself.
 
-Since 0.7.5 the page Game Mode has a button for it (`floppaos-fps-test.service`, `--auto`): what is BETTER goes into `/etc/floppaos/gamemode-extra`, and `gamemode.rs` (`Extra`) switches it on in every game. Nobody has run it in a real game yet.
+From 0.7.5 to 0.7.13 the page Game Mode had a button for it. It is gone: in a real match the scene changes more than these two can change, and for ten minutes the game ran with things that may be worse.
+Kian wants no tests in the settings. In the terminal it stays: `sudo floppaos-fps-test`, then `keep cores` or `forget`.

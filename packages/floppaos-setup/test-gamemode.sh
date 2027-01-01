@@ -127,6 +127,14 @@ echo find > "$R/etc/floppaos/gpu-tuning"; sleep 0.5; is "0.5.2's search becomes 
 "$T/gm" tune off; is "the page knows at once" "$(HOME=/h "$T/gm" page | grep -o '"tuning":{"mode":"[a-z]*"' | tail -1)" '"tuning":{"mode":"off"'; is "off: only the kernel's permission stays" "$(ls "$R/etc/floppaos" "$R/etc/modprobe.d" | grep -E 'gpu')" floppaos-amdgpu.conf; game 78 6000; sleep 1.2
 kill -9 $gm; sleep 0.3; "$T/gm" restore; is "after a crash: all back" "$(split) $(x3d) $(low)" "1 frequency $card 0"
 # An NVIDIA card: its numbers come from the driver's library (here a made-up one), next to the processor's own graphics
+# what was measured to be better on this PC: two cores for the others, no deep sleep. On and off while the game runs, gone after it
+for n in $(seq 0 11); do mkdir -p "$R/sys/devices/system/cpu/cpu$n/topology"; echo "$((n % 6)),$((n % 6 + 6))" > "$R/sys/devices/system/cpu/cpu$n/topology/thread_siblings_list"; done
+mkdir -p "$R/dev" "$R/etc/floppaos"; : > "$R/dev/cpu_dma_latency"; echo > "$C$O/cpuset.cpus"; echo > "$C$V/cpuset.cpus"; echo > "$C$BG/cpuset.cpus"
+cores() { echo "$(cat "$C$O/cpuset.cpus")|$(cat "$C$V/cpuset.cpus")|$(cat "$C$BG/cpuset.cpus")|$(stat -c %s "$R/dev/cpu_dma_latency")"; }
+rm -rf "$R/proc/78"; "$T/gm" daemon > "$T/log" 2>&1 & gm=$!; sleep 1; echo 0 > "$C$O/cpu.idle"; echo 0 > "$C$BG/cpu.idle"; game 79 7900; sleep 1.2; is "extras: nothing measured, nothing switched on" "$(cores)" "|||0"
+printf 'cores\nawake\nrubbish\n' > "$R/etc/floppaos/gamemode-extra"; sleep 0.7; is "extras: other apps on two cores, voice not, no deep sleep" "$(cores)" "4,10,5,11||4,10,5,11|4"
+rm "$R/etc/floppaos/gamemode-extra"; sleep 0.7; is "extras: off again during the game" "$(cores)" "|||4"
+echo cores > "$R/etc/floppaos/gamemode-extra"; sleep 0.7; rm -r "$R/proc/79"; sleep 1; is "extras: as before after the game" "$(cores)" "|||4"; rm "$R/etc/floppaos/gamemode-extra"; kill $gm; sleep 0.3
 cat > "$T/nvml.c" <<'C'
 int nvmlInit_v2(void) { return 0; } int nvmlShutdown(void) { return 0; }
 int nvmlDeviceGetHandleByIndex_v2(unsigned i, void **d) { *d = (void *)0x1234567890; return i; }

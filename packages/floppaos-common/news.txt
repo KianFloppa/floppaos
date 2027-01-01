@@ -2,7 +2,7 @@
 # Raise the file VERSION with every update that adds something here.
 0.7.14
 Icon colors: pick one color for all FloppaOS icons and folders, your own color, or the same as the system (System Settings, Icon colors)
-Game Mode: the FPS measuring is gone, it could cost FPS while it ran. Nothing to test, nothing to set up, and the page says in three sentences how it works
+Game Mode: nothing to test and nothing to set up, and the page says in three sentences how it works. The FPS measuring is only in the terminal now: sudo floppaos-fps-test
 System Settings: KDE's search pages are gone. The start menu has its own search
 Icons, pointer and sounds are now called Floppa
 0.7.13
