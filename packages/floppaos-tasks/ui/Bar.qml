@@ -223,7 +223,7 @@ Item {
             carried = t.key
             t.Drag.imageSource = r.url
             t.Drag.mimeData = { "text/uri-list": url + "\r\n", "text/x-orgkdeplasmataskmanager_taskurl": url }
-            t.Drag.startDrag(Qt.CopyAction)
+            t.Drag.active = true       // with Drag.Automatic this is what starts it, and it ends by itself
         })
     }
     // it came back to the taskbar: it only gets another place
