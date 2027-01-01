@@ -29,9 +29,8 @@ we measured, also where it brought nothing: [docs/game-mode-speed.md](docs/game-
 
 ## Status and download
 
-<!--gen status-->**Newest version: 0.7.12** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
-Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `f59705e247a321c05b03ed93d4a5170f5909ce032d9d336a8a1c564d1b94dea9`<!--/gen-->); release notes:
-<!--gen iso-->[0.6.44](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.44)<!--/gen-->; source code of every
+For AMD graphics cards, and NVIDIA from GTX 16 and RTX 20 on. <!--gen status-->**Newest version: 0.7.12** ([patch notes](https://floppaos.pages.dev/changelog/)).<!--/gen--> Tested in virtual machines and on one real PC, not yet on many. No guarantee it will not break yours.
+Download: [floppaos.pages.dev](https://floppaos.pages.dev/#download) (<!--gen sum-->SHA-256 `f59705e247a321c05b03ed93d4a5170f5909ce032d9d336a8a1c564d1b94dea9`<!--/gen-->); release notes: <!--gen iso-->[0.6.44](https://github.com/KianFloppa/floppaos/releases/tag/v0.6.44)<!--/gen-->; source code of every
 package: [docs/source-code.md](docs/source-code.md). What has changed so far: [CHANGELOG.md](CHANGELOG.md).
 
 > **FloppaOS supports AMD graphics cards (Radeon), and NVIDIA from GTX 16 and RTX 20 on. NVIDIA is new and not yet tested on a real card. Intel comes later.**
