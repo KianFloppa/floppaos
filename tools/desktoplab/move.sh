@@ -9,6 +9,9 @@ ask() { "$in" busctl --user --timeout=20 --json=short call org.kde.plasmashell /
 # the order in the settings of the taskbar on monitor $1, short
 order() { ask 'panels().forEach(p => p.widgets().forEach(w => { if (w.type === "org.floppaos.tasks") { w.currentConfigGroup = ["General"]; print("[" + p.screen + ":" + String(w.readConfig("launchers")).replace(/applications:|org\.kde\.|\.desktop/g, "") + "]") } }))' | grep -o "\[$1:[^]]*\]" | sed 's/^\[.://; s/\]$//'; }
 is() { local now; now="$(order "$2")"; if [ "$now" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: $now, not $3"; bad=$((bad + 1)); fi; }
+rm -f /dev/udmabuf; cp -r /repo/packages /home/b/; chown -R b /home/b/packages
+for p in tasks; do ( cd /home/b/packages/floppaos-$p && runuser -u b -- env HOME=/home/b makepkg -f --nodeps --noconfirm >/tmp/a 2>&1 ) || { tail -40 /tmp/a; exit 1; }; pacman -Udd --noconfirm /home/b/packages/floppaos-$p/*.pkg.tar.zst >/dev/null; done
+"$in" systemctl --user set-environment KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 "$in" systemctl --user stop plasma-plasmashell lab-kwin; pkill -x kwrite; sleep 3; "$in" systemctl --user reset-failed
 runuser -u b -- env KWINARGS="--output-count 2 --scale 1.25" "$here/session.sh" || exit 1; sleep 14
 # KWin makes the monitors larger for its --scale and then shows them at 100 %: the scale has to be set once more
