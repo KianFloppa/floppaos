@@ -43,6 +43,7 @@ p = Show('Cell { objectName: "cell"; width: 30; height: 54; look: l; tray: r.tra
 p.click(15, 27); p.click(15, 27, Qt.MouseButton.MiddleButton); p.click(2, 2, Qt.MouseButton.RightButton); assert p.tray.told == [["activate", "a", False], ["second", "a", False], ["menu", "a", False]], p.tray.told
 cell.forceActiveFocus(); QTest.keyClick(p.v, Qt.Key.Key_Return); QTest.keyClick(p.v, Qt.Key.Key_Menu); assert p.tray.told[3:] == [["activate", "a", False], ["menu", "a", False]]; p.shot("keys")
 p.root.setProperty("one", app_("a", "App", over={"name": "dot", "file": ""}, alarm=True)); QTest.qWait(50); p.shot("alarm"); QTest.qWait(4500); assert abs(next(i for i in items(cell) if i.metaObject().indexOfProperty("alarm") >= 0).scale() - 1) < 0.01
+p.root.setProperty("one", app_("a", "Live", sign="#ff4757")); QTest.qWait(50); p.shot("live"); assert any(i.isVisible() and i.property("color") == QColor("#ff4757") for i in items(cell) if i.metaObject().indexOfProperty("color") >= 0)
 p.root.setProperty("one", app_("a", "Zed", "")); QTest.qWait(50); assert "Z" in p.texts(); p.shot("no-icon")     # no icon: its letter
 p.root.setProperty("one", {"kind": "background", "key": "org.x", "title": "X", "icon": {"name": "x", "file": ""}, "tip": ["X", ""]}); p.click(15, 27); assert p.tray.told[-1] == ["bring", "org.x"]
 

@@ -50,6 +50,20 @@ impl Icon {
     pub fn json(&self) -> Value { json!({"name": self.name, "file": self.file}) }
 }
 
+/// Our apps send a picture that never changes its color. Their icon in the theme does, and has the background that was chosen
+fn ours(id: &str, program: &str) -> Option<&'static str> {
+    Some(match id {
+        "floppa-shot" => "floppa-shot",
+        "floppa-streamchat" => "floppa-streamchat",
+        "floppa-launcher" => "floppa-launcher",
+        "floppa-task-manager" => "floppa-task-manager",
+        "finals-data" => "floppaos-finals-data-2",
+        "floppachat" => "floppaos-chat",
+        _ if program == "floppa-studio" => "io.github.kianfloppa.FloppaStudio",
+        _ => return None,
+    })
+}
+
 #[derive(Default)]
 pub struct Shown {
     pub id: String,
@@ -61,6 +75,8 @@ pub struct Shown {
     icon: Icon,
     alarm: Icon,
     over: Icon,
+    /// the color of the dot that our own apps have in their picture
+    sign: Option<&'static str>,
     tip: (String, String),
 }
 
@@ -114,7 +130,7 @@ impl Item {
         let new = Shown {
             id: line(t("Id")), title: Some(line(t("Title"))).filter(|t| !t.is_empty()).unwrap_or_else(|| title.lines().next().unwrap_or("").into()), category: t("Category").into(), is_menu: all.at("ItemIsMenu").yes(),
             // the second is how KDE's library says that there is none
-            menu: if menu == "/" || menu == "/NO_DBUSMENU" { String::new() } else { menu.into() }, folder: folder.into(), icon: i, alarm: a, over: o,
+            menu: if menu == "/" || menu == "/NO_DBUSMENU" { String::new() } else { menu.into() }, folder: folder.into(), icon: i, alarm: a, over: o, sign: picture::sign(all.at("IconPixmap")),
             tip: if title.is_empty() { Default::default() } else { (title, plain(tip.nth(3).text())) },
         };
         self.status = Status::from(t("Status"));
@@ -125,8 +141,14 @@ impl Item {
     pub fn json(&self) -> Value {
         let s = &self.shown;
         let alarm = self.status == Status::Attention;
-        json!({"kind": "app", "key": self.key, "id": self.id(), "title": s.title, "icon": if alarm && s.alarm.some() { s.alarm.json() } else { s.icon.json() },
-            "over": if s.over.some() { s.over.json() } else { Value::Null }, "tip": [s.tip.0, s.tip.1], "alarm": alarm, "menu": !s.menu.is_empty()})
+        let mut o = json!({"kind": "app", "key": self.key, "id": self.id(), "title": s.title, "icon": if alarm && s.alarm.some() { s.alarm.json() } else { s.icon.json() },
+            "over": if s.over.some() { s.over.json() } else { Value::Null }, "tip": [s.tip.0, s.tip.1], "alarm": alarm, "menu": !s.menu.is_empty()});
+        if let Some(name) = ours(&s.id, &self.program).filter(|_| s.icon.name.is_empty()) {
+            // the picture stays for the case that the theme does not have it
+            o["icon"]["name"] = json!(name);
+            o["sign"] = json!(s.sign);
+        }
+        o
     }
 }
 

@@ -77,6 +77,22 @@ impl Shelf {
     }
 }
 
+/// Our own apps put a sign into their picture: a red dot for unread words (Chat) and while live or recording (Studio), yellow while paused.
+/// The taskbar shows their icon from the theme, in the color that was chosen, and draws this sign over it
+pub fn sign(l: &V) -> Option<&'static str> {
+    let p = l.list().iter().max_by_key(|p| p.nth(0).num())?;
+    let (w, h) = (usize::try_from(p.nth(0).num()).ok()?, usize::try_from(p.nth(1).num()).ok()?);
+    let b = p.nth(2).bytes();
+    if !(1..=4096).contains(&w) || !(1..=4096).contains(&h) || b.len() < w * h * 4 {
+        return None;
+    }
+    let near = |x: f32, y: f32, c: [u8; 3]| {
+        let i = ((h as f32 * y) as usize * w + (w as f32 * x) as usize) * 4;
+        b[i] > 200 && (0..3).all(|n| b[i + 1 + n].abs_diff(c[n]) < 40)
+    };
+    if near(0.77, 0.23, [237, 66, 69]) || near(0.8, 0.8, [255, 71, 87]) { Some("#ff4757") } else if near(0.44, 0.5, [240, 180, 60]) { Some("#f0b43c") } else { None }
+}
+
 impl Drop for Shelf {
     fn drop(&mut self) { let _ = fs::remove_dir_all(&self.dir); }
 }

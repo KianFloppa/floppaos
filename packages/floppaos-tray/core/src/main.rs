@@ -611,6 +611,10 @@ impl Core {
 
 /// What a program is called: Electron's are all "electron", their name is the folder that they are in
 fn program(proc: &str) -> String {
+    // it is called "obs" inside
+    if std::fs::read_link(format!("{proc}/exe")).is_ok_and(|p| p.starts_with("/opt/floppa-studio")) {
+        return "floppa-studio".into();
+    }
     let line = std::fs::read(format!("{proc}/cmdline")).unwrap_or_default();
     let packed = line.split(|b| *b == 0).filter_map(|a| std::str::from_utf8(a).ok()).find(|a| a.ends_with(".asar"));
     let folder = packed.and_then(|a| std::path::Path::new(a).parent()?.file_name()?.to_str().map(String::from));

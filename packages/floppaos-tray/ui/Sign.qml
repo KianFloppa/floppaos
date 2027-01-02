@@ -31,6 +31,14 @@ Item {
         sourceComponent: sign.look.picture
         onLoaded: item.source = Qt.binding(() => sign.over)
     }
+    // our own apps: something unread, live, paused
+    Rectangle {
+        visible: !!sign.one?.sign && sign.one?.alarm !== true
+        anchors { right: parent.right; top: parent.top; margins: -width * 0.2 }
+        width: Math.max(6, Math.round(sign.width * 0.4)); height: width; radius: width / 2
+        color: sign.one?.sign ?? "transparent"
+        border.width: 1; border.color: "black"
+    }
     Rectangle {
         visible: sign.one?.alarm === true
         anchors { right: parent.right; top: parent.top; margins: -width * 0.25 }

@@ -2,7 +2,7 @@
 # a service, the place that apps tell about their icons); ui/: what is seen (QML) and what loads our panels into the tray; applet/: the part of
 # the taskbar.
 pkgname=floppaos-tray
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="FloppaOS tray: icons of apps, their menus, and the panels for network, sound and more"
 arch=('x86_64')

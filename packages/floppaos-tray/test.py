@@ -163,6 +163,9 @@ try:
 
     e = App("org.x.E"); e.do("new('e', late=True, Id='chrome_status_icon_1', Title='Late')"); ok("one that is not ready when it says hello", c.until(item("Late")) and item("Late")(c)["id"].startswith("chrome_status_icon_1@python"), c.state)
     c.say("menu", "org.x.E/StatusNotifierItem", 0, 0, ""); c.until(lambda c: c.got("menu")); e.end(); ok("it ends with its menu open", c.until(lambda c: not item("Late")(c)) and c.until(lambda c: c.got("gone")))
+    # our own apps: the icon from the theme, and the sign that they have in their picture
+    f = App("org.x.F"); f.do("new('f', Id='floppachat', Title='Chat', IconPixmap=arr([pix(64, 64, 255, 255, 209, 102)], '(iiay)'))"); ok("our own app: the icon of the theme, its picture for the case that there is none", c.until(item("Chat")) and item("Chat")(c)["icon"]["name"] == "floppaos-chat" and item("Chat")(c)["icon"]["file"].endswith(".png") and item("Chat")(c)["sign"] is None, c.state)
+    f.do("S.icons['f'].set(IconPixmap=arr([pix(64, 64, 255, 237, 66, 69)], '(iiay)'))"); ok("something unread: a dot", c.until(lambda c: item("Chat")(c)["sign"] == "#ff4757"), item("Chat")(c)); f.do("S.icons['f'].set(IconPixmap=arr([pix(64, 64, 255, 1, 1, 1)], '(iiay)'))"); ok("read: no dot", c.until(lambda c: item("Chat")(c)["sign"] is None)); f.end(); c.until(lambda c: not item("Chat")(c))
     b.end(); ok("gone", c.until(lambda c: not item("Only a tip")(c)) and len(prop("RegisteredStatusNotifierItems")) == 1)
 
     # apps in the background
