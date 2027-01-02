@@ -19,7 +19,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - On a light background the whites of the icons turn dark, and a color that could not be seen on the background becomes lighter or darker. With white or grey the icons have two shades, without the cream color.
 - The preview on that page only shows apps that are installed.
 - Tray: our apps show the same icon there as in the taskbar, with the color and background that were chosen. Before, each sent a picture of its own that never changed. A red dot over it means something unread (Chat) or live or recording (Floppa Studio), a yellow one paused.
-- Clipboard: nothing gets lost any more. An app that closed right after copying brought the older copy back, two copies shortly after one another could swallow the first, and an app that empties the clipboard before it fills it got the old thing in between. A quick change from one entry to another could also give the wrong one.
+- Clipboard: a paste could give the entry before the chosen one, and then every paste after it as well, until the next start. It happened when a program asked for a copy just as another one was chosen.
+- Clipboard: nothing gets lost any more. An app that closed right after copying brought the older copy back, two copies shortly after one another could swallow the first, and an app that empties the clipboard before it fills it got the old thing in between.
 - Clipboard: words are in the list at once, also when an app is slow with their formatting (before: up to 8 seconds).
 
 ## 0.7.14 (2027-01-01)

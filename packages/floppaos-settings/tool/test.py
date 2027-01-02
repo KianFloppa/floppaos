@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QApplication
 
 HERE = Path(__file__).parent
 NOW = int(time.time())
-UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW - 30, updated=NOW - 86400 * 3, found="none", names="", output="")
+UP = dict(version="0.6.15", news=["Update, Apps, Graphics card and Numbers are pages of System Settings now", "Second line " * 20], restart=False, drives=False, looked=NOW + 600, updated=NOW - 86400 * 3, found="none", names="", output="")
 SOME = dict(UP, list=[{"name": "FloppaOS system", "from": "0.6.15", "to": "0.6.16"}, {"name": "Floppa Files", "from": "1.4", "to": "1.5"}, {"name": "12 other system parts", "from": "", "to": ""}], found="some", names="FloppaOS system, Floppa Files, 12 other system parts", output="mesa 1 -> 2")
 APPS = dict(installed=[dict(name=n, icon="", pkg=n.lower(), desktop=n + ".desktop", note="", version=v, alone=n != "GIMP") for n, v in (("Discord", "0.0.9"), ("Floppa Browser", "1.0.8"), ("Floppa Files", "0.1.11"), ("GIMP", "3.0"), ("Steam", "1.1"), ("Epic Games", ""), ("FINALS-DATA", "1.15"))],
             missing=[dict(name=n, icon="", pkg=n.lower()) for n in ("Epic Games", "Claude", "Floppa Studio")], sets=[dict(name="Gaming", pkgs=["epic games"]), dict(name="Streaming", pkgs=["epic games", "floppa studio"])], updates={"steam": "1.2", "gimp": "3.1", "mesa": "9", "finals-data": "1.15"}, looked="some")

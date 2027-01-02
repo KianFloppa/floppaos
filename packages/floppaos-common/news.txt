@@ -4,7 +4,7 @@
 Icon colors: choose the background behind the icons too, for example full black (System Settings, Icon colors)
 All our apps now share the same background and can take your color: also Floppa Studio, FINALS DATA, Cut, Beats, StreamChat, the Launcher and Chat
 Tray icons of our apps follow your color and background too
-Clipboard: copies no longer get lost when you copy quickly or close the app right away
+Clipboard: pasting gives the right thing every time, and quick copies no longer get lost
 0.7.14
 Icon colors: pick one color for all FloppaOS icons and folders, your own color, or the same as the system (System Settings, Icon colors)
 Game Mode: nothing to test and nothing to set up, and the page says in three sentences how it works. The FPS measuring is only in the terminal now: sudo floppaos-fps-test

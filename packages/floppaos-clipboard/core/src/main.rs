@@ -96,8 +96,9 @@ struct Core {
     /// the newest offers: number, kinds
     offers: Vec<(u32, Vec<String>)>,
     pull: Option<Pull>,
-    /// what we hand out, and the clip that it is: the last one counts, the ones before may still be asked for
-    sources: Vec<(u32, u64)>,
+    /// what we hand out, the clip that it is, and if it still counts. One that was replaced can be asked for until the window manager has
+    /// forgotten its number: a question that nobody takes would leave its file behind, and every paste after it would get the one before
+    sources: Vec<(u32, u64, bool)>,
     /// the clipboard is empty: when something is put back into it
     empty: Option<(Instant, bool)>,
     now: Option<u64>,
@@ -224,8 +225,13 @@ impl Core {
                 }
             }
             (s, 1) if self.sources.iter().any(|o| o.0 == s) => {
-                self.sources.retain(|o| o.0 != s);
+                self.sources.iter_mut().filter(|o| o.0 == s).for_each(|o| o.2 = false);
                 self.send(s, 1, &[]);
+            }
+            // a number is free again
+            (DISPLAY, 1) => {
+                let n = e.num();
+                self.sources.retain(|o| o.0 != n);
             }
             (o, 0) if o >= 0xff00_0000 => {
                 let kind = e.text();
@@ -339,7 +345,7 @@ impl Core {
     fn refill(&mut self) {
         let Some((_, first)) = self.empty.filter(|e| self.pull.is_none() && Instant::now() >= e.0) else { return };
         self.empty = None;
-        let back = self.now.or_else(|| self.store.clips.first().map(|c| c.id)).filter(|_| self.wishes.hold && (first || self.now.is_some() || self.sources.is_empty()));
+        let back = self.now.or_else(|| self.store.clips.first().map(|c| c.id)).filter(|_| self.wishes.hold && (first || self.now.is_some() || !self.sources.iter().any(|s| s.2)));
         self.now = None;
         if let Some(id) = back {
             self.give(id);
@@ -360,7 +366,7 @@ impl Core {
         self.send(s, 0, &[Arg::Text(MARK)]);
         self.send(d, 0, &[Arg::Num(s)]);
         // the window manager takes the old ones back with a message of its own
-        self.sources.push((s, id));
+        self.sources.push((s, id, true));
         self.now = Some(id);
     }
 

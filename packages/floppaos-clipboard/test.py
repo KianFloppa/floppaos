@@ -67,7 +67,7 @@ try:
     # two are chosen one after the other while somebody still asks for the first: the questions must not get mixed up
     for i in range(12):
         c.say("use", key(f"fast {i % 2}")); procs.append(subprocess.Popen(["wl-paste", "-n"], stdout=subprocess.DEVNULL)); c.say("use", key(f"fast {2 + i % 2}")); procs.append(subprocess.Popen(["wl-paste", "-n"], stdout=subprocess.DEVNULL))
-    time.sleep(0.5); c.say("use", key("fast 5")); time.sleep(0.2); ok("after quick choosing every paste is still right", [paste() for _ in range(4)] == [b"fast 5"] * 4)
+    time.sleep(0.5); c.say("use", key("fast 5")); time.sleep(0.2); got = [paste() for _ in range(4)]; drain(); ok("after quick choosing every paste is still right", got == [b"fast 5"] * 4, got)
     half = subprocess.Popen(["wl-copy", "--clear"]); half.wait(3); copy("put in after emptying"); time.sleep(0.6); drain(); ok("emptied and filled again: the new one", paste() == b"put in after emptying" and texts(c)[0] == "put in after emptying", paste())
     [c.say("delete", key(f"fast {i}")) for i in range(8)]; c.say("delete", key("put in after emptying")); c.until(lambda c: not any(t.startswith("fast") for t in texts(c)))
     # search, pin, delete, edit, clear
