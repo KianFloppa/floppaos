@@ -60,6 +60,14 @@ try:
     big = os.urandom(6_000_000).hex(); copy(big); ok("a long one: 12 MB", c.until(lambda c: c.state["items"][0]["more"], 10) and len(c.state["items"][0]["text"]) == 300); c.say("use", c.state["items"][0]["key"]); time.sleep(0.2); ok("all of it comes back", paste() == big.encode()); c.say("delete", c.state["items"][0]["key"]); c.until(lambda c: not c.state["items"][0]["more"])
     # the app ends
     copy("from an app that ends"); c.until(top("from an app that ends")); copiers[-1].kill(); time.sleep(0.5); c.read(); ok("the app ends: still there to paste", paste() == b"from an app that ends" and c.state["items"][0]["now"], paste())
+    copy("copied and closed"); time.sleep(0.03); copiers[-1].kill(); time.sleep(0.6); c.read(); ok("closed right after copying: not the older one", paste() in (b"copied and closed", b"from an app that ends") and (paste() == texts(c)[0].encode()), (paste(), texts(c)[:2]))
+    copiers[-2].kill(); [(copy(f"fast {i}"), time.sleep(0.12)) for i in range(8)]; time.sleep(0.6); c.read(); ok("eight copies in one second: all there", texts(c)[:8] == [f"fast {i}" for i in range(7, -1, -1)], texts(c)[:9])
+    # two are chosen one after the other while somebody still asks for the first: the questions must not get mixed up
+    for i in range(12):
+        c.say("use", key(f"fast {i % 2}")); procs.append(subprocess.Popen(["wl-paste", "-n"], stdout=subprocess.DEVNULL)); c.say("use", key(f"fast {2 + i % 2}")); procs.append(subprocess.Popen(["wl-paste", "-n"], stdout=subprocess.DEVNULL))
+    time.sleep(0.5); c.say("use", key("fast 5")); time.sleep(0.2); ok("after quick choosing every paste is still right", [paste() for _ in range(4)] == [b"fast 5"] * 4)
+    half = subprocess.Popen(["wl-copy", "--clear"]); half.wait(3); copy("put in after emptying"); time.sleep(0.6); c.read(); ok("emptied and filled again: the new one", paste() == b"put in after emptying" and texts(c)[0] == "put in after emptying", paste())
+    [c.say("delete", key(f"fast {i}")) for i in range(8)]; c.say("delete", key("put in after emptying")); c.until(lambda c: not any(t.startswith("fast") for t in texts(c)))
     # search, pin, delete, edit, clear
     copy("x " * 400 + "needle at the end"); c.until(lambda c: c.state["items"][0]["more"]); c.say("find", "NEEDLE"); ok("search in all of it", c.until(lambda c: c.got("found")) and c.got("found")["keys"] == [c.state["items"][0]["key"]], c.other); c.say("get", c.state["items"][0]["key"]); ok("all of a text", c.until(lambda c: c.got("text")) and c.got("text")["text"].endswith("needle at the end"))
     c.say("pin", key("hello world"), True); ok("pinned", c.until(lambda c: next(i for i in c.state["items"] if i["text"] == "hello world")["pin"])); c.say("edit", key("second"), "second one"); ok("changed", c.until(top("second one")) and "second" not in texts(c) and paste() == b"second one")

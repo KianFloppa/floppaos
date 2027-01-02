@@ -26,6 +26,10 @@ use wire::{Arg, Event, Wire};
 /// The biggest thing that is kept, and how long an app may take to hand it over
 const BIG: usize = 48 << 20;
 const PATIENCE: Duration = Duration::from_secs(8);
+/// The words are there and only an extra (the same with its colors) is missing: so long it is waited for
+const EXTRA: Duration = Duration::from_millis(1200);
+/// An empty clipboard: many apps empty it a moment before they put something new in. Only then the last thing comes back
+const EMPTY: Duration = Duration::from_millis(150);
 /// So that we know our own again
 const MARK: &str = "application/x-floppaos-clip";
 const SECRET: [&str; 4] = ["x-kde-passwordManagerHint", "org.nspasteboard.ConcealedType", "Clipboard Viewer Ignore", "ExcludeClipboardContentFromMonitorProcessing"];
@@ -73,8 +77,13 @@ impl Wishes {
 
 /// Something is being copied: the data comes through pipes
 struct Pull {
+    offer: u32,
     parts: Vec<(String, Option<File>, Vec<u8>)>,
     until: Instant,
+}
+impl Pull {
+    /// What matters is there, all of it
+    fn enough(&self) -> bool { self.parts.first().is_some_and(|p| p.1.is_none() && !p.2.is_empty()) }
 }
 
 struct Core {
@@ -87,8 +96,10 @@ struct Core {
     /// the newest offers: number, kinds
     offers: Vec<(u32, Vec<String>)>,
     pull: Option<Pull>,
-    /// what we hand out, and the clip that it is
-    source: Option<(u32, u64)>,
+    /// what we hand out, and the clip that it is: the last one counts, the ones before may still be asked for
+    sources: Vec<(u32, u64)>,
+    /// the clipboard is empty: when something is put back into it
+    empty: Option<(Instant, bool)>,
     now: Option<u64>,
     /// the first thing that we hear is what was there before
     heard: bool,
@@ -205,14 +216,15 @@ impl Core {
                 let n = e.num();
                 self.forget(n);
             }
-            (s, 0) if self.source.is_some_and(|o| o.0 == s) => {
+            (s, 0) if self.sources.iter().any(|o| o.0 == s) => {
+                // the file belongs to this question, whatever comes of it: a file that stays behind would be taken for the next one
                 let (kind, file) = (e.text(), self.w.file());
                 if let Some(f) = file {
-                    self.hand_out(&kind, f);
+                    self.hand_out(s, &kind, f);
                 }
             }
-            (s, 1) if self.source.is_some_and(|o| o.0 == s) => {
-                self.source = None;
+            (s, 1) if self.sources.iter().any(|o| o.0 == s) => {
+                self.sources.retain(|o| o.0 != s);
                 self.send(s, 1, &[]);
             }
             (o, 0) if o >= 0xff00_0000 => {
@@ -233,20 +245,21 @@ impl Core {
     }
 
     fn selected(&mut self, offer: u32) {
-        self.pull = None;
         let first = !std::mem::replace(&mut self.heard, true);
-        // everything older is over
-        for o in self.offers.iter().map(|o| o.0).filter(|o| *o != offer).collect::<Vec<_>>() {
-            self.forget(o);
-        }
         if offer == 0 {
-            // empty: the app is gone, or somebody has just signed in
-            let back = self.now.or_else(|| self.store.clips.first().map(|c| c.id)).filter(|_| self.wishes.hold && (first || self.now.is_some() || self.source.is_none()));
-            self.now = None;
-            if let Some(id) = back {
-                self.give(id);
-            }
-            return self.say();
+            // the app is gone, or somebody has just signed in. What it still sends is read to the end: it may have closed right after copying
+            self.empty = Some((Instant::now() + EMPTY, first));
+            return;
+        }
+        self.empty = None;
+        // the one before came through already, only an extra was missing: it is kept
+        if self.pull.as_ref().is_some_and(Pull::enough) {
+            self.keep();
+        }
+        self.pull = None;
+        // everything older is over
+        for o in self.offers.iter().map(|o| o.0).take_while(|o| *o != offer).collect::<Vec<_>>() {
+            self.forget(o);
         }
         let Some(kinds) = self.offers.iter().find(|o| o.0 == offer).map(|o| o.1.clone()) else { return };
         if kinds.iter().any(|k| k == MARK) {
@@ -272,7 +285,7 @@ impl Core {
         if parts.is_empty() {
             self.forget(offer);
         } else {
-            self.pull = Some(Pull { parts, until: Instant::now() + PATIENCE });
+            self.pull = Some(Pull { offer, parts, until: Instant::now() + PATIENCE });
         }
         self.say();
     }
@@ -297,19 +310,39 @@ impl Core {
                 }
             }
         }
+        if p.enough() {
+            p.until = p.until.min(Instant::now() + EXTRA);
+        }
         let late = Instant::now() >= p.until;
         if !late && p.parts.iter().any(|x| x.1.is_some()) {
             return;
         }
+        self.keep();
+        self.say();
+    }
+
+    /// What has come goes into the list
+    fn keep(&mut self) {
+        let Some(p) = self.pull.take() else { return };
         // half of something is nothing
-        let data: Vec<(String, Vec<u8>)> = self.pull.take().map(|p| p.parts).unwrap_or_default().into_iter().filter(|x| x.1.is_none() && !x.2.is_empty()).map(|x| (x.0, x.2)).collect();
+        let whole = p.enough();
+        let data: Vec<(String, Vec<u8>)> = p.parts.into_iter().filter(|x| x.1.is_none() && !x.2.is_empty()).map(|x| (x.0, x.2)).collect();
         self.settings();
-        let blank = data.first().is_none_or(|(k, d)| names(k).len() > 1 && d.iter().all(u8::is_ascii_whitespace));
+        let blank = !whole || data.first().is_none_or(|(k, d)| names(k).len() > 1 && d.iter().all(u8::is_ascii_whitespace));
         if !blank {
             self.now = self.store.add(&data, self.wishes.max);
         }
-        if let Some(o) = self.offers.last().map(|o| o.0) {
-            self.forget(o);
+        self.forget(p.offer);
+    }
+
+    /// Nothing new came into the empty clipboard: what was in it last can be pasted again
+    fn refill(&mut self) {
+        let Some((_, first)) = self.empty.filter(|e| self.pull.is_none() && Instant::now() >= e.0) else { return };
+        self.empty = None;
+        let back = self.now.or_else(|| self.store.clips.first().map(|c| c.id)).filter(|_| self.wishes.hold && (first || self.now.is_some() || self.sources.is_empty()));
+        self.now = None;
+        if let Some(id) = back {
+            self.give(id);
         }
         self.say();
     }
@@ -326,12 +359,13 @@ impl Core {
         }
         self.send(s, 0, &[Arg::Text(MARK)]);
         self.send(d, 0, &[Arg::Num(s)]);
-        self.source = Some((s, id));
+        // the window manager takes the old ones back with a message of its own
+        self.sources.push((s, id));
         self.now = Some(id);
     }
 
-    fn hand_out(&mut self, kind: &str, to: OwnedFd) {
-        let Some((_, id)) = self.source else { return };
+    fn hand_out(&mut self, source: u32, kind: &str, to: OwnedFd) {
+        let Some(id) = self.sources.iter().find(|s| s.0 == source).map(|s| s.1) else { return };
         let Some(c) = self.store.find(id).map(|i| &self.store.clips[i]) else { return };
         let Some(n) = c.types.iter().position(|t| names(t).contains(&kind)) else { return };
         let Ok(mut from) = File::open(self.store.path(id, n)) else { return };
@@ -421,14 +455,15 @@ fn main() {
     let wishes = Wishes::read();
     let mut store = Store::open(wishes.dir());
     store.trim(wishes.max);
-    let mut c = Core { w, manager: 0, seat: 0, device: 0, has: [(0, 0); 2], offers: vec![], pull: None, source: None, now: None, heard: false, wishes, store, said: String::new() };
+    let mut c = Core { w, manager: 0, seat: 0, device: 0, has: [(0, 0); 2], offers: vec![], pull: None, sources: vec![], empty: None, now: None, heard: false, wishes, store, said: String::new() };
     let (r, s) = (c.w.new_id(), c.w.new_id());
     c.send(DISPLAY, 1, &[Arg::Num(r)]);
     c.send(DISPLAY, 0, &[Arg::Num(s)]);
     let mut rest: Vec<u8> = vec![];
     loop {
         let mut p: Vec<libc::pollfd> = [0, c.w.fd()].into_iter().chain(c.pull.iter().flat_map(|p| p.parts.iter().filter_map(|x| x.1.as_ref().map(|f| f.as_raw_fd())))).map(|fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
-        let wait = c.pull.as_ref().map_or(-1, |p| p.until.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
+        let next = c.pull.as_ref().map(|p| p.until).or(c.empty.map(|e| e.0));
+        let wait = next.map_or(-1, |t| t.saturating_duration_since(Instant::now()).as_millis() as i32 + 1);
         // SAFETY: as many entries as said, and the kernel only writes to "revents"
         if unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, wait) } < 0 {
             continue;
@@ -443,6 +478,7 @@ fn main() {
             }
         }
         c.pulled();
+        c.refill();
         if p[0].revents != 0 {
             let mut b = [0; 4096];
             // SAFETY: reads at most what fits. Not Rust's stdin: that one keeps lines in a buffer of its own, where poll cannot see them

@@ -1,7 +1,7 @@
 # FloppaOS: what was copied, in the taskbar. core/: a small program in Rust that hears of every copy from the window manager and keeps it; ui/:
 # what is seen (QML); applet/: the part of the taskbar.
 pkgname=floppaos-clipboard
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="FloppaOS clipboard: texts, pictures and files that were copied, search, Meta+V"
 arch=('x86_64')

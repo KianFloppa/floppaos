@@ -18,6 +18,8 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - All our apps have the same background now. Floppa Studio, FINALS DATA, Cut, Beats, StreamChat, the Launcher and Chat each had a tile of their own in another black or in yellow, and some tiles were smaller than others. Their symbol is taken off it and put on the one of all others. With a color chosen they take it too, in its lighter and darker shades; "Their own colors" keeps the logos as they are. Apps that are installed later get the same look by themselves.
 - On a light background the whites of the icons turn dark, and a color that could not be seen on the background becomes lighter or darker. With white or grey the icons have two shades, without the cream color.
 - The preview on that page only shows apps that are installed.
+- Clipboard: nothing gets lost any more. An app that closed right after copying brought the older copy back, two copies shortly after one another could swallow the first, and an app that empties the clipboard before it fills it got the old thing in between. A quick change from one entry to another could also give the wrong one.
+- Clipboard: words are in the list at once, also when an app is slow with their formatting (before: up to 8 seconds).
 
 ## 0.7.14 (2027-01-01)
 
