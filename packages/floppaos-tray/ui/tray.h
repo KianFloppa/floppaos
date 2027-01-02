@@ -39,8 +39,12 @@ public:
     Q_INVOKABLE void quit(const QString &id);
     // what to show for {name, file}: a name that the icon theme knows, else the file
     Q_INVOKABLE QString icon(const QVariantMap &i) const;
+public Q_SLOTS:
+    void newIcons(int group);
 Q_SIGNALS:
     void itemsChanged();
+    // the icon theme changed: the same names have other drawings now
+    void iconsNew();
     void settingsChanged();
 
 private:

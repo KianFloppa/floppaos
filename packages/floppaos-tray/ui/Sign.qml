@@ -10,9 +10,12 @@ Item {
     readonly property string main: one?.icon && tray ? tray.icon(one.icon) : ""
     readonly property string over: one?.over && tray ? tray.icon(one.over) : ""
 
+    property bool fresh: true
+    Connections { target: sign.tray; ignoreUnknownSignals: true; function onIconsNew() { sign.fresh = false; sign.fresh = true } }
+
     Loader {
         anchors.fill: parent
-        active: sign.main !== ""
+        active: sign.fresh && sign.main !== ""
         sourceComponent: sign.look.picture
         onLoaded: item.source = Qt.binding(() => sign.main)
     }

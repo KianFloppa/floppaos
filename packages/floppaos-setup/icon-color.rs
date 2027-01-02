@@ -403,6 +403,8 @@ fn main() {
             if c.set(key, value).is_none() { eprintln!("error: unknown choice"); std::process::exit(2) }
             let done = fs::create_dir_all(p.choice.parent().unwrap()).and_then(|_| if c == Choice::USUAL { fs::remove_file(&p.choice).or(Ok(())) } else { fs::write(&p.choice, c.write()) }).and_then(|_| p.apply());
             if matches!(done, Ok(true)) { announce(&p) }
+            // also right after the update that brought it, without signing in again
+            run("systemctl", &["--user", "--no-block", "start", "floppaos-icons.path"]);
             println!("{{\"wrong\":\"{}\"}}", if done.is_ok() { "" } else { "The icons could not be written. Is the drive full?" });
         }
         _ => { eprintln!("icon-color --facts | --set color|auto|tile|apps|folders VALUE | --apply"); std::process::exit(2) }

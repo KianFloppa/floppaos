@@ -5,6 +5,7 @@
 #include <KService>
 #include <KWaylandExtras>
 #include <KWindowSystem>
+#include <QDBusConnection>
 #include <QActionGroup>
 #include <QIcon>
 #include <QJsonArray>
@@ -23,6 +24,7 @@ Tray::Tray(QObject *parent)
     m_again.setSingleShot(true);
     m_again.setInterval(1500);
     connect(&m_again, &QTimer::timeout, this, &Tray::start);
+    QDBusConnection::sessionBus().connect(QString(), u"/KIconLoader"_s, u"org.kde.KIconLoader"_s, u"iconChanged"_s, this, SLOT(newIcons(int)));
     connect(&m_core, &QProcess::readyReadStandardOutput, this, &Tray::read);
     const auto ended = [this] {
         shut();
@@ -41,6 +43,14 @@ Tray::Tray(QObject *parent)
         }
     });
     start();
+}
+
+// KDE's own loader forgets its drawings with the same message; only after that it is worth asking for them again
+void Tray::newIcons(int group)
+{
+    if (group == 0) {
+        QTimer::singleShot(200, this, &Tray::iconsNew);
+    }
 }
 
 Tray::~Tray()
