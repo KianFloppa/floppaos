@@ -36,7 +36,7 @@ before=$(dots colors-usual e06c4c); echo "orange: $before"; check "orange icons 
 # a click on "Green" on the page; the window stands in the middle
 preview=640x130+780+290; "$in" python3 $here/hand.py "move 989 536" "sleep 0.3" "click" "sleep 3"; picture colors-green; echo "green: $(dots colors-green 3fd98b) and $(dots colors-green 3fd98b $preview), orange: $(dots colors-green e06c4c)"; check "green at once in the taskbar" '[ "$(dots colors-green 3fd98b)" -gt $((before * 7 / 10)) ] && [ "$(dots colors-green e06c4c)" -lt 200 ]'; check "and on the page" '[ "$(dots colors-green 3fd98b $preview)" -gt 300 ]'
 check "the tray shows our icon, not the picture of the app" '[ "$(dots colors-usual ff00ff)" = 0 ] && [ "$(dots colors-usual ff4757 $tray)" -gt 15 ]'
-color tile 000000; picture colors-black; echo "black: $(dots colors-black 000000)"; check "full black behind all of them, also in the taskbar" '[ "$(dots colors-black 24262b)" -lt 300 ] && [ "$(dots colors-black ffc828)" -lt 100 ]'
+color tile 000000; picture colors-black; echo "black: $(dots colors-black 000000)"; check "full black behind all of them, also in the taskbar" '[ "$(dots colors-black 24262b 650x54+0+1026)" -lt 300 ] && [ "$(dots colors-black ffc828)" -lt 100 ]'
 color tile FFFFFF; picture colors-white; color apps off; color tile 000000; picture colors-own; check "logos in their own colors" '[ "$(dots colors-own ffc828)" -gt 60 ]'; color apps on
 color folders on; color tile off; picture colors-folders
 "$in" kwriteconfig6 --file kdeglobals --group General --key AccentColor 255,60,200; color auto on; picture colors-system; check "the tray takes the color too" '[ "$(dots colors-system ff3cc8 $tray)" -gt 60 ]'; check "as the system" '[ "$(dots colors-system ff3cc8)" -gt 400 ]'

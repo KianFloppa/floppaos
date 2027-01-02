@@ -1,4 +1,11 @@
-# For the next chat (1 January 2027)
+# For the next chat (2 January 2027)
+
+**2 January 2027: 0.7.15 is online** (CHANGELOG.md), all 51 packages checked against the list.
+- Icon colors: any background for all our apps, logos included (`icon-color.rs`). `floppaos-icons.path` gives newly installed apps the look; `icon-color --apply` takes 2 ms when nothing is new.
+- Tray: our apps send a fixed picture, so the tray's core shows their icon from the theme instead (`ours` in `core/src/item.rs`; a new app of ours with a tray icon goes in that list) and finds their red or yellow dot in the picture (`picture::sign`).
+- Clipboard: a file that came with a question for an already replaced copy stayed in the queue and shifted every paste after it. A source is now answered until the window manager says `delete_id`. "cancelled" can come twice, and a second "destroy" ends the program.
+- Waits for Kian's yes: Floppa Studio 0.9.8 is on main, not built (own tray icon while live; it showed the OBS logo). Floppa Browser 1.0.9 for Linux, a planet without craters: not pushed; `p_a` in `floppa/icon_options.py` becomes `ringed(c, solid(PAPER))`, then `make_icons.py`.
+- Commits only as KianFloppa, no co-author lines (docs of floppa-studio).
 
 **1 January 2027, 23:05: 0.7.14 is online** (CHANGELOG.md). Icon colors (`packages/floppaos-setup/icon-color.rs`, page `floppaos-settings/icons`), KDE's search pages gone, all packs called "Floppa", FPS measuring only in the terminal (`floppaos-fps-test`, `keep`, `forget`), our AMD driver paused (docs/graphics-driver.md, site/driver/).
 - KDE's image element does not redraw when a drawing changes: taskbar and start menu listen for `org.kde.KIconLoader.iconChanged` and make theirs anew (`iconsNew`). Other open windows follow when opened again.
