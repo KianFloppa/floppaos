@@ -1,7 +1,7 @@
 # FloppaOS: its own system parts: Game Mode, updates, apps, graphics and the programs behind System Settings.
 # Built from this repository's own files (no download), see .github/workflows/packages.yml.
 pkgname=floppaos-setup
-pkgver=4.08
+pkgver=4.09
 pkgrel=1
 pkgdesc="FloppaOS system parts: Game Mode, updates, apps, graphics card and the PC check (hardware report)"
 arch=('x86_64')
@@ -104,7 +104,7 @@ package() {
   install -Dm755 "${startdir}/systemsettings" "${pkgdir}/usr/local/bin/systemsettings"
   # Fans, Lights and Desktop icons: what their pages in System Settings ask and tell
   install -Dm755 -t "${pkgdir}/usr/lib/floppaos" "${srcdir}/fans" "${srcdir}/lights" "${srcdir}/desktop-icons" "${srcdir}/icon-color"
-  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-icons.{path,service}   # only when the icons follow the system's color
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/user" "${startdir}"/floppaos-icons.{path,service}
   install -Dm644 -t "${pkgdir}/usr/share/polkit-1/actions" "${startdir}"/org.floppaos.{fans,lights}.policy
   install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" "${startdir}"/floppaos-{fans,lights}.service
   install -d "${pkgdir}/usr/lib/systemd/system/"{multi-user,suspend,hibernate,suspend-then-hibernate}.target.wants
@@ -160,6 +160,7 @@ CFG
   install -d "${pkgdir}/usr/lib/systemd/user/default.target.wants"
   ln -s ../floppaos-windows-folders.path "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.path"
   ln -s ../floppaos-windows-folders.service "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-windows-folders.service"
+  ln -s ../floppaos-icons.path "${pkgdir}/usr/lib/systemd/user/default.target.wants/floppaos-icons.path"
   # optional apps ticked in the installer
   install -Dm755 "${startdir}/install-chosen-apps" "${pkgdir}/usr/lib/floppaos/install-chosen-apps"
   install -Dm644 "${startdir}/floppaos-chosen-apps.service" "${pkgdir}/usr/lib/systemd/system/floppaos-chosen-apps.service"

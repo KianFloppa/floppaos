@@ -1,5 +1,6 @@
 [Unit]
-Description=FloppaOS: icons in the color of the system
+Description=FloppaOS: one look for the icons of our apps
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

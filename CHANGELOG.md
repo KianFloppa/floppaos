@@ -12,6 +12,13 @@ ISO file carries its build date (`floppaos-YYYY.MM.DD-x86_64.iso`); the list of 
 - Installer: the page "Extra apps" asks what the PC is for and shows only those three sets. The single apps are behind a button, now with Floppa Cut.
 - Installer: Wine is installed at the first start like every other app. Before, a terminal opened at the first login and asked for the password. It can also be added in System Settings, Apps.
 
+## 0.7.15 (2027-01-02)
+
+- System Settings, Icon colors: the background behind the icons can have any color, for example full black. Six to click, a number of one's own, or none.
+- All our apps have the same background now. Floppa Studio, FINALS DATA, Cut, Beats, StreamChat, the Launcher and Chat each had a tile of their own in another black or in yellow, and some tiles were smaller than others. Their symbol is taken off it and put on the one of all others. With a color chosen they take it too, in its lighter and darker shades; "Their own colors" keeps the logos as they are. Apps that are installed later get the same look by themselves.
+- On a light background the whites of the icons turn dark, and a color that could not be seen on the background becomes lighter or darker. With white or grey the icons have two shades, without the cream color.
+- The preview on that page only shows apps that are installed.
+
 ## 0.7.14 (2027-01-01)
 
 - System Settings, new page "Icon colors" (in place of KDE's "Icons"): one color for all our app icons, chosen from nine, as a number, or the same as the system's color, which they then follow. The dark tile behind them can go, and the folders can take the same color. Taskbar and start menu change at once, other open windows when they are opened again. Our own program in Rust (`icon-color`): it writes colored copies into the user's own folder and removes them again with the usual choice. Other icon packs: a button on that page.

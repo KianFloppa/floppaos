@@ -1,9 +1,12 @@
-# The system's color was changed: the icons follow (icon-color.rs). Only on with "Same as the system color"
+# An app was installed or updated, or the system's color was changed: its icon gets the look of all others (icon-color.rs).
+# Without something new that is done after 2 ms
 [Unit]
-Description=FloppaOS: icons in the color of the system
+Description=FloppaOS: one look for the icons of our apps
 
 [Path]
 PathChanged=%h/.config/kdeglobals
+PathChanged=/usr/share/icons/hicolor/256x256/apps
+PathChanged=/usr/share/icons/hicolor/scalable/apps
 
 [Install]
 WantedBy=default.target

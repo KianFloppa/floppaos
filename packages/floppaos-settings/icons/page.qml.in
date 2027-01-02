@@ -4,6 +4,10 @@
     readonly property bool known: f.color !== undefined
     readonly property bool free: known && !f.busy
     readonly property var swatches: [["E06C4C", "Orange"], ["FFC23F", "Yellow"], ["3FD98B", "Green"], ["2FC9C0", "Teal"], ["4AA8FF", "Blue"], ["A97BFF", "Purple"], ["FF6FAE", "Pink"], ["FF4D5E", "Red"], ["E8E8EC", "White"]]
+    readonly property var backs: [["24262B", "Dark"], ["000000", "Black"], ["4B4D55", "Grey"], ["14233C", "Night blue"], ["2A1B3D", "Plum"], ["F4F4F6", "White"]]
+    // the apps with a logo of their own that are installed
+    readonly property var logos: ["io.github.kianfloppa.FloppaStudio", "floppaos-finals-data-2", "floppa-cut", "floppa-beats", "floppa-streamchat", "floppa-launcher", "floppaos-chat"].filter(has)
+    function has(name) { return known && (" " + f.have).indexOf(" " + name + " ") >= 0 }
     Component.onCompleted: service.look("--facts")
     Connections { target: page.service; ignoreUnknownSignals: true; function onTold(what) { page.service.look("--facts"); soon.restart() } }
     // KDE's own loader has to forget its drawings first
@@ -18,7 +22,7 @@
             Layout.fillWidth: true
             spacing: page.u * 0.7
             Repeater {
-                model: !page.fresh ? [] : ["floppa-files", "floppa-terminal", "floppa-calculator", "floppa-media", "floppa-notepad", "floppa-shot", "floppa-task-manager", "floppaos-settings", "floppaos-gamemode", "floppaos-fans", "floppaos-internet", "folder", "folder-download", "user-home"]
+                model: !page.fresh || !page.known ? [] : ["floppa-browser", "floppa-files-2", "floppa-terminal", "floppa-calculator", "floppa-media", "floppa-notepad", "floppa-shot", "floppa-task-manager", "floppaos-settings", "floppaos-gamemode"].filter(page.has).concat(page.logos, ["folder", "user-home"])
                 Loader { required property string modelData; sourceComponent: page.picture; width: page.u * 3.2; height: width; onLoaded: item.source = modelData }
             }
         }
@@ -66,22 +70,65 @@
         Fine { text: "Taskbar and start menu change at once, other open windows when they are opened again. The system color is chosen under Colors & Themes, Colors." }
     }
     Box {
-        title: "Background and folders"
+        title: "Background"
+        Layout.fillHeight: false
+        say: !page.known ? "" : !page.f.tile ? "None" : (page.backs.find(s => s[0] === page.f.back) || ["", "#" + page.f.back])[1]
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.5
+            Repeater {
+                model: page.backs
+                QQC2.AbstractButton {
+                    id: square
+                    required property var modelData
+                    readonly property bool now: page.known && page.f.tile === true && page.f.back === modelData[0]
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: page.u * 2.6
+                    text: modelData[1]
+                    Accessible.name: text
+                    enabled: page.free
+                    onClicked: page.set("tile", modelData[0])
+                    background: Rectangle { radius: 8; color: "#" + square.modelData[0]; border.width: square.now || square.visualFocus ? 3 : 1; border.color: square.now || square.visualFocus ? page.ink : Qt.alpha(page.ink, 0.25) }
+                    contentItem: Words { text: square.text; color: square.modelData[1] === "White" ? "#101012" : "#f4f4f6"; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: page.u * 0.6
+            Words { text: "Own color  #"; color: page.ink }
+            QQC2.TextField {
+                implicitWidth: page.u * 6
+                font.pixelSize: page.u * 0.78
+                text: page.known ? page.f.back : ""
+                enabled: page.free
+                maximumLength: 6
+                validator: RegularExpressionValidator { regularExpression: /[0-9A-Fa-f]{6}/ }
+                onAccepted: page.set("tile", text.toUpperCase())
+            }
+            Item { Layout.fillWidth: true }
+            Pick { text: "No background"; main: page.known && page.f.tile === false; enabled: page.free; onClicked: page.set("tile", page.f.tile ? "off" : "on") }
+        }
+    }
+    Box {
+        title: "Apps and folders"
         Layout.fillHeight: false
         RowLayout {
             Layout.fillWidth: true
             spacing: page.u * 0.5
-            Fine { text: "Behind the icons"; color: page.ink }
-            Pick { text: "Dark tile"; main: page.known && page.f.tile === true; enabled: page.free; onClicked: page.set("tile", "on") }
-            Pick { text: "See-through"; main: page.known && page.f.tile === false; enabled: page.free; onClicked: page.set("tile", "off") }
+            Fine { text: "Floppa Studio, FINALS DATA, Cut and our other apps with a logo"; color: page.ink }
+            Pick { text: "Same color"; main: page.known && page.f.apps === true; enabled: page.free; onClicked: page.set("apps", "on") }
+            Pick { text: "Their own colors"; main: page.known && page.f.apps === false; enabled: page.free; onClicked: page.set("apps", "off") }
         }
         RowLayout {
             Layout.fillWidth: true
             spacing: page.u * 0.5
             Fine { text: "Folders"; color: page.ink }
+            Pick { text: "Same color"; main: page.known && page.f.folders === true; enabled: page.free; onClicked: page.set("folders", "on") }
             Pick { text: "Blue"; main: page.known && page.f.folders === false; enabled: page.free; onClicked: page.set("folders", "off") }
-            Pick { text: "Same color as the icons"; main: page.known && page.f.folders === true; enabled: page.free; onClicked: page.set("folders", "on") }
         }
+        Fine { text: "The background is the same for all of them. With the usual orange the logos keep their own colors." }
     }
     Box {
         title: "Other icon packs"

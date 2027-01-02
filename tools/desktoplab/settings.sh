@@ -22,17 +22,23 @@ check "KDE's search is gone" '! grep -qE "kcm_(plasmasearch|krunnersettings|balo
 # a taskbar with our icons and a folder; they change while it runs
 mkdir -p /home/b/.local/share/applications
 cp /home/b/packages/floppaos-task-manager/floppa-task-manager.svg /usr/share/icons/hicolor/scalable/apps/
-for i in floppaos-fans floppaos-gamemode floppa-task-manager floppaos-settings folder; do printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=true\n' $i $i > /home/b/.local/share/applications/lab-$i.desktop; done; chown -R b /home/b/.local
+# apps with a logo and a tile of their own
+logos=/usr/share/icons/hicolor/256x256/apps; mkdir -p $logos; cp /home/b/packages/floppaos-finals-data/floppaos-finals-data-2.png $logos/; for a in cut beats streamchat launcher; do cp /home/b/packages/floppaos-$a/floppaos-$a.png $logos/floppa-$a.png; done
+for i in floppaos-fans floppaos-gamemode floppa-task-manager floppaos-settings floppaos-finals-data-2 floppa-cut floppa-launcher folder; do printf '[Desktop Entry]\nType=Application\nName=%s\nIcon=%s\nExec=true\n' $i $i > /home/b/.local/share/applications/lab-$i.desktop; done; chown -R b /home/b/.local
 "$in" kwriteconfig6 --file kdeglobals --group Icons --key Theme Fluent-dark; "$in" kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme WinSur-dark-cursors; "$in" kwriteconfig6 --file kdeglobals --group Sounds --key Theme ocean; "$in" systemctl --user restart plasma-plasmashell; sleep 10
-ask 'panels().forEach(p => p.remove()); const p = new Panel; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; const t = p.addWidget("org.floppaos.tasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", ["floppaos-fans", "floppaos-gamemode", "floppa-task-manager", "floppaos-settings", "folder"].map(a => "applications:lab-" + a + ".desktop")); t.reloadConfig()' >/dev/null; sleep 6
+ask 'panels().forEach(p => p.remove()); const p = new Panel; p.location = "bottom"; p.height = 54; p.lengthMode = "fill"; p.floating = false; const t = p.addWidget("org.floppaos.tasks"); t.currentConfigGroup = ["General"]; t.writeConfig("launchers", ["floppaos-fans", "floppaos-gamemode", "floppa-task-manager", "floppaos-settings", "floppaos-finals-data-2", "floppa-cut", "floppa-launcher", "folder"].map(a => "applications:lab-" + a + ".desktop")); t.reloadConfig()' >/dev/null; sleep 6
 "$in" $own kcm_floppaos_icons >/tmp/settings.log 2>&1 & sleep 9; picture colors-usual
 before=$(dots colors-usual e06c4c); echo "orange: $before"; check "orange icons are there" '[ "$before" -gt 400 ]'
 # a click on "Green" on the page; the window stands in the middle
 preview=640x130+780+290; "$in" python3 $here/hand.py "move 994 483" "sleep 0.3" "click" "sleep 3"; picture colors-green; echo "green: $(dots colors-green 3fd98b) and $(dots colors-green 3fd98b $preview), orange: $(dots colors-green e06c4c)"; check "green at once in the taskbar" '[ "$(dots colors-green 3fd98b)" -gt $((before * 7 / 10)) ] && [ "$(dots colors-green e06c4c)" -lt 200 ]'; check "and on the page" '[ "$(dots colors-green 3fd98b $preview)" -gt 300 ]'
+color tile 000000; picture colors-black; echo "black: $(dots colors-black 000000)"; check "full black behind all of them, also in the taskbar" '[ "$(dots colors-black 24262b)" -lt 300 ] && [ "$(dots colors-black ffc828)" -lt 100 ]'
+color tile FFFFFF; picture colors-white; color apps off; color tile 000000; picture colors-own; check "logos in their own colors" '[ "$(dots colors-own ffc828)" -gt 60 ]'; color apps on
 color folders on; color tile off; picture colors-folders
 "$in" kwriteconfig6 --file kdeglobals --group General --key AccentColor 255,60,200; color auto on; picture colors-system; check "as the system" '[ "$(dots colors-system ff3cc8)" -gt 400 ]'
 "$in" kwriteconfig6 --file kdeglobals --group General --key AccentColor 90,200,20; sleep 5; picture colors-follow; check "they follow the system's color" '[ "$(dots colors-follow 5ac814)" -gt 400 ]'
-color auto off; color color E06C4C; color tile on; color folders off; picture colors-back; check "and back" '[ "$(dots colors-back e06c4c)" -gt $((before * 9 / 10)) ]'; check "no copies are left" '[ -z "$(find /home/b/.local/share/icons -type f 2>/dev/null)" ]'
+color auto off; color color E06C4C; color tile on; color folders off; picture colors-back; check "and back" '[ "$(dots colors-back e06c4c)" -gt $((before * 9 / 10)) ]'; check "only the logos have copies" '[ "$(find /home/b/.local/share/icons -type f | wc -l)" = 5 ]'
+# an app that is installed while everything runs
+cp /home/b/packages/floppaos-chat/floppaos-chat.png $logos/; sleep 6; check "a new app gets the look by itself" '[ -s /home/b/.local/share/icons/hicolor/256x256/apps/floppaos-chat.png ]'
 pkill -f "$own"; sleep 1
 for m in kcm_icons kcm_cursortheme kcm_soundtheme kcm_colors; do "$in" kcmshell6 $m >/dev/null 2>&1 & sleep 7; picture "page-$m"; pkill kcmshell6; sleep 1; done
 for m in kcm_lookandfeel kcm_notifications; do "$in" $own $m >/dev/null 2>&1 & sleep 8; picture "settings-$m"; pkill -f "$own"; sleep 1; done
