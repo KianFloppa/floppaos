@@ -224,7 +224,8 @@ impl Core {
                     self.hand_out(s, &kind, f);
                 }
             }
-            (s, 1) if self.sources.iter().any(|o| o.0 == s) => {
+            // it can be said twice, but only the first time there is something to take back
+            (s, 1) if self.sources.iter().any(|o| o.0 == s && o.2) => {
                 self.sources.iter_mut().filter(|o| o.0 == s).for_each(|o| o.2 = false);
                 self.send(s, 1, &[]);
             }
